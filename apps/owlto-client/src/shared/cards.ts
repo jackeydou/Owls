@@ -107,14 +107,27 @@ export const boardSaveSchema = z.discriminatedUnion('action', [
 ])
 export const cardIdSchema = id
 /**
- * Why a delete deleted nothing: a note is already gone, still only in iCloud, or its file
- * now holds another note (it was renamed or replaced while the delete ran).
+ * Why a delete moved none of these notes: one is already gone, still only in iCloud, or
+ * its file is no longer the one the app read (renamed, replaced, or swapped for a copy).
  */
 export type CardRemoveRefusal = 'missing' | 'not_downloaded' | 'changed'
-/** How a delete ended. It deletes every note or none; a refusal names the notes that stopped it. */
-export type CardRemoveResult =
-  | { status: 'removed'; cardIds: string[] }
-  | { status: 'refused'; reason: CardRemoveRefusal; cardIds: string[] }
+/**
+ * How a delete ended. Notes go to the Trash one at a time, in order, and the first one
+ * that cannot go stops the rest, so the result says which notes went and which did not.
+ * Every note is checked before any file moves: a refusal there moves nothing.
+ */
+export type CardRemoveResult = {
+  /** Notes whose files are now in the Trash. */
+  trashed: string[]
+  /** What stopped the delete; null when every note went. */
+  stopped:
+    | null
+    | { reason: CardRemoveRefusal; cardIds: string[] }
+    /** The note's file could not move; `code` is the system's reason, such as EACCES. */
+    | { reason: 'failed'; cardIds: string[]; code: string | null }
+  /** Notes not tried because the delete stopped first; their files were not touched. */
+  untried: string[]
+}
 /** The notes one delete takes: deduplicated and sorted, so a repeat id cannot fail the set. */
 export const cardRemoveSchema = z
   .array(id)

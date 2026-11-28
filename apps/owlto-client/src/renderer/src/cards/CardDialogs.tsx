@@ -9,7 +9,7 @@ import { useAppStore } from '../app/store'
 import { byRecent, threadTitle, useThreadTitle } from '../router/activity'
 import { useRouterStore } from '../router/store'
 import { parseTags } from './CardEditor'
-import { type Capturing, type Deleting, useCardsStore } from './store'
+import { type Capturing, type DeleteNotice, type Deleting, useCardsStore } from './store'
 
 const NEW_THREAD = 'new'
 const TARGET_LIMIT = 8
@@ -193,6 +193,24 @@ const NOTICE_KEYS: Record<CardRemoveRefusal, string> = {
   changed: 'cards.deleteChanged'
 }
 
+/** What the last try did, in order: notes it moved, what stopped it, and what is left. */
+function useNoticeText(notice: DeleteNotice, left: number): string {
+  const { t } = useTranslation()
+  const reason =
+    notice.reason === 'failed'
+      ? notice.code
+        ? t('cards.deleteFailedCode', { code: notice.code })
+        : t('cards.deleteFailed')
+      : t(NOTICE_KEYS[notice.reason], { count: notice.count })
+  return [
+    notice.trashed ? t('cards.deleteMoved', { count: notice.trashed }) : null,
+    reason,
+    t(notice.trashed ? 'cards.deleteLeft' : 'cards.deleteNothing', { count: left })
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 /** Asks before notes are deleted: their files go, and so do their places on boards. */
 export function DeleteCardsDialog() {
   const deleting = useCardsStore((s) => s.deleting)
@@ -208,14 +226,18 @@ function DeleteCardsForm({ deleting }: { deleting: Deleting }) {
   const count = cardIds.length
   const only = count === 1 ? allCards.find((card) => card.id === cardIds[0]) : undefined
   const tooMany = count > CARD_REMOVE_LIMIT
+  const noticeText = useNoticeText(
+    notice ?? { trashed: 0, reason: 'failed', count: 0, code: null },
+    count
+  )
   const problem = tooMany
     ? t('cards.deleteTooMany', { limit: CARD_REMOVE_LIMIT })
     : notice
-      ? t(NOTICE_KEYS[notice.reason], { count: notice.count })
+      ? noticeText
       : error
         ? error.code === 'native_error' && SYSTEM_CODE.test(error.message ?? '')
-          ? t('cards.deleteFailedCode', { code: error.message })
-          : t('cards.deleteFailed')
+          ? t('cards.deleteErrorCode', { code: error.message })
+          : t('cards.deleteError')
         : null
   return (
     // While the delete runs, Escape and Cancel wait for it: the files may already be moving.

@@ -9,13 +9,14 @@ import {
   CARD_BODY_LIMIT,
   type Card,
   type CardLibrary,
+  type CardRemoveRefusal,
   type CardRemoveResult,
   type CardSource,
   type cardCaptureSchema,
   type cardSaveSchema
 } from '../../shared/cards.js'
 import { OwltoError } from '../app/errors.js'
-import { type CardStore, NoteDeleteRefused } from './store.js'
+import type { CardStore, DeleteTarget } from './store.js'
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
 type CardCaptureInput = z.infer<typeof cardCaptureSchema>
@@ -40,6 +41,18 @@ export type AgentNoteEdit = {
   /** Find-and-replace changes to the body, applied in order. */
   edits?: { oldText: string; newText: string; replaceAll?: boolean }[]
   tags?: string[]
+}
+
+/** A refusal names one kind of problem; the first kind found here is the one reported. */
+const REFUSAL_ORDER: CardRemoveRefusal[] = ['missing', 'not_downloaded', 'changed']
+const errnoCode = (error: unknown): string | null => {
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  return typeof code === 'string' && /^E[A-Z]+$/.test(code) ? code : null
+}
+/** A file system error as only its code, such as EACCES: its message holds the file path. */
+function withoutPaths(error: unknown): unknown {
+  const code = errnoCode(error)
+  return code ? new OwltoError('native_error', code) : error
 }
 
 const invalidEdit = (message: string) => new OwltoError('invalid_request', message)
@@ -82,6 +95,8 @@ export class CardService {
       /** Reads a thread message or worker result; throws when it is gone. */
       content: (source: CardCaptureInput['source']) => CapturedContent
       changed: () => void
+      /** Moves a file to the Trash, as Finder does; the app passes Electron's `shell.trashItem`. */
+      trash: (path: string) => Promise<void>
       now?: () => Date
     }
   ) {}
@@ -120,6 +135,13 @@ export class CardService {
     }
   }
   library(): CardLibrary {
+    try {
+      return this.readLibrary()
+    } catch (error) {
+      throw withoutPaths(error)
+    }
+  }
+  private readLibrary(): CardLibrary {
     const cards = this.deps.store.cards()
     const live = new Set(cards.map((card) => card.id))
     // A note deleted while the app was closed may still sit on a board.
@@ -225,40 +247,81 @@ export class CardService {
     return updated
   }
   /**
-   * Deletes notes and takes them off every board, all or none. One scan reads the folder
-   * and one write updates the boards, however many notes go. A note that is gone, still
-   * only in iCloud, or changed on disk refuses the set with nothing deleted.
+   * Moves notes' files to the Trash and takes the notes off every board.
+   *
+   * One scan reads the folder. Then every note is checked, and a refusal (gone, only in
+   * iCloud, or its file no longer the one scanned) moves nothing. Then the notes go one
+   * at a time: each file is checked again, moved to the Trash, and only then marked
+   * deleted in the index. The first note that cannot go stops the rest, and the result
+   * says which went. A moved file stays in the Trash, where Finder can put it back.
    */
-  remove(ids: string[]): CardRemoveResult {
-    let scanned = false
-    let removed = false
+  async remove(ids: string[]): Promise<CardRemoveResult> {
+    if (this.removing) throw new OwltoError('busy', 'Notes are already being deleted.')
+    this.removing = true
+    let changed = false
+    const trashed: string[] = []
     try {
-      scanned = this.deps.store.scan()
-      const gone = new Set(ids)
-      const now = this.now()
-      const boards = this.deps.store
-        .boards()
-        .filter((board) => board.placements.some((p) => gone.has(p.cardId)))
-        .map((board) => ({
-          ...board,
-          placements: board.placements.filter((p) => !gone.has(p.cardId)),
-          updatedAt: now
-        }))
-      this.deps.store.deleteCards(ids, boards)
-      removed = true
-      return { status: 'removed', cardIds: ids }
+      changed = this.deps.store.scan()
+      const targets: DeleteTarget[] = []
+      const refused = new Map<CardRemoveRefusal, string[]>()
+      for (const id of ids) {
+        const target = this.deps.store.deleteTarget(id)
+        const reason = typeof target === 'string' ? target : this.deps.store.checkTarget(target)
+        if (reason) refused.set(reason, [...(refused.get(reason) ?? []), id])
+        else if (typeof target !== 'string') targets.push(target)
+      }
+      for (const reason of REFUSAL_ORDER) {
+        const cardIds = refused.get(reason)
+        if (cardIds) {
+          const stopped = new Set(cardIds)
+          return {
+            trashed,
+            stopped: { reason, cardIds },
+            untried: ids.filter((id) => !stopped.has(id))
+          }
+        }
+      }
+      for (const [index, target] of targets.entries()) {
+        const untried = targets.slice(index + 1).map((t) => t.id)
+        let reason: CardRemoveRefusal | null
+        try {
+          // The first note was just checked; later ones may have changed while earlier ones moved.
+          reason = index ? this.deps.store.checkTarget(target) : null
+          if (!reason) await this.deps.trash(target.path)
+        } catch (error) {
+          const code = errnoCode(error)
+          return { trashed, stopped: { reason: 'failed', cardIds: [target.id], code }, untried }
+        }
+        if (reason) return { trashed, stopped: { reason, cardIds: [target.id] }, untried }
+        trashed.push(target.id)
+        changed = true
+        try {
+          this.deps.store.markDeleted(target.id, this.boardsWithout(target.id))
+        } catch (error) {
+          // The file is in the Trash either way; the next scan tombstones the note.
+          console.warn('[notes] could not record a deleted note:', errnoCode(error) ?? 'index')
+        }
+      }
+      return { trashed, stopped: null, untried: [] }
     } catch (error) {
-      if (error instanceof NoteDeleteRefused)
-        return { status: 'refused', reason: error.reason, cardIds: error.cardIds }
-      // Only the system's reason, such as EACCES, leaves main: the raw message holds the file path.
-      const code = (error as NodeJS.ErrnoException | null)?.code
-      if (typeof code === 'string' && /^E[A-Z]+$/.test(code))
-        throw new OwltoError('native_error', code)
-      throw error
+      throw withoutPaths(error)
     } finally {
+      this.removing = false
       // The scan may have read changes made elsewhere, such as a note deleted in Finder.
-      if (scanned || removed) this.deps.changed()
+      if (changed) this.deps.changed()
     }
+  }
+  private removing = false
+  private boardsWithout(id: string) {
+    const now = this.now()
+    return this.deps.store
+      .boards()
+      .filter((board) => board.placements.some((p) => p.cardId === id))
+      .map((board) => ({
+        ...board,
+        placements: board.placements.filter((p) => p.cardId !== id),
+        updatedAt: now
+      }))
   }
   saveBoard(input: BoardSaveInput): Board {
     const now = this.now()

@@ -27,8 +27,17 @@ export const NEW_CARD = 'new'
 export type Deleting = {
   cardIds: string[]
   pending: boolean
-  /** Why the set shrank, or why the last try deleted nothing. */
-  notice: { reason: CardRemoveRefusal; count: number } | null
+  /** Why the set shrank, or how the last try stopped. */
+  notice: DeleteNotice | null
+}
+/** How the last try stopped: how many notes it moved to the Trash first, and why it stopped. */
+export type DeleteNotice = {
+  trashed: number
+  reason: CardRemoveRefusal | 'failed'
+  /** How many notes the reason is about. */
+  count: number
+  /** The system's reason when a file could not move, such as EACCES. */
+  code: string | null
 }
 
 /** Drops notes that left the library from a delete waiting to be confirmed, and says so. */
@@ -39,7 +48,12 @@ function pruneDeleting(deleting: Deleting | null, live: Set<string>): Deleting |
   if (!left.length) return null
   const before = deleting.notice?.reason === 'missing' ? deleting.notice.count : 0
   const count = before + deleting.cardIds.length - left.length
-  return { cardIds: left, pending: false, notice: { reason: 'missing', count } }
+  const trashed = deleting.notice?.trashed ?? 0
+  return {
+    cardIds: left,
+    pending: false,
+    notice: { trashed, reason: 'missing', count, code: null }
+  }
 }
 
 /** Which cards the library shows: cards are organized by their tags, not their project. */
@@ -86,7 +100,7 @@ type State = {
   askDelete(cardIds: string[]): void
   /** Closes the delete dialog, unless its delete is running. */
   cancelDelete(): void
-  /** Deletes the notes the dialog shows, all or none; true once they are gone. */
+  /** Moves the notes the dialog shows to the Trash, in order; true once every one went. */
   remove(): Promise<boolean>
   /** Shows the card's Markdown file in Finder. */
   reveal(cardId: string): Promise<void>
@@ -190,36 +204,38 @@ export const useCardsStore = create<State>((set, get) => {
       set({ deleting: { cardIds, pending: true, notice: null } })
       const result = await action(() => window.owlto.cards.remove(cardIds))
       const mine = (state: State) => state.deleting?.cardIds === cardIds
-      if (result?.status === 'removed') {
-        const gone = new Set(cardIds)
-        set((state) => ({
-          deleting: mine(state) ? null : state.deleting,
-          cards: state.cards.filter((card) => !gone.has(card.id)),
-          selected: state.selected.filter((id) => !gone.has(id)),
-          openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId
-        }))
+      if (!result) {
+        // Main failed before moving any file: the same set can be tried again.
+        set((state) => (mine(state) ? { deleting: { cardIds, pending: false, notice: null } } : {}))
         await get().load()
-        return true
+        return false
       }
-      // Nothing was deleted. A refusal for notes already gone drops them from the set; the
-      // user confirms what is left. Any other failure keeps the set to try again.
-      const stopped = new Set(result?.cardIds ?? [])
-      const left = result?.reason === 'missing' ? cardIds.filter((id) => !stopped.has(id)) : cardIds
-      set((state) =>
-        mine(state)
-          ? {
-              deleting: left.length
-                ? {
-                    cardIds: left,
-                    pending: false,
-                    notice: result ? { reason: result.reason, count: stopped.size } : null
-                  }
-                : null
-            }
-          : {}
-      )
+      const gone = new Set(result.trashed)
+      const { stopped } = result
+      // Notes already gone leave the set; a note that stopped the delete for another reason
+      // stays, with the untried ones, for the user to confirm again.
+      const dropped = new Set(stopped?.reason === 'missing' ? stopped.cardIds : [])
+      const left = cardIds.filter((id) => !gone.has(id) && !dropped.has(id))
+      const notice: DeleteNotice | null = stopped
+        ? {
+            trashed: gone.size,
+            reason: stopped.reason,
+            count: stopped.cardIds.length,
+            code: stopped.reason === 'failed' ? stopped.code : null
+          }
+        : null
+      set((state) => ({
+        deleting: mine(state)
+          ? left.length
+            ? { cardIds: left, pending: false, notice }
+            : null
+          : state.deleting,
+        cards: state.cards.filter((card) => !gone.has(card.id)),
+        selected: state.selected.filter((id) => !gone.has(id)),
+        openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId
+      }))
       await get().load()
-      return false
+      return stopped === null
     },
     reveal: async (cardId) => {
       await action(() => window.owlto.cards.reveal(cardId))

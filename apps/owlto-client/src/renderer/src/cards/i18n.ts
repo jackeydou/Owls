@@ -44,25 +44,38 @@ export const cardsEn = {
   'cards.deleteTitle_one': 'Delete {{count}} note?',
   'cards.deleteTitle_other': 'Delete {{count}} notes?',
   'cards.deleteBody_one':
-    'Its Markdown file is deleted from your notes folder, and it leaves every board. This can’t be undone.',
+    'Its Markdown file moves to the Trash, and it leaves every board. Finder can put the file back from the Trash; its board places do not come back.',
   'cards.deleteBody_other':
-    'Their Markdown files are deleted from your notes folder, and they leave every board. This can’t be undone.',
+    'Their Markdown files move to the Trash, and they leave every board. Finder can put the files back from the Trash; their board places do not come back.',
   'cards.deleteConfirm_one': 'Delete note',
   'cards.deleteConfirm_other': 'Delete {{count}} notes',
-  'cards.deleteFailed':
+  'cards.deleteError':
     'Nothing was deleted. Check that the notes folder can be changed, then try again.',
-  'cards.deleteFailedCode':
+  'cards.deleteErrorCode':
     'Nothing was deleted ({{code}}). Check that the notes folder can be changed, then try again.',
-  'cards.deleteGone_one':
-    '{{count}} note was already deleted elsewhere, so it was left out. Nothing was deleted yet: confirm again to delete the rest.',
+  'cards.deleteMoved_one': '{{count}} note was moved to the Trash, then the delete stopped.',
+  'cards.deleteMoved_other': '{{count}} notes were moved to the Trash, then the delete stopped.',
+  'cards.deleteFailed':
+    'A note file could not be moved to the Trash. Check that the notes folder can be changed.',
+  'cards.deleteFailedCode':
+    'A note file could not be moved to the Trash ({{code}}). Check that the notes folder can be changed.',
+  'cards.deleteGone_one': '{{count}} note was already deleted elsewhere, so it was left out.',
   'cards.deleteGone_other':
-    '{{count}} notes were already deleted elsewhere, so they were left out. Nothing was deleted yet: confirm again to delete the rest.',
+    '{{count}} notes were already deleted elsewhere, so they were left out.',
   'cards.deleteNotDownloaded_one':
-    '{{count}} note is still only in iCloud, so nothing was deleted. Download it in Finder, then try again.',
+    '{{count}} note is still only in iCloud. Download it in Finder first.',
   'cards.deleteNotDownloaded_other':
-    '{{count}} notes are still only in iCloud, so nothing was deleted. Download them in Finder, then try again.',
-  'cards.deleteChanged':
-    'A note file was renamed or replaced while deleting, so nothing was deleted. Check the notes, then try again.',
+    '{{count}} notes are still only in iCloud. Download them in Finder first.',
+  'cards.deleteChanged_one':
+    'The file of {{count}} note was renamed or replaced after the list was read, so it was not moved.',
+  'cards.deleteChanged_other':
+    'The files of {{count}} notes were renamed or replaced after the list was read, so they were not moved.',
+  'cards.deleteNothing_one': 'Nothing was deleted. Confirm again to delete the note shown here.',
+  'cards.deleteNothing_other':
+    'Nothing was deleted. Confirm again to delete the {{count}} notes shown here.',
+  'cards.deleteLeft_one': 'The note shown here was not touched. Confirm again to delete it.',
+  'cards.deleteLeft_other':
+    'The {{count}} notes shown here were not touched. Confirm again to delete them.',
   'cards.deleteTooMany':
     'You can delete up to {{limit}} notes at a time. Pick fewer notes, then try again.',
   'cards.tileMenu': 'Actions for {{title}}',
@@ -160,22 +173,28 @@ export const cardsZh: Record<keyof typeof cardsEn, string> = {
   'cards.deleteTitle_one': '删除 {{count}} 条笔记？',
   'cards.deleteTitle_other': '删除 {{count}} 条笔记？',
   'cards.deleteBody_one':
-    '笔记的 Markdown 文件会从笔记文件夹中删除，并从所有白板上移除。此操作无法撤销。',
+    '笔记的 Markdown 文件会移到废纸篓，并从所有白板上移除。可以在访达中从废纸篓放回文件，但白板位置不会恢复。',
   'cards.deleteBody_other':
-    '这些笔记的 Markdown 文件会从笔记文件夹中删除，并从所有白板上移除。此操作无法撤销。',
+    '这些笔记的 Markdown 文件会移到废纸篓，并从所有白板上移除。可以在访达中从废纸篓放回文件，但白板位置不会恢复。',
   'cards.deleteConfirm_one': '删除笔记',
   'cards.deleteConfirm_other': '删除 {{count}} 条笔记',
-  'cards.deleteFailed': '没有删除任何笔记。请确认笔记文件夹可以修改，然后重试。',
-  'cards.deleteFailedCode': '没有删除任何笔记（{{code}}）。请确认笔记文件夹可以修改，然后重试。',
-  'cards.deleteGone_one':
-    '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。尚未删除任何笔记，请再次确认以删除其余笔记。',
-  'cards.deleteGone_other':
-    '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。尚未删除任何笔记，请再次确认以删除其余笔记。',
-  'cards.deleteNotDownloaded_one':
-    '有 {{count}} 条笔记仍只在 iCloud 中，没有删除任何笔记。请先在访达中下载，然后重试。',
-  'cards.deleteNotDownloaded_other':
-    '有 {{count}} 条笔记仍只在 iCloud 中，没有删除任何笔记。请先在访达中下载，然后重试。',
-  'cards.deleteChanged': '删除时有笔记文件被重命名或替换，没有删除任何笔记。请检查笔记后重试。',
+  'cards.deleteError': '没有删除任何笔记。请确认笔记文件夹可以修改，然后重试。',
+  'cards.deleteErrorCode': '没有删除任何笔记（{{code}}）。请确认笔记文件夹可以修改，然后重试。',
+  'cards.deleteMoved_one': '已有 {{count}} 条笔记移到废纸篓，随后删除停止。',
+  'cards.deleteMoved_other': '已有 {{count}} 条笔记移到废纸篓，随后删除停止。',
+  'cards.deleteFailed': '有笔记文件无法移到废纸篓。请确认笔记文件夹可以修改。',
+  'cards.deleteFailedCode': '有笔记文件无法移到废纸篓（{{code}}）。请确认笔记文件夹可以修改。',
+  'cards.deleteGone_one': '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。',
+  'cards.deleteGone_other': '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。',
+  'cards.deleteNotDownloaded_one': '有 {{count}} 条笔记仍只在 iCloud 中，请先在访达中下载。',
+  'cards.deleteNotDownloaded_other': '有 {{count}} 条笔记仍只在 iCloud 中，请先在访达中下载。',
+  'cards.deleteChanged_one': '有 {{count}} 条笔记的文件在读取列表后被重命名或替换，因此没有移动。',
+  'cards.deleteChanged_other':
+    '有 {{count}} 条笔记的文件在读取列表后被重命名或替换，因此没有移动。',
+  'cards.deleteNothing_one': '没有删除任何笔记。请再次确认以删除这里显示的笔记。',
+  'cards.deleteNothing_other': '没有删除任何笔记。请再次确认以删除这里显示的 {{count}} 条笔记。',
+  'cards.deleteLeft_one': '这里显示的笔记未被改动。请再次确认以删除它。',
+  'cards.deleteLeft_other': '这里显示的 {{count}} 条笔记未被改动。请再次确认以删除它们。',
   'cards.deleteTooMany': '一次最多删除 {{limit}} 条笔记。请减少选中的笔记后重试。',
   'cards.tileMenu': '{{title}} 的操作',
   'cards.openNote': '打开',

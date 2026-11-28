@@ -1,15 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto'
 import {
-  constants,
-  copyFileSync,
   type FSWatcher,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
   type Stats,
   statSync,
-  unlinkSync,
   watch,
   writeFileSync
 } from 'node:fs'
@@ -41,19 +39,15 @@ type Tx = Pick<OwltoStore['db'], 'insert'>
 type Unsaved<T> = Omit<T, 'rev'>
 type IndexRow = typeof noteFilesTable.$inferSelect
 /** A live note: the card it reads as, its file, and the file's state when last read. */
-type Entry = { card: Card; file: string; mtimeMs: number; size: number }
-/** A note file a delete has moved aside: where it was, and its hidden name until the delete commits. */
-type Staged = { id: string; file: string; temp: string }
-
-/** A delete that deleted nothing, and the notes that stopped it. */
-export class NoteDeleteRefused extends Error {
-  constructor(
-    readonly reason: CardRemoveRefusal,
-    readonly cardIds: string[]
-  ) {
-    super(`The notes were not deleted: ${reason}.`)
-    this.name = 'NoteDeleteRefused'
-  }
+type Entry = { card: Card; file: string; mtimeMs: number; size: number; dev: number; ino: number }
+/** A live note's file as the last scan read it: the identity a delete checks before moving it. */
+export type DeleteTarget = {
+  id: string
+  path: string
+  dev: number
+  ino: number
+  size: number
+  mtimeMs: number
 }
 
 const errnoCode = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code
@@ -160,7 +154,9 @@ export class CardStore {
         card: value,
         file: name,
         mtimeMs: stat.mtimeMs,
-        size: stat.size
+        size: stat.size,
+        dev: stat.dev,
+        ino: stat.ino
       })
       return value
     })
@@ -169,82 +165,57 @@ export class CardStore {
     return this.db.transaction((tx) => this.writeBoard(tx, board))
   }
   /**
-   * Deletes notes, all or none, as of the last scan, and saves `boards` without them.
-   *
-   * One transaction writes the tombstones and boards, then moves each file to a hidden
-   * name in the same folder and checks the moved file still holds that note: a rename
-   * takes whatever file is at the path, so a file renamed or swapped since the scan is
-   * caught instead of deleted. Any failure rolls the index back and puts every moved
-   * file back without overwriting one that took its name. The hidden files are deleted
-   * only once the index has committed.
-   *
-   * Throws `NoteDeleteRefused` when a note is gone, not downloaded, or changed; any
-   * other error is a system error. Either way no note is deleted. A crash before the
-   * commit leaves a moved file under its hidden name, which the next scan reads as a
-   * note deleted elsewhere; the hidden copy stays for the user to recover.
+   * The file a delete would move for note `id`, as of the last scan, or why it cannot go.
+   * A note iCloud has not downloaded is refused even when this store has not read it yet.
    */
-  deleteCards(ids: string[], boards: Unsaved<Board>[]): void {
+  deleteTarget(id: string): DeleteTarget | CardRemoveRefusal {
     const placeholders = new Set(this.placeholderNames())
-    const missing = ids.filter((id) => !this.entries.has(id))
-    if (missing.length) throw new NoteDeleteRefused('missing', missing)
-    const cloudOnly = ids.filter((id) => placeholders.has(this.entries.get(id)?.file ?? ''))
-    if (cloudOnly.length) throw new NoteDeleteRefused('not_downloaded', cloudOnly)
-    const staged: Staged[] = []
-    try {
-      this.db.transaction((tx) => {
-        for (const id of ids) this.writeTombstone(tx, id)
-        for (const board of boards) this.writeBoard(tx, board)
-        for (const id of ids) this.stage(id, this.entries.get(id)?.file ?? '', staged)
-      })
-    } catch (error) {
-      this.restore(staged)
-      throw error
+    const entry = this.entries.get(id)
+    if (!entry) {
+      const row = this.db.select().from(noteFilesTable).where(eq(noteFilesTable.id, id)).get()
+      return row?.status === 'active' && row.file && placeholders.has(row.file)
+        ? 'not_downloaded'
+        : 'missing'
     }
-    for (const id of ids) this.entries.delete(id)
-    for (const { temp } of staged) {
-      try {
-        unlinkSync(join(this.folder, temp))
-      } catch (error) {
-        // The note is deleted in the index; its hidden copy stays until removed by hand.
-        console.warn('[notes] could not remove a deleted note file:', errnoCode(error))
-      }
-    }
-  }
-  /** Moves a note's file to a hidden name, then checks it is the note `id`. */
-  private stage(id: string, file: string, staged: Staged[]): void {
-    const temp = `.owlto-deleting-${randomBytes(6).toString('hex')}.md`
-    try {
-      renameSync(join(this.folder, file), join(this.folder, temp))
-    } catch (error) {
-      if (errnoCode(error) !== 'ENOENT') throw error
-      const cloudOnly = this.placeholderNames().includes(file)
-      throw new NoteDeleteRefused(cloudOnly ? 'not_downloaded' : 'missing', [id])
-    }
-    staged.push({ id, file, temp })
-    if (parseNote(readFileSync(join(this.folder, temp), 'utf8')).id !== id)
-      throw new NoteDeleteRefused('changed', [id])
+    if (placeholders.has(entry.file)) return 'not_downloaded'
+    const { dev, ino, size, mtimeMs } = entry
+    return { id, path: join(this.folder, entry.file), dev, ino, size, mtimeMs }
   }
   /**
-   * Puts moved files back, newest first. A copy that refuses to overwrite keeps a file
-   * that took the old name meanwhile; the moved one then takes a free name beside it.
+   * Checks that the path still holds the very file the scan read: a regular file with the
+   * same device, inode, size, and modified time. A file renamed away, replaced, or swapped
+   * for a sync conflict copy with the same note id fails. A path that is now empty is
+   * scanned again, so a rename reads as changed and a real deletion as missing.
    */
-  private restore(staged: Staged[]): void {
-    for (const { file, temp } of [...staged].reverse()) {
-      const from = join(this.folder, temp)
-      try {
-        try {
-          copyFileSync(from, join(this.folder, file), constants.COPYFILE_EXCL)
-        } catch (error) {
-          if (errnoCode(error) !== 'EEXIST') throw error
-          const name = uniqueName(basename(file, '.md'), this.takenNames(undefined))
-          copyFileSync(from, join(this.folder, name), constants.COPYFILE_EXCL)
-        }
-        unlinkSync(from)
-      } catch (error) {
-        // The note stays under its hidden name rather than being lost.
-        console.warn('[notes] could not put back a note file:', errnoCode(error))
-      }
+  checkTarget(target: DeleteTarget): CardRemoveRefusal | null {
+    let stat: Stats
+    try {
+      stat = lstatSync(target.path)
+    } catch (error) {
+      if (errnoCode(error) !== 'ENOENT') throw error
+      this.scan()
+      const now = this.deleteTarget(target.id)
+      return typeof now === 'string' ? now : 'changed'
     }
+    const same =
+      stat.isFile() &&
+      stat.dev === target.dev &&
+      stat.ino === target.ino &&
+      stat.size === target.size &&
+      stat.mtimeMs === target.mtimeMs
+    return same ? null : 'changed'
+  }
+  /**
+   * Records a note whose file is already in the Trash: a tombstone, and `boards` without
+   * it. If this fails, the file is still gone and the next scan tombstones the note,
+   * keeping its board places hidden, as for a note deleted in Finder.
+   */
+  markDeleted(id: string, boards: Unsaved<Board>[]): void {
+    this.db.transaction((tx) => {
+      this.writeTombstone(tx, id)
+      for (const board of boards) this.writeBoard(tx, board)
+    })
+    this.entries.delete(id)
   }
   /**
    * Reads the notes folder against the index: new and edited files take the next
@@ -283,6 +254,8 @@ export class CardStore {
         if (
           cached &&
           cached.mtimeMs === stat.mtimeMs &&
+          cached.ino === stat.ino &&
+          cached.dev === stat.dev &&
           cached.size === stat.size &&
           !next.has(cached.card.id)
         ) {
@@ -373,7 +346,17 @@ export class CardStore {
         status: 'active',
         rev: row.rev
       })
-      return { entry: { card, file: name, mtimeMs: stat.mtimeMs, size: stat.size }, changed: false }
+      return {
+        entry: {
+          card,
+          file: name,
+          mtimeMs: stat.mtimeMs,
+          size: stat.size,
+          dev: stat.dev,
+          ino: stat.ino
+        },
+        changed: false
+      }
     }
     const mtime = new Date(stat.mtimeMs).toISOString()
     const updatedAt = row?.hash === hash ? row.updatedAt : row ? mtime : (parsed.updatedAt ?? mtime)
@@ -388,7 +371,17 @@ export class CardStore {
       this.writeIndex(tx, { id, rev, file: name, status: 'active', updatedAt, hash })
       return cardSchema.parse({ id, ...fields, status: 'active', rev })
     })
-    return { entry: { card, file: name, mtimeMs: stat.mtimeMs, size: stat.size }, changed: true }
+    return {
+      entry: {
+        card,
+        file: name,
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+        dev: stat.dev,
+        ino: stat.ino
+      },
+      changed: true
+    }
   }
   private freshId(name: string, id: string | null, taken: Map<string, Entry>): string {
     const derived = derivedNoteId(name, id)

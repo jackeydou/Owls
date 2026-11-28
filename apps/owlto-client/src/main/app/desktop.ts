@@ -493,7 +493,8 @@ void app
         if (!router) throw new OwltoError('router_unavailable', 'Threads are not available.')
         return router.contentOf(source)
       },
-      changed: cardsChanged
+      changed: cardsChanged,
+      trash: (path) => shell.trashItem(path)
     })
     service.attachCards(cards)
     router.attachNotes(cards)

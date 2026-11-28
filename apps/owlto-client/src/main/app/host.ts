@@ -568,7 +568,7 @@ export class OwltoHost {
   cardCapture(input: CardCaptureInput): Card {
     return this.requireCards().capture(input)
   }
-  cardRemove(ids: string[]): CardRemoveResult {
+  cardRemove(ids: string[]): Promise<CardRemoveResult> {
     return this.requireCards().remove(ids)
   }
   boardSave(input: BoardSaveInput): Board {
