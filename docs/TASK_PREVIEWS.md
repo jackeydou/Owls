@@ -89,12 +89,20 @@ project, so they never mix with the project's own HTML files.
     requested bound or the end of the file, and says whether the whole file
     was read; the viewer marks text truncated from that, and the protocol
     serves only whole files.
-  - Root policy: a resolved anchor keeps its rules whatever other roots the
-    user has. A user root at or under an anchor (say, a project registered at
-    the artifacts root or a worker's folder) is left out, so it never stands
-    in for the anchor; the deepest remaining root labels a file; and whether a
-    path is inside an anchor is decided against every anchor, not only the
-    labeling root.
+  - Root policy: the task artifacts location (`TaskArtifacts.location()`, the
+    data root's resolved path plus `task-artifacts`) is reserved whether or not
+    its root is trusted right now. The host leaves out every user root
+    (project, workspace, worker folder) at or under that location, by any
+    alias (`atOrUnder` in `contained-file.ts` checks each prefix with its
+    parent resolved and its name as written, or as the same directory entry
+    by device and inode without following a symlink there). Paths there are
+    readable only through the trusted root, passed as a resolved anchor; when
+    the root is missing or redirected there is no anchor, so they are
+    `outside` rather than read through an overlapping project. User roots
+    above the location (say, the data root as a project) stay; the deepest
+    remaining root labels a file, and whether a path is in the location is
+    decided against the location and every anchor, not only the labeling
+    root. "Open in" uses the same scope.
   - No folder inside a resolved anchor is listed: the artifacts root is
     worker-writable, and Node cannot list a folder from an open handle (on
     macOS `opendir('/dev/fd/N')` fails with `ENOTDIR`), so a listing could not

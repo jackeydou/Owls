@@ -5,7 +5,13 @@ import { basename, extname, isAbsolute, join, relative } from 'node:path'
 import type { FilePreviewBody, FilePreviewResult, TaskPreview } from '../../shared/file-preview.js'
 import { parseFileRef } from '../../shared/file-preview.js'
 import { isWithin, normalizePath } from '../../shared/workspace.js'
-import { type ContainedFile, listContained, openContained, readOpened } from './contained-file.js'
+import {
+  atOrUnder,
+  type ContainedFile,
+  listContained,
+  openContained,
+  readOpened
+} from './contained-file.js'
 
 /** Text past this is cut, so a huge log cannot stall the viewer. */
 export const TEXT_PREVIEW_BYTES = 1024 * 1024
@@ -96,21 +102,37 @@ type FoundRoot = {
  */
 export async function containingRoot(
   path: string,
-  roots: readonly PreviewRoot[]
+  roots: readonly PreviewRoot[],
+  /**
+   * Reserved places (the task artifacts location) that are read only through a resolved
+   * anchor. They hold whether or not that anchor is still valid: a path there with no
+   * valid anchor around it is outside, and a user root there is left out.
+   */
+  reserved: readonly string[] = []
 ): Promise<FoundRoot | null> {
   const real = await realpath(path).catch(() => null)
   if (!real) return null
   const anchors = roots.filter((root) => root.resolved).map((root) => root.path)
   const underAnchor = (folder: string) => anchors.some((anchor) => isWithin(folder, anchor))
+  const inReserved = async (folder: string) => {
+    for (const location of reserved) if (await atOrUnder(folder, location)) return true
+    return false
+  }
+  const covered = await inReserved(path)
+  if (covered && !underAnchor(real)) return null
   let best: { root: PreviewRoot; at: string } | null = null
   for (const root of roots) {
     const at = root.resolved ? root.path : await realpath(root.path).catch(() => null)
     if (!at || !isWithin(real, at)) continue
-    if (!root.resolved && (underAnchor(root.path) || underAnchor(at))) continue
+    if (
+      !root.resolved &&
+      (underAnchor(root.path) || underAnchor(at) || (await inReserved(root.path)))
+    )
+      continue
     // The deepest root names the file best, e.g. a worktree over the workspace that holds it.
     if (!best || at.length > best.at.length) best = { root, at }
   }
-  return best ? { real, ...best, anchored: underAnchor(real) } : null
+  return best ? { real, ...best, anchored: covered || underAnchor(real) } : null
 }
 
 /** True when a buffer looks like text: no NUL byte in its first 8 KB. */
@@ -171,8 +193,9 @@ export async function previewFileRef(
   ref: string,
   bases: readonly string[],
   roots: readonly PreviewRoot[],
-  lookup: TaskPreviewLookup | null = null
+  options: { lookup?: TaskPreviewLookup | null; reserved?: readonly string[] } = {}
 ): Promise<FilePreviewResult> {
+  const { lookup = null, reserved = [] } = options
   const resolved = await resolveFileRef(ref, bases)
   if (!resolved) return { status: 'missing', ref }
   const present = await probe(resolved.path)
@@ -184,7 +207,7 @@ export async function previewFileRef(
       ? { status: 'unreadable', path: resolved.path }
       : { status: 'outside', path: resolved.path }
   }
-  const found = await containingRoot(resolved.path, roots)
+  const found = await containingRoot(resolved.path, roots, reserved)
   if (!found) return { status: 'outside', path: resolved.path }
   return readPreview(resolved.path, resolved.line, found, lookup)
 }

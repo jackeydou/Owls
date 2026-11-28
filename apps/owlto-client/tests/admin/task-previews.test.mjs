@@ -22,6 +22,7 @@ import { memoryRouterStore } from '../fixtures/router-store.mjs'
 const require = createRequire(import.meta.url)
 const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
 const {
+  OwltoHost,
   acpNormalize,
   artifactLine,
   checkoutOnly,
@@ -1011,4 +1012,120 @@ test('a folder renamed or replaced right after it is listed returns no stale lis
     stable.preview.body.entries.map((e) => e.name),
     ['old.md']
   )
+})
+
+/** A real OwltoHost on fake runtimes, with a thin router over a real TaskArtifacts. */
+function previewHost(artifacts, projects, workspace) {
+  const runtime = (snapshot) => ({
+    setTurnProfiles() {},
+    connectionState: () => ({ status: 'ready', account: { kind: 'unknown' } }),
+    owns: () => false,
+    sessionList: () => [],
+    ...snapshot
+  })
+  const host = new OwltoHost(
+    runtime({
+      snapshot: () => ({ sessions: [], projects, settings: { workspacePath: workspace } })
+    }),
+    runtime({}),
+    runtime({}),
+    runtime({}),
+    join(workspace, '..', 'threads'),
+    join(workspace, '..', 'projects'),
+    workspace
+  )
+  host.attachRouter({
+    snapshot: () => ({ routers: [], workers: [] }),
+    artifactsRoot: () => artifacts.trustedRoot(),
+    artifactsLocation: () => artifacts.location(),
+    taskPreview: async () => null
+  })
+  return host
+}
+
+test('the host keeps the artifacts location out of user roots even after the root is redirected', async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-host-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const data = join(base, 'data')
+  const workspace = join(base, 'workspace')
+  mkdirSync(data)
+  mkdirSync(workspace)
+  symlinkSync(data, join(base, 'alias'))
+  const artifacts = new TaskArtifacts(data, join(data, 'task-artifacts'))
+  const folder = artifacts.ensure('w_0000aaaa')
+  writeFileSync(join(folder, 'index.html'), '<p>inside</p>')
+  mkdirSync(join(folder, 'sub'))
+  // An ordinary project somewhere else, which must keep working.
+  const own = join(base, 'own')
+  mkdirSync(join(own, 'docs'), { recursive: true })
+  writeFileSync(join(own, 'docs', 'readme.md'), 'own project')
+  // A look-alike tree the artifacts root will be redirected to.
+  const elsewhere = join(base, 'elsewhere')
+  mkdirSync(join(elsewhere, 'w_0000aaaa', 'sub'), { recursive: true })
+  writeFileSync(join(elsewhere, 'w_0000aaaa', 'index.html'), '<p>elsewhere</p>')
+  writeFileSync(join(elsewhere, 'w_0000aaaa', 'sub', 'leak.txt'), 'elsewhere')
+
+  const page = join(data, 'task-artifacts', 'w_0000aaaa', 'index.html')
+  const sub = join(data, 'task-artifacts', 'w_0000aaaa', 'sub')
+  const view = (host, ref) => host.previewFile({ ref, base: { kind: 'none' } })
+  const placements = {
+    'at the artifacts root': join(data, 'task-artifacts'),
+    'at a worker folder': folder,
+    'above it (the data root)': data,
+    'through a data root alias': join(base, 'alias', 'task-artifacts', 'w_0000aaaa')
+  }
+  // On a case-insensitive disk (the macOS default) another spelling names the same folder.
+  if (existsSync(join(data, 'TASK-ARTIFACTS')))
+    placements['in another letter case'] = join(data, 'TASK-ARTIFACTS', 'w_0000aaaa')
+  const hostFor = (path) =>
+    previewHost(
+      artifacts,
+      [
+        { id: 'p1', name: 'overlap', path },
+        { id: 'p2', name: 'own', path: own }
+      ],
+      workspace
+    )
+
+  for (const [label, path] of Object.entries(placements)) {
+    const host = hostFor(path)
+    assert.equal((await view(host, page)).status, 'ok', `${label}: the preview opens`)
+    assert.equal((await view(host, sub)).status, 'unlisted', `${label}: its folders are not listed`)
+    assert.equal(
+      (await view(host, join(own, 'docs', 'readme.md'))).preview.body.text,
+      'own project'
+    )
+    assert.deepEqual(
+      (await view(host, join(own, 'docs'))).preview.body.entries.map((e) => e.name),
+      ['readme.md']
+    )
+  }
+
+  // The artifacts root is redirected before the viewer opens: the router no longer trusts it.
+  renameSync(join(data, 'task-artifacts'), join(base, 'moved'))
+  symlinkSync(elsewhere, join(data, 'task-artifacts'))
+  assert.equal(artifacts.trustedRoot(), null)
+  for (const [label, path] of Object.entries(placements)) {
+    const host = hostFor(path)
+    const opened = await view(host, page)
+    assert.notEqual(opened.status, 'ok', `${label}: no file through the redirected root`)
+    assert.doesNotMatch(JSON.stringify(opened), /elsewhere/)
+    const listed = await view(host, sub)
+    assert.notEqual(listed.status, 'ok', `${label}: no folder through the redirected root`)
+    assert.doesNotMatch(JSON.stringify(listed), /leak\.txt/)
+    await assert.rejects(
+      host.previewedPath(page),
+      /cannot be opened/,
+      `${label}: not opened elsewhere`
+    )
+    // The user's own project is unaffected.
+    assert.equal(
+      (await view(host, join(own, 'docs', 'readme.md'))).preview.body.text,
+      'own project'
+    )
+    assert.equal(
+      await host.previewedPath(join(own, 'docs', 'readme.md')),
+      join(own, 'docs', 'readme.md')
+    )
+  }
 })

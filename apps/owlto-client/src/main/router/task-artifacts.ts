@@ -131,6 +131,21 @@ export class TaskArtifacts {
     return WORKER_ID.test(workerId) ? join(this.dataRoot, this.name, workerId) : null
   }
 
+  /**
+   * Where the artifacts root belongs: the data root's resolved path plus the folder name,
+   * whether or not that entry is a trusted directory right now. Viewers keep user roots
+   * and reads out of this place unless they go through `trustedRoot()`.
+   */
+  location(): string {
+    let data = this.dataRoot
+    try {
+      data = realpathSync(this.dataRoot)
+    } catch {
+      // A data root that cannot be resolved keeps its written path; nothing under it is trusted then.
+    }
+    return join(data, this.name)
+  }
+
   /** The artifacts root, resolved from the data root; null while it is missing or not a real directory. */
   trustedRoot(): string | null {
     try {

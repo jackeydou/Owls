@@ -1,6 +1,6 @@
 import { constants, type Dirent } from 'node:fs'
-import { type FileHandle, open, readdir, realpath, stat } from 'node:fs/promises'
-import { sep } from 'node:path'
+import { type FileHandle, lstat, open, readdir, realpath, stat } from 'node:fs/promises'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 
 /** True when `path` is `folder` or below it; both must already be resolved paths. */
 export const insideResolved = (path: string, folder: string) =>
@@ -127,5 +127,32 @@ export async function listContained(
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOTDIR') return failed('not_file')
     return failed(code === 'EACCES' || code === 'EPERM' ? 'unreadable' : 'outside')
+  }
+}
+
+/**
+ * True when `path` names `location` or anything below it, by any alias of the folders
+ * above it, whatever `location` itself is now (a real folder, missing, or a symlink to
+ * somewhere else). `location` is a reserved place given as its parent's resolved path
+ * plus its name. Each prefix of `path` counts as `location` when its parent resolves to
+ * `location`'s parent and its name matches, or when it is the same directory entry
+ * (device and inode, without following a symlink there), which also covers another
+ * spelling on a case-insensitive disk. A path that resolves into `location` counts too.
+ */
+export async function atOrUnder(path: string, location: string): Promise<boolean> {
+  let current = resolve(path)
+  const real = await realpath(current).catch(() => null)
+  if (real && insideResolved(real, location)) return true
+  const reserved = await lstat(location).catch(() => null)
+  for (;;) {
+    const parent = dirname(current)
+    if (parent === current) return false
+    const realParent = await realpath(parent).catch(() => null)
+    if (realParent && join(realParent, basename(current)) === location) return true
+    if (reserved) {
+      const entry = await lstat(current).catch(() => null)
+      if (entry && entry.dev === reserved.dev && entry.ino === reserved.ino) return true
+    }
+    current = parent
   }
 }

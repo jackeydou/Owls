@@ -747,6 +747,11 @@ export class RouterService implements TurnProfiles {
     this.pool.attachArtifacts(artifacts)
   }
 
+  /** Where the task artifacts root belongs, valid or not; null until attached. */
+  artifactsLocation(): string | null {
+    return this.artifacts?.location() ?? null
+  }
+
   /**
    * The folder that holds every worker's task artifacts folder, anchored on the data root;
    * null until attached, or while it is missing or redirected by a symlink.
