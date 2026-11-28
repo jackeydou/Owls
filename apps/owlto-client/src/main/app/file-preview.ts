@@ -1,9 +1,15 @@
-import { open, readdir, realpath, stat } from 'node:fs/promises'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, extname, isAbsolute, join, relative } from 'node:path'
-import type { FilePreview, FilePreviewBody, FilePreviewResult } from '../../shared/file-preview.js'
+import type {
+  FilePreview,
+  FilePreviewBody,
+  FilePreviewResult,
+  TaskPreview
+} from '../../shared/file-preview.js'
 import { parseFileRef } from '../../shared/file-preview.js'
 import { isWithin, normalizePath } from '../../shared/workspace.js'
+import { type ContainedFile, openContained, readOpened } from './contained-file.js'
 
 /** Text past this is cut, so a huge log cannot stall the viewer. */
 export const TEXT_PREVIEW_BYTES = 1024 * 1024
@@ -61,7 +67,7 @@ export async function resolveFileRef(
 export async function containingRoot(
   path: string,
   roots: readonly PreviewRoot[]
-): Promise<{ real: string; root: PreviewRoot } | null> {
+): Promise<{ real: string; root: PreviewRoot; at: string } | null> {
   const real = await realpath(path).catch(() => null)
   if (!real) return null
   let best: { real: string; root: PreviewRoot; at: string } | null = null
@@ -71,23 +77,12 @@ export async function containingRoot(
     // The deepest root names the file best, e.g. a worktree over the workspace that holds it.
     if (!best || at.length > best.at.length) best = { real, root, at }
   }
-  return best ? { real: best.real, root: best.root } : null
+  return best
 }
 
 /** True when a buffer looks like text: no NUL byte in its first 8 KB. */
 function isText(buffer: Buffer): boolean {
   return !buffer.subarray(0, 8192).includes(0)
-}
-
-async function readStart(path: string, bytes: number): Promise<Buffer> {
-  const handle = await open(path, 'r')
-  try {
-    const buffer = Buffer.alloc(bytes)
-    const { bytesRead } = await handle.read(buffer, 0, bytes, 0)
-    return buffer.subarray(0, bytesRead)
-  } finally {
-    await handle.close()
-  }
 }
 
 async function folderBody(path: string): Promise<FilePreviewBody> {
@@ -102,18 +97,21 @@ async function folderBody(path: string): Promise<FilePreviewBody> {
   }
 }
 
-async function fileBody(path: string, size: number): Promise<FilePreviewBody> {
-  const type = IMAGE_TYPES[extname(path).toLowerCase()]
+/** What the viewer shows for an opened file, read from its handle. */
+async function fileBody(file: ContainedFile): Promise<FilePreviewBody> {
+  const { size } = file
+  const extension = extname(file.real).toLowerCase()
+  const type = IMAGE_TYPES[extension]
   if (type) {
     if (size > IMAGE_PREVIEW_BYTES) return { kind: 'binary' }
-    const data = await readStart(path, size)
+    const data = await readOpened(file, size)
     return {
       kind: 'image',
       dataUrl: `data:${type};base64,${data.toString('base64')}`,
-      source: extname(path).toLowerCase() === '.svg' ? textOf(data, size) : null
+      source: extension === '.svg' ? textOf(data, size) : null
     }
   }
-  const data = await readStart(path, Math.min(size, TEXT_PREVIEW_BYTES))
+  const data = await readOpened(file, TEXT_PREVIEW_BYTES)
   if (!isText(data)) return { kind: 'binary' }
   return { kind: 'text', ...textOf(data, size) }
 }
@@ -127,37 +125,50 @@ function textOf(data: Buffer, size: number): { text: string; truncated: boolean 
   return { text, truncated }
 }
 
+/** Finds the worker preview a file is, by the resolved path of the file actually open. */
+export type TaskPreviewLookup = (realPath: string) => Promise<TaskPreview | null>
+
 /**
  * Reads the file or folder a reference names for the viewer, once it is found under one
- * of the bases (for a relative path) and checked to be under one of the roots.
+ * of the bases (for a relative path) and checked to be under one of the roots. A file is
+ * read through `openContained`, so what is shown is the file that passed the check; the
+ * preview lookup, when given, sees that same file's resolved path before it is read.
  */
 export async function previewFileRef(
   ref: string,
   bases: readonly string[],
-  roots: readonly PreviewRoot[]
+  roots: readonly PreviewRoot[],
+  lookup: TaskPreviewLookup | null = null
 ): Promise<FilePreviewResult> {
   const resolved = await resolveFileRef(ref, bases)
   if (!resolved || !(await exists(resolved.path))) return { status: 'missing', ref }
   const found = await containingRoot(resolved.path, roots)
   if (!found) return { status: 'outside', path: resolved.path }
-  return { status: 'ok', preview: await readPreview(resolved.path, resolved.line, found) }
+  return { status: 'ok', preview: await readPreview(resolved.path, resolved.line, found, lookup) }
 }
 
 async function readPreview(
   path: string,
   line: number | null,
-  found: { real: string; root: PreviewRoot }
+  found: { real: string; root: PreviewRoot; at: string },
+  lookup: TaskPreviewLookup | null
 ): Promise<FilePreview> {
-  const info = await stat(found.real)
   const inside = normalizePath(relative(found.root.path, path))
-  const label = inside && !inside.startsWith('..') ? `${found.root.name}/${inside}` : path
-  return {
+  const head = {
     path: normalizePath(path),
     name: basename(path) || path,
-    label,
-    size: info.isDirectory() ? 0 : info.size,
-    line: info.isDirectory() ? null : line,
-    body: info.isDirectory() ? await folderBody(found.real) : await fileBody(found.real, info.size),
-    taskPreview: null
+    label: inside && !inside.startsWith('..') ? `${found.root.name}/${inside}` : path
+  }
+  const info = await stat(found.real)
+  if (info.isDirectory())
+    return { ...head, size: 0, line: null, body: await folderBody(found.real), taskPreview: null }
+  const file = await openContained(path, found.at)
+  // Not a regular file (a FIFO, a device), or it moved out of the root since the check.
+  if (!file) return { ...head, size: 0, line, body: { kind: 'binary' }, taskPreview: null }
+  try {
+    const taskPreview = lookup ? await lookup(file.real) : null
+    return { ...head, size: file.size, line, body: await fileBody(file), taskPreview }
+  } finally {
+    await file.handle.close().catch(() => {})
   }
 }

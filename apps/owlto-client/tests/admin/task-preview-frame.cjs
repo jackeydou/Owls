@@ -36,7 +36,7 @@ app
   .then(async () => {
     const temp = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-preview-frame-')))
     try {
-      const artifacts = new TaskArtifacts(join(temp, 'task-artifacts'))
+      const artifacts = new TaskArtifacts(temp, join(temp, 'task-artifacts'))
       const folder = artifacts.ensure('w_0000aaaa')
       mkdirSync(join(folder, 'option-a', 'assets'), { recursive: true })
       writeFileSync(join(folder, 'option-a', 'index.html'), PAGE)

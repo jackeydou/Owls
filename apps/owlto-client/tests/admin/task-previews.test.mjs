@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -41,7 +42,7 @@ function artifactsRoot(t) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-')))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const root = join(base, 'task-artifacts')
-  const artifacts = new TaskArtifacts(root)
+  const artifacts = new TaskArtifacts(base, root)
   const folder = artifacts.ensure('w_0000aaaa')
   mkdirSync(join(folder, 'option a'), { recursive: true })
   writeFileSync(
@@ -247,7 +248,18 @@ test('workers get an artifacts folder, report previews into it, and lose it with
     respond: () => {}
   }
   const events = []
-  const inbox = { add: (_routerId, body) => events.push(body), settle: () => {} }
+  // Tracks each event's status the way the Inbox does, so superseded notes are visible.
+  const status = new Map()
+  const inbox = {
+    add: (_routerId, body) => {
+      events.push(body)
+      status.set(body, 'pending')
+    },
+    settle: (_routerId, match, next) => {
+      for (const body of events)
+        if (status.get(body) === 'pending' && match({ ...body, seq: 0 })) status.set(body, next)
+    }
+  }
   const pool = new WorkerPool(memoryRouterStore(), host, inbox, () => {}, checkoutOnly)
   t.after(() => pool.close())
   pool.attachArtifacts(artifacts)
@@ -304,6 +316,31 @@ test('workers get an artifacts folder, report previews into it, and lose it with
   })
   assert.equal(pool.taskPreview(join(folder, 'other.html')), null)
 
+  // A worker saved before it kept a list: its last report's previews seed the list, so a
+  // new preview does not lose the old one.
+  delete pool.get(workerId).previews
+  assert.equal(pool.taskPreview(join(folder, 'index.html'))?.title, 'List', 'legacy lookup')
+  // Two entries for one file in one report: the later one wins, in the list and the lookup.
+  writeFileSync(join(folder, 'dup.html'), '<h1>Dup</h1>')
+  pool.get(workerId).status = 'running'
+  assert.equal(
+    pool.toolReport(worker.sessionId, {
+      status: 'progress',
+      summary: 'Twice.',
+      artifacts: [
+        { kind: 'preview', ref: 'dup.html', title: 'First', format: 'html' },
+        { kind: 'preview', ref: 'dup.html', title: 'Second', format: 'html' }
+      ]
+    }).ok,
+    true
+  )
+  assert.deepEqual(
+    pool.get(workerId).previews.map((p) => p.title),
+    ['List', 'Second']
+  )
+  assert.equal(pool.taskPreview(join(folder, 'dup.html'))?.title, 'Second')
+  pool.settled(worker.sessionId, { status: 'completed', structured: null, text: '' })
+
   // A progress report's preview reaches the Router and stays openable.
   writeFileSync(join(folder, 'draft.html'), '<h1>Draft</h1>')
   pool.get(workerId).status = 'running'
@@ -322,16 +359,15 @@ test('workers get an artifacts folder, report previews into it, and lose it with
       `Artifacts: preview:"Draft" (html) ${join(folder, 'draft.html')}`
     )
   )
-  // The turn ends with no artifacts of its own: the unread progress note is dropped, so its
-  // preview joins the final report the Router reads.
+  // The turn ends with no artifacts of its own. A plain progress note would be dropped; one
+  // with artifacts stays pending, so the Router still reads its preview.
   assert.equal(
     pool.toolReport(worker.sessionId, { status: 'done', summary: 'Drafted.', artifacts: [] }).ok,
     true
   )
   pool.settled(worker.sessionId, { status: 'completed', structured: null, text: '' })
-  assert.deepEqual(pool.get(workerId).report.artifacts, noted.artifacts)
-  const drafted = events.findLast((e) => e.kind === 'worker_report')
-  assert.ok(renderBatch('b_3', [{ ...drafted, seq: 9 }], null).includes('preview:"Draft"'))
+  assert.deepEqual(pool.get(workerId).report.artifacts, [])
+  assert.equal(status.get(noted), 'pending')
 
   // A follow-up turn without previews replaces the report but keeps earlier previews openable.
   pool.get(workerId).status = 'running'
@@ -345,11 +381,46 @@ test('workers get an artifacts folder, report previews into it, and lose it with
   assert.equal(pool.taskPreview(join(folder, 'draft.html'))?.title, 'Draft')
   assert.deepEqual(
     pool.get(workerId).previews.map((p) => p.title),
-    ['List', 'Draft']
+    ['List', 'Second', 'Draft']
   )
   // A preview that later grows past its limit is still found, marked too large.
   truncateSync(join(folder, 'draft.html'), 32 * 1024 * 1024 + 1)
   assert.equal(pool.taskPreview(join(folder, 'draft.html'))?.tooLarge, true)
+
+  // A full final report, and a failed turn, keep the progress note with its preview too;
+  // a progress note without artifacts is dropped as before.
+  const progressTurn = (summary, artifacts) => {
+    pool.get(workerId).status = 'running'
+    assert.equal(
+      pool.toolReport(worker.sessionId, { status: 'progress', summary, artifacts }).ok,
+      true
+    )
+    return events.findLast((e) => e.kind === 'worker_progress')
+  }
+  writeFileSync(join(folder, 'full.html'), '<h1>Full</h1>')
+  const fullNote = progressTurn('Full draft.', [
+    { kind: 'preview', ref: 'full.html', title: 'Full', format: 'html' }
+  ])
+  const files = Array.from({ length: 20 }, (_, i) => ({ kind: 'file', ref: `f${i}.md` }))
+  assert.equal(
+    pool.toolReport(worker.sessionId, { status: 'done', summary: 'Full.', artifacts: files }).ok,
+    true
+  )
+  pool.settled(worker.sessionId, { status: 'completed', structured: null, text: '' })
+  assert.equal(pool.get(workerId).report.artifacts.length, 20)
+  assert.equal(status.get(fullNote), 'pending', 'a full final report keeps the note')
+  writeFileSync(join(folder, 'failed.html'), '<h1>Failed</h1>')
+  const failedNote = progressTurn('Before failing.', [
+    { kind: 'preview', ref: 'failed.html', title: 'Failed', format: 'html' }
+  ])
+  const plainNote = progressTurn('No artifacts.', [])
+  assert.equal(status.get(failedNote), 'pending', 'a later plain note does not drop it')
+  pool.settled(worker.sessionId, { status: 'failed', structured: null, text: '' })
+  assert.equal(status.get(failedNote), 'pending', 'a failed turn keeps the note')
+  assert.equal(status.get(plainNote), 'superseded')
+  assert.ok(events.some((e) => e.kind === 'worker_failed'))
+  assert.equal(pool.taskPreview(join(folder, 'failed.html'))?.title, 'Failed')
+  assert.equal(pool.taskPreview(join(folder, 'full.html'))?.title, 'Full')
 
   pool.dropThread('thread-1')
   await new Promise((resolve) => setTimeout(resolve, 50))
@@ -454,7 +525,7 @@ test('an SVG preview carries its source, cut like a text file', async (t) => {
   const { artifacts, folder } = artifactsRoot(t)
   const svg = join(folder, 'icon.svg')
   writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="3"/></svg>')
-  const roots = [{ path: artifacts.root, name: 'task-artifacts' }]
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts' }]
   const result = await previewFileRef(svg, [], roots)
   assert.equal(result.status, 'ok')
   assert.equal(result.preview.body.kind, 'image')
@@ -469,4 +540,158 @@ test('an SVG preview carries its source, cut like a text file', async (t) => {
   const cut = await previewFileRef(long, [], roots)
   assert.equal(cut.preview.body.source.truncated, true)
   assert.equal(cut.preview.body.source.text.length, 1024 * 1024)
+})
+
+test('an artifacts root redirected by a symlink is never trusted, read, granted, or deleted', async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-root-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const data = join(base, 'data')
+  const elsewhere = join(base, 'elsewhere')
+  mkdirSync(data)
+  mkdirSync(join(elsewhere, 'w_0000aaaa'), { recursive: true })
+  writeFileSync(join(elsewhere, 'w_0000aaaa', 'index.html'), '<p>elsewhere</p>')
+  symlinkSync(elsewhere, join(data, 'task-artifacts'))
+  const artifacts = new TaskArtifacts(data, join(data, 'task-artifacts'))
+  assert.equal(artifacts.trustedRoot(), null)
+  assert.equal(artifacts.trustedFolder('w_0000aaaa'), null)
+  assert.equal(artifacts.ensure('w_0000aaaa'), null, 'no writable grant')
+  const page = join(data, 'task-artifacts', 'w_0000aaaa', 'index.html')
+  assert.equal(artifacts.check('w_0000aaaa', page, 'html').reason, 'no_folder')
+  const served = await artifacts.respond(
+    { url: 'owlto-preview://w_0000aaaa/index.html', method: 'GET' },
+    () => true
+  )
+  assert.equal(served.status, 404)
+  await artifacts.remove(['w_0000aaaa'])
+  assert.ok(existsSync(join(elsewhere, 'w_0000aaaa', 'index.html')), 'thread deletion stays inside')
+  assert.throws(() => new TaskArtifacts(data, join(base, 'other')), /directly inside the data root/)
+
+  // The data root itself may be a symlink (a user's chosen folder): it is resolved first.
+  const linked = join(base, 'linked-data')
+  symlinkSync(data, linked)
+  rmSync(join(data, 'task-artifacts'))
+  const anchored = new TaskArtifacts(linked, join(linked, 'task-artifacts'))
+  assert.equal(anchored.ensure('w_0000aaaa'), join(data, 'task-artifacts', 'w_0000aaaa'))
+})
+
+test('the viewer reads the file that passed the check, even if a link is swapped mid-read', async (t) => {
+  const { base, artifacts, folder } = artifactsRoot(t)
+  const fsp = require('node:fs/promises')
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts' }]
+  const link = join(folder, 'swap.html')
+  const inside = join(folder, 'option a', 'index.html')
+  const secret = join(base, 'secret.html')
+  const point = (target) => {
+    rmSync(link, { force: true })
+    symlinkSync(target, link)
+  }
+  const patch = (name, replacement) => {
+    const original = fsp[name]
+    fsp[name] = replacement(original)
+    return () => {
+      fsp[name] = original
+    }
+  }
+
+  // Swapped after the root check, before the open: the open gets the secret, the path then
+  // resolves outside, and nothing is read.
+  point(inside)
+  let swapped = false
+  let restore = patch('stat', (original) => async (path, ...rest) => {
+    if (!swapped && path.endsWith('index.html')) {
+      swapped = true
+      point(secret)
+    }
+    return original(path, ...rest)
+  })
+  let result = await previewFileRef(link, [], roots)
+  restore()
+  assert.ok(swapped, 'the swap ran between the check and the open')
+  assert.equal(result.preview.body.kind, 'binary')
+  assert.doesNotMatch(JSON.stringify(result), /secret/)
+
+  // Swapped after the open, before the path is resolved again: the path now names the inside
+  // file, but the handle holds the secret, so the inode check refuses it.
+  point(secret)
+  let calls = 0
+  restore = patch('realpath', (original) => async (path, ...rest) => {
+    if (path === link && ++calls === 2) point(inside)
+    return original(path, ...rest)
+  })
+  const first = await previewFileRef(link, [], roots)
+  restore()
+  assert.equal(first.status, 'outside', 'a link to outside never passes the root check')
+  point(inside)
+  calls = 0
+  let handleSwapped = false
+  restore = patch('realpath', (original) => async (path, ...rest) => {
+    if (path === link && ++calls === 2) {
+      handleSwapped = true
+      point(secret)
+      const value = await original(path, ...rest)
+      point(inside)
+      return original(path, ...rest).then(() => value)
+    }
+    return original(path, ...rest)
+  })
+  result = await previewFileRef(link, [], roots)
+  restore()
+  assert.ok(handleSwapped)
+  assert.equal(result.preview.body.kind, 'binary')
+  assert.doesNotMatch(JSON.stringify(result), /secret/)
+
+  // Untouched, the same link reads normally.
+  point(inside)
+  result = await previewFileRef(link, [], roots)
+  assert.equal(result.preview.body.kind, 'text')
+  assert.match(result.preview.body.text, /<h1>A<\/h1>/)
+})
+
+test('a dangling symlink under the artifacts folder never gets an edit approved', (t) => {
+  const { base, folder } = artifactsRoot(t)
+  const n = acpNormalize
+  symlinkSync(join(base, 'not-yet', 'dir'), join(folder, 'dangling'))
+  symlinkSync(join(folder, 'loop'), join(folder, 'loop'))
+  const edit = (path) =>
+    n.approvalPolicy(
+      'workspace-write',
+      n.mergeToolCall(undefined, { toolCallId: path, kind: 'edit', locations: [{ path }] }),
+      join(base, 'worktree'),
+      [],
+      [folder]
+    )
+  assert.equal(edit(join(folder, 'dangling')), 'ask', 'the dangling link itself')
+  assert.equal(edit(join(folder, 'dangling', 'page.html')), 'ask', 'a file through it')
+  assert.equal(edit(join(folder, 'loop', 'page.html')), 'ask', 'a symlink loop')
+  assert.equal(edit(join(folder, 'missing', 'page.html')), 'allow', 'a plain missing folder')
+})
+
+test('the protocol holds the image limit, and special files never block a reader', async (t) => {
+  const { artifacts, folder } = artifactsRoot(t)
+  const known = () => true
+  const get = (name, method = 'GET') =>
+    artifacts.respond({ url: `owlto-preview://w_0000aaaa/${name}`, method }, known)
+  const big = join(folder, 'big.png')
+  writeFileSync(big, '')
+  truncateSync(big, 16 * 1024 * 1024 + 1)
+  assert.equal((await get('big.png')).status, 404, 'an image past 16 MB is not served')
+  const fits = join(folder, 'fits.png')
+  writeFileSync(fits, '')
+  truncateSync(fits, 16 * 1024 * 1024)
+  assert.equal((await get('fits.png', 'HEAD')).status, 200)
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts' }]
+  assert.equal((await previewFileRef(big, [], roots)).preview.body.kind, 'binary')
+
+  // A named pipe nobody writes to: opening it plainly would wait forever.
+  execFileSync('mkfifo', [join(folder, 'pipe.html')])
+  const timeout = (label) =>
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} blocked`)), 2000))
+  const served = await Promise.race([get('pipe.html'), timeout('protocol')])
+  assert.equal(served.status, 404)
+  const viewed = await Promise.race([
+    previewFileRef(join(folder, 'pipe.html'), [], roots),
+    timeout('viewer')
+  ])
+  assert.equal(viewed.preview.body.kind, 'binary')
+  assert.equal(artifacts.check('w_0000aaaa', join(folder, 'pipe.html'), 'html').reason, 'missing')
 })

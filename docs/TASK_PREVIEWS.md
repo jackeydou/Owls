@@ -13,11 +13,14 @@ project, so they never mix with the project's own HTML files.
   the usual bootstrap and `--owlto-data-root` flow, never an environment
   variable). It is created before each of the worker's turns
   (`WorkerPool.prepare`).
-- Owlto trusts only `TaskArtifacts.trustedFolder()`: the root's resolved path
-  plus the worker ID, and only while that entry is a real directory, not a
-  symlink. A worker folder replaced by a symlink gets no instructions, no
-  writable grant, no accepted previews, and serves nothing. Nothing a report
-  says about a folder is taken as a trust root.
+- Trust is anchored on the data root. `TaskArtifacts.trustedRoot()` is the
+  data root's resolved path plus the plain folder name `task-artifacts`, and
+  counts only while that entry is a real directory, not a symlink.
+  `trustedFolder()` is that root plus the worker ID, likewise a real
+  directory. A root or worker folder redirected by a symlink gets no
+  instructions, no writable grant, no accepted previews, no viewer access, no
+  protocol responses, and thread deletion removes nothing through it. Nothing
+  a report says about a folder is taken as a trust root.
 - The worker's instructions name the folder (`previewInstructions` in
   `src/main/router/prompt.ts`) and ask for one subfolder per preview.
 - The agent may write there without asking: Codex gets it as a sandbox
@@ -25,8 +28,10 @@ project, so they never mix with the project's own HTML files.
   Antigravity accept edits inside it (`TurnProfile.writable`). For Cursor and
   Antigravity, an edit is accepted only when its target, or the nearest parent
   that exists for a file still to be made, resolves through symlinks to inside
-  the folder's own resolved path; a path with `..` always asks
-  (`realPathInside` in `src/main/acp/normalize.ts`).
+  the folder's own resolved path. Only entries that do not exist at all are
+  skipped toward a parent; an entry that exists but cannot be resolved (a
+  dangling or looping symlink, no permission) asks, and a path with `..`
+  always asks (`realPathInside` in `src/main/acp/normalize.ts`).
 
 ## Report Contract
 
@@ -49,16 +54,32 @@ project, so they never mix with the project's own HTML files.
   can fix. A final-message report cannot be sent back, so a bad preview there
   is kept as a plain `file` artifact.
 - Final and progress reports both take previews. A progress report's
-  previews are on its `worker_progress` event, in the batch, and in `recall`.
-- Every accepted preview is added to the worker's `previews` list (one entry
-  per file, newest last, at most 100), stored with the worker record. The
-  viewer looks previews up there, so a follow-up report that replaces
-  `report` does not break the link to an earlier preview.
+  artifacts are on its `worker_progress` event, in the batch, and in `recall`.
+  An unread progress note is normally dropped when a newer note arrives or the
+  turn ends; a note that carries artifacts is never dropped, so the Router
+  reads its previews whether the final report is full, empty, or the turn
+  fails or stops.
+- Every accepted preview is merged into the worker's `previews` list, stored
+  with the worker record (`mergePreviews` in `src/main/router/workers.ts`):
+  one entry per file, a later entry for the same file (in the same report or
+  a later one) replaces the earlier one and moves to the end, at most 100. A
+  worker saved before the list existed starts from its last report's
+  previews. The viewer looks previews up in the same list, so a follow-up
+  report that replaces `report` does not break the link to an earlier
+  preview.
 - The Router's batch shows `preview:"<title>" (<format>) <path>`. The Router
   is told to link the path; a link to a reported preview opens it rendered.
 
 ## Viewing
 
+- Every read of a file a message or worker points at goes through one check,
+  `openContained` in `src/main/app/contained-file.ts`: the file is opened
+  first, non-blocking, so a FIFO or device cannot hang Owlto; the open handle
+  must be a regular file; its path must resolve inside the root; and the
+  resolved path must be the very file that is open (device and inode). The
+  bytes come from the handle. The viewer's source and image views and the
+  preview protocol all read this way, and the viewer looks a preview up by
+  the opened file's resolved path before reading it.
 - The file viewer asks main for the file as usual. When the file's real path
   matches a preview a worker reported, and it is still a valid preview, the
   result carries `taskPreview` with an `owlto-preview://<workerId>/<path>` URL.
@@ -80,12 +101,10 @@ project, so they never mix with the project's own HTML files.
 - `owlto-preview` is registered as a privileged `standard`, `secure`,
   `corsEnabled` scheme, and served by `protocol.handle` on the app's session
   (`TaskArtifacts.respond`). It answers only GET/HEAD for a worker the app
-  knows, only for files inside that worker's trusted folder, only for known
-  content types, and at most 32 MB per file. It opens the file first, then
-  checks that the resolved path is inside the folder and is the same file
-  (device and inode) as the one open, and reads from the open handle, so a
-  symlink swapped in between cannot redirect the read. Everything else is
-  a 404 that names nothing on disk.
+  knows, only for files inside that worker's trusted folder (read through
+  `openContained`), only for known content types, and within the same
+  limits as the report tool and viewer: 16 MB for images, 32 MB for anything
+  else. Everything else is a 404 that names nothing on disk.
 - The iframe has `sandbox="allow-scripts"`: scripts run with an opaque origin,
   without popups, forms, top navigation, or access to the app page. The app's
   preload does not run in subframes, so there is no `window.owlto` and no

@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs'
+import { lstatSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 import type { Permission } from '../../shared/agents.js'
@@ -187,15 +187,25 @@ export function realPathInside(folder: string, path: string): boolean {
   let existing = resolve(path)
   const missing: string[] = []
   for (;;) {
+    // Only an entry that does not exist at all is skipped toward its parent. One that
+    // exists but cannot be resolved (a dangling or looping symlink, no permission) fails.
     try {
-      const real = join(realpathSync(existing), ...missing)
-      return real !== base && real.startsWith(base.endsWith(sep) ? base : `${base}${sep}`)
-    } catch {
+      lstatSync(existing)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
       const parent = dirname(existing)
       if (parent === existing) return false
       missing.unshift(basename(existing))
       existing = parent
+      continue
     }
+    let real: string
+    try {
+      real = join(realpathSync(existing), ...missing)
+    } catch {
+      return false
+    }
+    return real !== base && real.startsWith(base.endsWith(sep) ? base : `${base}${sep}`)
   }
 }
 

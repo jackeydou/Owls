@@ -1,4 +1,3 @@
-import { realpath } from 'node:fs/promises'
 import { type AgentProvider, providerSchema, workerBrowserEnabled } from '../../shared/agents.js'
 import type {
   AppEvent,
@@ -748,18 +747,23 @@ export class RouterService implements TurnProfiles {
     this.pool.attachArtifacts(artifacts)
   }
 
-  /** The folder that holds every worker's task artifacts folder; null until attached. */
+  /**
+   * The folder that holds every worker's task artifacts folder, anchored on the data root;
+   * null until attached, or while it is missing or redirected by a symlink.
+   */
   artifactsRoot(): string | null {
-    return this.artifacts?.root ?? null
+    return this.artifacts?.trustedRoot() ?? null
   }
 
-  /** The preview a worker reported for a file; null for any file that is not one. */
-  async taskPreview(path: string): Promise<TaskPreview | null> {
+  /**
+   * The preview a worker reported for a file, by the resolved path of the file the viewer
+   * has open; null for any file that is not one.
+   */
+  async taskPreview(real: string): Promise<TaskPreview | null> {
     const artifacts = this.artifacts
     if (!artifacts) return null
-    const real = await realpath(path).catch(() => null)
-    const found = real ? this.pool.taskPreview(real) : null
-    if (!found || !real) return null
+    const found = this.pool.taskPreview(real)
+    if (!found) return null
     const { tooLarge, ...preview } = found
     if (tooLarge)
       return {

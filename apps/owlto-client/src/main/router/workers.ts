@@ -20,7 +20,6 @@ import {
   type PreviewArtifact,
   type RouterWorker,
   STEER_MODES,
-  WORKER_ARTIFACT_LIMIT,
   type WorkerArtifact,
   type WorkerPullRequestLink,
   type WorkerReport,
@@ -112,24 +111,37 @@ export interface TurnProfiles {
 /** A follow-up for a worker: the Router's, or the user's own with any files. */
 export type WorkerMessage = MessageWorkerInput & { attachments?: Attachment[]; author?: 'user' }
 
+/** The previews among a report's artifacts. */
+const previewsIn = (artifacts: readonly WorkerArtifact[]) =>
+  artifacts.filter((a): a is PreviewArtifact => a.kind === 'preview')
+
 /**
- * A final report with the previews its turn sent in progress reports added after its
- * own artifacts, one per file, within the artifact limit. The report's own entries win.
+ * A worker's previews: its own list, or for a worker saved before it kept one, the
+ * previews of its last report. Every reader and writer starts from this.
  */
-function withPreviews(report: WorkerReport, previews: readonly PreviewArtifact[]): WorkerReport {
-  if (!previews.length) return report
-  const seen = new Set(report.artifacts.map((a) => (a.kind === 'preview' ? a.ref : null)))
-  const added: PreviewArtifact[] = []
-  for (const preview of [...previews].reverse()) {
-    if (seen.has(preview.ref)) continue
-    seen.add(preview.ref)
-    added.unshift(preview)
+const previewsOf = (worker: RouterWorker): PreviewArtifact[] =>
+  worker.previews ?? previewsIn(worker.report?.artifacts ?? [])
+
+/**
+ * Previews merged one per file: a later entry for the same file replaces the earlier one
+ * and moves to the end, whether it came in the same report or a later one. The newest
+ * `PREVIEW_HISTORY_LIMIT` are kept.
+ */
+export function mergePreviews(
+  kept: readonly PreviewArtifact[],
+  added: readonly PreviewArtifact[]
+): PreviewArtifact[] {
+  const byRef = new Map<string, PreviewArtifact>()
+  for (const preview of [...kept, ...added]) {
+    byRef.delete(preview.ref)
+    byRef.set(preview.ref, preview)
   }
-  // The newest previews fill whatever room the report leaves.
-  const room = WORKER_ARTIFACT_LIMIT - report.artifacts.length
-  if (room <= 0 || !added.length) return report
-  return { ...report, artifacts: [...report.artifacts, ...added.slice(-room)] }
+  return [...byRef.values()].slice(-PREVIEW_HISTORY_LIMIT)
 }
+
+/** A progress note with artifacts, such as previews, is kept for the Router, never superseded. */
+const disposableProgress = (e: InboxEvent, workerId: string) =>
+  e.kind === 'worker_progress' && e.workerId === workerId && !e.artifacts.length
 
 /** Adds a message to what a worker sends when its next turn starts. */
 function queueTurn(worker: RouterWorker, turn: TurnInput): void {
@@ -231,8 +243,6 @@ export class WorkerPool implements TurnProfiles {
   private readonly restarting = new Set<string>()
   /** Final reports sent through the report tool during the current turn, by worker. */
   private readonly turnReports = new Map<string, WorkerReport>()
-  /** Previews sent in progress reports during the current turn, by worker. */
-  private readonly turnPreviews = new Map<string, PreviewArtifact[]>()
   private nextCodexStart = 0
   private closed = false
   /** Where workers keep previews for the user; previews are not offered without it. */
@@ -282,11 +292,7 @@ export class WorkerPool implements TurnProfiles {
     const artifacts = this.artifacts
     if (!artifacts) return null
     for (const worker of this.snapshot()) {
-      // A worker saved before it kept a list still has its last report's previews.
-      const previews =
-        worker.previews ??
-        (worker.report?.artifacts ?? []).filter((a): a is PreviewArtifact => a.kind === 'preview')
-      for (const artifact of previews) {
+      for (const artifact of previewsOf(worker)) {
         if (artifact.ref !== realPath) continue
         const checked = artifacts.check(worker.id, artifact.ref, artifact.format)
         const found = { workerId: worker.id, title: artifact.title, format: artifact.format }
@@ -759,14 +765,7 @@ export class WorkerPool implements TurnProfiles {
     if (!checked.ok) return checked
     const { report } = checked
     if (report.status === 'progress') {
-      this.inbox.settle(
-        worker.routerId,
-        (e) => e.kind === 'worker_progress' && e.workerId === worker.id,
-        'superseded'
-      )
-      const previews = report.artifacts.filter((a): a is PreviewArtifact => a.kind === 'preview')
-      if (previews.length)
-        this.turnPreviews.set(worker.id, [...(this.turnPreviews.get(worker.id) ?? []), ...previews])
+      this.inbox.settle(worker.routerId, (e) => disposableProgress(e, worker.id), 'superseded')
       if (this.rememberPreviews(worker, report.artifacts)) this.save(worker)
       this.inbox.add(
         worker.routerId,
@@ -796,14 +795,9 @@ export class WorkerPool implements TurnProfiles {
     const stopped = this.stopping.delete(worker.id) || restarted
     const sent = this.turnReports.get(worker.id)
     this.turnReports.delete(worker.id)
-    const progressPreviews = this.turnPreviews.get(worker.id) ?? []
-    this.turnPreviews.delete(worker.id)
-    // Progress notes the Router has not read yet are stale once the turn ends.
-    this.inbox.settle(
-      worker.routerId,
-      (e) => e.kind === 'worker_progress' && e.workerId === worker.id,
-      'superseded'
-    )
+    // Progress notes the Router has not read yet are stale once the turn ends, unless they
+    // carry artifacts: those reach the Router whatever the final report holds or if it fails.
+    this.inbox.settle(worker.routerId, (e) => disposableProgress(e, worker.id), 'superseded')
     if (outcome.status === 'completed') {
       // The report tool is the main channel; the final message is read only when it was not called.
       const parsed = sent
@@ -811,11 +805,7 @@ export class WorkerPool implements TurnProfiles {
         : parseReport(outcome.structured, outcome.text)
       const { degraded } = parsed
       // The report tool's previews were checked when it was called; a final message's are checked here.
-      // Unread progress notes are dropped below, so their previews join the final report.
-      const report = withPreviews(
-        sent ? sent : this.keepFinalPreviews(worker, parsed.report),
-        progressPreviews
-      )
+      const report = sent ? sent : this.keepFinalPreviews(worker, parsed.report)
       // A report the Router has not seen yet is replaced, not stacked (RFC 8, rule 5).
       if (worker.status === 'reported')
         this.inbox.settle(
@@ -910,7 +900,6 @@ export class WorkerPool implements TurnProfiles {
       this.workers.delete(worker.id)
       this.stopping.delete(worker.id)
       this.turnReports.delete(worker.id)
-      this.turnPreviews.delete(worker.id)
     }
     for (const worker of own) {
       if (worker.status !== 'removed') this.host.remove(worker.sessionId)
@@ -927,11 +916,9 @@ export class WorkerPool implements TurnProfiles {
    * title last, so every preview it reported stays openable. True when the list changed.
    */
   private rememberPreviews(worker: RouterWorker, artifacts: readonly WorkerArtifact[]): boolean {
-    const added = artifacts.filter((a): a is PreviewArtifact => a.kind === 'preview')
+    const added = previewsIn(artifacts)
     if (!added.length) return false
-    const refs = new Set(added.map((a) => a.ref))
-    const kept = (worker.previews ?? []).filter((p) => !refs.has(p.ref))
-    worker.previews = [...kept, ...added].slice(-PREVIEW_HISTORY_LIMIT)
+    worker.previews = mergePreviews(previewsOf(worker), added)
     return true
   }
 
@@ -1026,7 +1013,6 @@ export class WorkerPool implements TurnProfiles {
     const author = worker.nextFromUser ? 'user' : undefined
     clearQueue(worker)
     this.turnReports.delete(worker.id)
-    this.turnPreviews.delete(worker.id)
     try {
       await this.host.send({
         sessionId: worker.sessionId,

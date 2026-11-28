@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, realpathSync, statSync } from 'node:fs'
-import { lstat, open, realpath, rm, stat } from 'node:fs/promises'
+import { lstat, realpath, rm } from 'node:fs/promises'
 import { extname, isAbsolute, join, relative, sep } from 'node:path'
 import type {
   PreviewArtifact,
@@ -7,6 +7,7 @@ import type {
   WorkerArtifact,
   WorkerReport
 } from '../../shared/router.js'
+import { openContained, readOpened, insideResolved as within } from '../app/contained-file.js'
 import { IMAGE_PREVIEW_BYTES } from '../app/file-preview.js'
 
 /**
@@ -99,33 +100,57 @@ export type PreviewCheck =
   | { ok: true; path: string }
   | { ok: false; reason: 'no_folder' | 'missing' | 'outside' | 'format' | 'too_large' }
 
-const within = (path: string, folder: string) =>
-  path === folder || path.startsWith(folder.endsWith(sep) ? folder : `${folder}${sep}`)
-
 /**
- * The task artifacts folder: `<root>/<workerId>/`, one per worker, outside every
- * project and worktree. Workers write previews there, the file viewer reads them,
- * and the preview protocol serves them. Nothing outside a worker's own folder is
- * ever read through it, whatever a link or symlink inside points at.
+ * The task artifacts folders: `<dataRoot>/task-artifacts/<workerId>/`, one per worker,
+ * outside every project and worktree. Workers write previews there, the file viewer reads
+ * them, and the preview protocol serves them.
+ *
+ * Trust is anchored on the data root, never on a path a folder or a report names: the
+ * artifacts root is the data root's resolved path plus one plain folder name, and counts
+ * only while that entry is a real directory; a worker's folder is that root plus its ID,
+ * likewise a real directory. A symlink at either level, or anything a symlink inside
+ * points at, is outside.
  */
 export class TaskArtifacts {
-  constructor(readonly root: string) {}
+  /** The artifacts root's folder name inside the data root. */
+  private readonly name: string
 
-  /** A worker's folder; null for an ID that cannot name one. */
+  constructor(
+    private readonly dataRoot: string,
+    /** Where the artifacts root is, as `taskArtifactsHome()` names it: a folder directly in the data root. */
+    home: string
+  ) {
+    const name = relative(dataRoot, home)
+    if (!name || name.includes(sep) || name === '..' || isAbsolute(name))
+      throw new Error('The task artifacts folder must be directly inside the data root.')
+    this.name = name
+  }
+
+  /** A worker's folder as written, for messages; null for an ID that cannot name one. */
   folder(workerId: string): string | null {
-    return WORKER_ID.test(workerId) ? join(this.root, workerId) : null
+    return WORKER_ID.test(workerId) ? join(this.dataRoot, this.name, workerId) : null
+  }
+
+  /** The artifacts root, resolved from the data root; null while it is missing or not a real directory. */
+  trustedRoot(): string | null {
+    try {
+      const root = join(realpathSync(this.dataRoot), this.name)
+      const info = lstatSync(root)
+      return info.isDirectory() && !info.isSymbolicLink() ? root : null
+    } catch {
+      return null
+    }
   }
 
   /**
-   * A worker's folder as it really is: a directory, not a symlink, directly inside the
-   * root once the root's own path is resolved. Everything Owlto trusts about a preview is
-   * measured against this path, never against what the folder or a report says it is.
-   * Null when the folder is missing, a symlink, or not a directory.
+   * A worker's folder as Owlto trusts it: the trusted root plus the worker ID, while that
+   * is a real directory. Everything Owlto checks about a preview is measured against this.
    */
   trustedFolder(workerId: string): string | null {
-    if (!WORKER_ID.test(workerId)) return null
+    const root = WORKER_ID.test(workerId) ? this.trustedRoot() : null
+    if (!root) return null
+    const folder = join(root, workerId)
     try {
-      const folder = join(realpathSync(this.root), workerId)
       const info = lstatSync(folder)
       return info.isDirectory() && !info.isSymbolicLink() ? folder : null
     } catch {
@@ -135,21 +160,28 @@ export class TaskArtifacts {
 
   private async trustedFolderAsync(workerId: string): Promise<string | null> {
     if (!WORKER_ID.test(workerId)) return null
-    const root = await realpath(this.root).catch(() => null)
-    if (!root) return null
+    const data = await realpath(this.dataRoot).catch(() => null)
+    if (!data) return null
+    const root = join(data, this.name)
     const folder = join(root, workerId)
-    const info = await lstat(folder).catch(() => null)
-    return info?.isDirectory() && !info.isSymbolicLink() ? folder : null
+    const [rootInfo, info] = await Promise.all([
+      lstat(root).catch(() => null),
+      lstat(folder).catch(() => null)
+    ])
+    const real = (i: typeof info) => Boolean(i?.isDirectory() && !i.isSymbolicLink())
+    return real(rootInfo) && real(info) ? folder : null
   }
 
   /**
    * Creates a worker's folder before its turn and returns its trusted path; null when it
-   * cannot have one, including when something put a symlink where the folder belongs.
+   * cannot have one, including when a symlink sits where the root or the folder belongs.
    */
   ensure(workerId: string): string | null {
-    const folder = this.folder(workerId)
-    if (!folder) return null
-    mkdirSync(folder, { recursive: true })
+    if (!WORKER_ID.test(workerId)) return null
+    mkdirSync(join(this.dataRoot, this.name), { recursive: true })
+    const root = this.trustedRoot()
+    if (!root) return null
+    mkdirSync(join(root, workerId), { recursive: true })
     return this.trustedFolder(workerId)
   }
 
@@ -282,8 +314,16 @@ export class TaskArtifacts {
     if (!type) return notFound()
     const base = await this.trustedFolderAsync(workerId)
     if (!base) return notFound()
-    const body = await readContained(join(base, ...parts), base, PREVIEW_FILE_BYTES)
-    if (!body) return notFound()
+    const file = await openContained(join(base, ...parts), base)
+    if (!file) return notFound()
+    let body: Buffer
+    try {
+      // The same limits as the report tool and the viewer: an image past its limit is never shown.
+      if (file.size > servedLimit(parts.at(-1) ?? '')) return notFound()
+      body = await readOpened(file, file.size)
+    } finally {
+      await file.handle.close().catch(() => {})
+    }
     const headers = {
       ...COMMON_HEADERS,
       'Content-Type': type,
@@ -295,42 +335,27 @@ export class TaskArtifacts {
     return new Response(new Uint8Array(body), { status: 200, headers })
   }
 
-  /** Deletes the folders of workers that are gone for good, such as a deleted thread's. */
+  /**
+   * Deletes the folders of workers that are gone for good, such as a deleted thread's.
+   * Only under the trusted root: a redirected root deletes nothing, and a worker entry
+   * that is a symlink loses only the link (`rm` does not follow a symlink it removes).
+   */
   async remove(workerIds: readonly string[]): Promise<void> {
+    const root = this.trustedRoot()
+    if (!root) return
     await Promise.all(
-      workerIds.map((id) => {
-        const folder = this.folder(id)
-        return folder ? rm(folder, { recursive: true, force: true }).catch(() => {}) : null
-      })
+      workerIds
+        .filter((id) => WORKER_ID.test(id))
+        .map((id) => rm(join(root, id), { recursive: true, force: true }).catch(() => {}))
     )
   }
 }
 
-/**
- * Reads a file only if the file actually opened is inside `base`. The file is opened
- * first, then its path is resolved and checked, and the resolved file must be the very
- * file that is open (same device and inode). A symlink swapped in between the check and
- * the read cannot redirect it: the bytes come from the open handle, not the path.
- */
-async function readContained(path: string, base: string, limit: number): Promise<Buffer | null> {
-  const handle = await open(path, 'r').catch(() => null)
-  if (!handle) return null
-  try {
-    const opened = await handle.stat()
-    if (!opened.isFile() || opened.size > limit) return null
-    const real = await realpath(path).catch(() => null)
-    if (!real || real === base || !within(real, base)) return null
-    const named = await stat(real).catch(() => null)
-    if (!named || named.ino !== opened.ino || named.dev !== opened.dev) return null
-    const buffer = Buffer.alloc(opened.size)
-    const { bytesRead } = await handle.read(buffer, 0, opened.size, 0)
-    return buffer.subarray(0, bytesRead)
-  } catch {
-    return null
-  } finally {
-    await handle.close().catch(() => {})
-  }
-}
+/** The most the protocol serves of a file: an image's limit for images, the page limit otherwise. */
+const servedLimit = (name: string) =>
+  PREVIEW_EXTENSIONS.image.includes(extname(name).toLowerCase())
+    ? PREVIEW_ENTRY_BYTES.image
+    : PREVIEW_FILE_BYTES
 
 const COMMON_HEADERS = {
   'Cache-Control': 'no-store',

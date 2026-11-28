@@ -401,7 +401,7 @@ void app
     )
     service.attachRouter(router)
     const previewRouter = router
-    previewRouter.attachArtifacts(new TaskArtifacts(taskArtifactsHome(root)))
+    previewRouter.attachArtifacts(new TaskArtifacts(root, taskArtifactsHome(root)))
     protocol.handle(PREVIEW_SCHEME, (request) => previewRouter.servePreview(request))
     const browserDownloads = () =>
       settings().browserDownloadsPath ?? join(browserHome(), 'downloads')

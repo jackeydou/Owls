@@ -453,16 +453,14 @@ export class OwltoHost {
     return [...new Set([...folders, this.workspaceFolder(), ...projects.map((p) => p.path)])]
   }
   /** A file a message points at, read for the viewer; a worker's preview artifact says so. */
-  async previewFile(target: FileTarget): Promise<FilePreviewResult> {
-    const result = await previewFileRef(
+  previewFile(target: FileTarget): Promise<FilePreviewResult> {
+    const router = this.router
+    return previewFileRef(
       target.ref,
       this.previewBases(target.base),
-      this.previewRoots()
+      this.previewRoots(),
+      router ? (realPath) => router.taskPreview(realPath) : null
     )
-    if (result.status !== 'ok' || result.preview.body.kind === 'folder' || !this.router)
-      return result
-    const taskPreview = await this.router.taskPreview(result.preview.path)
-    return taskPreview ? { ...result, preview: { ...result.preview, taskPreview } } : result
   }
   /** The path of a previewed file once it is checked to be under a root, for opening elsewhere. */
   async previewedPath(path: string): Promise<string> {
