@@ -147,6 +147,7 @@ async function readPreview(
     label,
     size: info.isDirectory() ? 0 : info.size,
     line: info.isDirectory() ? null : line,
-    body: info.isDirectory() ? await folderBody(found.real) : await fileBody(found.real, info.size)
+    body: info.isDirectory() ? await folderBody(found.real) : await fileBody(found.real, info.size),
+    taskPreview: null
   }
 }

@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises'
 import { type AgentProvider, providerSchema, workerBrowserEnabled } from '../../shared/agents.js'
 import type {
   AppEvent,
@@ -10,6 +11,7 @@ import type {
 } from '../../shared/app.js'
 import { type Automation, scheduleFromInput } from '../../shared/automations.js'
 import type { AttachedCard, Card } from '../../shared/cards.js'
+import type { TaskPreview } from '../../shared/file-preview.js'
 import type { AgentPullRequest } from '../../shared/github.js'
 import type { ProjectGitRefs } from '../../shared/projects.js'
 import type {
@@ -59,6 +61,7 @@ import { ROUTER_PROMPT_VERSION } from './prompt.js'
 import { cardsText, renderBatch, renderProjects, renderState } from './render.js'
 import { WorkerReportServer } from './report-server.js'
 import type { RouterStore } from './store.js'
+import type { TaskArtifacts } from './task-artifacts.js'
 import { ThreadLog } from './thread-log.js'
 import { RouterToolError, routerTools } from './tools.js'
 import { LocalWorkers, type WorkerTarget } from './worker-target.js'
@@ -160,6 +163,8 @@ export class RouterService implements TurnProfiles {
   private simulator: WorkerSimulator | null = null
   /** The user's Notes, for the note tools; the tools are left out until attached. */
   private notes: AgentNotes | null = null
+  /** Task artifacts folders; workers get no previews until attached. */
+  private artifacts: TaskArtifacts | null = null
 
   constructor(
     private readonly store: RouterStore,
@@ -735,6 +740,33 @@ export class RouterService implements TurnProfiles {
   /** Gives agents the note tools. Threads started before this pick it up on their next turn. */
   attachNotes(notes: AgentNotes): void {
     this.notes = notes
+  }
+
+  /** Gives workers a task artifacts folder for previews, and the viewer a way to render them. */
+  attachArtifacts(artifacts: TaskArtifacts): void {
+    this.artifacts = artifacts
+    this.pool.attachArtifacts(artifacts)
+  }
+
+  /** The folder that holds every worker's task artifacts folder; null until attached. */
+  artifactsRoot(): string | null {
+    return this.artifacts?.root ?? null
+  }
+
+  /** The preview a worker reported for a file; null for any file that is not one. */
+  async taskPreview(path: string): Promise<TaskPreview | null> {
+    const artifacts = this.artifacts
+    if (!artifacts) return null
+    const real = await realpath(path).catch(() => null)
+    const found = real ? this.pool.taskPreview(real) : null
+    const url = found && real ? artifacts.url(found.workerId, real) : null
+    return found && url ? { ...found, url } : null
+  }
+
+  /** Answers the preview protocol: a worker's own artifact files, while the worker exists. */
+  servePreview(request: { url: string; method: string }): Promise<Response> {
+    if (!this.artifacts) return Promise.resolve(new Response('Not found', { status: 404 }))
+    return this.artifacts.respond(request, (workerId) => this.pool.get(workerId) !== undefined)
   }
 
   /** Saves an agent's note under the thread's project, recording where it came from. */

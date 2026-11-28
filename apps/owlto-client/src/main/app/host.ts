@@ -425,8 +425,8 @@ export class OwltoHost {
     return session.cwd
   }
   /**
-   * Folders the file viewer may read from: projects, the workspace, and every worker's
-   * folder, which covers worktrees outside both.
+   * Folders the file viewer may read from: projects, the workspace, every worker's
+   * folder, which covers worktrees outside both, and the task artifacts folders.
    */
   private previewRoots(): PreviewRoot[] {
     const { projects, sessions } = this.snapshot()
@@ -435,6 +435,8 @@ export class OwltoHost {
     roots.push({ path: workspace, name: basename(workspace) || workspace })
     for (const session of sessions)
       roots.push({ path: session.cwd, name: basename(session.cwd) || session.cwd })
+    const artifacts = this.router?.artifactsRoot()
+    if (artifacts) roots.push({ path: artifacts, name: basename(artifacts) })
     return roots
   }
   /** The folders a relative path is tried under, most specific first. */
@@ -450,9 +452,17 @@ export class OwltoHost {
       .filter((cwd): cwd is string => typeof cwd === 'string')
     return [...new Set([...folders, this.workspaceFolder(), ...projects.map((p) => p.path)])]
   }
-  /** A file a message points at, read for the viewer. */
-  previewFile(target: FileTarget): Promise<FilePreviewResult> {
-    return previewFileRef(target.ref, this.previewBases(target.base), this.previewRoots())
+  /** A file a message points at, read for the viewer; a worker's preview artifact says so. */
+  async previewFile(target: FileTarget): Promise<FilePreviewResult> {
+    const result = await previewFileRef(
+      target.ref,
+      this.previewBases(target.base),
+      this.previewRoots()
+    )
+    if (result.status !== 'ok' || result.preview.body.kind === 'folder' || !this.router)
+      return result
+    const taskPreview = await this.router.taskPreview(result.preview.path)
+    return taskPreview ? { ...result, preview: { ...result.preview, taskPreview } } : result
   }
   /** The path of a previewed file once it is checked to be under a root, for opening elsewhere. */
   async previewedPath(path: string): Promise<string> {

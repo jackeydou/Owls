@@ -15,7 +15,14 @@ export const filesEn = {
   'files.more': 'More',
   'files.reveal': 'Show in {{app}}',
   'files.showSource': 'Show source',
-  'files.showPreview': 'Show preview'
+  'files.showPreview': 'Show preview',
+  'files.viewMode': 'View',
+  'files.previewMode': 'Preview',
+  'files.sourceMode': 'Source',
+  'files.previewFrame': 'Preview: {{title}}',
+  'files.previewLoading': 'Loading preview…',
+  'files.previewEmpty': 'This preview is empty.',
+  'files.previewRemote': 'Previews render only on the Mac that ran the task. Showing the source.'
 }
 export const filesZh: Record<keyof typeof filesEn, string> = {
   'files.openLabel': '在文件查看器中打开 {{path}}',
@@ -33,5 +40,12 @@ export const filesZh: Record<keyof typeof filesEn, string> = {
   'files.more': '更多',
   'files.reveal': '在 {{app}} 中显示',
   'files.showSource': '查看源码',
-  'files.showPreview': '查看预览'
+  'files.showPreview': '查看预览',
+  'files.viewMode': '查看方式',
+  'files.previewMode': '预览',
+  'files.sourceMode': '原始内容',
+  'files.previewFrame': '预览：{{title}}',
+  'files.previewLoading': '正在加载预览…',
+  'files.previewEmpty': '这个预览是空的。',
+  'files.previewRemote': '预览只能在运行任务的 Mac 上显示，这里显示原始内容。'
 }

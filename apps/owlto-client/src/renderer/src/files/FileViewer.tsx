@@ -16,11 +16,12 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui/menu'
+import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { code } from '@streamdown/code'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
-import type { FilePreview } from '../../../shared/file-preview'
+import type { FilePreview, TaskPreview } from '../../../shared/file-preview'
 import type { OpenInApp } from '../../../shared/open-in'
 import { failureMessage } from '../app/failures'
 import { markdownLinkComponents } from '../app/MarkdownLink'
@@ -39,8 +40,17 @@ const MARKDOWN = /\.(md|mdx|markdown)$/i
 
 const tabName = (tab: FileTab) =>
   tab.preview?.status === 'ok'
-    ? tab.preview.preview.name
+    ? (tab.preview.preview.taskPreview?.title ?? tab.preview.preview.name)
     : (tab.target.ref.split(/[\\/]/).filter(Boolean).at(-1) ?? tab.target.ref)
+
+/**
+ * The task preview the viewer can render for a file: an HTML preview a worker reported,
+ * on this Mac. Every other HTML file, and any preview viewed from another device, shows as source.
+ */
+const renderablePreview = (preview: FilePreview | null, remote: boolean) =>
+  !remote && preview?.body.kind === 'text' && preview.taskPreview?.format === 'html'
+    ? preview.taskPreview
+    : null
 
 /** The open files, editor style: the active one is filled, each closes with its X. */
 function FileTabs({ tabs, activeId }: { tabs: FileTab[]; activeId: number | null }) {
@@ -213,9 +223,61 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function PreviewBody({ preview, source }: { preview: FilePreview; source: boolean }) {
+/**
+ * A worker's HTML preview, rendered in a sandboxed iframe from its artifacts folder: it
+ * runs scripts but gets an opaque origin, no network, no popups, and no way to reach the
+ * app. Main serves only that worker's files and keeps the frame from navigating away.
+ */
+function TaskPreviewFrame({ preview, task }: { preview: FilePreview; task: TaskPreview }) {
+  const { t } = useTranslation()
+  const [loaded, setLoaded] = useState(false)
+  const [load, setLoad] = useState(0)
+  // A reload reads the file again and hands over a new preview; load the page again with it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `preview` changes only when the file was read again
+  useEffect(() => {
+    setLoaded(false)
+    setLoad((n) => n + 1)
+  }, [preview])
+  if (preview.body.kind === 'text' && !preview.body.text.trim())
+    return (
+      <div className="file-viewer-state">
+        <FileIcon size={22} />
+        <p>{t('files.previewEmpty')}</p>
+      </div>
+    )
+  return (
+    <div className="file-viewer-frame" aria-busy={!loaded || undefined}>
+      {loaded ? null : (
+        <div className="file-viewer-state file-viewer-frame-loading" role="status">
+          <LoaderIcon size={20} className="animate-spin" />
+          <p>{t('files.previewLoading')}</p>
+        </div>
+      )}
+      <iframe
+        key={load}
+        src={task.url}
+        title={t('files.previewFrame', { title: task.title })}
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        data-loaded={loaded || undefined}
+        onLoad={() => setLoaded(true)}
+      />
+    </div>
+  )
+}
+
+function PreviewBody({
+  preview,
+  source,
+  task
+}: {
+  preview: FilePreview
+  source: boolean
+  task: TaskPreview | null
+}) {
   const { t } = useTranslation()
   const { body } = preview
+  if (task && !source) return <TaskPreviewFrame preview={preview} task={task} />
   if (body.kind === 'folder') return <FolderList preview={preview} />
   if (body.kind === 'image')
     return (
@@ -257,7 +319,15 @@ function PreviewBody({ preview, source }: { preview: FilePreview; source: boolea
   )
 }
 
-function TabBody({ tab, source }: { tab: FileTab; source: boolean }) {
+function TabBody({
+  tab,
+  source,
+  task
+}: {
+  tab: FileTab
+  source: boolean
+  task: TaskPreview | null
+}) {
   const { t } = useTranslation()
   const result = tab.preview
   if (tab.loading && !result)
@@ -283,7 +353,7 @@ function TabBody({ tab, source }: { tab: FileTab; source: boolean }) {
       </div>
     )
   return result ? (
-    <PreviewBody key={result.preview.path} preview={result.preview} source={source} />
+    <PreviewBody key={result.preview.path} preview={result.preview} source={source} task={task} />
   ) : null
 }
 
@@ -294,6 +364,7 @@ export function FileViewerPane() {
   const activeId = useFilesStore((s) => s.activeId)
   const [sourceIds, setSourceIds] = useState<ReadonlySet<number>>(new Set())
   const tab = tabs.find((t) => t.id === activeId) ?? null
+  const remote = useViewingRemote()
 
   if (!tab)
     return (
@@ -307,29 +378,45 @@ export function FileViewerPane() {
 
   const preview = tab.preview?.status === 'ok' ? tab.preview.preview : null
   const markdown = preview?.body.kind === 'text' && MARKDOWN.test(preview.name)
+  const task = renderablePreview(preview, remote)
   const source = sourceIds.has(tab.id)
+  const setSource = (next: boolean) =>
+    setSourceIds((ids) => {
+      const changed = new Set(ids)
+      if (next) changed.add(tab.id)
+      else changed.delete(tab.id)
+      return changed
+    })
   return (
     <section className="router-right-pane file-viewer" aria-label={t('router.panel.files')}>
       <FileTabs tabs={tabs} activeId={activeId} />
       <div className="file-viewer-path">
         <Breadcrumb label={preview?.label ?? tab.target.ref} />
+        {task ? (
+          <SegmentedControl
+            label={t('files.viewMode')}
+            value={source ? 'source' : 'preview'}
+            onValueChange={(mode) => setSource(mode === 'source')}
+            options={[
+              { value: 'preview', label: t('files.previewMode') },
+              { value: 'source', label: t('files.sourceMode') }
+            ]}
+          />
+        ) : null}
         {preview ? (
           <FileMenu
             preview={preview}
             markdown={markdown}
             source={source}
-            onToggleSource={() =>
-              setSourceIds((ids) => {
-                const next = new Set(ids)
-                if (!next.delete(tab.id)) next.add(tab.id)
-                return next
-              })
-            }
+            onToggleSource={() => setSource(!source)}
           />
         ) : null}
       </div>
+      {preview?.taskPreview && preview.taskPreview.format === 'html' && remote ? (
+        <p className="file-viewer-note">{t('files.previewRemote')}</p>
+      ) : null}
       <div className="file-viewer-body" role="tabpanel" aria-busy={tab.loading || undefined}>
-        <TabBody key={tab.id} tab={tab} source={source} />
+        <TabBody key={tab.id} tab={tab} source={source} task={task} />
       </div>
     </section>
   )

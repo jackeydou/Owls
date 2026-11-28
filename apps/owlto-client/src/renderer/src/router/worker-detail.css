@@ -280,6 +280,22 @@ button.worker-artifact-name:hover {
   outline: 2px solid var(--owl-focus-ring);
   outline-offset: 1px;
 }
+.worker-artifact-preview {
+  align-items: center;
+  row-gap: 4px;
+}
+.worker-artifact-format {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-card-muted);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  line-height: 18px;
+}
+.worker-artifact-open {
+  height: 24px;
+  padding: 0 8px;
+}
 .worker-artifact-folder {
   color: var(--color-muted-foreground);
   font-family: var(--font-mono);

@@ -220,7 +220,10 @@ Owlto 引擎转成 JSON Schema 的 `AgentTool`，Claude Code 把完整的 zod �
 {
   "status": "done | blocked | needs_input | progress",
   "summary": "≤ 1000 字符",
-  "artifacts": [{ "kind": "file | url | note", "ref": "string" }]
+  "artifacts": [
+    { "kind": "file | url | note", "ref": "string" },
+    { "kind": "preview", "ref": "string", "title": "string", "format": "html | image" }
+  ]
 }
 ```
 
@@ -243,8 +246,11 @@ Owlto 引擎转成 JSON Schema 的 `AgentTool`，Claude Code 把完整的 zod �
 - Worker 详情的汇报页展示最终汇报，而不是原始 JSON。
 - 汇报解析失败时生成一条 `status: 'progress'` 的降级事件，并附带原始文本前 500 字符；
   不重试，也不阻塞 Router。
-- `artifacts[].ref` 只作展示；Owlto 不按它读写文件。`kind: 'file'` 的路径如果不在项目内，
+- `file`/`url`/`note` 的 `ref` 只作展示；Owlto 不按它读写文件。`kind: 'file'` 的路径如果不在项目内，
   只显示文件名。
+- `kind: 'preview'` 是 worker 给用户看的 HTML 页面或图片，必须放在该 worker 的任务产物目录
+  （`<dataRoot>/task-artifacts/<workerId>/`）里，Owlto 会校验归属和格式，并在 App 内隔离渲染，
+  可切换查看原始内容。详见 `docs/TASK_PREVIEWS.md`。
 
 ## 7. Router 提示与批次格式
 

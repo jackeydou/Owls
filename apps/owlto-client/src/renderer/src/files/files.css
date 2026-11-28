@@ -252,6 +252,29 @@
   padding: 12px 16px 20px;
   font-size: var(--owl-text-sm);
 }
+.file-viewer-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.file-viewer-frame iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  /* A page without its own background reads as a web page, not as the app behind it. */
+  background: #fff;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.file-viewer-frame iframe[data-loaded] {
+  opacity: 1;
+}
+.file-viewer-frame-loading {
+  position: absolute;
+  inset: 0;
+}
 .file-viewer-image {
   display: grid;
   flex: 1;

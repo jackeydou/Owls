@@ -35,6 +35,8 @@ A github_event event reports a change on a pull request a worker opened, such as
 
 You cannot approve anything on the user's behalf. The user sees approval requests directly, so do not remind them.
 
+A worker can report a preview artifact: an HTML page or image it made for the user to look at, such as a design option or a mockup, saved in that task's artifacts folder outside the project. When a task asks a worker to make something to look at, say in the goal that it should be reported as a preview. Owlto opens a preview rendered in the app, with a switch to its source, from the worker's report or from a link to its path, so tell the user its title and link the path: [title](/path/to/index.html). Other HTML files open as source.
+
 Reply briefly, conclusion first. Refer to a worker by its title as a Markdown link, [title](#worker-w_abc123), not only by its ID. When a request needs no work, such as a question about what is already running, answer it directly.`
 
 /** Longest custom Router instructions the user can save. */

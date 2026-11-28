@@ -8,7 +8,7 @@ import {
 } from '../../shared/agents.js'
 import type { Project } from '../../shared/app.js'
 import type { AttachedCard } from '../../shared/cards.js'
-import type { RouterWorker } from '../../shared/router.js'
+import { artifactLine, type RouterWorker } from '../../shared/router.js'
 import type { InboxEvent } from './events.js'
 import { WORKSPACE_PROJECT } from './tools.js'
 
@@ -57,7 +57,7 @@ function eventText(event: InboxEvent): string {
     }
     case 'worker_report': {
       const artifacts = event.report.artifacts.length
-        ? `\nArtifacts: ${event.report.artifacts.map((a) => `${a.kind}:${a.ref}`).join(', ')}`
+        ? `\nArtifacts: ${event.report.artifacts.map(artifactLine).join(', ')}`
         : ''
       return `[${event.seq}] worker_report · ${event.workerId} · ${clock(event.at)} · ${event.report.status}\nGoal: ${escapeBatch(short(event.goal, 200))}\n${escapeBatch(clip(event.report.summary, REPORT_TEXT_LIMIT, event.seq))}${escapeBatch(artifacts)}`
     }
@@ -119,9 +119,7 @@ function forwardedText(event: Extract<InboxEvent, { kind: 'forwarded' }>): strin
   if (event.goal) lines.push(`Goal: ${escapeBatch(short(event.goal, 200))}`)
   lines.push(`Forwarded content:\n${escapeBatch(clip(event.text, USER_TEXT_LIMIT, event.seq))}`)
   if (event.artifacts.length)
-    lines.push(
-      escapeBatch(`Artifacts: ${event.artifacts.map((a) => `${a.kind}:${a.ref}`).join(', ')}`)
-    )
+    lines.push(escapeBatch(`Artifacts: ${event.artifacts.map(artifactLine).join(', ')}`))
   return lines.join('\n')
 }
 

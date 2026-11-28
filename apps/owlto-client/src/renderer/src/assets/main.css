@@ -240,6 +240,65 @@
 
 @layer components {
   /*
+   * Shared segmented control (components/ui/segmented-control.tsx): a recessed track
+   * whose chosen option is a raised card, like a two-way view switch.
+   */
+  .owlto-segmented {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--owl-radius-sm);
+    background: var(--color-card-muted);
+  }
+  .owlto-segmented > label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: calc(var(--owl-radius-sm) - 2px);
+    color: var(--color-muted-foreground);
+    font-size: var(--owl-text-xs);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      background-color 120ms ease,
+      box-shadow 120ms ease,
+      transform 100ms ease;
+  }
+  /* The input stays focusable and in the accessibility tree; the label is what shows. */
+  .owlto-segmented > label > input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .owlto-segmented > label:hover {
+    color: var(--color-foreground);
+  }
+  .owlto-segmented > label:active {
+    transform: scale(0.97);
+  }
+  .owlto-segmented > label[data-checked] {
+    background: var(--color-card);
+    color: var(--color-foreground);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  }
+  .owlto-segmented > label:has(> input:focus-visible) {
+    outline: 2px solid var(--owl-focus-ring);
+    outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .owlto-segmented > label:active {
+      transform: none;
+    }
+  }
+  /*
    * Shared switch (components/ui/switch.tsx) for on/off settings. The track fills with the
    * foreground color when on, and the thumb slides across.
    */

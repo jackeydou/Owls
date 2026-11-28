@@ -66,13 +66,38 @@ export const defaultRouterSettings: RouterSettings = {
  * so a summary cut here would be lost for good.
  */
 export const WORKER_SUMMARY_LIMIT = 20_000
+/** What a preview artifact shows: an HTML page rendered in Owlto, or an image. */
+export const PREVIEW_FORMATS = ['html', 'image'] as const
+export type PreviewFormat = (typeof PREVIEW_FORMATS)[number]
+/** Longest preview title kept; the viewer shows it as the preview's name. */
+export const PREVIEW_TITLE_LIMIT = 120
+/** A file, URL, or short note the worker points the Router at. */
+export const referenceArtifactSchema = z.object({
+  kind: z.enum(['file', 'url', 'note']),
+  ref: z.string().max(2000)
+})
+/**
+ * A file the worker made for the user to look at, in its task artifacts folder. Owlto
+ * checks the file is in that folder and matches `format` before it keeps the artifact.
+ */
+export const previewArtifactSchema = z.object({
+  kind: z.literal('preview'),
+  ref: z.string().max(2000),
+  title: z.string().trim().min(1).max(PREVIEW_TITLE_LIMIT),
+  format: z.enum(PREVIEW_FORMATS)
+})
+export type PreviewArtifact = z.infer<typeof previewArtifactSchema>
+export const workerArtifactSchema = z.union([referenceArtifactSchema, previewArtifactSchema])
+export type WorkerArtifact = z.infer<typeof workerArtifactSchema>
+/** One artifact as a batch or memory line shows it: `kind:ref`, with a preview's title and format. */
+export function artifactLine(artifact: WorkerArtifact): string {
+  if (artifact.kind !== 'preview') return `${artifact.kind}:${artifact.ref}`
+  return `preview:${JSON.stringify(artifact.title)} (${artifact.format}) ${artifact.ref}`
+}
 export const workerReportSchema = z.object({
   status: z.enum(['done', 'blocked', 'needs_input', 'progress']),
   summary: z.string().max(WORKER_SUMMARY_LIMIT),
-  artifacts: z
-    .array(z.object({ kind: z.enum(['file', 'url', 'note']), ref: z.string().max(2000) }))
-    .max(20)
-    .default([])
+  artifacts: z.array(workerArtifactSchema).max(20).default([])
 })
 /** A user message waiting for the worker's current turn to end. */
 export const pendingWorkerMessageSchema = z.object({

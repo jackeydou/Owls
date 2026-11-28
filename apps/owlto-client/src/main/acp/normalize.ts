@@ -179,11 +179,16 @@ export function approvalPolicy(
   permission: Permission,
   state: ToolState,
   cwd: string,
-  readable: string[] = []
+  readable: string[] = [],
+  /** Folders besides `cwd` the agent may edit, such as a worker's task artifacts folder. */
+  writable: string[] = []
 ): 'allow' | 'reject' | 'ask' {
   if (permission === 'full-access') return 'allow'
   const paths = filePaths(state)
-  const local = paths.every((path) => inside(cwd, path))
+  const local = paths.every(
+    (path) =>
+      inside(cwd, path) || (isAbsolute(path) && writable.some((folder) => inside(folder, path)))
+  )
   const editing = state.kind === 'edit' || state.kind === 'delete' || state.kind === 'move'
   if (editing) return permission === 'read-only' ? 'reject' : local ? 'allow' : 'ask'
   if (state.kind === 'read' || state.kind === 'search' || state.kind === 'think') {

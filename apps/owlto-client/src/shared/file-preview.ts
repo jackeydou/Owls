@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { openInAppIdSchema } from './open-in.js'
-import { workerActionSchema } from './router.js'
+import { type PreviewFormat, workerActionSchema } from './router.js'
 
 /**
  * Where a relative path in a message is looked up: the worker's folder for its own
@@ -33,6 +33,19 @@ export type FilePreviewBody =
   /** A file the viewer cannot show, such as an archive or a file too large to read. */
   | { kind: 'binary' }
 
+/**
+ * A file a worker reported as a preview artifact, which the viewer can render. Only
+ * reported previews in a task artifacts folder get one; any other HTML file is shown
+ * as source.
+ */
+export type TaskPreview = {
+  workerId: string
+  title: string
+  format: PreviewFormat
+  /** Where the renderer loads it: an `owlto-preview://` URL served from the artifacts folder. */
+  url: string
+}
+
 export type FilePreview = {
   /** The absolute path, which the open-in actions take back. */
   path: string
@@ -43,6 +56,8 @@ export type FilePreview = {
   /** The line the reference pointed at (`file.ts:12`), counted from 1; null for none. */
   line: number | null
   body: FilePreviewBody
+  /** Set when the file is a worker's preview artifact; null for every other file. */
+  taskPreview: TaskPreview | null
 }
 
 /**

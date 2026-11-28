@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { WORKER_SUMMARY_LIMIT, type WorkerReport, workerReportSchema } from '../../shared/router.js'
+import {
+  PREVIEW_FORMATS,
+  PREVIEW_TITLE_LIMIT,
+  WORKER_SUMMARY_LIMIT,
+  type WorkerReport,
+  workerReportSchema
+} from '../../shared/router.js'
 
 const { $schema: _draft, ...reportJsonSchema } = z.toJSONSchema(
   z
@@ -7,7 +13,17 @@ const { $schema: _draft, ...reportJsonSchema } = z.toJSONSchema(
       status: z.enum(['done', 'blocked', 'needs_input', 'progress']),
       summary: z.string(),
       artifacts: z.array(
-        z.object({ kind: z.enum(['file', 'url', 'note']), ref: z.string() }).strict()
+        z.union([
+          z.object({ kind: z.enum(['file', 'url', 'note']), ref: z.string() }).strict(),
+          z
+            .object({
+              kind: z.literal('preview'),
+              ref: z.string(),
+              title: z.string(),
+              format: z.enum(PREVIEW_FORMATS)
+            })
+            .strict()
+        ])
       )
     })
     .strict(),
@@ -49,11 +65,29 @@ export const REPORT_TOOL_SCHEMA = z
       .max(WORKER_SUMMARY_LIMIT)
       .describe('For the coordinator, in at most a few sentences, about this task only.'),
     artifacts: z
-      .array(z.object({ kind: z.enum(['file', 'url', 'note']), ref: z.string().max(2000) }))
+      .array(
+        z.union([
+          z.object({ kind: z.enum(['file', 'url', 'note']), ref: z.string().max(2000) }),
+          z.object({
+            kind: z.literal('preview'),
+            ref: z
+              .string()
+              .max(2000)
+              .describe(
+                'Absolute path of the HTML page or image, inside your task artifacts folder.'
+              ),
+            title: z
+              .string()
+              .max(PREVIEW_TITLE_LIMIT)
+              .describe("A short name for the preview, in the user's language."),
+            format: z.enum(PREVIEW_FORMATS)
+          })
+        ])
+      )
       .max(20)
       .optional()
       .describe(
-        `Files, URLs, or notes the coordinator should know about. A note is one sentence of at most ${WORKER_NOTE_LIMIT} characters, such as "Tests were not run." Write anything longer, such as a report or a plan, to a file and list that file as a file artifact instead.`
+        `Files, URLs, notes, or previews the coordinator should know about. A note is one sentence of at most ${WORKER_NOTE_LIMIT} characters, such as "Tests were not run." Write anything longer, such as a report or a plan, to a file and list that file as a file artifact instead. A preview is an HTML page or image you made for the user to look at, saved in your task artifacts folder; Owlto opens it in the app.`
       )
   })
   .strict()
