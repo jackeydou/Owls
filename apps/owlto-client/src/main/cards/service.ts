@@ -311,8 +311,8 @@ export class CardService {
           if (store.folder !== root) throw new Error('The notes folder moved.')
           store.markDeleted(target.id, this.boardsWithout(target.id))
         } catch (error) {
-          // The file is in the Trash, and the next scan tombstones the note, but its board
-          // places stay: say so, and stop before moving more.
+          // The file is in the Trash, and the next scan tombstones the note, but any board
+          // places it had stay: say so, and stop before moving more.
           console.warn('[notes] could not record a deleted note:', errnoCode(error) ?? 'index')
           return { trashed, stopped: { reason: 'unrecorded', cardIds: [target.id] }, untried }
         }

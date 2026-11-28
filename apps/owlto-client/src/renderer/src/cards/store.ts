@@ -7,10 +7,16 @@ import type {
   Card,
   CardCapture,
   CardRef,
-  CardRemoveRefusal,
   CardSave
 } from '../../../shared/cards'
 import { UIError, uiFailure } from '../app/failures'
+import {
+  askDeleting,
+  type Deleting,
+  pruneDeleting,
+  runDeleting,
+  settleDeleting
+} from './delete-state'
 
 function unwrap<T>(reply: Reply<T>): T {
   if (!reply.ok) throw new UIError(reply.error)
@@ -19,43 +25,6 @@ function unwrap<T>(reply: Reply<T>): T {
 
 /** The editor's id for a card that is not saved yet. */
 export const NEW_CARD = 'new'
-
-/**
- * A delete waiting for the user to confirm, or running, or its final result. `cardIds` is
- * the set the user is confirming; it only shrinks with a notice, so the dialog never
- * deletes a set it did not show. An empty set with a notice is a result with nothing left
- * to try: the dialog shows it until the user closes it.
- */
-export type Deleting = {
-  cardIds: string[]
-  pending: boolean
-  /** Why the set shrank, or how the last try stopped. */
-  notice: DeleteNotice | null
-}
-/** How the last try stopped: how many notes it moved to the Trash first, and why it stopped. */
-export type DeleteNotice = {
-  trashed: number
-  reason: CardRemoveRefusal | 'failed' | 'unrecorded'
-  /** How many notes the reason is about. */
-  count: number
-  /** The system's reason when a file could not move, such as EACCES. */
-  code: string | null
-}
-
-/** Drops notes that left the library from a delete waiting to be confirmed, and says so. */
-function pruneDeleting(deleting: Deleting | null, live: Set<string>): Deleting | null {
-  if (!deleting || deleting.pending) return deleting
-  const left = deleting.cardIds.filter((id) => live.has(id))
-  if (left.length === deleting.cardIds.length) return deleting
-  const before = deleting.notice?.reason === 'missing' ? deleting.notice.count : 0
-  const count = before + deleting.cardIds.length - left.length
-  const trashed = deleting.notice?.trashed ?? 0
-  return {
-    cardIds: left,
-    pending: false,
-    notice: { trashed, reason: 'missing', count, code: null }
-  }
-}
 
 /** Which cards the library shows: cards are organized by their tags, not their project. */
 export type CardFilter = { tag: string | null; query: string }
@@ -191,7 +160,7 @@ export const useCardsStore = create<State>((set, get) => {
     },
     askDelete: (cardIds) => {
       if (get().deleting?.pending) return
-      set({ deleting: { cardIds: [...cardIds], pending: false, notice: null }, error: null })
+      set({ deleting: askDeleting(cardIds), error: null })
     },
     cancelDelete: () => {
       if (get().deleting?.pending) return
@@ -202,43 +171,26 @@ export const useCardsStore = create<State>((set, get) => {
       if (!request || request.pending) return false
       // The array identifies this request; a reply only settles the delete it started.
       const cardIds = request.cardIds
-      set({ deleting: { cardIds, pending: true, notice: null } })
+      set({ deleting: runDeleting(request) })
       const result = await action(() => window.owlto.cards.remove(cardIds))
       const mine = (state: State) => state.deleting?.cardIds === cardIds
       if (!result) {
         // Main failed before moving any file: the same set can be tried again.
-        set((state) => (mine(state) ? { deleting: { cardIds, pending: false, notice: null } } : {}))
+        set((state) => (mine(state) ? { deleting: askDeleting(cardIds) } : {}))
         await get().load()
         return false
       }
       const gone = new Set(result.trashed)
-      const { stopped } = result
-      // Notes already gone leave the set; a note that stopped the delete for another reason
-      // stays, with the untried ones, for the user to confirm again.
-      const dropped = new Set(stopped?.reason === 'missing' ? stopped.cardIds : [])
-      const left = cardIds.filter((id) => !gone.has(id) && !dropped.has(id))
-      const notice: DeleteNotice | null = stopped
-        ? {
-            trashed: gone.size,
-            reason: stopped.reason,
-            count: stopped.cardIds.length,
-            code: stopped.reason === 'failed' ? stopped.code : null
-          }
-        : null
       set((state) => ({
         // Every note went: the dialog closes. Otherwise it keeps what is left to try, or,
         // with nothing left, shows how the delete ended until the user closes it.
-        deleting: mine(state)
-          ? notice
-            ? { cardIds: left, pending: false, notice }
-            : null
-          : state.deleting,
+        deleting: mine(state) ? settleDeleting(cardIds, result) : state.deleting,
         cards: state.cards.filter((card) => !gone.has(card.id)),
         selected: state.selected.filter((id) => !gone.has(id)),
         openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId
       }))
       await get().load()
-      return stopped === null
+      return result.stopped === null
     },
     reveal: async (cardId) => {
       await action(() => window.owlto.cards.reveal(cardId))

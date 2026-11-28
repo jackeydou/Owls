@@ -4,12 +4,13 @@ import { LoaderIcon, PlusIcon, TrashIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CARD_REMOVE_LIMIT, CARD_TITLE_LIMIT, type CardRemoveRefusal } from '../../../shared/cards'
+import { CARD_REMOVE_LIMIT, CARD_TITLE_LIMIT } from '../../../shared/cards'
 import { useAppStore } from '../app/store'
 import { byRecent, threadTitle, useThreadTitle } from '../router/activity'
 import { useRouterStore } from '../router/store'
 import { parseTags } from './CardEditor'
-import { type Capturing, type DeleteNotice, type Deleting, useCardsStore } from './store'
+import { type Deleting, deleteEnded, noticeParts } from './delete-state'
+import { type Capturing, useCardsStore } from './store'
 
 const NEW_THREAD = 'new'
 const TARGET_LIMIT = 8
@@ -187,32 +188,6 @@ function SendCardsForm() {
 
 /** A system error code, such as EACCES, that main passes on when a note file cannot be deleted. */
 const SYSTEM_CODE = /^E[A-Z]+$/
-const NOTICE_KEYS: Record<CardRemoveRefusal, string> = {
-  missing: 'cards.deleteGone',
-  not_downloaded: 'cards.deleteNotDownloaded',
-  changed: 'cards.deleteChanged'
-}
-
-/** What the last try did, in order: notes it moved, what stopped it, and what is left. */
-function useNoticeText(notice: DeleteNotice, left: number): string {
-  const { t } = useTranslation()
-  const reason =
-    notice.reason === 'failed'
-      ? notice.code
-        ? t('cards.deleteFailedCode', { code: notice.code })
-        : t('cards.deleteFailed')
-      : notice.reason === 'unrecorded'
-        ? t('cards.deleteUnrecorded', { count: notice.count })
-        : t(NOTICE_KEYS[notice.reason], { count: notice.count })
-  const rest = left
-    ? t(notice.trashed ? 'cards.deleteLeft' : 'cards.deleteNothing', { count: left })
-    : notice.trashed
-      ? null
-      : t('cards.deleteNothingDone')
-  return [notice.trashed ? t('cards.deleteMoved', { count: notice.trashed }) : null, reason, rest]
-    .filter(Boolean)
-    .join(' ')
-}
 
 /** Asks before notes are deleted: their files go, and so do their places on boards. */
 export function DeleteCardsDialog() {
@@ -225,20 +200,17 @@ function DeleteCardsForm({ deleting }: { deleting: Deleting }) {
   const error = useCardsStore((s) => s.error)
   const { remove, cancelDelete } = useCardsStore()
   const titleId = useId()
-  const { cardIds, pending, notice } = deleting
+  const { cardIds, pending } = deleting
   const count = cardIds.length
   // Nothing is left to try: the dialog only shows how the delete ended.
-  const ended = count === 0 && notice !== null
+  const ended = deleteEnded(deleting)
   const only = count === 1 ? allCards.find((card) => card.id === cardIds[0]) : undefined
   const tooMany = count > CARD_REMOVE_LIMIT
-  const noticeText = useNoticeText(
-    notice ?? { trashed: 0, reason: 'failed', count: 0, code: null },
-    count
-  )
+  const parts = noticeParts(deleting)
   const problem = tooMany
     ? t('cards.deleteTooMany', { limit: CARD_REMOVE_LIMIT })
-    : notice
-      ? noticeText
+    : parts.length
+      ? parts.map(({ key, ...values }) => t(key, values)).join(' ')
       : error
         ? error.code === 'native_error' && SYSTEM_CODE.test(error.message ?? '')
           ? t('cards.deleteErrorCode', { code: error.message })

@@ -83,6 +83,7 @@ function setup(t, { icloud = 'available' } = {}) {
     cards,
     client,
     trash,
+    access,
     local,
     icloudNotes,
     folders,
@@ -250,4 +251,26 @@ test('switching where notes live waits for a delete, so live notes keep their bo
   )
   const placements = JSON.parse(client.prepare('SELECT value FROM boards').get().value).placements
   assert.deepEqual(placements, [{ cardId: c.id, x: 600, y: 0 }], 'the live note keeps its place')
+})
+
+test('a slow iCloud check at startup does not undo a switch to this Mac made meanwhile', async (t) => {
+  const { storage, cards, access, local, icloudNotes, location } = setup(t)
+  await storage.start(cards)
+  add(cards, 'Plan', 'v1')
+  assert.equal((await storage.setLocation('icloud')).result, 'moved')
+  // Next launch: notes live in iCloud, and the first iCloud check is slow.
+  const status = access.status
+  let answer
+  access.status = () =>
+    new Promise((resolve) => {
+      answer = () => resolve(status())
+    })
+  const starting = storage.start(cards)
+  access.status = status
+  assert.equal((await storage.setLocation('local')).result, 'moved')
+  answer()
+  await starting
+  assert.equal(location(), 'local')
+  assert.equal(cards.folder(), local, 'the store stays on this Mac')
+  assert.notEqual(cards.folder(), icloudNotes)
 })

@@ -45,6 +45,8 @@ export class NotesStorageService {
     if (!container) return
     // Nothing awaits after this, so no delete can start before the folder moves.
     await cards.whenIdle()
+    // The user may have switched notes back to this Mac while iCloud answered.
+    if (this.deps.location() !== 'icloud') return
     const folder = icloudNotesFolder(container)
     if (folder !== cards.folder()) {
       cards.relocate(folder, () => undefined)
