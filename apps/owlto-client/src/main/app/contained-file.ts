@@ -1,6 +1,6 @@
 import { constants, type Dirent } from 'node:fs'
-import { type FileHandle, lstat, open, readdir, realpath, stat } from 'node:fs/promises'
-import { basename, dirname, join, resolve, sep } from 'node:path'
+import { type FileHandle, lstat, open, readdir, readlink, realpath, stat } from 'node:fs/promises'
+import { dirname, isAbsolute, join, normalize, parse, resolve, sep } from 'node:path'
 
 /** True when `path` is `folder` or below it; both must already be resolved paths. */
 export const insideResolved = (path: string, folder: string) =>
@@ -130,29 +130,69 @@ export async function listContained(
   }
 }
 
+/** Most symlinks one path may pass through before it counts as a loop, as the OS allows. */
+const SYMLINK_HOPS = 40
+
 /**
- * True when `path` names `location` or anything below it, by any alias of the folders
- * above it, whatever `location` itself is now (a real folder, missing, or a symlink to
- * somewhere else). `location` is a reserved place given as its parent's resolved path
- * plus its name. Each prefix of `path` counts as `location` when its parent resolves to
- * `location`'s parent and its name matches, or when it is the same directory entry
- * (device and inode, without following a symlink there), which also covers another
- * spelling on a case-insensitive disk. A path that resolves into `location` counts too.
+ * True when resolving `path` would pass through `location` or anything below it, whatever
+ * `location` itself is now (a real folder, missing, or a symlink to somewhere else).
+ * `location` is a reserved place given as its parent's resolved path plus its name.
+ *
+ * The path is resolved the way the OS does it, one entry at a time from the root, reading
+ * each symlink's target and carrying on from where it points. Every entry passed through
+ * is checked, not only the path as written or where it ends up: an entry counts when it is
+ * `location` or below it (its resolved parent plus its name), or is the same directory
+ * entry as `location` (device and inode, so another spelling on a case-insensitive disk
+ * counts). So an alias pointing straight into `location`, an alias of a folder above it,
+ * and a path through `location` all count, before or after `location` is redirected.
+ * The part of a path that does not exist is checked by name. A loop, or an entry that
+ * exists but cannot be checked, counts too: the answer fails closed.
  */
 export async function atOrUnder(path: string, location: string): Promise<boolean> {
-  let current = resolve(path)
-  const real = await realpath(current).catch(() => null)
-  if (real && insideResolved(real, location)) return true
   const reserved = await lstat(location).catch(() => null)
-  for (;;) {
-    const parent = dirname(current)
-    if (parent === current) return false
-    const realParent = await realpath(parent).catch(() => null)
-    if (realParent && join(realParent, basename(current)) === location) return true
-    if (reserved) {
-      const entry = await lstat(current).catch(() => null)
-      if (entry && entry.dev === reserved.dev && entry.ino === reserved.ino) return true
+  const below = location.endsWith(sep) ? location : `${location}${sep}`
+  const hits = (entry: string, info: { dev: number; ino: number } | null) =>
+    entry === location ||
+    entry.startsWith(below) ||
+    Boolean(reserved && info && info.dev === reserved.dev && info.ino === reserved.ino)
+  const absolute = resolve(path)
+  let current = parse(absolute).root
+  let pending = absolute.slice(current.length).split(sep).filter(Boolean)
+  let hops = 0
+  while (pending.length) {
+    const name = pending.shift() as string
+    if (name === '.') continue
+    if (name === '..') {
+      // `current` has no symlinks left in it, so its parent is the real parent.
+      current = dirname(current)
+      continue
     }
-    current = parent
+    const entry = join(current, name)
+    let info: Awaited<ReturnType<typeof lstat>>
+    try {
+      info = await lstat(entry)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') return true
+      // Nothing more exists: the rest is only names.
+      return hits(entry, null) || hits(normalize(join(entry, ...pending)), null)
+    }
+    if (hits(entry, info)) return true
+    if (!info.isSymbolicLink()) {
+      current = entry
+      continue
+    }
+    if (++hops > SYMLINK_HOPS) return true
+    const target = await readlink(entry).catch(() => null)
+    if (target === null) return true
+    if (isAbsolute(target)) current = parse(target).root
+    pending = [
+      ...target
+        .slice(isAbsolute(target) ? parse(target).root.length : 0)
+        .split(sep)
+        .filter(Boolean),
+      ...pending
+    ]
   }
+  return false
 }

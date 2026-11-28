@@ -93,9 +93,14 @@ project, so they never mix with the project's own HTML files.
     data root's resolved path plus `task-artifacts`) is reserved whether or not
     its root is trusted right now. The host leaves out every user root
     (project, workspace, worker folder) at or under that location, by any
-    alias (`atOrUnder` in `contained-file.ts` checks each prefix with its
-    parent resolved and its name as written, or as the same directory entry
-    by device and inode without following a symlink there). Paths there are
+    alias. `atOrUnder` in `contained-file.ts` resolves a path the way the OS
+    does, one entry at a time, reading each symlink's target, and checks every
+    entry it passes through: by its resolved parent plus name, or as the same
+    directory entry (device and inode, so another letter case counts). An
+    alias pointing straight at the root or a worker folder, an alias of a
+    folder above it, and a path through it all count, whether the root is
+    trusted, redirected, or missing; a loop or an entry that cannot be
+    checked counts too (fail closed). Paths there are
     readable only through the trusted root, passed as a resolved anchor; when
     the root is missing or redirected there is no anchor, so they are
     `outside` rather than read through an overlapping project. User roots

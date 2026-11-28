@@ -1015,7 +1015,7 @@ test('a folder renamed or replaced right after it is listed returns no stale lis
 })
 
 /** A real OwltoHost on fake runtimes, with a thin router over a real TaskArtifacts. */
-function previewHost(artifacts, projects, workspace) {
+function previewHost(artifacts, projects, workspace, sessions = []) {
   const runtime = (snapshot) => ({
     setTurnProfiles() {},
     connectionState: () => ({ status: 'ready', account: { kind: 'unknown' } }),
@@ -1025,7 +1025,7 @@ function previewHost(artifacts, projects, workspace) {
   })
   const host = new OwltoHost(
     runtime({
-      snapshot: () => ({ sessions: [], projects, settings: { workspacePath: workspace } })
+      snapshot: () => ({ sessions, projects, settings: { workspacePath: workspace } })
     }),
     runtime({}),
     runtime({}),
@@ -1128,4 +1128,91 @@ test('the host keeps the artifacts location out of user roots even after the roo
       join(own, 'docs', 'readme.md')
     )
   }
+})
+
+test('a workspace, project, or worker folder that is a symlink into the artifacts location stays out', async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-alias-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const data = join(base, 'data')
+  mkdirSync(data)
+  const artifacts = new TaskArtifacts(data, join(data, 'task-artifacts'))
+  const folder = artifacts.ensure('w_0000aaaa')
+  writeFileSync(join(folder, 'index.html'), '<p>artifact</p>')
+  mkdirSync(join(folder, 'sub'))
+  writeFileSync(join(folder, 'sub', 'note.txt'), 'artifact note')
+  const own = join(base, 'own')
+  mkdirSync(join(own, 'docs'), { recursive: true })
+  writeFileSync(join(own, 'docs', 'readme.md'), 'own project')
+  // Direct aliases: each symlink points straight at the reserved root or a worker folder,
+  // so no `task-artifacts` appears in the configured path itself.
+  const workspaceAlias = join(base, 'workspace-alias')
+  const projectAlias = join(base, 'project-alias')
+  const cwdAlias = join(base, 'cwd-alias')
+  const ancestorAlias = join(base, 'ancestor-alias')
+  symlinkSync(folder, workspaceAlias)
+  symlinkSync(join(data, 'task-artifacts'), projectAlias)
+  symlinkSync(join(data, 'task-artifacts', 'w_0000aaaa'), cwdAlias)
+  symlinkSync(data, ancestorAlias)
+  const ownAlias = join(base, 'own-alias')
+  symlinkSync(own, ownAlias)
+  const host = previewHost(
+    artifacts,
+    [
+      { id: 'p1', name: 'project-alias', path: projectAlias },
+      { id: 'p2', name: 'own-alias', path: ownAlias }
+    ],
+    workspaceAlias,
+    [{ id: 's1', cwd: cwdAlias, updatedAt: '1' }]
+  )
+  const view = (ref) => host.previewFile({ ref, base: { kind: 'none' } })
+  const userRoots = async () =>
+    (await host.previewScope()).roots.filter((r) => !r.resolved).map((r) => r.path)
+  const requests = {
+    'workspace alias': workspaceAlias,
+    'project alias': join(projectAlias, 'w_0000aaaa'),
+    'worker cwd alias': cwdAlias,
+    'ancestor alias': join(ancestorAlias, 'task-artifacts', 'w_0000aaaa')
+  }
+  const own_ok = async () => {
+    assert.equal((await view(join(ownAlias, 'docs', 'readme.md'))).preview.body.text, 'own project')
+    assert.deepEqual(
+      (await view(join(ownAlias, 'docs'))).preview.body.entries.map((e) => e.name),
+      ['readme.md']
+    )
+    assert.equal(
+      await host.previewedPath(join(ownAlias, 'docs', 'readme.md')),
+      join(ownAlias, 'docs', 'readme.md')
+    )
+  }
+
+  // Trusted: no alias is a user root; files open through the anchor; folders are not listed.
+  assert.deepEqual(await userRoots(), [ownAlias])
+  for (const [label, path] of Object.entries(requests)) {
+    assert.equal((await view(join(path, 'index.html'))).status, 'ok', `${label}: file`)
+    assert.equal((await view(join(path, 'sub'))).status, 'unlisted', `${label}: folder`)
+  }
+  await own_ok()
+
+  const refused = async (state) => {
+    assert.equal(artifacts.trustedRoot(), null)
+    assert.deepEqual(await userRoots(), [ownAlias], `${state}: no alias becomes a user root`)
+    for (const [label, path] of Object.entries(requests)) {
+      const file = await view(join(path, 'index.html'))
+      assert.notEqual(file.status, 'ok', `${state}, ${label}: no file`)
+      assert.doesNotMatch(JSON.stringify(file), /<p>artifact<\/p>/)
+      const listed = await view(join(path, 'sub'))
+      assert.notEqual(listed.status, 'ok', `${state}, ${label}: no folder`)
+      assert.doesNotMatch(JSON.stringify(listed), /note\.txt/)
+      await assert.rejects(host.previewedPath(join(path, 'index.html')), /cannot be opened/)
+    }
+    await own_ok()
+  }
+  // Redirected: the tree moves, and a symlink keeps the original path pointing at it.
+  const moved = join(base, 'moved')
+  renameSync(join(data, 'task-artifacts'), moved)
+  symlinkSync(moved, join(data, 'task-artifacts'))
+  await refused('redirected')
+  // Missing: nothing at the reserved location at all.
+  rmSync(join(data, 'task-artifacts'))
+  await refused('missing')
 })
