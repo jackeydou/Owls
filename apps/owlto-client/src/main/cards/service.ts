@@ -9,12 +9,13 @@ import {
   CARD_BODY_LIMIT,
   type Card,
   type CardLibrary,
+  type CardRemoveResult,
   type CardSource,
   type cardCaptureSchema,
   type cardSaveSchema
 } from '../../shared/cards.js'
 import { OwltoError } from '../app/errors.js'
-import type { CardStore } from './store.js'
+import { type CardStore, NoteDeleteRefused } from './store.js'
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
 type CardCaptureInput = z.infer<typeof cardCaptureSchema>
@@ -224,35 +225,39 @@ export class CardService {
     return updated
   }
   /**
-   * Deletes notes and takes them off every board. Every id is checked first, so a
-   * note that is already gone refuses the whole set before any file is touched.
+   * Deletes notes and takes them off every board, all or none. One scan reads the folder
+   * and one write updates the boards, however many notes go. A note that is gone, still
+   * only in iCloud, or changed on disk refuses the set with nothing deleted.
    */
-  remove(ids: string[]): void {
-    for (const id of ids) this.liveCard(id)
-    let removed = 0
+  remove(ids: string[]): CardRemoveResult {
+    let scanned = false
+    let removed = false
     try {
-      for (const id of ids) {
-        const now = this.now()
-        const boards = this.deps.store
-          .boards()
-          .filter((board) => board.placements.some((p) => p.cardId === id))
-          .map((board) => ({
-            ...board,
-            placements: board.placements.filter((p) => p.cardId !== id),
-            updatedAt: now
-          }))
-        this.deps.store.deleteCard(id, boards)
-        removed++
-      }
+      scanned = this.deps.store.scan()
+      const gone = new Set(ids)
+      const now = this.now()
+      const boards = this.deps.store
+        .boards()
+        .filter((board) => board.placements.some((p) => gone.has(p.cardId)))
+        .map((board) => ({
+          ...board,
+          placements: board.placements.filter((p) => !gone.has(p.cardId)),
+          updatedAt: now
+        }))
+      this.deps.store.deleteCards(ids, boards)
+      removed = true
+      return { status: 'removed', cardIds: ids }
     } catch (error) {
+      if (error instanceof NoteDeleteRefused)
+        return { status: 'refused', reason: error.reason, cardIds: error.cardIds }
       // Only the system's reason, such as EACCES, leaves main: the raw message holds the file path.
-      const code = (error as NodeJS.ErrnoException).code
+      const code = (error as NodeJS.ErrnoException | null)?.code
       if (typeof code === 'string' && /^E[A-Z]+$/.test(code))
         throw new OwltoError('native_error', code)
       throw error
     } finally {
-      // A file that cannot be deleted stops the rest; the ones already gone still show as gone.
-      if (removed) this.deps.changed()
+      // The scan may have read changes made elsewhere, such as a note deleted in Finder.
+      if (scanned || removed) this.deps.changed()
     }
   }
   saveBoard(input: BoardSaveInput): Board {

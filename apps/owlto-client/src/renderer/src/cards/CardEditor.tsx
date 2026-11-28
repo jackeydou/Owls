@@ -26,10 +26,10 @@ import { useRouterStore } from '../router/store'
 import { nextSlot } from './board'
 import { CardBody } from './CardBody'
 import { useSourceLabel } from './CardTile'
-import { useCardsStore } from './store'
+import { NEW_CARD, useCardsStore } from './store'
 
-/** The editor's id for a card that is not saved yet. */
-export const NEW_CARD = 'new'
+export { NEW_CARD }
+
 /** Typing pauses this long before the card saves itself. */
 const AUTOSAVE_DELAY = 700
 

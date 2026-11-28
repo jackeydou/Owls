@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import {
+  constants,
+  copyFileSync,
   type FSWatcher,
   mkdirSync,
   readdirSync,
@@ -13,7 +15,13 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 import { eq } from 'drizzle-orm'
-import { type Board, boardSchema, type Card, cardSchema } from '../../shared/cards.js'
+import {
+  type Board,
+  boardSchema,
+  type Card,
+  type CardRemoveRefusal,
+  cardSchema
+} from '../../shared/cards.js'
 import { boardsTable, noteFilesTable } from '../app/schema.js'
 import type { OwltoStore } from '../app/store.js'
 import { nextRev } from '../app/sync-state.js'
@@ -34,7 +42,21 @@ type Unsaved<T> = Omit<T, 'rev'>
 type IndexRow = typeof noteFilesTable.$inferSelect
 /** A live note: the card it reads as, its file, and the file's state when last read. */
 type Entry = { card: Card; file: string; mtimeMs: number; size: number }
+/** A note file a delete has moved aside: where it was, and its hidden name until the delete commits. */
+type Staged = { id: string; file: string; temp: string }
 
+/** A delete that deleted nothing, and the notes that stopped it. */
+export class NoteDeleteRefused extends Error {
+  constructor(
+    readonly reason: CardRemoveRefusal,
+    readonly cardIds: string[]
+  ) {
+    super(`The notes were not deleted: ${reason}.`)
+    this.name = 'NoteDeleteRefused'
+  }
+}
+
+const errnoCode = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code
 const newNoteId = () => `c_${randomBytes(6).toString('hex')}`
 const sha256 = (content: string) => createHash('sha256').update(content).digest('hex')
 /** How long the folder must stay quiet before an edit made elsewhere is read. */
@@ -146,15 +168,83 @@ export class CardStore {
   putBoard(board: Unsaved<Board>): Board {
     return this.db.transaction((tx) => this.writeBoard(tx, board))
   }
-  /** Deletes a note's file, leaves a tombstone in the index, and saves `boards` without it. */
-  deleteCard(id: string, boards: Unsaved<Board>[]): void {
-    const entry = this.entries.get(id)
-    if (entry) this.removeFile(entry.file)
-    this.db.transaction((tx) => {
-      this.writeTombstone(tx, id)
-      for (const board of boards) this.writeBoard(tx, board)
-    })
-    this.entries.delete(id)
+  /**
+   * Deletes notes, all or none, as of the last scan, and saves `boards` without them.
+   *
+   * One transaction writes the tombstones and boards, then moves each file to a hidden
+   * name in the same folder and checks the moved file still holds that note: a rename
+   * takes whatever file is at the path, so a file renamed or swapped since the scan is
+   * caught instead of deleted. Any failure rolls the index back and puts every moved
+   * file back without overwriting one that took its name. The hidden files are deleted
+   * only once the index has committed.
+   *
+   * Throws `NoteDeleteRefused` when a note is gone, not downloaded, or changed; any
+   * other error is a system error. Either way no note is deleted. A crash before the
+   * commit leaves a moved file under its hidden name, which the next scan reads as a
+   * note deleted elsewhere; the hidden copy stays for the user to recover.
+   */
+  deleteCards(ids: string[], boards: Unsaved<Board>[]): void {
+    const placeholders = new Set(this.placeholderNames())
+    const missing = ids.filter((id) => !this.entries.has(id))
+    if (missing.length) throw new NoteDeleteRefused('missing', missing)
+    const cloudOnly = ids.filter((id) => placeholders.has(this.entries.get(id)?.file ?? ''))
+    if (cloudOnly.length) throw new NoteDeleteRefused('not_downloaded', cloudOnly)
+    const staged: Staged[] = []
+    try {
+      this.db.transaction((tx) => {
+        for (const id of ids) this.writeTombstone(tx, id)
+        for (const board of boards) this.writeBoard(tx, board)
+        for (const id of ids) this.stage(id, this.entries.get(id)?.file ?? '', staged)
+      })
+    } catch (error) {
+      this.restore(staged)
+      throw error
+    }
+    for (const id of ids) this.entries.delete(id)
+    for (const { temp } of staged) {
+      try {
+        unlinkSync(join(this.folder, temp))
+      } catch (error) {
+        // The note is deleted in the index; its hidden copy stays until removed by hand.
+        console.warn('[notes] could not remove a deleted note file:', errnoCode(error))
+      }
+    }
+  }
+  /** Moves a note's file to a hidden name, then checks it is the note `id`. */
+  private stage(id: string, file: string, staged: Staged[]): void {
+    const temp = `.owlto-deleting-${randomBytes(6).toString('hex')}.md`
+    try {
+      renameSync(join(this.folder, file), join(this.folder, temp))
+    } catch (error) {
+      if (errnoCode(error) !== 'ENOENT') throw error
+      const cloudOnly = this.placeholderNames().includes(file)
+      throw new NoteDeleteRefused(cloudOnly ? 'not_downloaded' : 'missing', [id])
+    }
+    staged.push({ id, file, temp })
+    if (parseNote(readFileSync(join(this.folder, temp), 'utf8')).id !== id)
+      throw new NoteDeleteRefused('changed', [id])
+  }
+  /**
+   * Puts moved files back, newest first. A copy that refuses to overwrite keeps a file
+   * that took the old name meanwhile; the moved one then takes a free name beside it.
+   */
+  private restore(staged: Staged[]): void {
+    for (const { file, temp } of [...staged].reverse()) {
+      const from = join(this.folder, temp)
+      try {
+        try {
+          copyFileSync(from, join(this.folder, file), constants.COPYFILE_EXCL)
+        } catch (error) {
+          if (errnoCode(error) !== 'EEXIST') throw error
+          const name = uniqueName(basename(file, '.md'), this.takenNames(undefined))
+          copyFileSync(from, join(this.folder, name), constants.COPYFILE_EXCL)
+        }
+        unlinkSync(from)
+      } catch (error) {
+        // The note stays under its hidden name rather than being lost.
+        console.warn('[notes] could not put back a note file:', errnoCode(error))
+      }
+    }
   }
   /**
    * Reads the notes folder against the index: new and edited files take the next
@@ -387,13 +477,6 @@ export class CardStore {
   private renameFile(from: string, to: string): void {
     try {
       renameSync(join(this.folder, from), join(this.folder, to))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
-  }
-  private removeFile(name: string): void {
-    try {
-      unlinkSync(join(this.folder, name))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {
+import fs, {
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -41,7 +41,7 @@ function setup(t, content = () => assert.fail('no capture expected')) {
     changed: () => changes++,
     now: () => NOW
   })
-  return { service, store, notes, changes: () => changes }
+  return { service, store, notes, client, changes: () => changes }
 }
 const files = (notes) =>
   readdirSync(notes)
@@ -75,9 +75,13 @@ test('cards save, update, and delete as versioned records', (t) => {
   assert.ok(updated.rev > card.rev, 'every change takes the next version')
   assert.equal(updated.createdAt, card.createdAt)
   assert.deepEqual(service.library().cards, [updated])
-  service.remove([card.id])
+  assert.deepEqual(service.remove([card.id]), { status: 'removed', cardIds: [card.id] })
   assert.deepEqual(service.library().cards, [])
-  assert.throws(() => service.remove([card.id]), { code: 'request_unavailable' })
+  assert.deepEqual(service.remove([card.id]), {
+    status: 'refused',
+    reason: 'missing',
+    cardIds: [card.id]
+  })
   assert.throws(() => add(service, 'Lost', '', { projectId: 'gone' }), { code: 'project_required' })
   assert.equal(changes(), 3)
 })
@@ -141,33 +145,155 @@ test('boards keep one place per live card, and a deleted card leaves every board
   )
 })
 
-test('deleting several notes removes their files and board places, all or none', (t) => {
-  const { service, notes, changes } = setup(t)
-  const a = add(service, 'A')
-  const b = add(service, 'B')
-  const c = add(service, 'C')
+/** Three notes on one board, for the delete tests. */
+function threeOnABoard(service) {
+  const a = add(service, 'A', 'alpha')
+  const b = add(service, 'B', 'beta')
+  const c = add(service, 'C', 'gamma')
   const board = service.saveBoard({ action: 'add', name: 'Plan', projectId: null })
-  service.saveBoard({
-    action: 'place',
-    id: board.id,
-    placements: [
-      { cardId: a.id, x: 0, y: 0 },
-      { cardId: b.id, x: 300, y: 0 },
-      { cardId: c.id, x: 600, y: 0 }
-    ]
-  })
+  const placements = [
+    { cardId: a.id, x: 0, y: 0 },
+    { cardId: b.id, x: 300, y: 0 },
+    { cardId: c.id, x: 600, y: 0 }
+  ]
+  service.saveBoard({ action: 'place', id: board.id, placements })
+  return { a, b, c, placements }
+}
+/** Every name in the folder, hidden ones included, so a moved-aside file shows. */
+const allFiles = (notes) => readdirSync(notes).sort()
+const liveIds = (service) =>
+  service
+    .library()
+    .cards.map((card) => card.id)
+    .sort()
+const noteRows = (client) =>
+  client.prepare('SELECT id, status, file FROM note_files ORDER BY id').all()
+const boardPlacements = (client) =>
+  JSON.parse(client.prepare('SELECT value FROM boards').get().value).placements
+
+test('deleting several notes removes their files and board places together', (t) => {
+  const { service, store, notes, changes } = setup(t)
+  const { a, b, c } = threeOnABoard(service)
   const before = changes()
-  assert.throws(() => service.remove([a.id, 'c_missing']), { code: 'request_unavailable' })
-  assert.deepEqual(files(notes), ['A.md', 'B.md', 'C.md'], 'a missing id deletes nothing')
-  assert.equal(changes(), before)
-  service.remove([a.id, c.id])
-  assert.deepEqual(files(notes), ['B.md'])
-  assert.deepEqual(
-    service.library().cards.map((card) => card.id),
-    [b.id]
-  )
+  const scan = t.mock.method(store, 'scan')
+  assert.deepEqual(service.remove([a.id, c.id]), { status: 'removed', cardIds: [a.id, c.id] })
+  assert.equal(scan.mock.callCount(), 1, 'one scan however many notes go')
+  t.mock.restoreAll()
+  assert.deepEqual(allFiles(notes), ['B.md'], 'no file is left under a hidden name')
+  assert.deepEqual(liveIds(service), [b.id])
   assert.deepEqual(service.library().boards[0].placements, [{ cardId: b.id, x: 300, y: 0 }])
   assert.equal(changes(), before + 1, 'one delete is one change')
+})
+
+test('a note already gone refuses the delete, and the change it found is announced', (t) => {
+  const { service, notes, client, changes } = setup(t)
+  const { a, b, c, placements } = threeOnABoard(service)
+  unlinkSync(join(notes, 'B.md'))
+  const before = changes()
+  assert.deepEqual(service.remove([a.id, b.id]), {
+    status: 'refused',
+    reason: 'missing',
+    cardIds: [b.id]
+  })
+  assert.deepEqual(allFiles(notes), ['A.md', 'C.md'], 'nothing else is deleted')
+  assert.deepEqual(liveIds(service), [a.id, c.id].sort())
+  assert.deepEqual(boardPlacements(client), placements, 'a file deleted elsewhere keeps its place')
+  assert.equal(changes(), before + 1, 'the scan that found B gone tells the list to reload')
+})
+
+test('a note file renamed or swapped since the last scan is put back, and nothing is deleted', (t) => {
+  const { service, store, notes, client } = setup(t)
+  const { a, b, c, placements } = threeOnABoard(service)
+  const rowsBefore = noteRows(client)
+  store.scan()
+  // Another app moves B aside and C into B's old name before the delete reaches B.
+  renameSync(join(notes, 'B.md'), join(notes, 'B moved.md'))
+  renameSync(join(notes, 'C.md'), join(notes, 'B.md'))
+  assert.throws(
+    () => store.deleteCards([a.id, b.id], []),
+    (error) => error.name === 'NoteDeleteRefused' && error.reason === 'changed'
+  )
+  assert.deepEqual(
+    allFiles(notes),
+    ['A.md', 'B moved.md', 'B.md'],
+    'A and the swapped file are back'
+  )
+  assert.match(readFileSync(join(notes, 'A.md'), 'utf8'), /alpha/)
+  assert.match(readFileSync(join(notes, 'B.md'), 'utf8'), /gamma/, 'C is not deleted')
+  assert.deepEqual(noteRows(client), rowsBefore, 'the index is rolled back')
+  assert.deepEqual(boardPlacements(client), placements)
+  assert.deepEqual(liveIds(service), [a.id, b.id, c.id].sort())
+})
+
+test('a failed index write leaves every note file and board place in place', (t) => {
+  const { service, notes, client, changes } = setup(t)
+  const { a, b, c, placements } = threeOnABoard(service)
+  const rowsBefore = noteRows(client)
+  client.exec(`CREATE TRIGGER fail_boards BEFORE UPDATE ON boards
+    BEGIN SELECT RAISE(ABORT, 'board write failed'); END`)
+  const before = changes()
+  assert.throws(() => service.remove([a.id]), /board write failed/)
+  assert.deepEqual(allFiles(notes), ['A.md', 'B.md', 'C.md'])
+  assert.deepEqual(noteRows(client), rowsBefore)
+  assert.deepEqual(boardPlacements(client), placements)
+  assert.equal(changes(), before, 'nothing changed, so nothing is announced')
+  client.exec('DROP TRIGGER fail_boards')
+  assert.deepEqual(liveIds(service), [a.id, b.id, c.id].sort())
+})
+
+test('a file that cannot move puts back the ones already moved, without overwriting', (t) => {
+  const { service, notes, client } = setup(t)
+  const { a, b, c, placements } = threeOnABoard(service)
+  const rowsBefore = noteRows(client)
+  const rename = fs.renameSync
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (from === join(notes, 'B.md')) {
+      // While B is refused, a new file takes A's old name: it must survive the put-back.
+      writeFileSync(join(notes, 'A.md'), 'written meanwhile')
+      throw Object.assign(new Error(`EPERM: operation not permitted, rename '${from}'`), {
+        code: 'EPERM'
+      })
+    }
+    return rename(from, to)
+  })
+  assert.throws(
+    () => service.remove([a.id, b.id]),
+    (error) => error.code === 'native_error' && error.message === 'EPERM'
+  )
+  t.mock.restoreAll()
+  assert.deepEqual(allFiles(notes), ['A 2.md', 'A.md', 'B.md', 'C.md'])
+  assert.equal(readFileSync(join(notes, 'A.md'), 'utf8'), 'written meanwhile')
+  assert.match(readFileSync(join(notes, 'A 2.md'), 'utf8'), /alpha/, 'A is kept beside it')
+  assert.deepEqual(noteRows(client), rowsBefore, 'the index is rolled back')
+  assert.deepEqual(boardPlacements(client), placements)
+  assert.ok(liveIds(service).includes(c.id))
+})
+
+test('a note iCloud has not downloaded refuses the delete and keeps its board place', (t) => {
+  const { service, store, notes, client } = setup(t)
+  const { a, b, placements } = threeOnABoard(service)
+  unlinkSync(join(notes, 'B.md'))
+  writeFileSync(join(notes, '.B.md.icloud'), 'placeholder')
+  store.scan()
+  assert.deepEqual(service.remove([a.id, b.id]), {
+    status: 'refused',
+    reason: 'not_downloaded',
+    cardIds: [b.id]
+  })
+  assert.deepEqual(allFiles(notes), ['.B.md.icloud', 'A.md', 'C.md'])
+  assert.deepEqual(boardPlacements(client), placements)
+})
+
+test('a system error from a delete carries only its code, not a path', (t) => {
+  const { service, store, notes } = setup(t)
+  const { a } = threeOnABoard(service)
+  rmSync(notes, { recursive: true, force: true })
+  writeFileSync(notes, 'not a folder')
+  assert.throws(
+    () => service.remove([a.id]),
+    (error) => error.code === 'native_error' && /^E[A-Z]+$/.test(error.message)
+  )
+  assert.ok(store)
 })
 
 test('attaching freezes cards in order and refuses missing or oversized ones', (t) => {

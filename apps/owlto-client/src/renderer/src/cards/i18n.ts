@@ -50,9 +50,21 @@ export const cardsEn = {
   'cards.deleteConfirm_one': 'Delete note',
   'cards.deleteConfirm_other': 'Delete {{count}} notes',
   'cards.deleteFailed':
-    'The notes could not be deleted. Check that the notes folder can be changed, then try again.',
+    'Nothing was deleted. Check that the notes folder can be changed, then try again.',
   'cards.deleteFailedCode':
-    'The notes could not be deleted ({{code}}). Check that the notes folder can be changed, then try again.',
+    'Nothing was deleted ({{code}}). Check that the notes folder can be changed, then try again.',
+  'cards.deleteGone_one':
+    '{{count}} note was already deleted elsewhere, so it was left out. Nothing was deleted yet: confirm again to delete the rest.',
+  'cards.deleteGone_other':
+    '{{count}} notes were already deleted elsewhere, so they were left out. Nothing was deleted yet: confirm again to delete the rest.',
+  'cards.deleteNotDownloaded_one':
+    '{{count}} note is still only in iCloud, so nothing was deleted. Download it in Finder, then try again.',
+  'cards.deleteNotDownloaded_other':
+    '{{count}} notes are still only in iCloud, so nothing was deleted. Download them in Finder, then try again.',
+  'cards.deleteChanged':
+    'A note file was renamed or replaced while deleting, so nothing was deleted. Check the notes, then try again.',
+  'cards.deleteTooMany':
+    'You can delete up to {{limit}} notes at a time. Pick fewer notes, then try again.',
   'cards.tileMenu': 'Actions for {{title}}',
   'cards.openNote': 'Open',
   'cards.pickNote': 'Pick to send',
@@ -153,8 +165,18 @@ export const cardsZh: Record<keyof typeof cardsEn, string> = {
     '这些笔记的 Markdown 文件会从笔记文件夹中删除，并从所有白板上移除。此操作无法撤销。',
   'cards.deleteConfirm_one': '删除笔记',
   'cards.deleteConfirm_other': '删除 {{count}} 条笔记',
-  'cards.deleteFailed': '笔记未能删除。请确认笔记文件夹可以修改，然后重试。',
-  'cards.deleteFailedCode': '笔记未能删除（{{code}}）。请确认笔记文件夹可以修改，然后重试。',
+  'cards.deleteFailed': '没有删除任何笔记。请确认笔记文件夹可以修改，然后重试。',
+  'cards.deleteFailedCode': '没有删除任何笔记（{{code}}）。请确认笔记文件夹可以修改，然后重试。',
+  'cards.deleteGone_one':
+    '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。尚未删除任何笔记，请再次确认以删除其余笔记。',
+  'cards.deleteGone_other':
+    '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。尚未删除任何笔记，请再次确认以删除其余笔记。',
+  'cards.deleteNotDownloaded_one':
+    '有 {{count}} 条笔记仍只在 iCloud 中，没有删除任何笔记。请先在访达中下载，然后重试。',
+  'cards.deleteNotDownloaded_other':
+    '有 {{count}} 条笔记仍只在 iCloud 中，没有删除任何笔记。请先在访达中下载，然后重试。',
+  'cards.deleteChanged': '删除时有笔记文件被重命名或替换，没有删除任何笔记。请检查笔记后重试。',
+  'cards.deleteTooMany': '一次最多删除 {{limit}} 条笔记。请减少选中的笔记后重试。',
   'cards.tileMenu': '{{title}} 的操作',
   'cards.openNote': '打开',
   'cards.pickNote': '选中以发送',

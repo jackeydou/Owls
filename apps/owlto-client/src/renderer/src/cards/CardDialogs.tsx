@@ -1,17 +1,15 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { LoaderIcon, PlusIcon, TrashIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CARD_TITLE_LIMIT } from '../../../shared/cards'
-import { failureMessage } from '../app/failures'
+import { CARD_REMOVE_LIMIT, CARD_TITLE_LIMIT, type CardRemoveRefusal } from '../../../shared/cards'
 import { useAppStore } from '../app/store'
 import { byRecent, threadTitle, useThreadTitle } from '../router/activity'
 import { useRouterStore } from '../router/store'
 import { parseTags } from './CardEditor'
-import { type Capturing, useCardsStore } from './store'
+import { type Capturing, type Deleting, useCardsStore } from './store'
 
 const NEW_THREAD = 'new'
 const TARGET_LIMIT = 8
@@ -189,25 +187,38 @@ function SendCardsForm() {
 
 /** A system error code, such as EACCES, that main passes on when a note file cannot be deleted. */
 const SYSTEM_CODE = /^E[A-Z]+$/
+const NOTICE_KEYS: Record<CardRemoveRefusal, string> = {
+  missing: 'cards.deleteGone',
+  not_downloaded: 'cards.deleteNotDownloaded',
+  changed: 'cards.deleteChanged'
+}
 
 /** Asks before notes are deleted: their files go, and so do their places on boards. */
 export function DeleteCardsDialog() {
   const deleting = useCardsStore((s) => s.deleting)
-  return deleting ? <DeleteCardsForm cardIds={deleting} /> : null
+  return deleting ? <DeleteCardsForm deleting={deleting} /> : null
 }
-function DeleteCardsForm({ cardIds }: { cardIds: string[] }) {
+function DeleteCardsForm({ deleting }: { deleting: Deleting }) {
   const { t } = useTranslation()
   const allCards = useCardsStore((s) => s.cards)
   const error = useCardsStore((s) => s.error)
   const { remove, cancelDelete } = useCardsStore()
   const titleId = useId()
-  const cards = useMemo(() => {
-    const ids = new Set(cardIds)
-    return allCards.filter((card) => ids.has(card.id))
-  }, [allCards, cardIds])
-  const count = cards.length
-  const only = count === 1 ? cards[0] : undefined
+  const { cardIds, pending, notice } = deleting
+  const count = cardIds.length
+  const only = count === 1 ? allCards.find((card) => card.id === cardIds[0]) : undefined
+  const tooMany = count > CARD_REMOVE_LIMIT
+  const problem = tooMany
+    ? t('cards.deleteTooMany', { limit: CARD_REMOVE_LIMIT })
+    : notice
+      ? t(NOTICE_KEYS[notice.reason], { count: notice.count })
+      : error
+        ? error.code === 'native_error' && SYSTEM_CODE.test(error.message ?? '')
+          ? t('cards.deleteFailedCode', { code: error.message })
+          : t('cards.deleteFailed')
+        : null
   return (
+    // While the delete runs, Escape and Cancel wait for it: the files may already be moving.
     <Dialog className="cards-dialog" aria-labelledby={titleId} onClose={cancelDelete}>
       <h2 id={titleId}>
         {only
@@ -215,32 +226,26 @@ function DeleteCardsForm({ cardIds }: { cardIds: string[] }) {
           : t('cards.deleteTitle', { count })}
       </h2>
       <p className="cards-dialog-note">{t('cards.deleteBody', { count })}</p>
-      {error ? (
+      {problem ? (
         <p className="cards-dialog-error" role="alert">
-          {error.code !== 'native_error'
-            ? failureMessage(error)
-            : SYSTEM_CODE.test(error.message ?? '')
-              ? t('cards.deleteFailedCode', { code: error.message })
-              : t('cards.deleteFailed')}
+          {problem}
         </p>
       ) : null}
       <footer>
-        <Button size="sm" variant="ghost" onClick={cancelDelete}>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={cancelDelete}>
           {t('cards.cancel')}
         </Button>
-        <ActionButton
+        <Button
           size="sm"
           variant="destructive"
-          disabled={!count}
-          icon={<TrashIcon size={14} />}
-          // Success closes the dialog and the notes leave the list; a failure stays here.
-          onAction={async () => {
-            if (!(await remove(cards.map((card) => card.id))))
-              throw new Error('The notes were not deleted.')
-          }}
+          pending={pending}
+          disabled={tooMany}
+          // Success closes the dialog and the notes leave the list; anything else shows above.
+          onClick={() => void remove()}
         >
+          <TrashIcon size={14} />
           {t('cards.deleteConfirm', { count })}
-        </ActionButton>
+        </Button>
       </footer>
     </Dialog>
   )

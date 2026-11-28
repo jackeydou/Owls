@@ -7,6 +7,7 @@ import type {
   Card,
   CardCapture,
   CardRef,
+  CardRemoveRefusal,
   CardSave
 } from '../../../shared/cards'
 import { UIError, uiFailure } from '../app/failures'
@@ -14,6 +15,31 @@ import { UIError, uiFailure } from '../app/failures'
 function unwrap<T>(reply: Reply<T>): T {
   if (!reply.ok) throw new UIError(reply.error)
   return reply.value
+}
+
+/** The editor's id for a card that is not saved yet. */
+export const NEW_CARD = 'new'
+
+/**
+ * A delete waiting for the user to confirm, or running. `cardIds` is the set the user is
+ * confirming; it only shrinks with a notice, so the dialog never deletes a set it did not show.
+ */
+export type Deleting = {
+  cardIds: string[]
+  pending: boolean
+  /** Why the set shrank, or why the last try deleted nothing. */
+  notice: { reason: CardRemoveRefusal; count: number } | null
+}
+
+/** Drops notes that left the library from a delete waiting to be confirmed, and says so. */
+function pruneDeleting(deleting: Deleting | null, live: Set<string>): Deleting | null {
+  if (!deleting || deleting.pending) return deleting
+  const left = deleting.cardIds.filter((id) => live.has(id))
+  if (left.length === deleting.cardIds.length) return deleting
+  if (!left.length) return null
+  const before = deleting.notice?.reason === 'missing' ? deleting.notice.count : 0
+  const count = before + deleting.cardIds.length - left.length
+  return { cardIds: left, pending: false, notice: { reason: 'missing', count } }
 }
 
 /** Which cards the library shows: cards are organized by their tags, not their project. */
@@ -40,8 +66,8 @@ type State = {
   /** Cards picked to send, in the order they were picked. */
   selected: string[]
   capturing: Capturing | null
-  /** The notes the delete dialog is asking about; null when it is closed. */
-  deleting: string[] | null
+  /** The delete the dialog is asking about; null when it is closed. */
+  deleting: Deleting | null
   /** True while the send dialog for `selected` is open. */
   choosingTarget: boolean
   /** Cards the next draft should start with, set when cards are sent to a thread. */
@@ -58,9 +84,10 @@ type State = {
   save(input: CardSave): Promise<Card | null>
   /** Opens the delete dialog for these notes. */
   askDelete(cardIds: string[]): void
+  /** Closes the delete dialog, unless its delete is running. */
   cancelDelete(): void
-  /** Deletes the notes, all or none; true once they are gone. */
-  remove(cardIds: string[]): Promise<boolean>
+  /** Deletes the notes the dialog shows, all or none; true once they are gone. */
+  remove(): Promise<boolean>
   /** Shows the card's Markdown file in Finder. */
   reveal(cardId: string): Promise<void>
   startCapture(capturing: Capturing): void
@@ -120,7 +147,12 @@ export const useCardsStore = create<State>((set, get) => {
         cards,
         boards,
         selected: state.selected.filter((id) => live.has(id)),
-        openCardId: state.openCardId && live.has(state.openCardId) ? state.openCardId : null,
+        // A new card has no id yet; it closes only when the user closes it.
+        openCardId:
+          state.openCardId && (state.openCardId === NEW_CARD || live.has(state.openCardId))
+            ? state.openCardId
+            : null,
+        deleting: pruneDeleting(state.deleting, live),
         boardId:
           state.boardId && boards.some((board) => board.id === state.boardId) ? state.boardId : null
       }))
@@ -142,20 +174,52 @@ export const useCardsStore = create<State>((set, get) => {
       if (card) await get().load()
       return card
     },
-    askDelete: (cardIds) => set({ deleting: cardIds, error: null }),
-    cancelDelete: () => set({ deleting: null, error: null }),
-    remove: async (cardIds) => {
-      const done = (await action(() => window.owlto.cards.remove(cardIds))) !== null
-      if (!done) return false
-      const gone = new Set(cardIds)
-      set((state) => ({
-        deleting: null,
-        cards: state.cards.filter((card) => !gone.has(card.id)),
-        selected: state.selected.filter((id) => !gone.has(id)),
-        openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId
-      }))
+    askDelete: (cardIds) => {
+      if (get().deleting?.pending) return
+      set({ deleting: { cardIds: [...cardIds], pending: false, notice: null }, error: null })
+    },
+    cancelDelete: () => {
+      if (get().deleting?.pending) return
+      set({ deleting: null, error: null })
+    },
+    remove: async () => {
+      const request = get().deleting
+      if (!request || request.pending) return false
+      // The array identifies this request; a reply only settles the delete it started.
+      const cardIds = request.cardIds
+      set({ deleting: { cardIds, pending: true, notice: null } })
+      const result = await action(() => window.owlto.cards.remove(cardIds))
+      const mine = (state: State) => state.deleting?.cardIds === cardIds
+      if (result?.status === 'removed') {
+        const gone = new Set(cardIds)
+        set((state) => ({
+          deleting: mine(state) ? null : state.deleting,
+          cards: state.cards.filter((card) => !gone.has(card.id)),
+          selected: state.selected.filter((id) => !gone.has(id)),
+          openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId
+        }))
+        await get().load()
+        return true
+      }
+      // Nothing was deleted. A refusal for notes already gone drops them from the set; the
+      // user confirms what is left. Any other failure keeps the set to try again.
+      const stopped = new Set(result?.cardIds ?? [])
+      const left = result?.reason === 'missing' ? cardIds.filter((id) => !stopped.has(id)) : cardIds
+      set((state) =>
+        mine(state)
+          ? {
+              deleting: left.length
+                ? {
+                    cardIds: left,
+                    pending: false,
+                    notice: result ? { reason: result.reason, count: stopped.size } : null
+                  }
+                : null
+            }
+          : {}
+      )
       await get().load()
-      return true
+      return false
     },
     reveal: async (cardId) => {
       await action(() => window.owlto.cards.reveal(cardId))

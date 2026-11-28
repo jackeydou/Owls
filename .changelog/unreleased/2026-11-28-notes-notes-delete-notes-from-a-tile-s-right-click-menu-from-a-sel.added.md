@@ -1,1 +1,1 @@
-- Notes: delete notes from a tile's right-click menu, from a selection of notes, or from the editor, each behind a confirmation dialog. (#247)
+- Notes: delete notes from a tile's right-click menu, from a selection of notes, or from the editor, each behind a confirmation dialog. A delete removes every chosen note or none, and says why when a note is missing, still only in iCloud, or changed on disk. (#247)

@@ -106,6 +106,15 @@ export const boardSaveSchema = z.discriminatedUnion('action', [
   })
 ])
 export const cardIdSchema = id
+/**
+ * Why a delete deleted nothing: a note is already gone, still only in iCloud, or its file
+ * now holds another note (it was renamed or replaced while the delete ran).
+ */
+export type CardRemoveRefusal = 'missing' | 'not_downloaded' | 'changed'
+/** How a delete ended. It deletes every note or none; a refusal names the notes that stopped it. */
+export type CardRemoveResult =
+  | { status: 'removed'; cardIds: string[] }
+  | { status: 'refused'; reason: CardRemoveRefusal; cardIds: string[] }
 /** The notes one delete takes: deduplicated and sorted, so a repeat id cannot fail the set. */
 export const cardRemoveSchema = z
   .array(id)
