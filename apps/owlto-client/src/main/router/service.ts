@@ -61,7 +61,7 @@ import { ROUTER_PROMPT_VERSION } from './prompt.js'
 import { cardsText, renderBatch, renderProjects, renderState } from './render.js'
 import { WorkerReportServer } from './report-server.js'
 import type { RouterStore } from './store.js'
-import type { TaskArtifacts } from './task-artifacts.js'
+import { PREVIEW_ENTRY_BYTES, type TaskArtifacts } from './task-artifacts.js'
 import { ThreadLog } from './thread-log.js'
 import { RouterToolError, routerTools } from './tools.js'
 import { LocalWorkers, type WorkerTarget } from './worker-target.js'
@@ -759,8 +759,15 @@ export class RouterService implements TurnProfiles {
     if (!artifacts) return null
     const real = await realpath(path).catch(() => null)
     const found = real ? this.pool.taskPreview(real) : null
-    const url = found && real ? artifacts.url(found.workerId, real) : null
-    return found && url ? { ...found, url } : null
+    if (!found || !real) return null
+    const { tooLarge, ...preview } = found
+    if (tooLarge)
+      return {
+        ...preview,
+        view: { kind: 'too_large', limitBytes: PREVIEW_ENTRY_BYTES[preview.format] }
+      }
+    const url = artifacts.url(found.workerId, real)
+    return url ? { ...preview, view: { kind: 'render', url } } : null
   }
 
   /** Answers the preview protocol: a worker's own artifact files, while the worker exists. */
@@ -1380,7 +1387,7 @@ export class RouterService implements TurnProfiles {
           : {}),
         ...(event.kind === 'worker_report'
           ? { reportStatus: event.report.status, artifacts: event.report.artifacts }
-          : event.kind === 'forwarded'
+          : event.kind === 'forwarded' || event.kind === 'worker_progress'
             ? { artifacts: event.artifacts }
             : {}),
         ...page(text)

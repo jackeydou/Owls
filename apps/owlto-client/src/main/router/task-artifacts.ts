@@ -1,5 +1,5 @@
-import { mkdirSync, realpathSync, statSync } from 'node:fs'
-import { readFile, realpath, rm, stat } from 'node:fs/promises'
+import { lstatSync, mkdirSync, realpathSync, statSync } from 'node:fs'
+import { lstat, open, realpath, rm, stat } from 'node:fs/promises'
 import { extname, isAbsolute, join, relative, sep } from 'node:path'
 import type {
   PreviewArtifact,
@@ -7,6 +7,7 @@ import type {
   WorkerArtifact,
   WorkerReport
 } from '../../shared/router.js'
+import { IMAGE_PREVIEW_BYTES } from '../app/file-preview.js'
 
 /**
  * The scheme the renderer loads task previews from: `owlto-preview://<workerId>/<path>`.
@@ -54,6 +55,19 @@ const CONTENT_TYPES: Record<string, string> = {
 export const PREVIEW_FILE_BYTES = 32 * 1024 * 1024
 
 /**
+ * Largest entry file a preview of each format may be: an HTML page the protocol
+ * serves, or an image the viewer inlines. The report tool and the viewer use the
+ * same limits, so a preview Owlto accepted is one it can show.
+ */
+export const PREVIEW_ENTRY_BYTES: Record<PreviewFormat, number> = {
+  html: PREVIEW_FILE_BYTES,
+  image: IMAGE_PREVIEW_BYTES
+}
+
+const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`
+const FORMAT_NAMES: Record<PreviewFormat, string> = { html: 'an HTML', image: 'an image' }
+
+/**
  * The policy every preview response carries. It loads only the preview's own files,
  * inline code, and data/blob URLs; it cannot fetch, submit forms, frame other pages,
  * or run with the page's origin (the `sandbox` directive, matching the iframe's).
@@ -83,7 +97,7 @@ export function previewCsp(): string {
 
 export type PreviewCheck =
   | { ok: true; path: string }
-  | { ok: false; reason: 'no_folder' | 'missing' | 'outside' | 'format' }
+  | { ok: false; reason: 'no_folder' | 'missing' | 'outside' | 'format' | 'too_large' }
 
 const within = (path: string, folder: string) =>
   path === folder || path.startsWith(folder.endsWith(sep) ? folder : `${folder}${sep}`)
@@ -102,12 +116,41 @@ export class TaskArtifacts {
     return WORKER_ID.test(workerId) ? join(this.root, workerId) : null
   }
 
-  /** Creates a worker's folder before its turn and returns it; null when it cannot have one. */
+  /**
+   * A worker's folder as it really is: a directory, not a symlink, directly inside the
+   * root once the root's own path is resolved. Everything Owlto trusts about a preview is
+   * measured against this path, never against what the folder or a report says it is.
+   * Null when the folder is missing, a symlink, or not a directory.
+   */
+  trustedFolder(workerId: string): string | null {
+    if (!WORKER_ID.test(workerId)) return null
+    try {
+      const folder = join(realpathSync(this.root), workerId)
+      const info = lstatSync(folder)
+      return info.isDirectory() && !info.isSymbolicLink() ? folder : null
+    } catch {
+      return null
+    }
+  }
+
+  private async trustedFolderAsync(workerId: string): Promise<string | null> {
+    if (!WORKER_ID.test(workerId)) return null
+    const root = await realpath(this.root).catch(() => null)
+    if (!root) return null
+    const folder = join(root, workerId)
+    const info = await lstat(folder).catch(() => null)
+    return info?.isDirectory() && !info.isSymbolicLink() ? folder : null
+  }
+
+  /**
+   * Creates a worker's folder before its turn and returns its trusted path; null when it
+   * cannot have one, including when something put a symlink where the folder belongs.
+   */
   ensure(workerId: string): string | null {
     const folder = this.folder(workerId)
     if (!folder) return null
     mkdirSync(folder, { recursive: true })
-    return folder
+    return this.trustedFolder(workerId)
   }
 
   /**
@@ -116,26 +159,28 @@ export class TaskArtifacts {
    * because the report tool answers synchronously; it touches one file.
    */
   check(workerId: string, ref: string, format: PreviewFormat): PreviewCheck {
-    const folder = this.folder(workerId)
-    if (!folder) return { ok: false, reason: 'no_folder' }
+    const base = this.trustedFolder(workerId)
+    if (!base) return { ok: false, reason: 'no_folder' }
     const written = ref.trim().replace(/^file:\/\//, '')
-    const path = isAbsolute(written) ? written : join(folder, written)
+    const path = isAbsolute(written) ? written : join(base, written)
     let real: string
-    let base: string
     try {
       real = realpathSync(path)
-      base = realpathSync(folder)
     } catch {
       return { ok: false, reason: 'missing' }
     }
     if (real === base || !within(real, base)) return { ok: false, reason: 'outside' }
+    let size: number
     try {
-      if (!statSync(real).isFile()) return { ok: false, reason: 'missing' }
+      const info = statSync(real)
+      if (!info.isFile()) return { ok: false, reason: 'missing' }
+      size = info.size
     } catch {
       return { ok: false, reason: 'missing' }
     }
     if (!PREVIEW_EXTENSIONS[format].includes(extname(real).toLowerCase()))
       return { ok: false, reason: 'format' }
+    if (size > PREVIEW_ENTRY_BYTES[format]) return { ok: false, reason: 'too_large' }
     return { ok: true, path: real }
   }
 
@@ -185,11 +230,13 @@ export class TaskArtifacts {
     reason: Exclude<PreviewCheck, { ok: true }>['reason']
   ): string {
     const at = `Invalid report. artifacts.${index}`
-    const folder = this.folder(workerId)
+    const folder = this.trustedFolder(workerId) ?? this.folder(workerId)
+    if (reason === 'too_large')
+      return `${at}: ${FORMAT_NAMES[artifact.format]} preview can be at most ${megabytes(PREVIEW_ENTRY_BYTES[artifact.format])}. Make the file smaller, for example by moving large assets into separate files, and call report again.`
     if (reason === 'no_folder')
       return `${at}: this task has no artifacts folder, so it cannot report previews. Report the file as a file artifact instead.`
     if (reason === 'format')
-      return `${at}: a ${artifact.format} preview must be a ${PREVIEW_EXTENSIONS[artifact.format].join(', ')} file. Fix the format or the file and call report again.`
+      return `${at}: ${FORMAT_NAMES[artifact.format]} preview must be a ${PREVIEW_EXTENSIONS[artifact.format].join(', ')} file. Fix the format or the file and call report again.`
     if (reason === 'outside')
       return `${at}: a preview must be a file inside your task artifacts folder, ${folder}. Save it there and call report again.`
     return `${at}: ${artifact.ref} does not exist. Save the preview in ${folder} and call report again.`
@@ -197,14 +244,8 @@ export class TaskArtifacts {
 
   /** The URL a checked preview file loads from. */
   url(workerId: string, path: string): string | null {
-    const folder = this.folder(workerId)
-    if (!folder) return null
-    let base: string
-    try {
-      base = realpathSync(folder)
-    } catch {
-      return null
-    }
+    const base = this.trustedFolder(workerId)
+    if (!base) return null
     const inside = relative(base, path)
     if (!inside || inside.startsWith('..') || isAbsolute(inside)) return null
     const parts = inside.split(sep).map(encodeURIComponent)
@@ -228,8 +269,7 @@ export class TaskArtifacts {
       return notFound()
     }
     const workerId = url.hostname
-    const folder = this.folder(workerId)
-    if (url.protocol !== `${PREVIEW_SCHEME}:` || !folder || !known(workerId)) return notFound()
+    if (url.protocol !== `${PREVIEW_SCHEME}:` || !known(workerId)) return notFound()
     let parts: string[]
     try {
       parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
@@ -240,11 +280,10 @@ export class TaskArtifacts {
       return notFound()
     const type = CONTENT_TYPES[extname(parts.at(-1) ?? '').toLowerCase()]
     if (!type) return notFound()
-    const base = await realpath(folder).catch(() => null)
-    const real = base ? await realpath(join(base, ...parts)).catch(() => null) : null
-    if (!base || !real || !within(real, base) || real === base) return notFound()
-    const info = await stat(real).catch(() => null)
-    if (!info?.isFile() || info.size > PREVIEW_FILE_BYTES) return notFound()
+    const base = await this.trustedFolderAsync(workerId)
+    if (!base) return notFound()
+    const body = await readContained(join(base, ...parts), base, PREVIEW_FILE_BYTES)
+    if (!body) return notFound()
     const headers = {
       ...COMMON_HEADERS,
       'Content-Type': type,
@@ -253,8 +292,6 @@ export class TaskArtifacts {
       'Access-Control-Allow-Origin': '*'
     }
     if (request.method === 'HEAD') return new Response(null, { status: 200, headers })
-    const body = await readFile(real).catch(() => null)
-    if (!body) return notFound()
     return new Response(new Uint8Array(body), { status: 200, headers })
   }
 
@@ -266,6 +303,32 @@ export class TaskArtifacts {
         return folder ? rm(folder, { recursive: true, force: true }).catch(() => {}) : null
       })
     )
+  }
+}
+
+/**
+ * Reads a file only if the file actually opened is inside `base`. The file is opened
+ * first, then its path is resolved and checked, and the resolved file must be the very
+ * file that is open (same device and inode). A symlink swapped in between the check and
+ * the read cannot redirect it: the bytes come from the open handle, not the path.
+ */
+async function readContained(path: string, base: string, limit: number): Promise<Buffer | null> {
+  const handle = await open(path, 'r').catch(() => null)
+  if (!handle) return null
+  try {
+    const opened = await handle.stat()
+    if (!opened.isFile() || opened.size > limit) return null
+    const real = await realpath(path).catch(() => null)
+    if (!real || real === base || !within(real, base)) return null
+    const named = await stat(real).catch(() => null)
+    if (!named || named.ino !== opened.ino || named.dev !== opened.dev) return null
+    const buffer = Buffer.alloc(opened.size)
+    const { bytesRead } = await handle.read(buffer, 0, opened.size, 0)
+    return buffer.subarray(0, bytesRead)
+  } catch {
+    return null
+  } finally {
+    await handle.close().catch(() => {})
   }
 }
 

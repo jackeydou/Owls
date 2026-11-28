@@ -107,14 +107,24 @@ async function fileBody(path: string, size: number): Promise<FilePreviewBody> {
   if (type) {
     if (size > IMAGE_PREVIEW_BYTES) return { kind: 'binary' }
     const data = await readStart(path, size)
-    return { kind: 'image', dataUrl: `data:${type};base64,${data.toString('base64')}` }
+    return {
+      kind: 'image',
+      dataUrl: `data:${type};base64,${data.toString('base64')}`,
+      source: extname(path).toLowerCase() === '.svg' ? textOf(data, size) : null
+    }
   }
   const data = await readStart(path, Math.min(size, TEXT_PREVIEW_BYTES))
   if (!isText(data)) return { kind: 'binary' }
-  let text = data.toString('utf8')
+  return { kind: 'text', ...textOf(data, size) }
+}
+
+/** The start of a file as text, cut at `TEXT_PREVIEW_BYTES`. */
+function textOf(data: Buffer, size: number): { text: string; truncated: boolean } {
+  const truncated = size > TEXT_PREVIEW_BYTES
+  let text = data.subarray(0, TEXT_PREVIEW_BYTES).toString('utf8')
   // A cut can split a multi-byte character; drop the broken tail.
-  if (size > TEXT_PREVIEW_BYTES) text = text.replace(/�+$/, '')
-  return { kind: 'text', text, truncated: size > TEXT_PREVIEW_BYTES }
+  if (truncated) text = text.replace(/\uFFFD+$/, '')
+  return { text, truncated }
 }
 
 /**

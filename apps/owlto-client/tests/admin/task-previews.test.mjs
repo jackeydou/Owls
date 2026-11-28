@@ -4,8 +4,10 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
+  truncateSync,
   writeFileSync
 } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -18,11 +20,13 @@ import { memoryRouterStore } from '../fixtures/router-store.mjs'
 const require = createRequire(import.meta.url)
 const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
 const {
+  acpNormalize,
   artifactLine,
   checkoutOnly,
   parseReport,
   parseToolReport,
   previewCsp,
+  previewFileRef,
   previewNavigationAllowed,
   OwltoStore,
   renderBatch,
@@ -295,12 +299,174 @@ test('workers get an artifacts folder, report previews into it, and lose it with
   assert.deepEqual(pool.taskPreview(join(folder, 'index.html')), {
     workerId,
     title: 'List',
-    format: 'html'
+    format: 'html',
+    tooLarge: false
   })
   assert.equal(pool.taskPreview(join(folder, 'other.html')), null)
+
+  // A progress report's preview reaches the Router and stays openable.
+  writeFileSync(join(folder, 'draft.html'), '<h1>Draft</h1>')
+  pool.get(workerId).status = 'running'
+  const progress = pool.toolReport(worker.sessionId, {
+    status: 'progress',
+    summary: 'First draft.',
+    artifacts: [{ kind: 'preview', ref: 'draft.html', title: 'Draft', format: 'html' }]
+  })
+  assert.equal(progress.ok, true)
+  const noted = events.findLast((e) => e.kind === 'worker_progress')
+  assert.deepEqual(noted.artifacts, [
+    { kind: 'preview', ref: join(folder, 'draft.html'), title: 'Draft', format: 'html' }
+  ])
+  assert.ok(
+    renderBatch('b_2', [{ ...noted, seq: 8 }], null).includes(
+      `Artifacts: preview:"Draft" (html) ${join(folder, 'draft.html')}`
+    )
+  )
+  // The turn ends with no artifacts of its own: the unread progress note is dropped, so its
+  // preview joins the final report the Router reads.
+  assert.equal(
+    pool.toolReport(worker.sessionId, { status: 'done', summary: 'Drafted.', artifacts: [] }).ok,
+    true
+  )
+  pool.settled(worker.sessionId, { status: 'completed', structured: null, text: '' })
+  assert.deepEqual(pool.get(workerId).report.artifacts, noted.artifacts)
+  const drafted = events.findLast((e) => e.kind === 'worker_report')
+  assert.ok(renderBatch('b_3', [{ ...drafted, seq: 9 }], null).includes('preview:"Draft"'))
+
+  // A follow-up turn without previews replaces the report but keeps earlier previews openable.
+  pool.get(workerId).status = 'running'
+  assert.equal(
+    pool.toolReport(worker.sessionId, { status: 'done', summary: 'Follow-up.', artifacts: [] }).ok,
+    true
+  )
+  pool.settled(worker.sessionId, { status: 'completed', structured: null, text: '' })
+  assert.deepEqual(pool.get(workerId).report.artifacts, [])
+  assert.equal(pool.taskPreview(join(folder, 'index.html'))?.title, 'List')
+  assert.equal(pool.taskPreview(join(folder, 'draft.html'))?.title, 'Draft')
+  assert.deepEqual(
+    pool.get(workerId).previews.map((p) => p.title),
+    ['List', 'Draft']
+  )
+  // A preview that later grows past its limit is still found, marked too large.
+  truncateSync(join(folder, 'draft.html'), 32 * 1024 * 1024 + 1)
+  assert.equal(pool.taskPreview(join(folder, 'draft.html'))?.tooLarge, true)
 
   pool.dropThread('thread-1')
   await new Promise((resolve) => setTimeout(resolve, 50))
   assert.equal(existsSync(folder), false, "a deleted thread's previews go with it")
   assert.ok(existsSync(artifacts.folder('w_0000aaaa')), "other workers' previews stay")
+})
+
+test('a worker folder that is a symlink is never trusted, and a swapped folder serves nothing', async (t) => {
+  const { base, root, artifacts } = artifactsRoot(t)
+  // Something outside, made to look like a worker folder.
+  const outside = join(base, 'outside')
+  mkdirSync(outside)
+  writeFileSync(join(outside, 'index.html'), '<p>outside</p>')
+  symlinkSync(outside, join(root, 'w_0000cccc'))
+  assert.equal(artifacts.trustedFolder('w_0000cccc'), null)
+  assert.equal(artifacts.ensure('w_0000cccc'), null, 'no folder, so no writable root either')
+  assert.equal(
+    artifacts.check('w_0000cccc', join(outside, 'index.html'), 'html').reason,
+    'no_folder'
+  )
+  assert.equal(
+    artifacts.check('w_0000cccc', join(root, 'w_0000cccc', 'index.html'), 'html').reason,
+    'no_folder'
+  )
+  const known = () => true
+  const get = (url) => artifacts.respond({ url, method: 'GET' }, known)
+  assert.equal((await get('owlto-preview://w_0000cccc/index.html')).status, 404)
+
+  // A trusted folder swapped for a symlink after it was checked serves nothing either.
+  const page = 'owlto-preview://w_0000aaaa/option%20a/index.html'
+  assert.equal((await get(page)).status, 200)
+  const real = join(root, 'w_0000aaaa')
+  renameSync(real, join(base, 'moved'))
+  mkdirSync(join(outside, 'option a'))
+  writeFileSync(join(outside, 'option a', 'index.html'), '<p>outside</p>')
+  symlinkSync(outside, real)
+  assert.equal((await get(page)).status, 404)
+  assert.equal(artifacts.url('w_0000aaaa', join(real, 'option a', 'index.html')), null)
+})
+
+test('edits under the artifacts folder are approved only when they really land inside it', (t) => {
+  const { base, folder } = artifactsRoot(t)
+  const n = acpNormalize
+  const outside = join(base, 'outside')
+  mkdirSync(outside)
+  symlinkSync(outside, join(folder, 'escape'))
+  symlinkSync(join(base, 'secret.html'), join(folder, 'escape.html'))
+  const cwd = join(base, 'worktree')
+  mkdirSync(cwd)
+  const edit = (path) =>
+    n.approvalPolicy(
+      'workspace-write',
+      n.mergeToolCall(undefined, { toolCallId: path, kind: 'edit', locations: [{ path }] }),
+      cwd,
+      [],
+      [folder]
+    )
+  assert.equal(edit(join(folder, 'option a', 'index.html')), 'allow', 'an existing file')
+  assert.equal(edit(join(folder, 'new', 'deeper', 'page.html')), 'allow', 'a file still to be made')
+  assert.equal(
+    edit(join(folder, 'escape', 'page.html')),
+    'ask',
+    'a new file under a symlinked folder'
+  )
+  assert.equal(edit(join(folder, 'escape.html')), 'ask', 'a symlink to a file outside')
+  // The OS follows `escape` before the `..`, so this lands in the folder above `outside`.
+  assert.equal(edit(`${folder}/escape/../x.html`), 'ask', 'a path with ..')
+  assert.equal(edit(folder), 'ask', 'the folder itself')
+  assert.equal(edit(join(base, 'secret.html')), 'ask')
+  assert.equal(n.realPathInside(folder, 'relative/page.html'), false)
+})
+
+test('preview entries over their format limit are refused, and the viewer says so later', async (t) => {
+  const { artifacts, folder } = artifactsRoot(t)
+  const big = join(folder, 'big.png')
+  writeFileSync(big, '')
+  truncateSync(big, 16 * 1024 * 1024 + 1)
+  assert.equal(artifacts.check('w_0000aaaa', big, 'image').reason, 'too_large')
+  const refused = artifacts.checkReport(
+    'w_0000aaaa',
+    {
+      status: 'done',
+      summary: 'x',
+      artifacts: [{ kind: 'preview', ref: big, title: 'Big', format: 'image' }]
+    },
+    true
+  )
+  assert.equal(refused.ok, false)
+  assert.match(refused.text, /an image preview can be at most 16 MB/)
+  const page = join(folder, 'option a', 'index.html')
+  assert.equal(artifacts.check('w_0000aaaa', page, 'html').ok, true)
+  truncateSync(page, 32 * 1024 * 1024 + 1)
+  assert.equal(artifacts.check('w_0000aaaa', page, 'html').reason, 'too_large')
+  const served = await artifacts.respond(
+    { url: 'owlto-preview://w_0000aaaa/option%20a/index.html', method: 'GET' },
+    () => true
+  )
+  assert.equal(served.status, 404, 'the protocol holds the same limit')
+})
+
+test('an SVG preview carries its source, cut like a text file', async (t) => {
+  const { artifacts, folder } = artifactsRoot(t)
+  const svg = join(folder, 'icon.svg')
+  writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="3"/></svg>')
+  const roots = [{ path: artifacts.root, name: 'task-artifacts' }]
+  const result = await previewFileRef(svg, [], roots)
+  assert.equal(result.status, 'ok')
+  assert.equal(result.preview.body.kind, 'image')
+  assert.deepEqual(result.preview.body.source, {
+    text: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="3"/></svg>',
+    truncated: false
+  })
+  const png = await previewFileRef(join(folder, 'shot.png'), [], roots)
+  assert.equal(png.preview.body.source, null)
+  const long = join(folder, 'long.svg')
+  writeFileSync(long, `<svg>${'x'.repeat(1024 * 1024)}</svg>`)
+  const cut = await previewFileRef(long, [], roots)
+  assert.equal(cut.preview.body.source.truncated, true)
+  assert.equal(cut.preview.body.source.text.length, 1024 * 1024)
 })

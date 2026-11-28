@@ -8,7 +8,7 @@ import {
 } from '../../shared/agents.js'
 import type { Project } from '../../shared/app.js'
 import type { AttachedCard } from '../../shared/cards.js'
-import { artifactLine, type RouterWorker } from '../../shared/router.js'
+import { artifactLine, type RouterWorker, type WorkerArtifact } from '../../shared/router.js'
 import type { InboxEvent } from './events.js'
 import { WORKSPACE_PROJECT } from './tools.js'
 
@@ -46,6 +46,9 @@ export function cardsText(cards: AttachedCard[], limit?: { chars: number; seq: n
   return lines.join('\n')
 }
 
+const artifactsText = (artifacts: readonly WorkerArtifact[]) =>
+  artifacts.length ? `\nArtifacts: ${artifacts.map(artifactLine).join(', ')}` : ''
+
 function eventText(event: InboxEvent): string {
   switch (event.kind) {
     case 'user_message': {
@@ -56,13 +59,11 @@ function eventText(event: InboxEvent): string {
       return `${head}\n${escapeBatch(cardsText(event.cards, { chars: CARD_TEXT_LIMIT, seq: event.seq }))}`
     }
     case 'worker_report': {
-      const artifacts = event.report.artifacts.length
-        ? `\nArtifacts: ${event.report.artifacts.map(artifactLine).join(', ')}`
-        : ''
+      const artifacts = artifactsText(event.report.artifacts)
       return `[${event.seq}] worker_report · ${event.workerId} · ${clock(event.at)} · ${event.report.status}\nGoal: ${escapeBatch(short(event.goal, 200))}\n${escapeBatch(clip(event.report.summary, REPORT_TEXT_LIMIT, event.seq))}${escapeBatch(artifacts)}`
     }
     case 'worker_progress':
-      return `[${event.seq}] worker_progress · ${event.workerId} · ${clock(event.at)}\nGoal: ${escapeBatch(short(event.goal, 200))}\nThe worker is still running. Its latest note:\n${escapeBatch(clip(event.summary, REPORT_TEXT_LIMIT, event.seq))}`
+      return `[${event.seq}] worker_progress · ${event.workerId} · ${clock(event.at)}\nGoal: ${escapeBatch(short(event.goal, 200))}\nThe worker is still running. Its latest note:\n${escapeBatch(clip(event.summary, REPORT_TEXT_LIMIT, event.seq))}${escapeBatch(artifactsText(event.artifacts))}`
     case 'worker_waiting':
       return `[${event.seq}] worker_waiting · ${event.workerId} · ${clock(event.at)}\nGoal: ${escapeBatch(short(event.goal, 200))}\nWaiting for the user to approve: ${escapeBatch(short(event.detail, 300))}`
     case 'worker_failed':

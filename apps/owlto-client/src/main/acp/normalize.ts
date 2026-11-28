@@ -1,4 +1,5 @@
-import { isAbsolute, relative, resolve } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 import type { Permission } from '../../shared/agents.js'
 import type { AgentRequest, SessionItem } from '../../shared/app.js'
@@ -169,6 +170,36 @@ function inside(cwd: string, path: string): boolean {
 }
 
 /**
+ * True when an absolute path really lands inside `folder` on disk. The target, or for a
+ * file still to be created its nearest existing parent, is resolved through symlinks
+ * and compared with the folder's own resolved path, so a symlink inside the folder that
+ * points elsewhere does not count. A path with `..` is refused outright: the OS resolves
+ * a symlink before the `..` after it, so its lexical form can name a different place.
+ */
+export function realPathInside(folder: string, path: string): boolean {
+  if (!isAbsolute(path) || path.split(/[\\/]/).includes('..')) return false
+  let base: string
+  try {
+    base = realpathSync(folder)
+  } catch {
+    return false
+  }
+  let existing = resolve(path)
+  const missing: string[] = []
+  for (;;) {
+    try {
+      const real = join(realpathSync(existing), ...missing)
+      return real !== base && real.startsWith(base.endsWith(sep) ? base : `${base}${sep}`)
+    } catch {
+      const parent = dirname(existing)
+      if (parent === existing) return false
+      missing.unshift(basename(existing))
+      existing = parent
+    }
+  }
+}
+
+/**
  * What Owlto does with a tool approval before asking the user. Settings offer
  * Cursor only read-only and full access; workspace write remains for workers
  * the Router dispatches at that level, and accepts reads and edits inside the
@@ -186,8 +217,7 @@ export function approvalPolicy(
   if (permission === 'full-access') return 'allow'
   const paths = filePaths(state)
   const local = paths.every(
-    (path) =>
-      inside(cwd, path) || (isAbsolute(path) && writable.some((folder) => inside(folder, path)))
+    (path) => inside(cwd, path) || writable.some((folder) => realPathInside(folder, path))
   )
   const editing = state.kind === 'edit' || state.kind === 'delete' || state.kind === 'move'
   if (editing) return permission === 'read-only' ? 'reject' : local ? 'allow' : 'ask'

@@ -21,7 +21,7 @@ import { code } from '@streamdown/code'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
-import type { FilePreview, TaskPreview } from '../../../shared/file-preview'
+import type { FilePreview } from '../../../shared/file-preview'
 import type { OpenInApp } from '../../../shared/open-in'
 import { failureMessage } from '../app/failures'
 import { markdownLinkComponents } from '../app/MarkdownLink'
@@ -43,14 +43,23 @@ const tabName = (tab: FileTab) =>
     ? (tab.preview.preview.taskPreview?.title ?? tab.preview.preview.name)
     : (tab.target.ref.split(/[\\/]/).filter(Boolean).at(-1) ?? tab.target.ref)
 
+/** A task preview the viewer can switch between its preview and its source. */
+type PreviewSwitch = { kind: 'page'; url: string; title: string } | { kind: 'svg' }
+
 /**
- * The task preview the viewer can render for a file: an HTML preview a worker reported,
- * on this Mac. Every other HTML file, and any preview viewed from another device, shows as source.
+ * How a worker's reported preview can be shown: an HTML page rendered on this Mac, or an
+ * SVG image with its source beside it. Every other file, an HTML preview viewed from
+ * another device, and a preview past its size limit get no switch.
  */
-const renderablePreview = (preview: FilePreview | null, remote: boolean) =>
-  !remote && preview?.body.kind === 'text' && preview.taskPreview?.format === 'html'
-    ? preview.taskPreview
-    : null
+function previewSwitch(preview: FilePreview | null, remote: boolean): PreviewSwitch | null {
+  const task = preview?.taskPreview
+  if (!preview || !task || task.view.kind !== 'render') return null
+  if (task.format === 'html' && preview.body.kind === 'text' && !remote)
+    return { kind: 'page', url: task.view.url, title: task.title }
+  if (task.format === 'image' && preview.body.kind === 'image' && preview.body.source)
+    return { kind: 'svg' }
+  return null
+}
 
 /** The open files, editor style: the active one is filled, each closes with its X. */
 function FileTabs({ tabs, activeId }: { tabs: FileTab[]; activeId: number | null }) {
@@ -228,7 +237,15 @@ function formatSize(bytes: number): string {
  * runs scripts but gets an opaque origin, no network, no popups, and no way to reach the
  * app. Main serves only that worker's files and keeps the frame from navigating away.
  */
-function TaskPreviewFrame({ preview, task }: { preview: FilePreview; task: TaskPreview }) {
+function TaskPreviewFrame({
+  preview,
+  url,
+  title
+}: {
+  preview: FilePreview
+  url: string
+  title: string
+}) {
   const { t } = useTranslation()
   const [loaded, setLoaded] = useState(false)
   const [load, setLoad] = useState(0)
@@ -255,8 +272,8 @@ function TaskPreviewFrame({ preview, task }: { preview: FilePreview; task: TaskP
       )}
       <iframe
         key={load}
-        src={task.url}
-        title={t('files.previewFrame', { title: task.title })}
+        src={url}
+        title={t('files.previewFrame', { title })}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         data-loaded={loaded || undefined}
@@ -273,12 +290,24 @@ function PreviewBody({
 }: {
   preview: FilePreview
   source: boolean
-  task: TaskPreview | null
+  task: PreviewSwitch | null
 }) {
   const { t } = useTranslation()
   const { body } = preview
-  if (task && !source) return <TaskPreviewFrame preview={preview} task={task} />
+  if (task?.kind === 'page' && !source)
+    return <TaskPreviewFrame preview={preview} url={task.url} title={task.title} />
   if (body.kind === 'folder') return <FolderList preview={preview} />
+  if (body.kind === 'image' && task?.kind === 'svg' && source && body.source)
+    return (
+      <>
+        {body.source.truncated ? (
+          <p className="file-viewer-note">
+            {t('files.truncated', { size: formatSize(preview.size) })}
+          </p>
+        ) : null}
+        <CodeView text={body.source.text} line={null} />
+      </>
+    )
   if (body.kind === 'image')
     return (
       <div className="file-viewer-image">
@@ -326,7 +355,7 @@ function TabBody({
 }: {
   tab: FileTab
   source: boolean
-  task: TaskPreview | null
+  task: PreviewSwitch | null
 }) {
   const { t } = useTranslation()
   const result = tab.preview
@@ -378,7 +407,9 @@ export function FileViewerPane() {
 
   const preview = tab.preview?.status === 'ok' ? tab.preview.preview : null
   const markdown = preview?.body.kind === 'text' && MARKDOWN.test(preview.name)
-  const task = renderablePreview(preview, remote)
+  const task = previewSwitch(preview, remote)
+  const tooLarge =
+    preview?.taskPreview?.view.kind === 'too_large' ? preview.taskPreview.view.limitBytes : null
   const source = sourceIds.has(tab.id)
   const setSource = (next: boolean) =>
     setSourceIds((ids) => {
@@ -412,8 +443,13 @@ export function FileViewerPane() {
           />
         ) : null}
       </div>
-      {preview?.taskPreview && preview.taskPreview.format === 'html' && remote ? (
+      {preview?.taskPreview?.format === 'html' && remote && tooLarge === null ? (
         <p className="file-viewer-note">{t('files.previewRemote')}</p>
+      ) : null}
+      {tooLarge !== null ? (
+        <p className="file-viewer-note" role="status">
+          {t('files.previewTooLarge', { size: formatSize(tooLarge) })}
+        </p>
       ) : null}
       <div className="file-viewer-body" role="tabpanel" aria-busy={tab.loading || undefined}>
         <TabBody key={tab.id} tab={tab} source={source} task={task} />

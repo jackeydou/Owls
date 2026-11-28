@@ -28,7 +28,9 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('worker_progress'),
     ...workerEvent,
-    summary: workerReportSchema.shape.summary
+    summary: workerReportSchema.shape.summary,
+    /** Missing on events stored before progress reports kept their artifacts. */
+    artifacts: workerReportSchema.shape.artifacts
   }),
   z.object({ kind: z.literal('worker_waiting'), ...workerEvent, detail: z.string() }),
   z.object({ kind: z.literal('worker_failed'), ...workerEvent }),

@@ -26,8 +26,15 @@ export type FileTarget = z.infer<typeof fileTargetSchema>
 export type FilePreviewBody =
   /** `truncated` is true when only the start of a long file was read. */
   | { kind: 'text'; text: string; truncated: boolean }
-  /** An image as a data URL. */
-  | { kind: 'image'; dataUrl: string }
+  /**
+   * An image as a data URL. An SVG, which is text, also carries its source, cut like a
+   * text file; `source` is null for other images.
+   */
+  | {
+      kind: 'image'
+      dataUrl: string
+      source: { text: string; truncated: boolean } | null
+    }
   /** A folder's entries, folders first, each group sorted by name. */
   | { kind: 'folder'; entries: { name: string; folder: boolean }[]; truncated: boolean }
   /** A file the viewer cannot show, such as an archive or a file too large to read. */
@@ -42,8 +49,12 @@ export type TaskPreview = {
   workerId: string
   title: string
   format: PreviewFormat
-  /** Where the renderer loads it: an `owlto-preview://` URL served from the artifacts folder. */
-  url: string
+  /**
+   * How the viewer can show it: rendered from an `owlto-preview://` URL served from the
+   * artifacts folder, or not at all because the file grew past its format's size limit
+   * after it was reported, in which case the viewer explains and shows what it can.
+   */
+  view: { kind: 'render'; url: string } | { kind: 'too_large'; limitBytes: number }
 }
 
 export type FilePreview = {

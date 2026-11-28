@@ -87,6 +87,10 @@ export const previewArtifactSchema = z.object({
   format: z.enum(PREVIEW_FORMATS)
 })
 export type PreviewArtifact = z.infer<typeof previewArtifactSchema>
+/** How many of a worker's previews it keeps; the oldest go first. */
+export const PREVIEW_HISTORY_LIMIT = 100
+/** Most artifacts one report carries. */
+export const WORKER_ARTIFACT_LIMIT = 20
 export const workerArtifactSchema = z.union([referenceArtifactSchema, previewArtifactSchema])
 export type WorkerArtifact = z.infer<typeof workerArtifactSchema>
 /** One artifact as a batch or memory line shows it: `kind:ref`, with a preview's title and format. */
@@ -97,7 +101,7 @@ export function artifactLine(artifact: WorkerArtifact): string {
 export const workerReportSchema = z.object({
   status: z.enum(['done', 'blocked', 'needs_input', 'progress']),
   summary: z.string().max(WORKER_SUMMARY_LIMIT),
-  artifacts: z.array(workerArtifactSchema).max(20).default([])
+  artifacts: z.array(workerArtifactSchema).max(WORKER_ARTIFACT_LIMIT).default([])
 })
 /** A user message waiting for the worker's current turn to end. */
 export const pendingWorkerMessageSchema = z.object({
@@ -199,6 +203,12 @@ export const workerSchema = z.object({
   workspace: workerWorkspaceSchema,
   pullRequest: workerPullRequestLinkSchema.nullable(),
   report: workerReportSchema.nullable(),
+  /**
+   * Every preview the worker reported, final or progress, checked when it came in and
+   * newest last, one per file. The viewer finds previews here, so a later report does
+   * not break the link to an earlier one while the thread exists.
+   */
+  previews: z.array(previewArtifactSchema).max(PREVIEW_HISTORY_LIMIT).optional(),
   /**
    * True when the user marked a failed or blocked worker as handled, so it stops
    * waiting on them in the projects list and the map. Cleared once the worker
