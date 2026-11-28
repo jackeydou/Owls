@@ -64,7 +64,8 @@ project, so they never mix with the project's own HTML files.
   one entry per file, a later entry for the same file (in the same report or
   a later one) replaces the earlier one and moves to the end, at most 100. A
   worker saved before the list existed starts from its last report's
-  previews. The viewer looks previews up in the same list, so a follow-up
+  previews; the list is written before `report` is replaced, even by a final
+  report with no previews. The viewer looks previews up in the same list, so a follow-up
   report that replaces `report` does not break the link to an earlier
   preview.
 - The Router's batch shows `preview:"<title>" (<format>) <path>`. The Router
@@ -72,14 +73,28 @@ project, so they never mix with the project's own HTML files.
 
 ## Viewing
 
-- Every read of a file a message or worker points at goes through one check,
-  `openContained` in `src/main/app/contained-file.ts`: the file is opened
-  first, non-blocking, so a FIFO or device cannot hang Owlto; the open handle
-  must be a regular file; its path must resolve inside the root; and the
-  resolved path must be the very file that is open (device and inode). The
-  bytes come from the handle. The viewer's source and image views and the
-  preview protocol all read this way, and the viewer looks a preview up by
-  the opened file's resolved path before reading it.
+- Every read of a file a message or worker points at goes through one module,
+  `src/main/app/contained-file.ts`, against a trust anchor: a root path that
+  is already resolved and checked, used as given and never resolved again (the
+  host passes the artifacts root to the viewer as `resolved: true`, so the
+  root being swapped for a symlink after the check cannot move the boundary).
+  - `openContained` opens the file first, non-blocking, so a FIFO or device
+    cannot hang Owlto; requires a regular file; requires its resolved path
+    inside the anchor; and requires that path to be the very file that is open
+    (device and inode). Its failures are typed: `not_file` (shown as "can't
+    be previewed"), `outside`, and `unreadable` (the OS refused, such as for
+    permissions), which the viewer shows as its own message, not as an empty
+    file.
+  - `readOpened` reads from the handle, looping over short reads up to the
+    requested bound or the end of the file, and says whether the whole file
+    was read; the viewer marks text truncated from that, and the protocol
+    serves only whole files.
+  - `listContained` lists a folder only when it resolves inside the anchor and
+    is the same directory (device and inode, same resolved path) before and
+    after the listing.
+  The viewer's source, image, and folder views and the preview protocol all
+  read this way, and the viewer looks a preview up by the opened file's
+  resolved path before reading it.
 - The file viewer asks main for the file as usual. When the file's real path
   matches a preview a worker reported, and it is still a valid preview, the
   result carries `taskPreview` with an `owlto-preview://<workerId>/<path>` URL.

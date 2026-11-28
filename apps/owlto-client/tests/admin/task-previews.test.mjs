@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -607,7 +608,7 @@ test('the viewer reads the file that passed the check, even if a link is swapped
   let result = await previewFileRef(link, [], roots)
   restore()
   assert.ok(swapped, 'the swap ran between the check and the open')
-  assert.equal(result.preview.body.kind, 'binary')
+  assert.equal(result.status, 'outside')
   assert.doesNotMatch(JSON.stringify(result), /secret/)
 
   // Swapped after the open, before the path is resolved again: the path now names the inside
@@ -637,7 +638,7 @@ test('the viewer reads the file that passed the check, even if a link is swapped
   result = await previewFileRef(link, [], roots)
   restore()
   assert.ok(handleSwapped)
-  assert.equal(result.preview.body.kind, 'binary')
+  assert.equal(result.status, 'outside', 'the open file is not the file the path names')
   assert.doesNotMatch(JSON.stringify(result), /secret/)
 
   // Untouched, the same link reads normally.
@@ -694,4 +695,145 @@ test('the protocol holds the image limit, and special files never block a reader
   ])
   assert.equal(viewed.preview.body.kind, 'binary')
   assert.equal(artifacts.check('w_0000aaaa', join(folder, 'pipe.html'), 'html').reason, 'missing')
+})
+
+test('a resolved root stays the authority even if its path is swapped for a symlink', async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-anchor-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const data = join(base, 'data')
+  mkdirSync(data)
+  const artifacts = new TaskArtifacts(data, join(data, 'task-artifacts'))
+  const folder = artifacts.ensure('w_0000aaaa')
+  writeFileSync(join(folder, 'index.html'), '<p>inside</p>')
+  mkdirSync(join(folder, 'sub'))
+  // The host resolves and checks the root once, then hands it to the viewer as a resolved anchor.
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
+  const page = join(data, 'task-artifacts', 'w_0000aaaa', 'index.html')
+  assert.match((await previewFileRef(page, [], roots)).preview.body.text, /inside/)
+
+  // The root is swapped for a symlink to a look-alike tree after it was checked.
+  const elsewhere = join(base, 'elsewhere')
+  mkdirSync(join(elsewhere, 'w_0000aaaa', 'sub'), { recursive: true })
+  writeFileSync(join(elsewhere, 'w_0000aaaa', 'index.html'), '<p>elsewhere</p>')
+  writeFileSync(join(elsewhere, 'w_0000aaaa', 'sub', 'leak.txt'), 'elsewhere')
+  renameSync(join(data, 'task-artifacts'), join(base, 'moved'))
+  symlinkSync(elsewhere, join(data, 'task-artifacts'))
+  const swapped = await previewFileRef(page, [], roots)
+  assert.equal(swapped.status, 'outside', 'the file resolves outside the original anchor')
+  assert.doesNotMatch(JSON.stringify(swapped), /elsewhere<\/p>/)
+  const listing = await previewFileRef(join(data, 'task-artifacts', 'w_0000aaaa', 'sub'), [], roots)
+  assert.equal(listing.status, 'outside', 'a folder listing is held to the same anchor')
+})
+
+test('reads loop over short reads up to the bound, so nothing is cut or marked complete early', async (t) => {
+  const { artifacts, folder } = artifactsRoot(t)
+  const fsp = require('node:fs/promises')
+  const page = '<!doctype html><p>32 bytes!</p>.'
+  writeFileSync(join(folder, 'short.html'), page)
+  assert.equal(Buffer.byteLength(page), 32)
+  // Every read returns at most 8 bytes, as a slow or networked disk may.
+  const original = fsp.open
+  fsp.open = async (...args) => {
+    const handle = await original(...args)
+    const read = handle.read.bind(handle)
+    handle.read = (buffer, offset, length, position) =>
+      read(buffer, offset, Math.min(length, 8), position)
+    return handle
+  }
+  t.after(() => {
+    fsp.open = original
+  })
+  const served = await artifacts.respond(
+    { url: 'owlto-preview://w_0000aaaa/short.html', method: 'GET' },
+    () => true
+  )
+  assert.equal(served.status, 200)
+  assert.equal(await served.text(), page)
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
+  const viewed = await previewFileRef(join(folder, 'short.html'), [], roots)
+  assert.equal(viewed.preview.body.text, page)
+  assert.equal(viewed.preview.body.truncated, false)
+})
+
+test('a file the viewer cannot read is reported as unreadable, not as an empty binary', async (t) => {
+  const { artifacts, folder } = artifactsRoot(t)
+  const locked = join(folder, 'locked.txt')
+  writeFileSync(locked, 'secret')
+  chmodSync(locked, 0o000)
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
+  try {
+    const result = await previewFileRef(locked, [], roots)
+    assert.equal(result.status, 'unreadable')
+    assert.equal(result.path, locked)
+    const served = await artifacts.respond(
+      { url: 'owlto-preview://w_0000aaaa/locked.txt', method: 'GET' },
+      () => true
+    )
+    assert.equal(served.status, 404, 'the protocol still names nothing')
+  } finally {
+    chmodSync(locked, 0o600)
+  }
+})
+
+test('a legacy worker keeps its report previews through a direct final report and a reload', async (t) => {
+  const { root, artifacts } = artifactsRoot(t)
+  const owlto = new OwltoStore(join(root, 'owlto-legacy.db'), MIGRATIONS)
+  t.after(() => owlto.close?.())
+  const settings = owlto.settings()
+  const host = {
+    projects: () => [],
+    threadHome: () => root,
+    workspace: () => root,
+    settings: () => ({ ...settings, router: { ...settings.router, worktrees: false } }),
+    providerReady: (provider) => provider === 'codex',
+    agentModels: () => [],
+    createSession: (input) => ({ id: crypto.randomUUID(), ...input }),
+    remove: () => {},
+    send: async () => {},
+    steer: async () => 'steered',
+    interrupt: async () => {},
+    respond: () => {}
+  }
+  const inbox = { add: () => {}, settle: () => {} }
+  const store = memoryRouterStore()
+  const open = () => {
+    const pool = new WorkerPool(store, host, inbox, () => {}, checkoutOnly)
+    pool.attachArtifacts(artifacts)
+    t.after(() => pool.close())
+    return pool
+  }
+  const pool = open()
+  const { workerId } = await pool.dispatch({
+    routerId: 'thread-legacy',
+    defaultProjectId: null,
+    input: { goal: 'Legacy', provider: 'codex' }
+  })
+  const worker = pool.get(workerId)
+  const folder = artifacts.ensure(workerId)
+  writeFileSync(join(folder, 'a.html'), '<h1>A</h1>')
+  writeFileSync(join(folder, 'b.html'), '<h1>B</h1>')
+  // A worker record from before the list existed: only its report names preview A.
+  worker.report = {
+    status: 'done',
+    summary: 'Old.',
+    artifacts: [{ kind: 'preview', ref: join(folder, 'a.html'), title: 'A', format: 'html' }]
+  }
+  delete worker.previews
+  const finish = (artifacts) => {
+    pool.get(workerId).status = 'running'
+    assert.equal(
+      pool.toolReport(worker.sessionId, { status: 'done', summary: 'x', artifacts }).ok,
+      true
+    )
+    pool.settled(worker.sessionId, { status: 'completed', structured: null, text: '' })
+  }
+  finish([]) // A direct final report with no previews.
+  assert.equal(pool.taskPreview(join(folder, 'a.html'))?.title, 'A')
+  finish([{ kind: 'preview', ref: 'b.html', title: 'B', format: 'html' }])
+  assert.equal(pool.taskPreview(join(folder, 'a.html'))?.title, 'A')
+  assert.equal(pool.taskPreview(join(folder, 'b.html'))?.title, 'B')
+  pool.close()
+  const reloaded = open()
+  assert.equal(reloaded.taskPreview(join(folder, 'a.html'))?.title, 'A', 'kept after a reload')
+  assert.equal(reloaded.taskPreview(join(folder, 'b.html'))?.title, 'B')
 })

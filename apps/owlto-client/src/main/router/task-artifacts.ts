@@ -314,13 +314,19 @@ export class TaskArtifacts {
     if (!type) return notFound()
     const base = await this.trustedFolderAsync(workerId)
     if (!base) return notFound()
-    const file = await openContained(join(base, ...parts), base)
-    if (!file) return notFound()
+    const opened = await openContained(join(base, ...parts), base)
+    if (!opened.ok) return notFound()
+    const file = opened.value
     let body: Buffer
     try {
       // The same limits as the report tool and the viewer: an image past its limit is never shown.
       if (file.size > servedLimit(parts.at(-1) ?? '')) return notFound()
-      body = await readOpened(file, file.size)
+      const read = await readOpened(file, file.size)
+      // Only a whole file is served; one that shrank mid-read is not passed off as complete.
+      if (!read.complete) return notFound()
+      body = read.data
+    } catch {
+      return notFound()
     } finally {
       await file.handle.close().catch(() => {})
     }

@@ -813,8 +813,10 @@ export class WorkerPool implements TurnProfiles {
           (e) => e.kind === 'worker_report' && e.workerId === worker.id,
           'superseded'
         )
-      worker.report = report
+      // The history is merged before `report` is replaced: a worker saved before it kept a
+      // list reads its old previews from the report this one replaces.
       this.rememberPreviews(worker, report.artifacts)
+      worker.report = report
       worker.degraded = degraded
       worker.status = 'reported'
       this.inbox.add(worker.routerId, { ...this.event('worker_report', worker), report })
@@ -912,12 +914,14 @@ export class WorkerPool implements TurnProfiles {
   }
 
   /**
-   * Adds a report's checked previews to the worker's list, one per file with the newest
-   * title last, so every preview it reported stays openable. True when the list changed.
+   * Merges a report's checked previews into the worker's list (`mergePreviews`), so every
+   * preview it reported stays openable. Always writes the list, even with nothing to add,
+   * so a worker saved before the list existed keeps its old report's previews from now on.
+   * Call it before replacing `worker.report`. True when the stored list changed.
    */
   private rememberPreviews(worker: RouterWorker, artifacts: readonly WorkerArtifact[]): boolean {
     const added = previewsIn(artifacts)
-    if (!added.length) return false
+    if (!added.length && worker.previews) return false
     worker.previews = mergePreviews(previewsOf(worker), added)
     return true
   }

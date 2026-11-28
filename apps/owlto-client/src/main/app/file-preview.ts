@@ -1,15 +1,11 @@
-import { readdir, realpath, stat } from 'node:fs/promises'
+import type { Dirent } from 'node:fs'
+import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, extname, isAbsolute, join, relative } from 'node:path'
-import type {
-  FilePreview,
-  FilePreviewBody,
-  FilePreviewResult,
-  TaskPreview
-} from '../../shared/file-preview.js'
+import type { FilePreviewBody, FilePreviewResult, TaskPreview } from '../../shared/file-preview.js'
 import { parseFileRef } from '../../shared/file-preview.js'
 import { isWithin, normalizePath } from '../../shared/workspace.js'
-import { type ContainedFile, openContained, readOpened } from './contained-file.js'
+import { type ContainedFile, listContained, openContained, readOpened } from './contained-file.js'
 
 /** Text past this is cut, so a huge log cannot stall the viewer. */
 export const TEXT_PREVIEW_BYTES = 1024 * 1024
@@ -30,8 +26,14 @@ const IMAGE_TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml'
 }
 
-/** A folder files may be previewed from, with the name its files are labeled under. */
-export type PreviewRoot = { path: string; name: string }
+/**
+ * A folder files may be previewed from, with the name its files are labeled under.
+ * `resolved` marks a path that is already resolved and checked, such as the task
+ * artifacts root: it is the trust anchor as given and is never resolved again, so the
+ * path being swapped for a symlink later cannot move the boundary. Other roots are the
+ * user's own folders and are resolved when a file is looked up.
+ */
+export type PreviewRoot = { path: string; name: string; resolved?: true }
 
 const expandHome = (path: string) =>
   path === '~' ? homedir() : path.startsWith('~/') ? join(homedir(), path.slice(2)) : path
@@ -72,7 +74,7 @@ export async function containingRoot(
   if (!real) return null
   let best: { real: string; root: PreviewRoot; at: string } | null = null
   for (const root of roots) {
-    const at = await realpath(root.path).catch(() => null)
+    const at = root.resolved ? root.path : await realpath(root.path).catch(() => null)
     if (!at || !isWithin(real, at)) continue
     // The deepest root names the file best, e.g. a worktree over the workspace that holds it.
     if (!best || at.length > best.at.length) best = { real, root, at }
@@ -85,8 +87,7 @@ function isText(buffer: Buffer): boolean {
   return !buffer.subarray(0, 8192).includes(0)
 }
 
-async function folderBody(path: string): Promise<FilePreviewBody> {
-  const dirents = await readdir(path, { withFileTypes: true })
+function folderBody(dirents: Dirent[]): FilePreviewBody {
   const entries = dirents
     .map((entry) => ({ name: entry.name, folder: entry.isDirectory() }))
     .sort((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name))
@@ -99,26 +100,25 @@ async function folderBody(path: string): Promise<FilePreviewBody> {
 
 /** What the viewer shows for an opened file, read from its handle. */
 async function fileBody(file: ContainedFile): Promise<FilePreviewBody> {
-  const { size } = file
   const extension = extname(file.real).toLowerCase()
   const type = IMAGE_TYPES[extension]
   if (type) {
-    if (size > IMAGE_PREVIEW_BYTES) return { kind: 'binary' }
-    const data = await readOpened(file, size)
+    if (file.size > IMAGE_PREVIEW_BYTES) return { kind: 'binary' }
+    const { data, complete } = await readOpened(file, file.size)
     return {
       kind: 'image',
       dataUrl: `data:${type};base64,${data.toString('base64')}`,
-      source: extension === '.svg' ? textOf(data, size) : null
+      source: extension === '.svg' ? textOf(data, !complete) : null
     }
   }
-  const data = await readOpened(file, TEXT_PREVIEW_BYTES)
+  const { data, complete } = await readOpened(file, TEXT_PREVIEW_BYTES)
   if (!isText(data)) return { kind: 'binary' }
-  return { kind: 'text', ...textOf(data, size) }
+  return { kind: 'text', ...textOf(data, !complete) }
 }
 
-/** The start of a file as text, cut at `TEXT_PREVIEW_BYTES`. */
-function textOf(data: Buffer, size: number): { text: string; truncated: boolean } {
-  const truncated = size > TEXT_PREVIEW_BYTES
+/** The start of a file as text, cut at `TEXT_PREVIEW_BYTES`; `cut` when the read did not reach its end. */
+function textOf(data: Buffer, cut: boolean): { text: string; truncated: boolean } {
+  const truncated = cut || data.length > TEXT_PREVIEW_BYTES
   let text = data.subarray(0, TEXT_PREVIEW_BYTES).toString('utf8')
   // A cut can split a multi-byte character; drop the broken tail.
   if (truncated) text = text.replace(/\uFFFD+$/, '')
@@ -144,30 +144,50 @@ export async function previewFileRef(
   if (!resolved || !(await exists(resolved.path))) return { status: 'missing', ref }
   const found = await containingRoot(resolved.path, roots)
   if (!found) return { status: 'outside', path: resolved.path }
-  return { status: 'ok', preview: await readPreview(resolved.path, resolved.line, found, lookup) }
+  return readPreview(resolved.path, resolved.line, found, lookup)
 }
 
+/**
+ * Reads what the viewer shows, through the contained reads with `found.at` as the anchor.
+ * A failure is its own result: outside (moved or swapped since the check), unreadable
+ * (the OS refused), or, for a FIFO or device, a binary body that says it cannot be shown.
+ */
 async function readPreview(
   path: string,
   line: number | null,
   found: { real: string; root: PreviewRoot; at: string },
   lookup: TaskPreviewLookup | null
-): Promise<FilePreview> {
+): Promise<FilePreviewResult> {
   const inside = normalizePath(relative(found.root.path, path))
   const head = {
     path: normalizePath(path),
     name: basename(path) || path,
     label: inside && !inside.startsWith('..') ? `${found.root.name}/${inside}` : path
   }
-  const info = await stat(found.real)
-  if (info.isDirectory())
-    return { ...head, size: 0, line: null, body: await folderBody(found.real), taskPreview: null }
-  const file = await openContained(path, found.at)
-  // Not a regular file (a FIFO, a device), or it moved out of the root since the check.
-  if (!file) return { ...head, size: 0, line, body: { kind: 'binary' }, taskPreview: null }
+  const outside = { status: 'outside', path } as const
+  const unreadable = { status: 'unreadable', path } as const
+  const info = await stat(found.real).catch(() => null)
+  if (!info) return outside
+  if (info.isDirectory()) {
+    const listed = await listContained(path, found.at)
+    if (!listed.ok) return listed.reason === 'unreadable' ? unreadable : outside
+    const body = folderBody(listed.value)
+    return { status: 'ok', preview: { ...head, size: 0, line: null, body, taskPreview: null } }
+  }
+  const opened = await openContained(path, found.at)
+  if (!opened.ok) {
+    if (opened.reason === 'outside') return outside
+    if (opened.reason === 'unreadable') return unreadable
+    const body = { kind: 'binary' } as const
+    return { status: 'ok', preview: { ...head, size: 0, line, body, taskPreview: null } }
+  }
+  const file = opened.value
   try {
     const taskPreview = lookup ? await lookup(file.real) : null
-    return { ...head, size: file.size, line, body: await fileBody(file), taskPreview }
+    const body = await fileBody(file)
+    return { status: 'ok', preview: { ...head, size: file.size, line, body, taskPreview } }
+  } catch {
+    return unreadable
   } finally {
     await file.handle.close().catch(() => {})
   }

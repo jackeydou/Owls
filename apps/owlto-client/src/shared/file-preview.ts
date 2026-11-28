@@ -79,6 +79,8 @@ export type FilePreviewResult =
   | { status: 'ok'; preview: FilePreview }
   | { status: 'missing'; ref: string }
   | { status: 'outside'; path: string }
+  /** The file is in a root, but the OS refused to open or read it, such as for permissions. */
+  | { status: 'unreadable'; path: string }
 
 /** Opens a previewed file in an installed app; `finder` reveals it in its folder. */
 export const openFileInSchema = z.object({

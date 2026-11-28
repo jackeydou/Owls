@@ -1,5 +1,5 @@
-import { constants } from 'node:fs'
-import { type FileHandle, open, realpath, stat } from 'node:fs/promises'
+import { constants, type Dirent } from 'node:fs'
+import { type FileHandle, open, readdir, realpath, stat } from 'node:fs/promises'
 import { sep } from 'node:path'
 
 /** True when `path` is `folder` or below it; both must already be resolved paths. */
@@ -15,9 +15,22 @@ export type ContainedFile = {
 }
 
 /**
- * Opens a regular file for reading only if the file actually opened lies inside `root`, a
- * resolved folder path. This is the one boundary check every reader of files a worker or
- * a message points at goes through:
+ * Why a contained read failed: the entry is not a regular file (a folder, FIFO, or
+ * device), it is outside the root or changed during the check, or the OS refused to
+ * open or read it (permissions, I/O). Callers show these differently; none is success.
+ */
+export type ContainedFailure = 'not_file' | 'outside' | 'unreadable'
+
+export type ContainedResult<T> = { ok: true; value: T } | { ok: false; reason: ContainedFailure }
+
+const failed = (reason: ContainedFailure) => ({ ok: false, reason }) as const
+
+/**
+ * Opens a regular file for reading only if the file actually opened lies inside `root`.
+ * `root` is the trust anchor: an already resolved, already checked folder path. It is
+ * used as given and never resolved again here, so a root path swapped for a symlink
+ * after it was checked cannot move the boundary. Every reader of a file a worker or a
+ * message points at goes through this:
  *
  * 1. The file is opened first, non-blocking, so a FIFO or device cannot hang the caller
  *    before any check runs (O_NONBLOCK has no effect on a regular file's reads).
@@ -25,32 +38,89 @@ export type ContainedFile = {
  * 3. The path is resolved and must be inside `root` (and not `root` itself).
  * 4. The resolved path must name the very file that is open: same device and inode.
  *
- * Callers read from the returned handle, never the path again, so a symlink swapped in
- * after the check cannot redirect what is read. The caller closes the handle.
+ * Callers read from the returned handle with `readOpened`, never the path again. The
+ * caller closes the handle.
  */
-export async function openContained(path: string, root: string): Promise<ContainedFile | null> {
-  const handle = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)).catch(
-    () => null
-  )
-  if (!handle) return null
+export async function openContained(
+  path: string,
+  root: string
+): Promise<ContainedResult<ContainedFile>> {
+  let handle: FileHandle
+  try {
+    handle = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0))
+  } catch (error) {
+    return failed(openFailure(error))
+  }
+  const fail = async (reason: ContainedFailure) => {
+    await handle.close().catch(() => {})
+    return failed(reason)
+  }
   try {
     const opened = await handle.stat()
-    if (!opened.isFile()) throw new Error('not a regular file')
+    if (!opened.isFile()) return fail('not_file')
     const real = await realpath(path)
-    if (real === root || !insideResolved(real, root)) throw new Error('outside')
+    if (real === root || !insideResolved(real, root)) return fail('outside')
     const named = await stat(real)
-    if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error('changed')
-    return { handle, real, size: opened.size }
+    if (named.ino !== opened.ino || named.dev !== opened.dev) return fail('outside')
+    return { ok: true, value: { handle, real, size: opened.size } }
   } catch {
-    await handle.close().catch(() => {})
-    return null
+    // The path vanished or changed while it was checked.
+    return fail('outside')
   }
 }
 
-/** The first `bytes` of an opened file, read from its handle. */
-export async function readOpened(file: ContainedFile, bytes: number): Promise<Buffer> {
+function openFailure(error: unknown): ContainedFailure {
+  const code = (error as NodeJS.ErrnoException).code
+  // A path that is gone or that loops is the same as one outside: nothing to show.
+  if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ELOOP') return 'outside'
+  if (code === 'EISDIR') return 'not_file'
+  return 'unreadable'
+}
+
+/**
+ * Up to `bytes` of an opened file from its start, read from its handle. A read may return
+ * fewer bytes than asked without being at the end, so it reads until `bytes` (capped at the
+ * size the handle reported) or the end of the file. `complete` is true when the whole file
+ * as opened was read; a caller that asked for less marks the result truncated from it.
+ */
+export async function readOpened(
+  file: ContainedFile,
+  bytes: number
+): Promise<{ data: Buffer; complete: boolean }> {
   const length = Math.max(0, Math.min(bytes, file.size))
   const buffer = Buffer.alloc(length)
-  const { bytesRead } = await file.handle.read(buffer, 0, length, 0)
-  return buffer.subarray(0, bytesRead)
+  let filled = 0
+  while (filled < length) {
+    const { bytesRead } = await file.handle.read(buffer, filled, length - filled, filled)
+    if (bytesRead === 0) break
+    filled += bytesRead
+  }
+  return { data: buffer.subarray(0, filled), complete: filled === file.size }
+}
+
+/**
+ * Lists a folder only if it lies inside `root`, the same resolved anchor `openContained`
+ * takes. Folders cannot be read from a handle in Node, so the folder's identity is
+ * checked on both sides of the listing: it must resolve to the same path, inside `root`,
+ * and be the same directory (device and inode) before and after, or nothing is returned.
+ */
+export async function listContained(
+  path: string,
+  root: string
+): Promise<ContainedResult<Dirent[]>> {
+  try {
+    const real = await realpath(path)
+    if (!insideResolved(real, root)) return failed('outside')
+    const before = await stat(real)
+    if (!before.isDirectory()) return failed('not_file')
+    const entries = await readdir(real, { withFileTypes: true })
+    const again = await realpath(path)
+    const after = await stat(real)
+    if (again !== real || after.ino !== before.ino || after.dev !== before.dev)
+      return failed('outside')
+    return { ok: true, value: entries }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    return failed(code === 'EACCES' || code === 'EPERM' ? 'unreadable' : 'outside')
+  }
 }

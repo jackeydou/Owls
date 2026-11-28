@@ -435,8 +435,9 @@ export class OwltoHost {
     roots.push({ path: workspace, name: basename(workspace) || workspace })
     for (const session of sessions)
       roots.push({ path: session.cwd, name: basename(session.cwd) || session.cwd })
+    // Resolved and checked once, here; the viewer uses it as the anchor and never resolves it again.
     const artifacts = this.router?.artifactsRoot()
-    if (artifacts) roots.push({ path: artifacts, name: basename(artifacts) })
+    if (artifacts) roots.push({ path: artifacts, name: basename(artifacts), resolved: true })
     return roots
   }
   /** The folders a relative path is tried under, most specific first. */

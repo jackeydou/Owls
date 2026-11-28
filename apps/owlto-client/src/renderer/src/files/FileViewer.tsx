@@ -373,11 +373,14 @@ function TabBody({
         <p>{failureMessage(tab.error)}</p>
       </div>
     )
-  if (result?.status === 'missing' || result?.status === 'outside')
+  if (result && result.status !== 'ok')
     return (
-      <div className="file-viewer-state">
+      <div
+        className="file-viewer-state"
+        role={result.status === 'unreadable' ? 'alert' : undefined}
+      >
         <AlertCircleIcon size={22} />
-        <p>{t(result.status === 'missing' ? 'files.missing' : 'files.outside')}</p>
+        <p>{t(`files.${result.status}`)}</p>
         <code>{result.status === 'missing' ? result.ref : result.path}</code>
       </div>
     )
