@@ -102,9 +102,12 @@ export async function readOpened(
  * Lists a folder of one of the user's own roots, when its resolved path is inside `root`.
  * The listing is by path: Node cannot list a folder from an open handle (on macOS,
  * `opendir('/dev/fd/N')` fails with ENOTDIR), so it is not bound to the folder that was
- * checked. Callers must not use it where a worker can swap the folder while it is listed;
- * the viewer does not list folders under a resolved anchor at all. Names listed here are
- * only names: opening any of them goes through `openContained` again.
+ * checked, and callers must not use it where a worker can swap the folder while it is
+ * listed (the viewer lists no folder inside a resolved anchor). What it does catch is a
+ * visible change: a folder renamed, moved, or replaced by the time the listing returns
+ * (another resolved path, or another device or inode) gives no listing rather than a
+ * stale one. Names listed here are only names: opening any of them goes through
+ * `openContained` again.
  */
 export async function listContained(
   path: string,
@@ -113,7 +116,13 @@ export async function listContained(
   try {
     const real = await realpath(path)
     if (!insideResolved(real, root)) return failed('outside')
-    return { ok: true, value: await readdir(real, { withFileTypes: true }) }
+    const before = await stat(real)
+    if (!before.isDirectory()) return failed('not_file')
+    const entries = await readdir(real, { withFileTypes: true })
+    const again = await realpath(path).catch(() => null)
+    const after = again === real ? await stat(real).catch(() => null) : null
+    if (!after || after.ino !== before.ino || after.dev !== before.dev) return failed('outside')
+    return { ok: true, value: entries }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOTDIR') return failed('not_file')

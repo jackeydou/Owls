@@ -925,3 +925,90 @@ test('a file behind a folder without search permission is unreadable, not missin
     chmodSync(locked, 0o700)
   }
 })
+
+test('a user root that overlaps the artifacts root cannot bring back folder listing there', async (t) => {
+  const { base, artifacts, folder } = artifactsRoot(t)
+  const fsp = require('node:fs/promises')
+  const anchor = { path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }
+  const sub = join(folder, 'option a')
+  let listed = 0
+  const original = fsp.readdir
+  fsp.readdir = (...args) => {
+    listed++
+    return original(...args)
+  }
+  t.after(() => {
+    fsp.readdir = original
+  })
+  // Roots in the host's order: the user's own roots first, the artifacts anchor last.
+  for (const own of [artifacts.trustedRoot(), folder, base]) {
+    const roots = [{ path: own, name: 'own' }, anchor]
+    const result = await previewFileRef(sub, [], roots)
+    assert.equal(result.status, 'unlisted', `a project at ${own} does not list artifact folders`)
+    assert.equal((await previewFileRef(join(sub, 'index.html'), [], roots)).status, 'ok')
+  }
+  assert.equal(listed, 0, 'no listing call was made')
+})
+
+test('a denied relative candidate does not hide a readable one later in the list', async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-bases-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const first = join(base, 'first')
+  const second = join(base, 'second')
+  mkdirSync(join(first, 'docs'), { recursive: true })
+  mkdirSync(join(second, 'docs'), { recursive: true })
+  writeFileSync(join(second, 'docs', 'guide.md'), 'readable')
+  chmodSync(join(first, 'docs'), 0o000)
+  const roots = [
+    { path: first, name: 'first' },
+    { path: second, name: 'second' }
+  ]
+  try {
+    const result = await previewFileRef('docs/guide.md', [first, second], roots)
+    assert.equal(result.status, 'ok')
+    assert.equal(result.preview.path, join(second, 'docs', 'guide.md'))
+    assert.equal(result.preview.body.text, 'readable')
+    // With no readable candidate, the denied one is what the viewer reports.
+    const only = await previewFileRef('docs/guide.md', [first], roots)
+    assert.equal(only.status, 'unreadable')
+  } finally {
+    chmodSync(join(first, 'docs'), 0o700)
+  }
+})
+
+test('a folder renamed or replaced right after it is listed returns no stale listing', async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-rename-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const fsp = require('node:fs/promises')
+  const folder = join(base, 'docs')
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'old.md'), '')
+  const roots = [{ path: base, name: 'own' }]
+  const original = fsp.readdir
+  const after = (change) => {
+    fsp.readdir = async (...args) => {
+      const entries = await original(...args)
+      change()
+      return entries
+    }
+  }
+  t.after(() => {
+    fsp.readdir = original
+  })
+  after(() => renameSync(folder, join(base, 'renamed')))
+  assert.equal((await previewFileRef(folder, [], roots)).status, 'outside', 'renamed away')
+  // Replaced by another folder at the same path: same path, different directory.
+  renameSync(join(base, 'renamed'), folder)
+  after(() => {
+    renameSync(folder, join(base, 'old-docs'))
+    mkdirSync(folder)
+  })
+  assert.equal((await previewFileRef(folder, [], roots)).status, 'outside', 'replaced')
+  // Untouched, the folder lists.
+  fsp.readdir = original
+  const stable = await previewFileRef(join(base, 'old-docs'), [], roots)
+  assert.deepEqual(
+    stable.preview.body.entries.map((e) => e.name),
+    ['old.md']
+  )
+})

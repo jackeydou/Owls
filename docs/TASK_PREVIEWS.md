@@ -89,18 +89,29 @@ project, so they never mix with the project's own HTML files.
     requested bound or the end of the file, and says whether the whole file
     was read; the viewer marks text truncated from that, and the protocol
     serves only whole files.
-  - Folders are not listed under a resolved anchor: the artifacts root is
+  - Root policy: a resolved anchor keeps its rules whatever other roots the
+    user has. A user root at or under an anchor (say, a project registered at
+    the artifacts root or a worker's folder) is left out, so it never stands
+    in for the anchor; the deepest remaining root labels a file; and whether a
+    path is inside an anchor is decided against every anchor, not only the
+    labeling root.
+  - No folder inside a resolved anchor is listed: the artifacts root is
     worker-writable, and Node cannot list a folder from an open handle (on
     macOS `opendir('/dev/fd/N')` fails with `ENOTDIR`), so a listing could not
     be bound to the folder that was checked. The viewer returns `unlisted`
-    for such a folder and its files still open one by one. Folders in the
-    user's own roots list by path (`listContained`), which checks only that
-    the folder resolves inside the root; opening any listed name goes through
-    `openContained`.
-  - A path that cannot be checked because a folder above it has no search
-    permission is `unreadable`, not missing, when it is inside a root, and an
-    image whose read ends early (the file shrank) is `unreadable` rather than
-    an empty image.
+    and the folder's files still open one by one. Folders in the user's own
+    roots list by path (`listContained`): it checks that the folder resolves
+    inside the root, and after listing that it still resolves to the same
+    path and is the same directory (device and inode), so a folder renamed or
+    replaced by then gives no listing instead of a stale one. That catches
+    visible changes only; it is not a binding, which is why anchors do not
+    list at all. Opening any listed name goes through `openContained`.
+  - A relative link is tried under each base in order and the first base
+    that has the file wins; a base where a folder has no search permission is
+    remembered and reported as `unreadable` only if no later base has the
+    file. An absolute path behind such a folder is `unreadable` inside a root
+    and `outside` elsewhere. An image whose read ends early (the file shrank)
+    is `unreadable` rather than an empty image.
   The viewer's source and image views and the preview protocol all read
   this way, and the viewer looks a preview up by the opened file's
   resolved path before reading it.

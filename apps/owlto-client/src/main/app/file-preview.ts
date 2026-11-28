@@ -54,7 +54,9 @@ async function probe(path: string): Promise<'found' | 'missing' | 'denied'> {
 
 /**
  * The absolute path a reference names. An absolute or `~` path stands as written; a relative
- * one is tried under each base folder in order, and the first that exists wins.
+ * one is tried under each base folder in order. The first that exists wins; one the OS would
+ * not check (`denied`) is kept only in case no later base has the file, so a folder without
+ * search permission in an early base cannot hide a readable file in a later one.
  */
 export async function resolveFileRef(
   ref: string,
@@ -63,31 +65,52 @@ export async function resolveFileRef(
   const parsed = parseFileRef(ref)
   const path = expandHome(parsed.path)
   if (isAbsolute(path)) return { path: normalizePath(path), line: parsed.line }
+  let denied: string | null = null
   for (const base of bases) {
     const candidate = normalizePath(join(base, path))
-    if ((await probe(candidate)) !== 'missing') return { path: candidate, line: parsed.line }
+    const present = await probe(candidate)
+    if (present === 'found') return { path: candidate, line: parsed.line }
+    if (present === 'denied') denied ??= candidate
   }
-  return null
+  return denied ? { path: denied, line: parsed.line } : null
+}
+
+/** Where a file was found: its resolved path, the root that labels it, and the root's anchor. */
+type FoundRoot = {
+  real: string
+  root: PreviewRoot
+  /** The labeling root's resolved path, which reads are checked against. */
+  at: string
+  /** True when the file is inside a resolved anchor, whichever root labels it. */
+  anchored: boolean
 }
 
 /**
  * The root a path is under once symlinks are followed, or null. Files outside the user's
  * projects, workspace, and worker folders are not read, whatever a message links to.
+ *
+ * Resolved anchors (the task artifacts root) keep their rules whatever other roots the
+ * user has: a user root at or under an anchor is left out, so it can never stand in for
+ * the anchor or be resolved through a swapped path, and `anchored` says whether the file
+ * is inside any anchor even when a user root above it labels it.
  */
 export async function containingRoot(
   path: string,
   roots: readonly PreviewRoot[]
-): Promise<{ real: string; root: PreviewRoot; at: string } | null> {
+): Promise<FoundRoot | null> {
   const real = await realpath(path).catch(() => null)
   if (!real) return null
-  let best: { real: string; root: PreviewRoot; at: string } | null = null
+  const anchors = roots.filter((root) => root.resolved).map((root) => root.path)
+  const underAnchor = (folder: string) => anchors.some((anchor) => isWithin(folder, anchor))
+  let best: { root: PreviewRoot; at: string } | null = null
   for (const root of roots) {
     const at = root.resolved ? root.path : await realpath(root.path).catch(() => null)
     if (!at || !isWithin(real, at)) continue
+    if (!root.resolved && (underAnchor(root.path) || underAnchor(at))) continue
     // The deepest root names the file best, e.g. a worktree over the workspace that holds it.
-    if (!best || at.length > best.at.length) best = { real, root, at }
+    if (!best || at.length > best.at.length) best = { root, at }
   }
-  return best
+  return best ? { real, ...best, anchored: underAnchor(real) } : null
 }
 
 /** True when a buffer looks like text: no NUL byte in its first 8 KB. */
@@ -174,7 +197,7 @@ export async function previewFileRef(
 async function readPreview(
   path: string,
   line: number | null,
-  found: { real: string; root: PreviewRoot; at: string },
+  found: FoundRoot,
   lookup: TaskPreviewLookup | null
 ): Promise<FilePreviewResult> {
   const inside = normalizePath(relative(found.root.path, path))
@@ -189,8 +212,8 @@ async function readPreview(
   if (!info) return outside
   if (info.isDirectory()) {
     // A resolved anchor is worker-writable, and a folder cannot be listed from a checked
-    // handle, so its folders are not listed; their files still open one by one.
-    if (found.root.resolved) return { status: 'unlisted', path }
+    // handle, so no folder inside one is listed; their files still open one by one.
+    if (found.anchored) return { status: 'unlisted', path }
     const listed = await listContained(path, found.at)
     if (!listed.ok) return listed.reason === 'unreadable' ? unreadable : outside
     const body = folderBody(listed.value)
