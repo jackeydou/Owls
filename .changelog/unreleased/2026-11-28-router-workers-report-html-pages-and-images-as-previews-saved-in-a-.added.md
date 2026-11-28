@@ -1,1 +1,1 @@
-- Workers: report HTML pages and images as previews, saved in a task artifacts folder outside your projects; open them rendered in the app, isolated from the app and the network, and switch between the preview and its source.
+- Workers: report HTML pages and images as previews, saved in a task artifacts folder outside your projects; open them rendered in the app, isolated from the app and the network, and switch between the preview and its source. (#248)
