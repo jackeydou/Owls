@@ -837,3 +837,91 @@ test('a legacy worker keeps its report previews through a direct final report an
   assert.equal(reloaded.taskPreview(join(folder, 'a.html'))?.title, 'A', 'kept after a reload')
   assert.equal(reloaded.taskPreview(join(folder, 'b.html'))?.title, 'B')
 })
+
+test('folders under a worker-writable anchor are not listed, so a swap during listing leaks nothing', async (t) => {
+  const { base, artifacts, folder } = artifactsRoot(t)
+  const fsp = require('node:fs/promises')
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
+  const outside = join(base, 'outside-listing')
+  mkdirSync(outside)
+  writeFileSync(join(outside, 'leaked-name.txt'), '')
+  const sub = join(folder, 'option a')
+  // The folder is swapped for a link outside only while it is being listed, then swapped
+  // back, so every check before and after the listing sees the original folder.
+  let listed = false
+  const original = fsp.readdir
+  fsp.readdir = async (path, ...rest) => {
+    if (!String(path).endsWith('option a')) return original(path, ...rest)
+    listed = true
+    renameSync(sub, `${sub}.kept`)
+    symlinkSync(outside, sub)
+    try {
+      return await original(path, ...rest)
+    } finally {
+      rmSync(sub)
+      renameSync(`${sub}.kept`, sub)
+    }
+  }
+  t.after(() => {
+    fsp.readdir = original
+  })
+  const result = await previewFileRef(sub, [], roots)
+  assert.equal(result.status, 'unlisted', 'a folder in the artifacts root is not enumerated')
+  assert.equal(result.path, sub)
+  assert.equal(listed, false, 'no listing call was made at all')
+  assert.doesNotMatch(JSON.stringify(result), /leaked-name/)
+  // A file in that folder still previews.
+  const page = await previewFileRef(join(sub, 'index.html'), [], roots)
+  assert.equal(page.status, 'ok')
+  // A folder in one of the user's own roots still lists.
+  fsp.readdir = original
+  const own = await previewFileRef(sub, [], [{ path: base, name: 'own' }])
+  assert.equal(own.status, 'ok')
+  assert.deepEqual(
+    own.preview.body.entries.map((e) => e.name),
+    ['index.html', 'style.css']
+  )
+})
+
+test('an image that shrinks while it is read is a read error, not an empty image', async (t) => {
+  const { artifacts, folder } = artifactsRoot(t)
+  const fsp = require('node:fs/promises')
+  const svg = join(folder, 'shrinks.svg')
+  writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"/>')
+  const original = fsp.open
+  fsp.open = async (...args) => {
+    const handle = await original(...args)
+    if (String(args[0]).endsWith('shrinks.svg')) {
+      const read = handle.read.bind(handle)
+      // The file is cut to nothing after it was opened and measured.
+      handle.read = (buffer, offset, length, position) =>
+        read(buffer, offset, length, position).then(() => ({ bytesRead: 0, buffer }))
+    }
+    return handle
+  }
+  t.after(() => {
+    fsp.open = original
+  })
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
+  const result = await previewFileRef(svg, [], roots)
+  assert.equal(result.status, 'unreadable')
+})
+
+test('a file behind a folder without search permission is unreadable, not missing', async (t) => {
+  const { artifacts, folder } = artifactsRoot(t)
+  const locked = join(folder, 'locked-folder')
+  mkdirSync(locked)
+  writeFileSync(join(locked, 'page.html'), '<p>x</p>')
+  chmodSync(locked, 0o000)
+  const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
+  try {
+    const result = await previewFileRef(join(locked, 'page.html'), [], roots)
+    assert.equal(result.status, 'unreadable')
+    // Outside every root it stays `outside`: the viewer says nothing about other places.
+    const elsewhere = await previewFileRef(join(locked, 'page.html'), [], [])
+    assert.equal(elsewhere.status, 'outside')
+    assert.equal((await previewFileRef(join(folder, 'nope.html'), [], roots)).status, 'missing')
+  } finally {
+    chmodSync(locked, 0o700)
+  }
+})

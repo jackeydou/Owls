@@ -89,11 +89,20 @@ project, so they never mix with the project's own HTML files.
     requested bound or the end of the file, and says whether the whole file
     was read; the viewer marks text truncated from that, and the protocol
     serves only whole files.
-  - `listContained` lists a folder only when it resolves inside the anchor and
-    is the same directory (device and inode, same resolved path) before and
-    after the listing.
-  The viewer's source, image, and folder views and the preview protocol all
-  read this way, and the viewer looks a preview up by the opened file's
+  - Folders are not listed under a resolved anchor: the artifacts root is
+    worker-writable, and Node cannot list a folder from an open handle (on
+    macOS `opendir('/dev/fd/N')` fails with `ENOTDIR`), so a listing could not
+    be bound to the folder that was checked. The viewer returns `unlisted`
+    for such a folder and its files still open one by one. Folders in the
+    user's own roots list by path (`listContained`), which checks only that
+    the folder resolves inside the root; opening any listed name goes through
+    `openContained`.
+  - A path that cannot be checked because a folder above it has no search
+    permission is `unreadable`, not missing, when it is inside a root, and an
+    image whose read ends early (the file shrank) is `unreadable` rather than
+    an empty image.
+  The viewer's source and image views and the preview protocol all read
+  this way, and the viewer looks a preview up by the opened file's
   resolved path before reading it.
 - The file viewer asks main for the file as usual. When the file's real path
   matches a preview a worker reported, and it is still a valid preview, the

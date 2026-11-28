@@ -5,7 +5,10 @@ export const filesEn = {
   'files.loading': 'Reading file…',
   'files.missing': 'This file was not found.',
   'files.outside': 'Only files in your projects, Workspace, and worker folders can be shown here.',
-  'files.unreadable': 'Owlto could not read this file. Check that you have permission to open it.',
+  'files.unreadable':
+    'Owlto could not read this file. Check that you have permission to open it, or reload if it was changing.',
+  'files.unlisted':
+    'Owlto does not list folders in task previews. Open the files in it from the worker’s report.',
   'files.binary': 'This file can’t be previewed. Open it in another app instead.',
   'files.truncated': 'Showing the first 1 MB of {{size}}.',
   'files.emptyFolder': 'This folder is empty.',
@@ -33,7 +36,9 @@ export const filesZh: Record<keyof typeof filesEn, string> = {
   'files.loading': '正在读取文件…',
   'files.missing': '没有找到这个文件。',
   'files.outside': '这里只能查看项目、Workspace 和 Worker 目录里的文件。',
-  'files.unreadable': 'Owlto 无法读取这个文件，请检查是否有权限打开它。',
+  'files.unreadable':
+    'Owlto 无法读取这个文件。请检查是否有权限打开它；如果文件正在变化，可以重新读取。',
+  'files.unlisted': 'Owlto 不列出任务预览里的文件夹。请从 Worker 的汇报里打开其中的文件。',
   'files.binary': '这个文件无法预览，可以用其他应用打开。',
   'files.truncated': '文件共 {{size}}，只显示前 1 MB。',
   'files.emptyFolder': '这个文件夹是空的。',

@@ -79,8 +79,16 @@ export type FilePreviewResult =
   | { status: 'ok'; preview: FilePreview }
   | { status: 'missing'; ref: string }
   | { status: 'outside'; path: string }
-  /** The file is in a root, but the OS refused to open or read it, such as for permissions. */
+  /**
+   * The file is in a root, but the OS refused to open or read it (permissions on it or a
+   * folder above it), or it changed while it was read.
+   */
   | { status: 'unreadable'; path: string }
+  /**
+   * A folder in a worker's task artifacts: not listed, because a worker could swap it
+   * while it was listed. Its files still open one by one.
+   */
+  | { status: 'unlisted'; path: string }
 
 /** Opens a previewed file in an installed app; `finder` reveals it in its folder. */
 export const openFileInSchema = z.object({

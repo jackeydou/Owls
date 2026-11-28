@@ -38,11 +38,19 @@ export type PreviewRoot = { path: string; name: string; resolved?: true }
 const expandHome = (path: string) =>
   path === '~' ? homedir() : path.startsWith('~/') ? join(homedir(), path.slice(2)) : path
 
-const exists = (path: string) =>
-  stat(path).then(
-    () => true,
-    () => false
-  )
+/**
+ * Whether a path is there: `found`, `missing` (it or a folder on the way does not exist),
+ * or `denied` (the OS would not say, such as a folder above it without search permission).
+ */
+async function probe(path: string): Promise<'found' | 'missing' | 'denied'> {
+  try {
+    await stat(path)
+    return 'found'
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    return code === 'EACCES' || code === 'EPERM' ? 'denied' : 'missing'
+  }
+}
 
 /**
  * The absolute path a reference names. An absolute or `~` path stands as written; a relative
@@ -57,7 +65,7 @@ export async function resolveFileRef(
   if (isAbsolute(path)) return { path: normalizePath(path), line: parsed.line }
   for (const base of bases) {
     const candidate = normalizePath(join(base, path))
-    if (await exists(candidate)) return { path: candidate, line: parsed.line }
+    if ((await probe(candidate)) !== 'missing') return { path: candidate, line: parsed.line }
   }
   return null
 }
@@ -105,6 +113,8 @@ async function fileBody(file: ContainedFile): Promise<FilePreviewBody> {
   if (type) {
     if (file.size > IMAGE_PREVIEW_BYTES) return { kind: 'binary' }
     const { data, complete } = await readOpened(file, file.size)
+    // An image cut short (the file shrank while it was read) is a read error, not a smaller image.
+    if (!complete) throw new Error('The image changed while it was read.')
     return {
       kind: 'image',
       dataUrl: `data:${type};base64,${data.toString('base64')}`,
@@ -141,7 +151,16 @@ export async function previewFileRef(
   lookup: TaskPreviewLookup | null = null
 ): Promise<FilePreviewResult> {
   const resolved = await resolveFileRef(ref, bases)
-  if (!resolved || !(await exists(resolved.path))) return { status: 'missing', ref }
+  if (!resolved) return { status: 'missing', ref }
+  const present = await probe(resolved.path)
+  if (present === 'missing') return { status: 'missing', ref }
+  if (present === 'denied') {
+    // Only for a path inside a root: the viewer says nothing about places outside them.
+    const inRoot = roots.some((root) => isWithin(resolved.path, root.path))
+    return inRoot
+      ? { status: 'unreadable', path: resolved.path }
+      : { status: 'outside', path: resolved.path }
+  }
   const found = await containingRoot(resolved.path, roots)
   if (!found) return { status: 'outside', path: resolved.path }
   return readPreview(resolved.path, resolved.line, found, lookup)
@@ -169,6 +188,9 @@ async function readPreview(
   const info = await stat(found.real).catch(() => null)
   if (!info) return outside
   if (info.isDirectory()) {
+    // A resolved anchor is worker-writable, and a folder cannot be listed from a checked
+    // handle, so its folders are not listed; their files still open one by one.
+    if (found.root.resolved) return { status: 'unlisted', path }
     const listed = await listContained(path, found.at)
     if (!listed.ok) return listed.reason === 'unreadable' ? unreadable : outside
     const body = folderBody(listed.value)

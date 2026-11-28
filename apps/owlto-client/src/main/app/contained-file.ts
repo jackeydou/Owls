@@ -99,10 +99,12 @@ export async function readOpened(
 }
 
 /**
- * Lists a folder only if it lies inside `root`, the same resolved anchor `openContained`
- * takes. Folders cannot be read from a handle in Node, so the folder's identity is
- * checked on both sides of the listing: it must resolve to the same path, inside `root`,
- * and be the same directory (device and inode) before and after, or nothing is returned.
+ * Lists a folder of one of the user's own roots, when its resolved path is inside `root`.
+ * The listing is by path: Node cannot list a folder from an open handle (on macOS,
+ * `opendir('/dev/fd/N')` fails with ENOTDIR), so it is not bound to the folder that was
+ * checked. Callers must not use it where a worker can swap the folder while it is listed;
+ * the viewer does not list folders under a resolved anchor at all. Names listed here are
+ * only names: opening any of them goes through `openContained` again.
  */
 export async function listContained(
   path: string,
@@ -111,16 +113,10 @@ export async function listContained(
   try {
     const real = await realpath(path)
     if (!insideResolved(real, root)) return failed('outside')
-    const before = await stat(real)
-    if (!before.isDirectory()) return failed('not_file')
-    const entries = await readdir(real, { withFileTypes: true })
-    const again = await realpath(path)
-    const after = await stat(real)
-    if (again !== real || after.ino !== before.ino || after.dev !== before.dev)
-      return failed('outside')
-    return { ok: true, value: entries }
+    return { ok: true, value: await readdir(real, { withFileTypes: true }) }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOTDIR') return failed('not_file')
     return failed(code === 'EACCES' || code === 'EPERM' ? 'unreadable' : 'outside')
   }
 }
