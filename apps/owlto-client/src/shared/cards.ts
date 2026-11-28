@@ -125,6 +125,11 @@ export type CardRemoveResult = {
     | { reason: CardRemoveRefusal; cardIds: string[] }
     /** The note's file could not move; `code` is the system's reason, such as EACCES. */
     | { reason: 'failed'; cardIds: string[]; code: string | null }
+    /**
+     * The note's file is in the Trash (it is listed in `trashed`), but taking it off its
+     * boards failed: its board places stay, and come back if the file is put back.
+     */
+    | { reason: 'unrecorded'; cardIds: string[] }
   /** Notes not tried because the delete stopped first; their files were not touched. */
   untried: string[]
 }

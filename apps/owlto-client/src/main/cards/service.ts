@@ -119,9 +119,11 @@ export class CardService {
   /**
    * Moves the notes to `folder`: stops watching, runs `transfer` (which brings the files
    * over), reads the new folder, and watches it. Not watching meanwhile keeps the files
-   * leaving the old folder from reading as deleted notes.
+   * leaving the old folder from reading as deleted notes. Refuses while a delete runs.
    */
   relocate<T>(folder: string, transfer: () => T): T {
+    // A delete holds paths in the current folder; callers wait for it with `whenIdle`.
+    if (this.removal) throw new OwltoError('busy', 'Notes are being deleted. Try again shortly.')
     const watching = this.stopWatching !== null
     this.close()
     try {
@@ -251,22 +253,32 @@ export class CardService {
    *
    * One scan reads the folder. Then every note is checked, and a refusal (gone, only in
    * iCloud, or its file no longer the one scanned) moves nothing. Then the notes go one
-   * at a time: each file is checked again, moved to the Trash, and only then marked
-   * deleted in the index. The first note that cannot go stops the rest, and the result
-   * says which went. A moved file stays in the Trash, where Finder can put it back.
+   * at a time, the first one too: each file is checked again just before it moves, moved
+   * to the Trash, and only then marked deleted in the index. The first note that cannot
+   * go stops the rest, and the result says which went. A moved file stays in the Trash,
+   * where Finder can put it back.
+   *
+   * The whole delete works in the folder it started in: moving the notes folder waits for
+   * it (`whenIdle`), and `relocate` refuses while it runs.
    */
   async remove(ids: string[]): Promise<CardRemoveResult> {
-    if (this.removing) throw new OwltoError('busy', 'Notes are already being deleted.')
-    this.removing = true
+    if (this.removal) throw new OwltoError('busy', 'Notes are already being deleted.')
+    let finish = () => {}
+    this.removal = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const store = this.deps.store
+    const root = store.folder
     let changed = false
     const trashed: string[] = []
     try {
-      changed = this.deps.store.scan()
+      changed = store.scan()
+      const placeholders = store.placeholderSet()
       const targets: DeleteTarget[] = []
       const refused = new Map<CardRemoveRefusal, string[]>()
       for (const id of ids) {
-        const target = this.deps.store.deleteTarget(id)
-        const reason = typeof target === 'string' ? target : this.deps.store.checkTarget(target)
+        const target = store.deleteTarget(id, placeholders)
+        const reason = typeof target === 'string' ? target : store.checkTarget(target)
         if (reason) refused.set(reason, [...(refused.get(reason) ?? []), id])
         else if (typeof target !== 'string') targets.push(target)
       }
@@ -285,8 +297,8 @@ export class CardService {
         const untried = targets.slice(index + 1).map((t) => t.id)
         let reason: CardRemoveRefusal | null
         try {
-          // The first note was just checked; later ones may have changed while earlier ones moved.
-          reason = index ? this.deps.store.checkTarget(target) : null
+          // Checked again right before the move: the file may have changed since the check above.
+          reason = store.folder === root ? store.checkTarget(target) : 'changed'
           if (!reason) await this.deps.trash(target.path)
         } catch (error) {
           const code = errnoCode(error)
@@ -296,22 +308,31 @@ export class CardService {
         trashed.push(target.id)
         changed = true
         try {
-          this.deps.store.markDeleted(target.id, this.boardsWithout(target.id))
+          if (store.folder !== root) throw new Error('The notes folder moved.')
+          store.markDeleted(target.id, this.boardsWithout(target.id))
         } catch (error) {
-          // The file is in the Trash either way; the next scan tombstones the note.
+          // The file is in the Trash, and the next scan tombstones the note, but its board
+          // places stay: say so, and stop before moving more.
           console.warn('[notes] could not record a deleted note:', errnoCode(error) ?? 'index')
+          return { trashed, stopped: { reason: 'unrecorded', cardIds: [target.id] }, untried }
         }
       }
       return { trashed, stopped: null, untried: [] }
     } catch (error) {
       throw withoutPaths(error)
     } finally {
-      this.removing = false
+      this.removal = null
+      finish()
       // The scan may have read changes made elsewhere, such as a note deleted in Finder.
       if (changed) this.deps.changed()
     }
   }
-  private removing = false
+  /** The running delete, settled when it ends; null when none runs. */
+  private removal: Promise<void> | null = null
+  /** Resolves once no delete runs, so the notes folder can move without one in flight. */
+  async whenIdle(): Promise<void> {
+    while (this.removal) await this.removal
+  }
   private boardsWithout(id: string) {
     const now = this.now()
     return this.deps.store

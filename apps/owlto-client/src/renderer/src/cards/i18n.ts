@@ -78,6 +78,13 @@ export const cardsEn = {
     'The {{count}} notes shown here were not touched. Confirm again to delete them.',
   'cards.deleteTooMany':
     'You can delete up to {{limit}} notes at a time. Pick fewer notes, then try again.',
+  'cards.deleteUnrecorded_one':
+    'Owlto could not take {{count}} of them off its boards. If you put that file back, the note returns to its boards.',
+  'cards.deleteUnrecorded_other':
+    'Owlto could not take {{count}} of them off their boards. If you put those files back, the notes return to their boards.',
+  'cards.deleteNothingDone': 'Nothing was deleted.',
+  'cards.deleteEnded': 'Delete stopped',
+  'cards.deleteDone': 'Close',
   'cards.tileMenu': 'Actions for {{title}}',
   'cards.openNote': 'Open',
   'cards.pickNote': 'Pick to send',
@@ -196,6 +203,13 @@ export const cardsZh: Record<keyof typeof cardsEn, string> = {
   'cards.deleteLeft_one': '这里显示的笔记未被改动。请再次确认以删除它。',
   'cards.deleteLeft_other': '这里显示的 {{count}} 条笔记未被改动。请再次确认以删除它们。',
   'cards.deleteTooMany': '一次最多删除 {{limit}} 条笔记。请减少选中的笔记后重试。',
+  'cards.deleteUnrecorded_one':
+    '其中 {{count}} 条笔记未能从白板上移除。如果从废纸篓放回该文件，笔记会回到原来的白板位置。',
+  'cards.deleteUnrecorded_other':
+    '其中 {{count}} 条笔记未能从白板上移除。如果从废纸篓放回这些文件，笔记会回到原来的白板位置。',
+  'cards.deleteNothingDone': '没有删除任何笔记。',
+  'cards.deleteEnded': '删除已停止',
+  'cards.deleteDone': '关闭',
   'cards.tileMenu': '{{title}} 的操作',
   'cards.openNote': '打开',
   'cards.pickNote': '选中以发送',

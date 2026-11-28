@@ -201,12 +201,15 @@ function useNoticeText(notice: DeleteNotice, left: number): string {
       ? notice.code
         ? t('cards.deleteFailedCode', { code: notice.code })
         : t('cards.deleteFailed')
-      : t(NOTICE_KEYS[notice.reason], { count: notice.count })
-  return [
-    notice.trashed ? t('cards.deleteMoved', { count: notice.trashed }) : null,
-    reason,
-    t(notice.trashed ? 'cards.deleteLeft' : 'cards.deleteNothing', { count: left })
-  ]
+      : notice.reason === 'unrecorded'
+        ? t('cards.deleteUnrecorded', { count: notice.count })
+        : t(NOTICE_KEYS[notice.reason], { count: notice.count })
+  const rest = left
+    ? t(notice.trashed ? 'cards.deleteLeft' : 'cards.deleteNothing', { count: left })
+    : notice.trashed
+      ? null
+      : t('cards.deleteNothingDone')
+  return [notice.trashed ? t('cards.deleteMoved', { count: notice.trashed }) : null, reason, rest]
     .filter(Boolean)
     .join(' ')
 }
@@ -224,6 +227,8 @@ function DeleteCardsForm({ deleting }: { deleting: Deleting }) {
   const titleId = useId()
   const { cardIds, pending, notice } = deleting
   const count = cardIds.length
+  // Nothing is left to try: the dialog only shows how the delete ended.
+  const ended = count === 0 && notice !== null
   const only = count === 1 ? allCards.find((card) => card.id === cardIds[0]) : undefined
   const tooMany = count > CARD_REMOVE_LIMIT
   const noticeText = useNoticeText(
@@ -243,32 +248,42 @@ function DeleteCardsForm({ deleting }: { deleting: Deleting }) {
     // While the delete runs, Escape and Cancel wait for it: the files may already be moving.
     <Dialog className="cards-dialog" aria-labelledby={titleId} onClose={cancelDelete}>
       <h2 id={titleId}>
-        {only
-          ? t('cards.deleteTitleOne', { title: only.title })
-          : t('cards.deleteTitle', { count })}
+        {ended
+          ? t('cards.deleteEnded')
+          : only
+            ? t('cards.deleteTitleOne', { title: only.title })
+            : t('cards.deleteTitle', { count })}
       </h2>
-      <p className="cards-dialog-note">{t('cards.deleteBody', { count })}</p>
+      {ended ? null : <p className="cards-dialog-note">{t('cards.deleteBody', { count })}</p>}
       {problem ? (
         <p className="cards-dialog-error" role="alert">
           {problem}
         </p>
       ) : null}
-      <footer>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={cancelDelete}>
-          {t('cards.cancel')}
-        </Button>
-        <Button
-          size="sm"
-          variant="destructive"
-          pending={pending}
-          disabled={tooMany}
-          // Success closes the dialog and the notes leave the list; anything else shows above.
-          onClick={() => void remove()}
-        >
-          <TrashIcon size={14} />
-          {t('cards.deleteConfirm', { count })}
-        </Button>
-      </footer>
+      {ended ? (
+        <footer>
+          <Button size="sm" onClick={cancelDelete}>
+            {t('cards.deleteDone')}
+          </Button>
+        </footer>
+      ) : (
+        <footer>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={cancelDelete}>
+            {t('cards.cancel')}
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            pending={pending}
+            disabled={tooMany}
+            // Success closes the dialog and the notes leave the list; anything else shows above.
+            onClick={() => void remove()}
+          >
+            <TrashIcon size={14} />
+            {t('cards.deleteConfirm', { count })}
+          </Button>
+        </footer>
+      )}
     </Dialog>
   )
 }

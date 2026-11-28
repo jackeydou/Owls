@@ -43,6 +43,8 @@ export class NotesStorageService {
     if (this.deps.location() !== 'icloud') return
     const { container } = await this.deps.icloud.status()
     if (!container) return
+    // Nothing awaits after this, so no delete can start before the folder moves.
+    await cards.whenIdle()
     const folder = icloudNotesFolder(container)
     if (folder !== cards.folder()) {
       cards.relocate(folder, () => undefined)
@@ -62,6 +64,9 @@ export class NotesStorageService {
   async setLocation(location: NotesLocation): Promise<NotesStorageSwitch> {
     const cards = this.requireCards()
     const { icloud, container } = await this.deps.icloud.status()
+    // A delete in flight holds paths in the current folder: let it finish first. Nothing
+    // awaits after this, so no delete can start before the folder moves.
+    await cards.whenIdle()
     if (location === this.deps.location()) {
       return { result: 'moved', storage: this.describe(icloud), moved: 0 }
     }

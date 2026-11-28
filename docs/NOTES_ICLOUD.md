@@ -25,14 +25,21 @@ the device it belongs to.
   deleted, and gives files that need an id one derived from the file name, the same on
   every device.
 - Deleting a note on the Mac (`CardService.remove`) moves its file to the Trash with
-  Electron's `shell.trashItem`, the same move Finder makes, so Finder can put it back; the
-  other devices see the file gone. Before any file moves, every note is checked: a note
-  that is gone, still only a placeholder, or whose file is no longer the one the last scan
-  read (same device, inode, size, and modified time) refuses the delete, so a renamed note
-  or a sync conflict copy that took its path is never moved. Notes then go one at a time,
-  each checked again just before its move, and the index is updated only after the file
-  is in the Trash. The first note that cannot go stops the rest, and the reply lists the
-  notes moved, the one that stopped it, and the ones not tried. Owlto keeps no hidden copy.
+  Electron's `shell.trashItem`, the same move Finder makes (it never falls back to
+  deleting the file), so Finder can put it back; the other devices see the file gone.
+  - Before any file moves, every note is checked. A note that is gone, still only a
+    placeholder, or whose path no longer holds the regular file the last scan read (same
+    device, inode, size, and modified time) refuses the delete, and nothing moves.
+  - Then notes go one at a time, each one, the first included, checked again just before
+    its move. The index and boards change only after the file is in the Trash. The first
+    note that cannot go stops the rest, and the reply lists the notes moved, the one that
+    stopped it, and the ones not tried. If clearing a moved note's board places fails, the
+    reply says so (`unrecorded`): those places come back if the file is put back.
+  - What the check cannot rule out: another app swapping the file in the moment between
+    the last check and the move. The swapped file then lands in the Trash, not deleted.
+  - A delete works in one folder. Moving the notes folder (the iCloud switch, or the
+    startup check that finds the container elsewhere) waits for a running delete, and
+    `CardService.relocate` refuses while one runs. Owlto keeps no hidden copy.
 - `@owlto/mac-icloud` (Rust, `packages/mac-icloud`) wraps `NSFileManager`:
   `identityAvailable`, `containerPath` (off the main thread, as Apple asks), and
   `startDownloading`. electron-builder leaves pnpm workspace packages out of the app, so

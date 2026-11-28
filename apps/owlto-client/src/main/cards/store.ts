@@ -164,12 +164,18 @@ export class CardStore {
   putBoard(board: Unsaved<Board>): Board {
     return this.db.transaction((tx) => this.writeBoard(tx, board))
   }
+  /** Notes iCloud has not downloaded, by file name; one listing for a whole delete. */
+  placeholderSet(): Set<string> {
+    return new Set(this.placeholderNames())
+  }
   /**
    * The file a delete would move for note `id`, as of the last scan, or why it cannot go.
    * A note iCloud has not downloaded is refused even when this store has not read it yet.
    */
-  deleteTarget(id: string): DeleteTarget | CardRemoveRefusal {
-    const placeholders = new Set(this.placeholderNames())
+  deleteTarget(
+    id: string,
+    placeholders: Set<string> = this.placeholderSet()
+  ): DeleteTarget | CardRemoveRefusal {
     const entry = this.entries.get(id)
     if (!entry) {
       const row = this.db.select().from(noteFilesTable).where(eq(noteFilesTable.id, id)).get()
@@ -207,8 +213,8 @@ export class CardStore {
   }
   /**
    * Records a note whose file is already in the Trash: a tombstone, and `boards` without
-   * it. If this fails, the file is still gone and the next scan tombstones the note,
-   * keeping its board places hidden, as for a note deleted in Finder.
+   * it. If this fails, the file is still gone and the next scan tombstones the note but
+   * keeps its board places, as for a note deleted in Finder; the delete reports that.
    */
   markDeleted(id: string, boards: Unsaved<Board>[]): void {
     this.db.transaction((tx) => {

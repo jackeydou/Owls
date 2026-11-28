@@ -21,8 +21,10 @@ function unwrap<T>(reply: Reply<T>): T {
 export const NEW_CARD = 'new'
 
 /**
- * A delete waiting for the user to confirm, or running. `cardIds` is the set the user is
- * confirming; it only shrinks with a notice, so the dialog never deletes a set it did not show.
+ * A delete waiting for the user to confirm, or running, or its final result. `cardIds` is
+ * the set the user is confirming; it only shrinks with a notice, so the dialog never
+ * deletes a set it did not show. An empty set with a notice is a result with nothing left
+ * to try: the dialog shows it until the user closes it.
  */
 export type Deleting = {
   cardIds: string[]
@@ -33,7 +35,7 @@ export type Deleting = {
 /** How the last try stopped: how many notes it moved to the Trash first, and why it stopped. */
 export type DeleteNotice = {
   trashed: number
-  reason: CardRemoveRefusal | 'failed'
+  reason: CardRemoveRefusal | 'failed' | 'unrecorded'
   /** How many notes the reason is about. */
   count: number
   /** The system's reason when a file could not move, such as EACCES. */
@@ -45,7 +47,6 @@ function pruneDeleting(deleting: Deleting | null, live: Set<string>): Deleting |
   if (!deleting || deleting.pending) return deleting
   const left = deleting.cardIds.filter((id) => live.has(id))
   if (left.length === deleting.cardIds.length) return deleting
-  if (!left.length) return null
   const before = deleting.notice?.reason === 'missing' ? deleting.notice.count : 0
   const count = before + deleting.cardIds.length - left.length
   const trashed = deleting.notice?.trashed ?? 0
@@ -225,8 +226,10 @@ export const useCardsStore = create<State>((set, get) => {
           }
         : null
       set((state) => ({
+        // Every note went: the dialog closes. Otherwise it keeps what is left to try, or,
+        // with nothing left, shows how the delete ended until the user closes it.
         deleting: mine(state)
-          ? left.length
+          ? notice
             ? { cardIds: left, pending: false, notice }
             : null
           : state.deleting,

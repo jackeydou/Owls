@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {
+import fs, {
   chmodSync,
   existsSync,
   mkdirSync,
@@ -260,6 +260,47 @@ test('a sync conflict copy with the same note id that takes the path is not move
   )
 })
 
+test('the first note is checked again just before it moves, after the others are checked', async (t) => {
+  const { service, store, notes, client, trash } = setup(t)
+  const { a, b, placements, text } = threeOnABoard(service, notes)
+  const copy = text.A.replace('alpha', 'alpha, with an edit made only on another Mac')
+  const deleteTarget = store.deleteTarget
+  t.mock.method(store, 'deleteTarget', function (id, ...rest) {
+    // While B is checked, after A passed, sync swaps a same-id conflict copy in for A.
+    if (id === b.id && !existsSync(join(notes, 'A (original).md'))) {
+      renameSync(join(notes, 'A.md'), join(notes, 'A (original).md'))
+      writeFileSync(join(notes, 'A.md'), copy)
+    }
+    return deleteTarget.call(this, id, ...rest)
+  })
+  assert.deepEqual(await service.remove([a.id, b.id]), {
+    trashed: [],
+    stopped: { reason: 'changed', cardIds: [a.id] },
+    untried: [b.id]
+  })
+  t.mock.restoreAll()
+  assert.deepEqual(trash.moved, [], 'nothing went to the Trash')
+  assert.equal(read(join(notes, 'A.md')), copy)
+  assert.equal(read(join(notes, 'A (original).md')), text.A)
+  assert.equal(read(join(notes, 'B.md')), text.B)
+  assert.deepEqual(
+    [a, b].map((card) => statusOf(client, card.id)),
+    ['active', 'active']
+  )
+  assert.deepEqual(boardPlacements(client), placements)
+})
+
+test('checking many notes lists the folder a fixed number of times, not once per note', async (t) => {
+  const { service, notes } = setup(t)
+  const ids = Array.from({ length: 20 }, (_, i) => add(service, `N${i}`).id)
+  const readdir = t.mock.method(fs, 'readdirSync')
+  const result = await service.remove(ids)
+  const calls = readdir.mock.calls.filter((call) => String(call.arguments[0]) === notes).length
+  t.mock.restoreAll()
+  assert.equal(result.trashed.length, 20)
+  assert.ok(calls <= 4, `the notes folder was listed ${calls} times`)
+})
+
 test('a file that cannot move stops the delete; earlier notes stay in the Trash, later ones untouched', async (t) => {
   const { service, notes, client, trash } = setup(t)
   const { a, b, c, text } = threeOnABoard(service, notes)
@@ -305,22 +346,26 @@ test('a note the app cannot read still moves whole, since nothing is read or put
   assert.equal(statusOf(client, b.id), 'deleted')
 })
 
-test('a failed index write after the move keeps the file in the Trash and the note gone', async (t) => {
+test('a failed board cleanup after a move is reported, and stops the rest', async (t) => {
   const { service, notes, client, trash } = setup(t)
-  const { a, placements, text } = threeOnABoard(service, notes)
+  const { a, b, placements, text } = threeOnABoard(service, notes)
   client.exec(`CREATE TRIGGER fail_boards BEFORE UPDATE ON boards
     BEGIN SELECT RAISE(ABORT, 'board write failed'); END`)
-  t.mock.method(console, 'warn', () => {})
-  assert.deepEqual(await service.remove([a.id]), { trashed: [a.id], stopped: null, untried: [] })
-  assert.deepEqual(trash.moved.map(read), [text.A])
+  assert.deepEqual(await service.remove([a.id, b.id]), {
+    trashed: [a.id],
+    stopped: { reason: 'unrecorded', cardIds: [a.id] },
+    untried: [b.id]
+  })
+  assert.deepEqual(trash.moved.map(read), [text.A], 'A is in the Trash, whole')
+  assert.equal(read(join(notes, 'B.md')), text.B, 'B was not tried')
   assert.equal(statusOf(client, a.id), 'active', 'the index write rolled back')
+  assert.deepEqual(boardPlacements(client), placements, 'the board places are still there')
   client.exec('DROP TRIGGER fail_boards')
   assert.ok(
     !service.library().cards.some((card) => card.id === a.id),
     'the next scan finds it gone'
   )
   assert.equal(statusOf(client, a.id), 'deleted')
-  assert.deepEqual(boardPlacements(client), placements, 'as for a file deleted in Finder')
 })
 
 test('a rename, or a folder taking the path, since the scan stops the delete without moving it', async (t) => {
