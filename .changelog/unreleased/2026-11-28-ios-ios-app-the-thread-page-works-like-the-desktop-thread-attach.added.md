@@ -1,0 +1,1 @@
+- iOS app: the thread page works like the desktop thread: attach files to Router messages, see a message's files and forwards, long-press to copy or quote, jump back to the latest message, open the Router's steps, see its errors, and rename the thread. (#249)
