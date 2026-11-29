@@ -238,6 +238,8 @@ function seed() {
         '手机配对之后，要能在手机上给 Router 发消息、看到 Worker 的结果。先梳理 remote 的 RPC 方法，再补集成测试。'
       ),
       item('tool', 'list_projects'),
+      item('reasoning', '先看 remote 的方法表，再决定怎么拆。'),
+      item('command', 'rg remoteMethodSchemas apps/owlto-client/src'),
       item('assistant', '好的，拆成两件事并行做：'),
       item('worker', 'dispatch', { workerId: done.worker.id }),
       item('worker', 'dispatch', { workerId: testing.worker.id }),
@@ -292,12 +294,27 @@ function seed() {
   pushItems(
     hover,
     [
-      item('user', '侧边栏 hover 颜色统一成一种'),
+      item('user', '侧边栏 hover 颜色统一成一种', {
+        attachments: [
+          { id: randomUUID(), name: 'sidebar-hover.png', mimeType: 'image/png', size: 182044 }
+        ]
+      }),
       item('worker', 'dispatch', { workerId: hoverWorker.worker.id }),
-      item('assistant', '改好了，PR 检查已通过，可以合并。')
+      item('assistant', '改好了，PR 检查已通过，可以合并。'),
+      item('user', '> 改好了，PR 检查已通过，可以合并。\n\n合并前再截一张深色模式的图。'),
+      item('forward', '深色模式下 hover 用 --color-sidebar-hover。', {
+        detail: '参考这条结论',
+        forward: {
+          routerId: busy.id,
+          title: busy.title,
+          workerId: null,
+          branch: 'claude/sidebar-hover'
+        }
+      })
     ],
     false
   )
+  hover.error = { code: 'router_unavailable', message: 'The Router agent stopped responding.' }
 }
 
 function pushItems(router, added, notify = true) {
@@ -433,13 +450,18 @@ const api = {
       }
       return
     }
-    pushItems(router, [item('user', text)])
+    pushItems(router, [item('user', text, attachments?.length ? { attachments } : {})])
     routerReply(router, text)
   },
   interruptRouter: (routerId) => {
     const router = routers.get(routerId)
     router.status = 'interrupted'
     pushItems(router, [item('notice', '你打断了 Router。')])
+  },
+  renameThread: ({ routerId, title }) => {
+    const router = routers.get(routerId)
+    router.title = title
+    emit({ type: 'router', router })
   },
   archiveThread: ({ routerId, archived }) => {
     const router = routers.get(routerId)

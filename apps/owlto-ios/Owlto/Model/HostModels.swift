@@ -45,8 +45,40 @@ struct Item: Decodable, Identifiable, Equatable, Hashable {
   let turnId: String?
   let workerId: String?
   let author: String?
+  /// On a `user` item: the files it carried. The phone shows their names; the files stay on the Mac.
+  let attachments: [MessageAttachment]?
+  /// On a `forward` item: where its frozen `text` came from. `detail` holds the user's note.
+  let forward: ForwardOrigin?
+  /// On a `user` item: the automation whose scheduled run it is.
+  let automation: AutomationRef?
+  /// On a `user` item: the pull request whose GitHub activity it carries.
+  let github: GitHubRef?
 
   var isRunning: Bool { status == "running" }
+
+  struct MessageAttachment: Decodable, Equatable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let mimeType: String
+    let size: Int
+  }
+
+  struct ForwardOrigin: Decodable, Equatable, Hashable {
+    let routerId: String
+    let title: String?
+    let workerId: String?
+    let branch: String?
+  }
+
+  struct AutomationRef: Decodable, Equatable, Hashable {
+    let id: String
+    let name: String
+  }
+
+  struct GitHubRef: Decodable, Equatable, Hashable {
+    let url: String
+    let label: String
+  }
 }
 
 struct ThreadItem: Decodable, Equatable, Hashable {

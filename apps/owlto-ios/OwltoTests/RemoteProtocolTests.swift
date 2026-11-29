@@ -117,24 +117,39 @@ final class RemoteParsingTests: XCTestCase {
     }
     let entries = TimelineEntry.build([
       entry(0, "user"),
-      entry(1, "tool"),
+      entry(1, "reasoning"),
       entry(2, "tool"),
+      entry(9, "command"),
       entry(3, "assistant"),
       entry(4, "worker", workerId: "w1"),
       entry(5, "worker", workerId: "w2"),
       entry(6, "assistant"),
-      entry(7, "user", workerId: "w1")
+      entry(7, "user", workerId: "w1"),
+      entry(8, "forward")
     ])
     let kinds = entries.map { entry -> String in
       switch entry.kind {
       case .user: return "user"
+      case .forward: return "forward"
       case .directed: return "directed"
       case .router(let items): return "router\(items.count)"
       case .dispatch(let ids): return "dispatch\(ids.count)"
-      case .steps(let count): return "steps\(count)"
+      case .steps(let items): return "steps\(items.count)"
       }
     }
-    XCTAssertEqual(kinds, ["user", "steps2", "router1", "dispatch2", "router1", "directed"])
+    XCTAssertEqual(kinds, ["user", "steps2", "router1", "dispatch2", "router1", "directed", "forward"])
+  }
+
+  func testQuotesAreSentAsTheDesktopWritesThem() {
+    // `withQuotes` in the desktop's `router/quotes.ts`.
+    let text = DraftQuote.message([DraftQuote(text: "first\n\nsecond"), DraftQuote(text: "other")], text: "Why?")
+    XCTAssertEqual(text, "> first\n>\n> second\n\n> other\n\nWhy?")
+    XCTAssertEqual(DraftQuote(text: String(repeating: "a", count: 2000)).text.count, DraftQuote.textLimit)
+    XCTAssertEqual(UserMessageText.parts(text), [
+      .init(quote: true, text: "first\n\nsecond"),
+      .init(quote: true, text: "other"),
+      .init(quote: false, text: "Why?")
+    ])
   }
 
   func testDiffParsing() {
