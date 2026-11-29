@@ -5,12 +5,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { openSqlite } from '../fixtures/sqlite.mjs'
@@ -61,16 +62,28 @@ function setup(t, { icloud = 'available' } = {}) {
   })
   const store = new CardStore(new OwltoStore(client, MIGRATIONS), storage.startFolder(), () => NOW)
   let changes = 0
+  // A stand-in for the Trash; a test can hold a move open with `trash.before`.
+  const trash = { folder: join(dir, 'Trash'), moved: [], before: null }
   const cards = new CardService({
     store,
     projects: () => [],
     content: () => assert.fail('no capture expected'),
     changed: () => changes++,
+    trash: async (path) => {
+      if (trash.before) await trash.before(path)
+      mkdirSync(trash.folder, { recursive: true })
+      const to = join(trash.folder, `${trash.moved.length} ${basename(path)}`)
+      renameSync(path, to)
+      trash.moved.push(to)
+    },
     now: () => NOW
   })
   return {
     storage,
     cards,
+    client,
+    trash,
+    access,
     local,
     icloudNotes,
     folders,
@@ -197,4 +210,67 @@ test('the iCloud helper reports why it cannot be used', async () => {
   const ready = await createICloudAccess(() => binding(true, '/c')).status()
   assert.deepEqual(ready, { icloud: { status: 'available' }, container: '/c' })
   assert.ok(!existsSync('/c'))
+})
+
+test('switching where notes live waits for a delete, so live notes keep their board places', async (t) => {
+  const { storage, cards, client, trash, local, icloudNotes } = setup(t)
+  await storage.start(cards)
+  const [a, b, c] = ['A', 'B', 'C'].map((title) => add(cards, title, title.toLowerCase()))
+  const board = cards.saveBoard({ action: 'add', name: 'Plan', projectId: null })
+  cards.saveBoard({
+    action: 'place',
+    id: board.id,
+    placements: [a, b, c].map((card, i) => ({ cardId: card.id, x: i * 300, y: 0 }))
+  })
+  assert.equal((await storage.setLocation('icloud')).result, 'moved')
+  // A delete holds its first move open while the user switches back to this Mac.
+  let release
+  let held
+  const holding = new Promise((resolve) => {
+    held = resolve
+  })
+  trash.before = () =>
+    new Promise((resolve) => {
+      release = resolve
+      held()
+    })
+  const removing = cards.remove([a.id, b.id])
+  await holding
+  trash.before = null
+  const switching = storage.setLocation('local')
+  assert.throws(() => cards.relocate(local, () => undefined), { code: 'busy' })
+  release()
+  const [removed, switched] = await Promise.all([removing, switching])
+  assert.deepEqual(removed, { trashed: [a.id, b.id], stopped: null, untried: [] })
+  assert.equal(switched.result, 'moved')
+  assert.deepEqual(notes(local), ['C.md'], 'only the live note is copied back')
+  assert.deepEqual(notes(icloudNotes), ['C.md'])
+  assert.deepEqual(
+    cards.library().cards.map((card) => card.id),
+    [c.id]
+  )
+  const placements = JSON.parse(client.prepare('SELECT value FROM boards').get().value).placements
+  assert.deepEqual(placements, [{ cardId: c.id, x: 600, y: 0 }], 'the live note keeps its place')
+})
+
+test('a slow iCloud check at startup does not undo a switch to this Mac made meanwhile', async (t) => {
+  const { storage, cards, access, local, icloudNotes, location } = setup(t)
+  await storage.start(cards)
+  add(cards, 'Plan', 'v1')
+  assert.equal((await storage.setLocation('icloud')).result, 'moved')
+  // Next launch: notes live in iCloud, and the first iCloud check is slow.
+  const status = access.status
+  let answer
+  access.status = () =>
+    new Promise((resolve) => {
+      answer = () => resolve(status())
+    })
+  const starting = storage.start(cards)
+  access.status = status
+  assert.equal((await storage.setLocation('local')).result, 'moved')
+  answer()
+  await starting
+  assert.equal(location(), 'local')
+  assert.equal(cards.folder(), local, 'the store stays on this Mac')
+  assert.notEqual(cards.folder(), icloudNotes)
 })

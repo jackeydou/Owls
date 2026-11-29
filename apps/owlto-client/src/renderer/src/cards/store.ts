@@ -10,11 +10,21 @@ import type {
   CardSave
 } from '../../../shared/cards'
 import { UIError, uiFailure } from '../app/failures'
+import {
+  askDeleting,
+  type Deleting,
+  pruneDeleting,
+  runDeleting,
+  settleDeleting
+} from './delete-state'
 
 function unwrap<T>(reply: Reply<T>): T {
   if (!reply.ok) throw new UIError(reply.error)
   return reply.value
 }
+
+/** The editor's id for a card that is not saved yet. */
+export const NEW_CARD = 'new'
 
 /** Which cards the library shows: cards are organized by their tags, not their project. */
 export type CardFilter = { tag: string | null; query: string }
@@ -40,6 +50,8 @@ type State = {
   /** Cards picked to send, in the order they were picked. */
   selected: string[]
   capturing: Capturing | null
+  /** The delete the dialog is asking about; null when it is closed. */
+  deleting: Deleting | null
   /** True while the send dialog for `selected` is open. */
   choosingTarget: boolean
   /** Cards the next draft should start with, set when cards are sent to a thread. */
@@ -54,7 +66,12 @@ type State = {
   toggleSelected(cardId: string): void
   setSelected(cardIds: string[]): void
   save(input: CardSave): Promise<Card | null>
-  remove(cardId: string): Promise<boolean>
+  /** Opens the delete dialog for these notes. */
+  askDelete(cardIds: string[]): void
+  /** Closes the delete dialog, unless its delete is running. */
+  cancelDelete(): void
+  /** Moves the notes the dialog shows to the Trash, in order; true once every one went. */
+  remove(): Promise<boolean>
   /** Shows the card's Markdown file in Finder. */
   reveal(cardId: string): Promise<void>
   startCapture(capturing: Capturing): void
@@ -94,6 +111,7 @@ export const useCardsStore = create<State>((set, get) => {
     editorSession: 0,
     selected: [],
     capturing: null,
+    deleting: null,
     choosingTarget: false,
     pendingCards: [],
     error: null,
@@ -113,7 +131,12 @@ export const useCardsStore = create<State>((set, get) => {
         cards,
         boards,
         selected: state.selected.filter((id) => live.has(id)),
-        openCardId: state.openCardId && live.has(state.openCardId) ? state.openCardId : null,
+        // A new card has no id yet; it closes only when the user closes it.
+        openCardId:
+          state.openCardId && (state.openCardId === NEW_CARD || live.has(state.openCardId))
+            ? state.openCardId
+            : null,
+        deleting: pruneDeleting(state.deleting, live),
         boardId:
           state.boardId && boards.some((board) => board.id === state.boardId) ? state.boardId : null
       }))
@@ -135,10 +158,39 @@ export const useCardsStore = create<State>((set, get) => {
       if (card) await get().load()
       return card
     },
-    remove: async (cardId) => {
-      const done = (await action(() => window.owlto.cards.remove(cardId))) !== null
-      if (done) await get().load()
-      return done
+    askDelete: (cardIds) => {
+      if (get().deleting?.pending) return
+      set({ deleting: askDeleting(cardIds), error: null })
+    },
+    cancelDelete: () => {
+      if (get().deleting?.pending) return
+      set({ deleting: null, error: null })
+    },
+    remove: async () => {
+      const request = get().deleting
+      if (!request || request.pending) return false
+      // The array identifies this request; a reply only settles the delete it started.
+      const cardIds = request.cardIds
+      set({ deleting: runDeleting(request) })
+      const result = await action(() => window.owlto.cards.remove(cardIds))
+      const mine = (state: State) => state.deleting?.cardIds === cardIds
+      if (!result) {
+        // Main failed before moving any file: the same set can be tried again.
+        set((state) => (mine(state) ? { deleting: askDeleting(cardIds) } : {}))
+        await get().load()
+        return false
+      }
+      const gone = new Set(result.trashed)
+      set((state) => ({
+        // Every note went: the dialog closes. Otherwise it keeps what is left to try, or,
+        // with nothing left, shows how the delete ended until the user closes it.
+        deleting: mine(state) ? settleDeleting(cardIds, result) : state.deleting,
+        cards: state.cards.filter((card) => !gone.has(card.id)),
+        selected: state.selected.filter((id) => !gone.has(id)),
+        openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId
+      }))
+      await get().load()
+      return result.stopped === null
     },
     reveal: async (cardId) => {
       await action(() => window.owlto.cards.reveal(cardId))

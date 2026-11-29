@@ -11,6 +11,8 @@ const CARD_TAG_LENGTH = 32
 export const ATTACHED_CARD_LIMIT = 8
 /** Most characters of card text one message can carry, so cards cannot crowd out the model's context. */
 export const ATTACHED_TEXT_LIMIT = 30_000
+/** The most notes one delete takes, such as every note picked in the list. */
+export const CARD_REMOVE_LIMIT = 500
 
 const id = z.string().min(1).max(64)
 const projectId = z.string().min(1).max(200).nullable()
@@ -104,6 +106,39 @@ export const boardSaveSchema = z.discriminatedUnion('action', [
   })
 ])
 export const cardIdSchema = id
+/**
+ * Why a delete moved none of these notes: one is already gone, still only in iCloud, or
+ * its file is no longer the one the app read (renamed, replaced, or swapped for a copy).
+ */
+export type CardRemoveRefusal = 'missing' | 'not_downloaded' | 'changed'
+/**
+ * How a delete ended. Notes go to the Trash one at a time, in order, and the first one
+ * that cannot go stops the rest, so the result says which notes went and which did not.
+ * Every note is checked before any file moves: a refusal there moves nothing.
+ */
+export type CardRemoveResult = {
+  /** Notes whose files are now in the Trash. */
+  trashed: string[]
+  /** What stopped the delete; null when every note went. */
+  stopped:
+    | null
+    | { reason: CardRemoveRefusal; cardIds: string[] }
+    /** The note's file could not move; `code` is the system's reason, such as EACCES. */
+    | { reason: 'failed'; cardIds: string[]; code: string | null }
+    /**
+     * The note's file is in the Trash (it is listed in `trashed`), but recording the delete
+     * failed: any board places it had stay, and may come back if the file is put back.
+     */
+    | { reason: 'unrecorded'; cardIds: string[] }
+  /** Notes not tried because the delete stopped first; their files were not touched. */
+  untried: string[]
+}
+/** The notes one delete takes: deduplicated and sorted, so a repeat id cannot fail the set. */
+export const cardRemoveSchema = z
+  .array(id)
+  .min(1)
+  .max(CARD_REMOVE_LIMIT)
+  .transform((ids) => [...new Set(ids)].sort())
 
 /** A card as a message carried it: frozen when sent, so later edits never change the thread. */
 export const attachedCardSchema = z.object({

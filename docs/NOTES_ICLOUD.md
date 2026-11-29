@@ -24,6 +24,24 @@ the device it belongs to.
 - `CardStore` treats a placeholder or a file that fails to read as unchanged, never as
   deleted, and gives files that need an id one derived from the file name, the same on
   every device.
+- Deleting a note on the Mac (`CardService.remove`) moves its file to the Trash with
+  Electron's `shell.trashItem`, the same move Finder makes (it never falls back to
+  deleting the file), so Finder can put it back; the other devices see the file gone.
+  - Before any file moves, every note is checked. A note that is gone, still only a
+    placeholder, or whose path no longer holds the regular file the last scan read (same
+    device, inode, size, and modified time) refuses the delete, and nothing moves.
+  - Then notes go one at a time, each one, the first included, checked again just before
+    its move. The index and boards change only after the file is in the Trash. The first
+    note that cannot go stops the rest, and the reply lists the notes moved, the one that
+    stopped it, and the ones not tried. If clearing a moved note's board places fails, the
+    reply says so (`unrecorded`): any places it had may come back if the file is put back.
+  - What the check cannot rule out: another app swapping the file in the moment between
+    the last check and the move. The swapped file then lands in the Trash, not deleted.
+  - A delete works in one folder. Moving the notes folder (the iCloud switch, or the
+    startup check that finds the container elsewhere) waits for a running delete, and
+    `CardService.relocate` refuses while one runs. The startup check reads the saved
+    location again after waiting, so a switch to this Mac made meanwhile stands. Owlto
+    keeps no hidden copy.
 - `@owlto/mac-icloud` (Rust, `packages/mac-icloud`) wraps `NSFileManager`:
   `identityAvailable`, `containerPath` (off the main thread, as Apple asks), and
   `startDownloading`. electron-builder leaves pnpm workspace packages out of the app, so

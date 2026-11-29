@@ -26,6 +26,7 @@ import type {
   boardSaveSchema,
   Card,
   CardLibrary,
+  CardRemoveResult,
   cardCaptureSchema,
   cardSaveSchema
 } from '../../shared/cards.js'
@@ -567,8 +568,8 @@ export class OwltoHost {
   cardCapture(input: CardCaptureInput): Card {
     return this.requireCards().capture(input)
   }
-  cardRemove(id: string): void {
-    this.requireCards().remove(id)
+  cardRemove(ids: string[]): Promise<CardRemoveResult> {
+    return this.requireCards().remove(ids)
   }
   boardSave(input: BoardSaveInput): Board {
     return this.requireCards().saveBoard(input)

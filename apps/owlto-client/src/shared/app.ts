@@ -24,6 +24,7 @@ import {
   type Card,
   type CardCapture,
   type CardLibrary,
+  type CardRemoveResult,
   type CardSave,
   cardRefSchema,
   type NotesStorage,
@@ -737,7 +738,11 @@ export interface CardsAPI {
   save(input: CardSave): Promise<Reply<Card>>
   /** Saves a thread message or worker result as a new card. */
   capture(input: CardCapture): Promise<Reply<Card>>
-  remove(cardId: string): Promise<Reply<void>>
+  /**
+   * Moves the notes' files to the Trash, one at a time, and says which went: see
+   * `CardRemoveResult`. Every note is checked first, so a refusal moves nothing.
+   */
+  remove(cardIds: string[]): Promise<Reply<CardRemoveResult>>
   saveBoard(input: BoardSave): Promise<Reply<Board>>
   removeBoard(boardId: string): Promise<Reply<void>>
   /** Shows a note's Markdown file in Finder. */

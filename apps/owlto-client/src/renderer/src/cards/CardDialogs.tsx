@@ -1,14 +1,15 @@
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
-import { LoaderIcon, PlusIcon } from '@renderer/components/ui/icons'
+import { LoaderIcon, PlusIcon, TrashIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CARD_TITLE_LIMIT } from '../../../shared/cards'
+import { CARD_REMOVE_LIMIT, CARD_TITLE_LIMIT } from '../../../shared/cards'
 import { useAppStore } from '../app/store'
 import { byRecent, threadTitle, useThreadTitle } from '../router/activity'
 import { useRouterStore } from '../router/store'
 import { parseTags } from './CardEditor'
+import { type Deleting, deleteEnded, noticeParts } from './delete-state'
 import { type Capturing, useCardsStore } from './store'
 
 const NEW_THREAD = 'new'
@@ -181,6 +182,80 @@ function SendCardsForm() {
           {t('cards.sendConfirm')}
         </Button>
       </footer>
+    </Dialog>
+  )
+}
+
+/** A system error code, such as EACCES, that main passes on when a note file cannot be deleted. */
+const SYSTEM_CODE = /^E[A-Z]+$/
+
+/** Asks before notes are deleted: their files go, and so do their places on boards. */
+export function DeleteCardsDialog() {
+  const deleting = useCardsStore((s) => s.deleting)
+  return deleting ? <DeleteCardsForm deleting={deleting} /> : null
+}
+function DeleteCardsForm({ deleting }: { deleting: Deleting }) {
+  const { t } = useTranslation()
+  const allCards = useCardsStore((s) => s.cards)
+  const error = useCardsStore((s) => s.error)
+  const { remove, cancelDelete } = useCardsStore()
+  const titleId = useId()
+  const { cardIds, pending } = deleting
+  const count = cardIds.length
+  // Nothing is left to try: the dialog only shows how the delete ended.
+  const ended = deleteEnded(deleting)
+  const only = count === 1 ? allCards.find((card) => card.id === cardIds[0]) : undefined
+  const tooMany = count > CARD_REMOVE_LIMIT
+  const parts = noticeParts(deleting)
+  const problem = tooMany
+    ? t('cards.deleteTooMany', { limit: CARD_REMOVE_LIMIT })
+    : parts.length
+      ? parts.map(({ key, ...values }) => t(key, values)).join(' ')
+      : error
+        ? error.code === 'native_error' && SYSTEM_CODE.test(error.message ?? '')
+          ? t('cards.deleteErrorCode', { code: error.message })
+          : t('cards.deleteError')
+        : null
+  return (
+    // While the delete runs, Escape and Cancel wait for it: the files may already be moving.
+    <Dialog className="cards-dialog" aria-labelledby={titleId} onClose={cancelDelete}>
+      <h2 id={titleId}>
+        {ended
+          ? t('cards.deleteEnded')
+          : only
+            ? t('cards.deleteTitleOne', { title: only.title })
+            : t('cards.deleteTitle', { count })}
+      </h2>
+      {ended ? null : <p className="cards-dialog-note">{t('cards.deleteBody', { count })}</p>}
+      {problem ? (
+        <p className="cards-dialog-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      {ended ? (
+        <footer>
+          <Button size="sm" onClick={cancelDelete}>
+            {t('cards.deleteDone')}
+          </Button>
+        </footer>
+      ) : (
+        <footer>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={cancelDelete}>
+            {t('cards.cancel')}
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            pending={pending}
+            disabled={tooMany}
+            // Success closes the dialog and the notes leave the list; anything else shows above.
+            onClick={() => void remove()}
+          >
+            <TrashIcon size={14} />
+            {t('cards.deleteConfirm', { count })}
+          </Button>
+        </footer>
+      )}
     </Dialog>
   )
 }

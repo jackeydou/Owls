@@ -1,0 +1,1 @@
+- Notes: delete notes from a tile's right-click menu, from a selection of notes, or from the editor, each behind a confirmation dialog. Deleted notes go to the Trash, where Finder can put them back. A note renamed, replaced, still only in iCloud, or already gone stops the delete, and the dialog says which notes went and which did not. (#247)

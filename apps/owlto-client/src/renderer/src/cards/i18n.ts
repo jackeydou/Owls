@@ -38,7 +38,57 @@ export const cardsEn = {
   'cards.editBody': 'Edit the note body',
   'cards.boardMenu': 'Board options',
   'cards.delete': 'Delete note',
-  'cards.confirmDelete': 'Click again to delete',
+  'cards.deleteSelected_one': 'Delete {{count}} note',
+  'cards.deleteSelected_other': 'Delete {{count}} notes',
+  'cards.deleteTitleOne': 'Delete “{{title}}”?',
+  'cards.deleteTitle_one': 'Delete {{count}} note?',
+  'cards.deleteTitle_other': 'Delete {{count}} notes?',
+  'cards.deleteBody_one':
+    'Its Markdown file moves to the Trash, and it leaves every board. Finder can put the file back from the Trash; its board places do not come back.',
+  'cards.deleteBody_other':
+    'Their Markdown files move to the Trash, and they leave every board. Finder can put the files back from the Trash; their board places do not come back.',
+  'cards.deleteConfirm_one': 'Delete note',
+  'cards.deleteConfirm_other': 'Delete {{count}} notes',
+  'cards.deleteError':
+    'Nothing was deleted. Check that the notes folder can be changed, then try again.',
+  'cards.deleteErrorCode':
+    'Nothing was deleted ({{code}}). Check that the notes folder can be changed, then try again.',
+  'cards.deleteMoved_one': '{{count}} note was moved to the Trash, then the delete stopped.',
+  'cards.deleteMoved_other': '{{count}} notes were moved to the Trash, then the delete stopped.',
+  'cards.deleteFailed':
+    'A note file could not be moved to the Trash. Check that the notes folder can be changed.',
+  'cards.deleteFailedCode':
+    'A note file could not be moved to the Trash ({{code}}). Check that the notes folder can be changed.',
+  'cards.deleteGone_one': '{{count}} note was already deleted elsewhere, so it was left out.',
+  'cards.deleteGone_other':
+    '{{count}} notes were already deleted elsewhere, so they were left out.',
+  'cards.deleteNotDownloaded_one':
+    '{{count}} note is still only in iCloud. Download it in Finder first.',
+  'cards.deleteNotDownloaded_other':
+    '{{count}} notes are still only in iCloud. Download them in Finder first.',
+  'cards.deleteChanged_one':
+    'The file of {{count}} note was renamed or replaced after the list was read, so it was not moved.',
+  'cards.deleteChanged_other':
+    'The files of {{count}} notes were renamed or replaced after the list was read, so they were not moved.',
+  'cards.deleteNothing_one': 'Nothing was deleted. Confirm again to delete the note shown here.',
+  'cards.deleteNothing_other':
+    'Nothing was deleted. Confirm again to delete the {{count}} notes shown here.',
+  'cards.deleteLeft_one': 'The note shown here was not touched. Confirm again to delete it.',
+  'cards.deleteLeft_other':
+    'The {{count}} notes shown here were not touched. Confirm again to delete them.',
+  'cards.deleteTooMany':
+    'You can delete up to {{limit}} notes at a time. Pick fewer notes, then try again.',
+  'cards.deleteUnrecorded_one':
+    'The file of {{count}} note is in the Trash, but Owlto could not finish updating its record. If the note was on a board and you put the file back, it may return to its place there.',
+  'cards.deleteUnrecorded_other':
+    'The files of {{count}} notes are in the Trash, but Owlto could not finish updating their records. If those notes were on a board and you put the files back, they may return to their places there.',
+  'cards.deleteNothingDone': 'Nothing was deleted.',
+  'cards.deleteEnded': 'Delete stopped',
+  'cards.deleteDone': 'Close',
+  'cards.tileMenu': 'Actions for {{title}}',
+  'cards.openNote': 'Open',
+  'cards.pickNote': 'Pick to send',
+  'cards.unpickNote': 'Unpick',
   'cards.openSource': 'Open source',
   'cards.reveal': 'Show in Finder',
   'cards.addToBoard': 'Add to a board',
@@ -124,7 +174,46 @@ export const cardsZh: Record<keyof typeof cardsEn, string> = {
   'cards.editBody': '编辑笔记正文',
   'cards.boardMenu': '白板选项',
   'cards.delete': '删除笔记',
-  'cards.confirmDelete': '再点一次删除',
+  'cards.deleteSelected_one': '删除 {{count}} 条笔记',
+  'cards.deleteSelected_other': '删除 {{count}} 条笔记',
+  'cards.deleteTitleOne': '删除“{{title}}”？',
+  'cards.deleteTitle_one': '删除 {{count}} 条笔记？',
+  'cards.deleteTitle_other': '删除 {{count}} 条笔记？',
+  'cards.deleteBody_one':
+    '笔记的 Markdown 文件会移到废纸篓，并从所有白板上移除。可以在访达中从废纸篓放回文件，但白板位置不会恢复。',
+  'cards.deleteBody_other':
+    '这些笔记的 Markdown 文件会移到废纸篓，并从所有白板上移除。可以在访达中从废纸篓放回文件，但白板位置不会恢复。',
+  'cards.deleteConfirm_one': '删除笔记',
+  'cards.deleteConfirm_other': '删除 {{count}} 条笔记',
+  'cards.deleteError': '没有删除任何笔记。请确认笔记文件夹可以修改，然后重试。',
+  'cards.deleteErrorCode': '没有删除任何笔记（{{code}}）。请确认笔记文件夹可以修改，然后重试。',
+  'cards.deleteMoved_one': '已有 {{count}} 条笔记移到废纸篓，随后删除停止。',
+  'cards.deleteMoved_other': '已有 {{count}} 条笔记移到废纸篓，随后删除停止。',
+  'cards.deleteFailed': '有笔记文件无法移到废纸篓。请确认笔记文件夹可以修改。',
+  'cards.deleteFailedCode': '有笔记文件无法移到废纸篓（{{code}}）。请确认笔记文件夹可以修改。',
+  'cards.deleteGone_one': '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。',
+  'cards.deleteGone_other': '有 {{count}} 条笔记已在别处删除，已从本次删除中移除。',
+  'cards.deleteNotDownloaded_one': '有 {{count}} 条笔记仍只在 iCloud 中，请先在访达中下载。',
+  'cards.deleteNotDownloaded_other': '有 {{count}} 条笔记仍只在 iCloud 中，请先在访达中下载。',
+  'cards.deleteChanged_one': '有 {{count}} 条笔记的文件在读取列表后被重命名或替换，因此没有移动。',
+  'cards.deleteChanged_other':
+    '有 {{count}} 条笔记的文件在读取列表后被重命名或替换，因此没有移动。',
+  'cards.deleteNothing_one': '没有删除任何笔记。请再次确认以删除这里显示的笔记。',
+  'cards.deleteNothing_other': '没有删除任何笔记。请再次确认以删除这里显示的 {{count}} 条笔记。',
+  'cards.deleteLeft_one': '这里显示的笔记未被改动。请再次确认以删除它。',
+  'cards.deleteLeft_other': '这里显示的 {{count}} 条笔记未被改动。请再次确认以删除它们。',
+  'cards.deleteTooMany': '一次最多删除 {{limit}} 条笔记。请减少选中的笔记后重试。',
+  'cards.deleteUnrecorded_one':
+    '有 {{count}} 条笔记的文件已移到废纸篓，但未能完整更新它的记录。如果该笔记原来在白板上，放回文件后可能恢复原来的位置。',
+  'cards.deleteUnrecorded_other':
+    '有 {{count}} 条笔记的文件已移到废纸篓，但未能完整更新它们的记录。如果这些笔记原来在白板上，放回文件后可能恢复原来的位置。',
+  'cards.deleteNothingDone': '没有删除任何笔记。',
+  'cards.deleteEnded': '删除已停止',
+  'cards.deleteDone': '关闭',
+  'cards.tileMenu': '{{title}} 的操作',
+  'cards.openNote': '打开',
+  'cards.pickNote': '选中以发送',
+  'cards.unpickNote': '取消选中',
   'cards.openSource': '打开来源',
   'cards.reveal': '在访达中显示',
   'cards.addToBoard': '放到白板',
