@@ -319,10 +319,7 @@ struct WorkerView: View {
     let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty || !attachments.isEmpty else { return }
     // Files go to the Mac first; the message then names what the Mac stored.
-    var staged: [Any] = []
-    for attachment in attachments {
-      staged.append(try await hub.requestJSON(hostId, "stageAttachment", attachment.stageParams))
-    }
+    let staged = try await PendingAttachment.stage(attachments, hub: hub, hostId: hostId)
     var params: [String: Any] = [
       "routerId": worker.routerId, "commandId": UUID().uuidString.lowercased(), "text": text, "workerId": worker.id
     ]

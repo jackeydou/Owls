@@ -25,6 +25,7 @@ final class DevHostFlowTests: XCTestCase {
   func testAnswerEverythingThenMessageTheRouter() throws {
     app.launchArguments += ["-OwltoDevTab", "inbox"]
     app.launch()
+    confirmSafetyCode()
 
     // A command approval: open it, allow it, and it leaves the inbox.
     let command = button(containing: "为 remote-router 补集成测试")
@@ -63,6 +64,70 @@ final class DevHostFlowTests: XCTestCase {
     attachScreenshot("worker-after-steer")
   }
 
+  /// The thread view's desktop parity: files and forwards on messages, the Router's failure,
+  /// steps that open, long-press Copy and Quote, a quote sent ahead of the text, and renaming.
+  func testThreadMessagesMatchTheDesktop() throws {
+    app.launch()
+    confirmSafetyCode()
+    app.tabBars.buttons["Threads"].tap()
+
+    button(containing: "侧边栏 hover 颜色统一").tap()
+    XCTAssertTrue(app.staticTexts["sidebar-hover.png"].waitForExistence(timeout: 10), "a message shows the files it carried")
+    XCTAssertTrue(text(containing: "From 移动端配对后的消息转发").exists, "a forward names its source thread")
+    XCTAssertTrue(text(containing: "The Router agent stopped responding.").exists, "the Router's failure shows under the thread")
+    XCTAssertFalse(app.buttons["Jump to latest"].exists, "at the thread's end there is nothing to jump to")
+    attachScreenshot("thread-files-forward-failure")
+
+    // Long press a finished reply: Copy and Quote, as the desktop's action row and selection.
+    text(containing: "改好了，PR 检查已通过").firstMatch.press(forDuration: 1.0)
+    XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 5))
+    app.buttons["Quote"].tap()
+    XCTAssertTrue(app.buttons["Remove quote"].waitForExistence(timeout: 5), "the quote waits above the composer")
+    attachScreenshot("thread-quote-in-composer")
+    app.buttons["Send to the Router"].tap()
+    XCTAssertTrue(app.buttons["Remove quote"].waitForNonExistence(timeout: 10), "sending takes the quote along")
+
+    // Rename from the title menu, as the desktop renames by double-clicking the title.
+    app.navigationBars.buttons.matching(NSPredicate(format: "label CONTAINS %@", "侧边栏 hover")).firstMatch.tap()
+    let rename = app.buttons["Rename"]
+    if rename.waitForExistence(timeout: 5) {
+      rename.tap()
+      let field = app.navigationBars.textFields.firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 5))
+      field.clearAndType("Hover 颜色\n")
+      XCTAssertTrue(app.navigationBars.descendants(matching: .any)["Hover 颜色"].waitForExistence(timeout: 10), "the Mac takes the new title")
+    } else {
+      XCTFail("the title menu offers Rename")
+    }
+
+    // The Router's steps fold into a count that opens to one line each.
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    button(containing: "移动端配对后的消息转发").tap()
+    let steps = button(containing: "2 steps")
+    XCTAssertTrue(steps.waitForExistence(timeout: 10), "tool calls are hidden; the other steps are counted")
+    steps.tap()
+    XCTAssertTrue(text(containing: "rg remoteMethodSchemas").waitForExistence(timeout: 5), "the steps open")
+    attachScreenshot("thread-steps-open")
+
+    // Scrolling back through the thread lets go of its end and offers the jump back.
+    app.scrollViews.firstMatch.swipeDown()
+    app.scrollViews.firstMatch.swipeDown()
+    let jump = app.buttons["Jump to latest"]
+    XCTAssertTrue(jump.waitForExistence(timeout: 5), "scrolling up offers a jump back")
+    jump.tap()
+    XCTAssertTrue(jump.waitForNonExistence(timeout: 5), "the jump returns to the end")
+  }
+
+  /// A fresh pairing shows the safety code over everything until it is confirmed.
+  private func confirmSafetyCode() {
+    let match = app.buttons["They match"]
+    if match.waitForExistence(timeout: 5) { match.tap() }
+  }
+
+  private func text(containing text: String) -> XCUIElement {
+    app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+  }
+
   private func button(containing text: String) -> XCUIElement {
     app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
   }
@@ -72,5 +137,15 @@ final class DevHostFlowTests: XCTestCase {
     attachment.name = name
     attachment.lifetime = .keepAlways
     add(attachment)
+  }
+}
+
+private extension XCUIElement {
+  func clearAndType(_ text: String) {
+    tap()
+    if let value = value as? String, !value.isEmpty {
+      typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count))
+    }
+    typeText(text)
   }
 }

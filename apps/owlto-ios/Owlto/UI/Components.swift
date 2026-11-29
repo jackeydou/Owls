@@ -178,16 +178,22 @@ struct Composer: View {
   var sendLabel: LocalizedStringKey
   var send: () async throws -> Void
   var onError: (Error) -> Void
-  /// Files to send along; nil where a message cannot carry any (the Router's own thread).
+  /// Files to send along; nil where a message cannot carry any.
   var attachments: Binding<[PendingAttachment]>?
+  /// Passages of the thread the message quotes; nil where nothing can be quoted.
+  var quotes: Binding<[DraftQuote]>?
+  /// Moves the caret here, such as after the user quotes a message.
+  var focusRequest = 0
   @FocusState private var focused: Bool
   @Environment(\.skin) private var skin
 
   var body: some View {
     VStack(spacing: 0) {
+      if let quotes { QuoteStrip(quotes: quotes) }
       if let attachments { AttachmentStrip(attachments: attachments) }
       field
     }
+    .onChange(of: focusRequest) { focused = true }
   }
 
   private var field: some View {
@@ -203,6 +209,9 @@ struct Composer: View {
         sendIcon
       }
       .disabled(!canSend)
+      // Return is a new line, as in the desktop thread; with a hardware keyboard Command-Return
+      // sends, the desktop's ⌘↵.
+      .keyboardShortcut(.return, modifiers: .command)
       .accessibilityLabel(Text(sendLabel))
     }
     .padding(.leading, 14)
@@ -236,6 +245,7 @@ struct Composer: View {
 
   private var canSend: Bool {
     !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !(attachments?.wrappedValue.isEmpty ?? true)
+      || !(quotes?.wrappedValue.isEmpty ?? true)
   }
 }
 

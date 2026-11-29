@@ -4,6 +4,16 @@
     " · ": {
       "shouldTranslate": false
     },
+    "%@ and ^[%lld more file](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 及另外 %2$lld 个文件"
+          }
+        }
+      }
+    },
     "%@ has a question": {
       "localizations": {
         "zh-Hans": {
@@ -116,6 +126,16 @@
     "+%lld": {
       "shouldTranslate": false
     },
+    "A message can quote up to 4 passages.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一条消息最多引用 4 段内容。"
+          }
+        }
+      }
+    },
     "ABCD-EFGH": {
       "shouldTranslate": false
     },
@@ -209,6 +229,16 @@
         }
       }
     },
+    "Automation · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动任务 · %@"
+          }
+        }
+      }
+    },
     "Blocked": {
       "localizations": {
         "zh-Hans": {
@@ -289,6 +319,16 @@
         }
       }
     },
+    "Collapsed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收起"
+          }
+        }
+      }
+    },
     "Connect your Mac": {
       "localizations": {
         "zh-Hans": {
@@ -335,6 +375,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已复制"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制"
           }
         }
       }
@@ -529,12 +579,32 @@
         }
       }
     },
+    "Editing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在编辑"
+          }
+        }
+      }
+    },
     "Enter an address such as 192.168.1.20, a code such as K7Q2-ABCD-EFGH, or scan the Mac's QR code.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "请输入地址（如 192.168.1.20）、配对码（如 K7Q2-ABCD-EFGH），或扫描 Mac 上的二维码。"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已展开"
           }
         }
       }
@@ -569,12 +639,42 @@
         }
       }
     },
+    "From %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@"
+          }
+        }
+      }
+    },
+    "GitHub activity on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 动态 %@"
+          }
+        }
+      }
+    },
     "Has a question": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "有一个问题"
+          }
+        }
+      }
+    },
+    "Hides the steps": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起步骤"
           }
         }
       }
@@ -625,6 +725,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "对话内容和它派出的 Worker 会显示在这里。"
+          }
+        }
+      }
+    },
+    "Jump to latest": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到底部"
           }
         }
       }
@@ -826,6 +936,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有等你处理的事"
+          }
+        }
+      }
+    },
+    "Notice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示"
           }
         }
       }
@@ -1114,6 +1234,26 @@
         }
       }
     },
+    "Quote": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用"
+          }
+        }
+      }
+    },
+    "Ran": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已运行"
+          }
+        }
+      }
+    },
     "Reconnect": {
       "localizations": {
         "zh-Hans": {
@@ -1170,6 +1310,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除"
+          }
+        }
+      }
+    },
+    "Remove quote": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除引用"
           }
         }
       }
@@ -1370,6 +1520,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在显示"
+          }
+        }
+      }
+    },
+    "Shows the steps": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开步骤"
           }
         }
       }
@@ -1594,6 +1754,16 @@
         }
       }
     },
+    "The Router stopped with an error.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Router 出错停止了。"
+          }
+        }
+      }
+    },
     "The code did not work. Check it, or show a new code on the Mac.": {
       "localizations": {
         "zh-Hans": {
@@ -1640,6 +1810,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "一致"
+          }
+        }
+      }
+    },
+    "Thinking": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在思考"
           }
         }
       }
@@ -1734,6 +1914,16 @@
         }
       }
     },
+    "Thought": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已思考"
+          }
+        }
+      }
+    },
     "Threads": {
       "localizations": {
         "zh-Hans": {
@@ -1810,6 +2000,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Mac 版 Owlto 里打开 iCloud 同步（设置 → 实验功能），笔记就会出现在这里。"
+          }
+        }
+      }
+    },
+    "Updated plan": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新计划"
+          }
+        }
+      }
+    },
+    "Updating plan": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新计划"
           }
         }
       }

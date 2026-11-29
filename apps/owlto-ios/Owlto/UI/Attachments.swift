@@ -18,6 +18,17 @@ struct PendingAttachment: Identifiable, Equatable {
   var stageParams: [String: Any] {
     ["name": name, "mimeType": mimeType, "data": data.base64EncodedString()]
   }
+
+  /// Copies the files to the Mac with `stageAttachment`; a message then names what the Mac
+  /// stored, for the Router's model or the addressed worker.
+  @MainActor
+  static func stage(_ attachments: [PendingAttachment], hub: RemoteHub, hostId: String) async throws -> [Any] {
+    var staged: [Any] = []
+    for attachment in attachments {
+      staged.append(try await hub.requestJSON(hostId, "stageAttachment", attachment.stageParams))
+    }
+    return staged
+  }
 }
 
 enum AttachmentError: LocalizedError {
