@@ -1,16 +1,19 @@
+import { Button } from '@renderer/components/ui/button'
 import {
   ChevronRightIcon,
   FileIcon,
   GlobeIcon,
+  PaletteIcon,
   ScrollTextIcon
 } from '@renderer/components/ui/icons'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
 import type { WorkerReport } from '../../../shared/router'
 import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
-import { FileLink } from '../files/FileLink'
+import { FileBaseContext, FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
+import { useFilesStore } from '../files/store'
 
 type Artifact = WorkerReport['artifacts'][number]
 
@@ -80,7 +83,33 @@ function FileArtifact({ entry, projectPath }: { entry: Artifact; projectPath: st
   )
 }
 
+/**
+ * A preview the worker made for the user: its title, its format, and a button that opens it
+ * rendered in the file viewer, which can switch to its source.
+ */
+function PreviewArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'preview' }> }) {
+  const { t } = useTranslation()
+  const base = useContext(FileBaseContext)
+  const openFile = useFilesStore((s) => s.openFile)
+  return (
+    <span className="worker-artifact-ref worker-artifact-preview">
+      <span className="worker-artifact-name">{entry.title}</span>
+      <span className="worker-artifact-format">{t(`worker.previewFormat.${entry.format}`)}</span>
+      <Button
+        variant="outline"
+        size="sm"
+        className="worker-artifact-open"
+        aria-label={t('worker.openPreviewLabel', { title: entry.title })}
+        onClick={() => openFile({ ref: entry.ref, base })}
+      >
+        {t('worker.openPreview')}
+      </Button>
+    </span>
+  )
+}
+
 function ArtifactBody({ entry, projectPath }: { entry: Artifact; projectPath: string }) {
+  if (entry.kind === 'preview') return <PreviewArtifactEntry entry={entry} />
   if (entry.kind === 'note') return <NoteArtifact text={entry.ref} />
   if (entry.kind === 'url')
     return (
@@ -91,7 +120,12 @@ function ArtifactBody({ entry, projectPath }: { entry: Artifact; projectPath: st
   return <FileArtifact entry={entry} projectPath={projectPath} />
 }
 
-const ICONS = { file: FileIcon, url: GlobeIcon, note: ScrollTextIcon } as const
+const ICONS = {
+  file: FileIcon,
+  url: GlobeIcon,
+  note: ScrollTextIcon,
+  preview: PaletteIcon
+} as const
 
 /**
  * What a worker's report points at, set like a paper's references: a numbered

@@ -8,7 +8,7 @@ import type {
 } from '../../shared/app.js'
 import type { MemoryProvider, MemoryRun } from '../../shared/memory.js'
 import { dreamingProvider, projectMemoryKindSchema } from '../../shared/memory.js'
-import type { RouterWorker } from '../../shared/router.js'
+import { artifactLine, type RouterWorker } from '../../shared/router.js'
 import { totalTokens, type UsageEntry } from '../../shared/usage-stats.js'
 import { OwltoError } from '../app/errors.js'
 import type { RouterEngine } from '../router/engine.js'
@@ -384,7 +384,7 @@ export class DreamingRunner {
       `Summary: ${cut(event.report.summary, REPORT_TEXT_LIMIT)}`
     ]
     if (event.report.artifacts.length)
-      lines.push(`Artifacts: ${event.report.artifacts.map((a) => `${a.kind}:${a.ref}`).join(', ')}`)
+      lines.push(`Artifacts: ${event.report.artifacts.map(artifactLine).join(', ')}`)
     const tail = worker
       ? this.deps
           .sessionItems(worker.sessionId)

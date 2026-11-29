@@ -26,6 +26,7 @@ export {
   remoteMethodSchemas,
   remotePairSchema
 } from '../../shared/remote.js'
+export { artifactLine, workerReportSchema } from '../../shared/router.js'
 export { ROUTER_INSTRUCTIONS } from '../../shared/router-instructions.js'
 export { keystrokesFor } from '../../shared/simulator-keys.js'
 export { buildWorkerMap, signalRoute, workerSignals } from '../../shared/worker-map.js'
@@ -135,6 +136,12 @@ export {
 export { WorkerReportServer } from '../router/report-server.js'
 export { RouterService } from '../router/service.js'
 export { RouterStore } from '../router/store.js'
+export {
+  PREVIEW_SCHEME,
+  previewCsp,
+  previewNavigationAllowed,
+  TaskArtifacts
+} from '../router/task-artifacts.js'
 export { routerTools } from '../router/tools.js'
 export { WorkerGitHub } from '../router/worker-github.js'
 export { LocalWorkers } from '../router/worker-target.js'

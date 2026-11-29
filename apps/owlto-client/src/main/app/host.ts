@@ -86,6 +86,7 @@ import type { UsageLedger } from '../usage/ledger.js'
 import { detectAgents } from './agent-detection.js'
 import type { AgentRuntime } from './agent-runtime.js'
 import { AttachmentStore } from './attachments.js'
+import { atOrUnder } from './contained-file.js'
 import { OwltoError } from './errors.js'
 import { containingRoot, type PreviewRoot, previewFileRef } from './file-preview.js'
 import type { UserProfile } from './profile.js'
@@ -426,17 +427,30 @@ export class OwltoHost {
     return session.cwd
   }
   /**
-   * Folders the file viewer may read from: projects, the workspace, and every worker's
-   * folder, which covers worktrees outside both.
+   * Folders the file viewer may read from: projects, the workspace, every worker's
+   * folder, which covers worktrees outside both, and the task artifacts root.
+   *
+   * The task artifacts location is reserved whether or not its root is trusted right now:
+   * a user root at or under it (by any alias) is left out, and paths there are readable
+   * only through the trusted root, passed as a resolved anchor that the viewer never
+   * resolves again. When the root is missing or redirected there is no anchor, so nothing
+   * there can be read, rather than an overlapping project taking over.
    */
-  private previewRoots(): PreviewRoot[] {
+  private async previewScope(): Promise<{ roots: PreviewRoot[]; reserved: string[] }> {
     const { projects, sessions } = this.snapshot()
-    const roots: PreviewRoot[] = projects.map((p) => ({ path: p.path, name: p.name }))
     const workspace = this.workspaceFolder()
-    roots.push({ path: workspace, name: basename(workspace) || workspace })
-    for (const session of sessions)
-      roots.push({ path: session.cwd, name: basename(session.cwd) || session.cwd })
-    return roots
+    const own: PreviewRoot[] = [
+      ...projects.map((p) => ({ path: p.path, name: p.name })),
+      { path: workspace, name: basename(workspace) || workspace },
+      ...sessions.map((s) => ({ path: s.cwd, name: basename(s.cwd) || s.cwd }))
+    ]
+    const location = this.router?.artifactsLocation() ?? null
+    const roots: PreviewRoot[] = []
+    for (const root of own)
+      if (!location || !(await atOrUnder(root.path, location))) roots.push(root)
+    const artifacts = this.router?.artifactsRoot()
+    if (artifacts) roots.push({ path: artifacts, name: basename(artifacts), resolved: true })
+    return { roots, reserved: location ? [location] : [] }
   }
   /** The folders a relative path is tried under, most specific first. */
   private previewBases(base: FileBase): string[] {
@@ -451,13 +465,19 @@ export class OwltoHost {
       .filter((cwd): cwd is string => typeof cwd === 'string')
     return [...new Set([...folders, this.workspaceFolder(), ...projects.map((p) => p.path)])]
   }
-  /** A file a message points at, read for the viewer. */
-  previewFile(target: FileTarget): Promise<FilePreviewResult> {
-    return previewFileRef(target.ref, this.previewBases(target.base), this.previewRoots())
+  /** A file a message points at, read for the viewer; a worker's preview artifact says so. */
+  async previewFile(target: FileTarget): Promise<FilePreviewResult> {
+    const router = this.router
+    const { roots, reserved } = await this.previewScope()
+    return previewFileRef(target.ref, this.previewBases(target.base), roots, {
+      lookup: router ? (realPath) => router.taskPreview(realPath) : null,
+      reserved
+    })
   }
   /** The path of a previewed file once it is checked to be under a root, for opening elsewhere. */
   async previewedPath(path: string): Promise<string> {
-    if (!(await containingRoot(path, this.previewRoots())))
+    const { roots, reserved } = await this.previewScope()
+    if (!(await containingRoot(path, roots, reserved)))
       throw new OwltoError('request_unavailable', 'This file cannot be opened from Owlto.')
     return path
   }

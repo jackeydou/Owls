@@ -16,8 +16,11 @@ import type { Attachment } from '../../shared/attachments.js'
 import { defaultProjectSettings, type ProjectSettings } from '../../shared/projects.js'
 import {
   type PendingWorkerMessage,
+  PREVIEW_HISTORY_LIMIT,
+  type PreviewArtifact,
   type RouterWorker,
   STEER_MODES,
+  type WorkerArtifact,
   type WorkerPullRequestLink,
   type WorkerReport,
   type WorkerStatus
@@ -31,6 +34,7 @@ import { chooseAgent } from './agent-choice.js'
 import type { InboxEvent, InboxEventBody } from './events.js'
 import {
   notesInstructions,
+  previewInstructions,
   projectInstructions,
   WORKER_INSTRUCTIONS,
   WORKSPACE_INSTRUCTIONS,
@@ -43,6 +47,7 @@ import {
   WORKER_REPORT_JSON_SCHEMA
 } from './report.js'
 import type { RouterStore } from './store.js'
+import type { TaskArtifacts } from './task-artifacts.js'
 import {
   type DispatchTaskInput,
   type DispatchTaskResult,
@@ -80,6 +85,8 @@ export type TurnProfile = {
   report: ReportTool
   /** Owlto's other worker tools, such as automations; served next to `report`. */
   tools: WorkerTool[]
+  /** Folders outside the session's `cwd` its agent may write without asking, such as its task artifacts folder. */
+  writable: string[]
 }
 export type TurnOutcome = {
   status: 'completed' | 'failed' | 'interrupted'
@@ -103,6 +110,38 @@ export interface TurnProfiles {
 /** The parts of the task host a Router needs to start and observe workers. */
 /** A follow-up for a worker: the Router's, or the user's own with any files. */
 export type WorkerMessage = MessageWorkerInput & { attachments?: Attachment[]; author?: 'user' }
+
+/** The previews among a report's artifacts. */
+const previewsIn = (artifacts: readonly WorkerArtifact[]) =>
+  artifacts.filter((a): a is PreviewArtifact => a.kind === 'preview')
+
+/**
+ * A worker's previews: its own list, or for a worker saved before it kept one, the
+ * previews of its last report. Every reader and writer starts from this.
+ */
+const previewsOf = (worker: RouterWorker): PreviewArtifact[] =>
+  worker.previews ?? previewsIn(worker.report?.artifacts ?? [])
+
+/**
+ * Previews merged one per file: a later entry for the same file replaces the earlier one
+ * and moves to the end, whether it came in the same report or a later one. The newest
+ * `PREVIEW_HISTORY_LIMIT` are kept.
+ */
+export function mergePreviews(
+  kept: readonly PreviewArtifact[],
+  added: readonly PreviewArtifact[]
+): PreviewArtifact[] {
+  const byRef = new Map<string, PreviewArtifact>()
+  for (const preview of [...kept, ...added]) {
+    byRef.delete(preview.ref)
+    byRef.set(preview.ref, preview)
+  }
+  return [...byRef.values()].slice(-PREVIEW_HISTORY_LIMIT)
+}
+
+/** A progress note with artifacts, such as previews, is kept for the Router, never superseded. */
+const disposableProgress = (e: InboxEvent, workerId: string) =>
+  e.kind === 'worker_progress' && e.workerId === workerId && !e.artifacts.length
 
 /** Adds a message to what a worker sends when its next turn starts. */
 function queueTurn(worker: RouterWorker, turn: TurnInput): void {
@@ -206,6 +245,8 @@ export class WorkerPool implements TurnProfiles {
   private readonly turnReports = new Map<string, WorkerReport>()
   private nextCodexStart = 0
   private closed = false
+  /** Where workers keep previews for the user; previews are not offered without it. */
+  private artifacts: TaskArtifacts | null = null
   /** Settles once startup cleanup of worktrees has run. */
   readonly recovered: Promise<void>
 
@@ -232,6 +273,35 @@ export class WorkerPool implements TurnProfiles {
       }
     }
     this.recovered = this.recover()
+  }
+
+  attachArtifacts(artifacts: TaskArtifacts): void {
+    this.artifacts = artifacts
+  }
+
+  /**
+   * The preview a worker reported for a file, by the file's real path; null when no
+   * worker reported one, or the file is no longer a valid preview.
+   */
+  taskPreview(realPath: string): {
+    workerId: string
+    title: string
+    format: PreviewArtifact['format']
+    tooLarge: boolean
+  } | null {
+    const artifacts = this.artifacts
+    if (!artifacts) return null
+    for (const worker of this.snapshot()) {
+      for (const artifact of previewsOf(worker)) {
+        if (artifact.ref !== realPath) continue
+        const checked = artifacts.check(worker.id, artifact.ref, artifact.format)
+        const found = { workerId: worker.id, title: artifact.title, format: artifact.format }
+        // A file that grew past its limit is still this preview; the viewer says why it cannot render it.
+        if (!checked.ok && checked.reason === 'too_large') return { ...found, tooLarge: true }
+        if (checked.ok && checked.path === realPath) return { ...found, tooLarge: false }
+      }
+    }
+    return null
   }
 
   snapshot(): RouterWorker[] {
@@ -584,8 +654,10 @@ export class WorkerPool implements TurnProfiles {
    */
   async prepare(sessionId: string): Promise<string[]> {
     const worker = this.bySession(sessionId)
-    const tree = worker && worker.status !== 'removed' ? worktreeOf(worker) : null
-    if (!worker || !tree) return []
+    if (!worker || worker.status === 'removed') return []
+    const artifacts = this.artifactsFolder(worker)
+    const tree = worktreeOf(worker)
+    if (!tree) return artifacts
     try {
       const baseCommit = await this.workspaces.ensure(tree, this.projectSettings(worker).git)
       if (tree.baseCommit !== baseCommit) {
@@ -595,7 +667,18 @@ export class WorkerPool implements TurnProfiles {
     } catch {
       throw new OwltoError('worktree_failed', "Owlto could not prepare this worker's git worktree.")
     }
-    return this.workspaces.commitPaths(tree)
+    return [...(await this.workspaces.commitPaths(tree)), ...artifacts]
+  }
+
+  /** The worker's task artifacts folder, created when missing; empty without one. */
+  private artifactsFolder(worker: RouterWorker): string[] {
+    try {
+      const folder = this.artifacts?.ensure(worker.id)
+      return folder ? [folder] : []
+    } catch {
+      // A turn without a previews folder still runs; the report tool refuses its previews.
+      return []
+    }
   }
 
   /** Removes a worktree the user chose to discard after removing its worker. */
@@ -642,12 +725,15 @@ export class WorkerPool implements TurnProfiles {
     const settings = this.projectSettings(worker)
     const project = projectInstructions(settings.instructions)
     const notes = this.notesFolder()
+    // Only a folder that really is the worker's own directory is named or made writable.
+    const artifacts = this.artifacts?.trustedFolder(worker.id) ?? null
     return {
       instructions: [
         WORKER_INSTRUCTIONS,
         tree ? worktreeInstructions(tree.branch, settings.git.remote) : null,
         worker.projectId === null ? WORKSPACE_INSTRUCTIONS : null,
         notes ? notesInstructions(notes) : null,
+        artifacts ? previewInstructions(artifacts) : null,
         project
       ]
         .filter(Boolean)
@@ -657,7 +743,8 @@ export class WorkerPool implements TurnProfiles {
         call: (input) => this.toolReport(sessionId, input),
         endpoint: () => this.reportEndpoint(sessionId)
       },
-      tools: this.extraTools(worker)
+      tools: this.extraTools(worker),
+      writable: artifacts ? [artifacts] : []
     }
   }
 
@@ -674,16 +761,19 @@ export class WorkerPool implements TurnProfiles {
       return { ok: false, text: 'Owlto takes reports only while your turn is running.' }
     const parsed = parseToolReport(input)
     if (!parsed.ok) return parsed
-    const { report } = parsed
+    const checked = this.checkToolPreviews(worker, parsed.report)
+    if (!checked.ok) return checked
+    const { report } = checked
     if (report.status === 'progress') {
-      this.inbox.settle(
-        worker.routerId,
-        (e) => e.kind === 'worker_progress' && e.workerId === worker.id,
-        'superseded'
-      )
+      this.inbox.settle(worker.routerId, (e) => disposableProgress(e, worker.id), 'superseded')
+      if (this.rememberPreviews(worker, report.artifacts)) this.save(worker)
       this.inbox.add(
         worker.routerId,
-        { ...this.event('worker_progress', worker), summary: report.summary },
+        {
+          ...this.event('worker_progress', worker),
+          summary: report.summary,
+          artifacts: report.artifacts
+        },
         false
       )
       return {
@@ -705,17 +795,17 @@ export class WorkerPool implements TurnProfiles {
     const stopped = this.stopping.delete(worker.id) || restarted
     const sent = this.turnReports.get(worker.id)
     this.turnReports.delete(worker.id)
-    // Progress notes the Router has not read yet are stale once the turn ends.
-    this.inbox.settle(
-      worker.routerId,
-      (e) => e.kind === 'worker_progress' && e.workerId === worker.id,
-      'superseded'
-    )
+    // Progress notes the Router has not read yet are stale once the turn ends, unless they
+    // carry artifacts: those reach the Router whatever the final report holds or if it fails.
+    this.inbox.settle(worker.routerId, (e) => disposableProgress(e, worker.id), 'superseded')
     if (outcome.status === 'completed') {
       // The report tool is the main channel; the final message is read only when it was not called.
-      const { report, degraded } = sent
+      const parsed = sent
         ? { report: sent, degraded: false }
         : parseReport(outcome.structured, outcome.text)
+      const { degraded } = parsed
+      // The report tool's previews were checked when it was called; a final message's are checked here.
+      const report = sent ? sent : this.keepFinalPreviews(worker, parsed.report)
       // A report the Router has not seen yet is replaced, not stacked (RFC 8, rule 5).
       if (worker.status === 'reported')
         this.inbox.settle(
@@ -723,6 +813,9 @@ export class WorkerPool implements TurnProfiles {
           (e) => e.kind === 'worker_report' && e.workerId === worker.id,
           'superseded'
         )
+      // The history is merged before `report` is replaced: a worker saved before it kept a
+      // list reads its old previews from the report this one replaces.
+      this.rememberPreviews(worker, report.artifacts)
       worker.report = report
       worker.degraded = degraded
       worker.status = 'reported'
@@ -814,7 +907,47 @@ export class WorkerPool implements TurnProfiles {
       if (worker.status !== 'removed') this.host.remove(worker.sessionId)
       void this.release(worker, false)
     }
-    return own.map((w) => w.id)
+    const ids = own.map((w) => w.id)
+    // A deleted thread's previews go with it; nothing else links to them.
+    void this.artifacts?.remove(ids)
+    return ids
+  }
+
+  /**
+   * Merges a report's checked previews into the worker's list (`mergePreviews`), so every
+   * preview it reported stays openable. Always writes the list, even with nothing to add,
+   * so a worker saved before the list existed keeps its old report's previews from now on.
+   * Call it before replacing `worker.report`. True when the stored list changed.
+   */
+  private rememberPreviews(worker: RouterWorker, artifacts: readonly WorkerArtifact[]): boolean {
+    const added = previewsIn(artifacts)
+    if (!added.length && worker.previews) return false
+    worker.previews = mergePreviews(previewsOf(worker), added)
+    return true
+  }
+
+  /** A report tool call with its previews checked; a bad preview comes back for the agent to fix. */
+  private checkToolPreviews(
+    worker: RouterWorker,
+    report: WorkerReport
+  ): { ok: true; report: WorkerReport } | { ok: false; text: string } {
+    if (this.artifacts) return this.artifacts.checkReport(worker.id, report, true)
+    if (!report.artifacts.some((a) => a.kind === 'preview')) return { ok: true, report }
+    return {
+      ok: false,
+      text: 'Invalid report. This task cannot report previews. Report the file as a file artifact instead.'
+    }
+  }
+
+  /** A final-message report, which cannot be sent back: a bad preview stays as a file artifact. */
+  private keepFinalPreviews(worker: RouterWorker, report: WorkerReport): WorkerReport {
+    if (this.artifacts) return this.artifacts.checkReport(worker.id, report, false).report
+    return {
+      ...report,
+      artifacts: report.artifacts.map((a) =>
+        a.kind === 'preview' ? { kind: 'file', ref: a.ref } : a
+      )
+    }
   }
 
   close(): void {

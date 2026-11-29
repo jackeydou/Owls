@@ -66,13 +66,42 @@ export const defaultRouterSettings: RouterSettings = {
  * so a summary cut here would be lost for good.
  */
 export const WORKER_SUMMARY_LIMIT = 20_000
+/** What a preview artifact shows: an HTML page rendered in Owlto, or an image. */
+export const PREVIEW_FORMATS = ['html', 'image'] as const
+export type PreviewFormat = (typeof PREVIEW_FORMATS)[number]
+/** Longest preview title kept; the viewer shows it as the preview's name. */
+export const PREVIEW_TITLE_LIMIT = 120
+/** A file, URL, or short note the worker points the Router at. */
+export const referenceArtifactSchema = z.object({
+  kind: z.enum(['file', 'url', 'note']),
+  ref: z.string().max(2000)
+})
+/**
+ * A file the worker made for the user to look at, in its task artifacts folder. Owlto
+ * checks the file is in that folder and matches `format` before it keeps the artifact.
+ */
+export const previewArtifactSchema = z.object({
+  kind: z.literal('preview'),
+  ref: z.string().max(2000),
+  title: z.string().trim().min(1).max(PREVIEW_TITLE_LIMIT),
+  format: z.enum(PREVIEW_FORMATS)
+})
+export type PreviewArtifact = z.infer<typeof previewArtifactSchema>
+/** How many of a worker's previews it keeps; the oldest go first. */
+export const PREVIEW_HISTORY_LIMIT = 100
+/** Most artifacts one report carries. */
+export const WORKER_ARTIFACT_LIMIT = 20
+export const workerArtifactSchema = z.union([referenceArtifactSchema, previewArtifactSchema])
+export type WorkerArtifact = z.infer<typeof workerArtifactSchema>
+/** One artifact as a batch or memory line shows it: `kind:ref`, with a preview's title and format. */
+export function artifactLine(artifact: WorkerArtifact): string {
+  if (artifact.kind !== 'preview') return `${artifact.kind}:${artifact.ref}`
+  return `preview:${JSON.stringify(artifact.title)} (${artifact.format}) ${artifact.ref}`
+}
 export const workerReportSchema = z.object({
   status: z.enum(['done', 'blocked', 'needs_input', 'progress']),
   summary: z.string().max(WORKER_SUMMARY_LIMIT),
-  artifacts: z
-    .array(z.object({ kind: z.enum(['file', 'url', 'note']), ref: z.string().max(2000) }))
-    .max(20)
-    .default([])
+  artifacts: z.array(workerArtifactSchema).max(WORKER_ARTIFACT_LIMIT).default([])
 })
 /** A user message waiting for the worker's current turn to end. */
 export const pendingWorkerMessageSchema = z.object({
@@ -174,6 +203,12 @@ export const workerSchema = z.object({
   workspace: workerWorkspaceSchema,
   pullRequest: workerPullRequestLinkSchema.nullable(),
   report: workerReportSchema.nullable(),
+  /**
+   * Every preview the worker reported, final or progress, checked when it came in and
+   * newest last, one per file. The viewer finds previews here, so a later report does
+   * not break the link to an earlier one while the thread exists.
+   */
+  previews: z.array(previewArtifactSchema).max(PREVIEW_HISTORY_LIMIT).optional(),
   /**
    * True when the user marked a failed or blocked worker as handled, so it stops
    * waiting on them in the projects list and the map. Cleared once the worker

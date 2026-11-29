@@ -410,7 +410,7 @@ export class ClaudeService {
                 mcpServers: { [REPORT_SERVER_NAME]: this.reportServer(profile) }
               }
             : {}),
-          ...this.accessOptions(session),
+          ...this.accessOptions(session, profile?.writable ?? []),
           // Claude in Chrome is a CLI flag; turning it off is explicit so a user default can't add it.
           extraArgs: this.store.settings().agents['claude-code'].chrome
             ? { chrome: null }
@@ -841,8 +841,12 @@ export class ClaudeService {
       ]
     })
   }
-  /** The permission mode plus the folders the session may read without asking. */
-  private accessOptions(session: Session): Options {
+  /**
+   * The permission mode plus the folders the session may read without asking.
+   * `writable` folders, such as a worker's task artifacts folder, join them so its
+   * edits there are accepted like edits in `cwd`.
+   */
+  private accessOptions(session: Session, writable: string[] = []): Options {
     const { disallowedTools = [], ...mode } = permissionOptions(
       session.permission,
       supportsAutoMode(this.connection.models, session.model)
@@ -853,9 +857,10 @@ export class ClaudeService {
           projectPath: session.projectPath,
           workspace: this.workspaceFolder(),
           projects: this.store.projects().map((project) => project.path),
-          readOnly: this.notesFolder ? [this.notesFolder] : []
+          readOnly: this.notesFolder ? [this.notesFolder] : [],
+          writable
         })
-      : { additionalDirectories: [], editDenied: [] }
+      : { additionalDirectories: [...writable].sort(), editDenied: [] }
     const denied = [...disallowedTools, ...editDenied]
     return { ...mode, additionalDirectories, ...(denied.length ? { disallowedTools: denied } : {}) }
   }

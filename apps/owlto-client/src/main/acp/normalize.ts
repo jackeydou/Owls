@@ -1,4 +1,5 @@
-import { isAbsolute, relative, resolve } from 'node:path'
+import { lstatSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 import type { Permission } from '../../shared/agents.js'
 import type { AgentRequest, SessionItem } from '../../shared/app.js'
@@ -169,6 +170,46 @@ function inside(cwd: string, path: string): boolean {
 }
 
 /**
+ * True when an absolute path really lands inside `folder` on disk. The target, or for a
+ * file still to be created its nearest existing parent, is resolved through symlinks
+ * and compared with the folder's own resolved path, so a symlink inside the folder that
+ * points elsewhere does not count. A path with `..` is refused outright: the OS resolves
+ * a symlink before the `..` after it, so its lexical form can name a different place.
+ */
+export function realPathInside(folder: string, path: string): boolean {
+  if (!isAbsolute(path) || path.split(/[\\/]/).includes('..')) return false
+  let base: string
+  try {
+    base = realpathSync(folder)
+  } catch {
+    return false
+  }
+  let existing = resolve(path)
+  const missing: string[] = []
+  for (;;) {
+    // Only an entry that does not exist at all is skipped toward its parent. One that
+    // exists but cannot be resolved (a dangling or looping symlink, no permission) fails.
+    try {
+      lstatSync(existing)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
+      const parent = dirname(existing)
+      if (parent === existing) return false
+      missing.unshift(basename(existing))
+      existing = parent
+      continue
+    }
+    let real: string
+    try {
+      real = join(realpathSync(existing), ...missing)
+    } catch {
+      return false
+    }
+    return real !== base && real.startsWith(base.endsWith(sep) ? base : `${base}${sep}`)
+  }
+}
+
+/**
  * What Owlto does with a tool approval before asking the user. Settings offer
  * Cursor only read-only and full access; workspace write remains for workers
  * the Router dispatches at that level, and accepts reads and edits inside the
@@ -179,11 +220,15 @@ export function approvalPolicy(
   permission: Permission,
   state: ToolState,
   cwd: string,
-  readable: string[] = []
+  readable: string[] = [],
+  /** Folders besides `cwd` the agent may edit, such as a worker's task artifacts folder. */
+  writable: string[] = []
 ): 'allow' | 'reject' | 'ask' {
   if (permission === 'full-access') return 'allow'
   const paths = filePaths(state)
-  const local = paths.every((path) => inside(cwd, path))
+  const local = paths.every(
+    (path) => inside(cwd, path) || writable.some((folder) => realPathInside(folder, path))
+  )
   const editing = state.kind === 'edit' || state.kind === 'delete' || state.kind === 'move'
   if (editing) return permission === 'read-only' ? 'reject' : local ? 'allow' : 'ask'
   if (state.kind === 'read' || state.kind === 'search' || state.kind === 'think') {

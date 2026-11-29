@@ -8,6 +8,7 @@ import {
   dialog,
   powerMonitor,
   powerSaveBlocker,
+  protocol,
   safeStorage,
   shell
 } from 'electron'
@@ -61,6 +62,7 @@ import {
   projectsHome,
   routerThreadHome,
   simulatorHome,
+  taskArtifactsHome,
   workerWorktreesRoot,
   workspaceHome
 } from '../owlto-paths.js'
@@ -81,6 +83,11 @@ import {
 import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
+import {
+  PREVIEW_SCHEME,
+  previewNavigationAllowed,
+  TaskArtifacts
+} from '../router/task-artifacts.js'
 import { WorkerGitHub } from '../router/worker-github.js'
 import { activeWorker } from '../router/workers.js'
 import { GitWorkspaces } from '../router/worktrees.js'
@@ -122,6 +129,11 @@ app.setName(profile ? `Owlto — ${profile.name}` : isDebugPackage() ? DEBUG_APP
 let window: BrowserWindow | null = null
 let service: OwltoHost | null = null
 let router: RouterService | null = null
+// Task previews load in a sandboxed iframe from their own scheme. `standard` resolves their
+// relative links per worker host; `secure` and `corsEnabled` let module scripts load.
+protocol.registerSchemesAsPrivileged([
+  { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true, corsEnabled: true } }
+])
 let triggers: DreamingTriggers | null = null
 let updater: AppUpdater | null = null
 /** Notifies the user when a worker waits on them while Owlto is in the background. */
@@ -264,6 +276,21 @@ function createWindow(): void {
     if (is.dev && event.url === window?.webContents.getURL()) return
     event.preventDefault()
   })
+  // A task preview's iframe stays on its own worker's files: no web pages, no `file:`.
+  window.webContents.on('will-frame-navigate', (event) => {
+    if (event.isMainFrame) return
+    const main = window?.webContents.mainFrame
+    const allowed = previewNavigationAllowed({
+      current: event.frame?.url ?? '',
+      target: event.url,
+      fromApp: Boolean(
+        main &&
+          event.initiator?.routingId === main.routingId &&
+          event.initiator.processId === main.processId
+      )
+    })
+    if (!allowed) event.preventDefault()
+  })
   window.on('closed', () => {
     window = null
   })
@@ -373,6 +400,9 @@ void app
       automations
     )
     service.attachRouter(router)
+    const previewRouter = router
+    previewRouter.attachArtifacts(new TaskArtifacts(root, taskArtifactsHome(root)))
+    protocol.handle(PREVIEW_SCHEME, (request) => previewRouter.servePreview(request))
     const browserDownloads = () =>
       settings().browserDownloadsPath ?? join(browserHome(), 'downloads')
     const tabs = new BrowserManager({

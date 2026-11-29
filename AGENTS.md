@@ -268,6 +268,8 @@ Release MR flow:
 - Remote Router relay (Cloudflare Worker + Node): `packages/owlto-relay` and its `README.md`.
 - iOS app (Remote Router client, SwiftUI): `apps/owlto-ios` and its
   `apps/owlto-ios/AGENTS.md`.
+- Worker preview artifacts (task artifacts folder, `owlto-preview://`, isolated
+  rendering): `docs/TASK_PREVIEWS.md`.
 - Agent app debugging: `apps/owlto-client/scripts/debug-app.mjs` and
   `.agents/skills/owlto-app-debug/SKILL.md`.
 

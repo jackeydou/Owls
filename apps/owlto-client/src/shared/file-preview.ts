@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { openInAppIdSchema } from './open-in.js'
-import { workerActionSchema } from './router.js'
+import { type PreviewFormat, workerActionSchema } from './router.js'
 
 /**
  * Where a relative path in a message is looked up: the worker's folder for its own
@@ -26,12 +26,36 @@ export type FileTarget = z.infer<typeof fileTargetSchema>
 export type FilePreviewBody =
   /** `truncated` is true when only the start of a long file was read. */
   | { kind: 'text'; text: string; truncated: boolean }
-  /** An image as a data URL. */
-  | { kind: 'image'; dataUrl: string }
+  /**
+   * An image as a data URL. An SVG, which is text, also carries its source, cut like a
+   * text file; `source` is null for other images.
+   */
+  | {
+      kind: 'image'
+      dataUrl: string
+      source: { text: string; truncated: boolean } | null
+    }
   /** A folder's entries, folders first, each group sorted by name. */
   | { kind: 'folder'; entries: { name: string; folder: boolean }[]; truncated: boolean }
   /** A file the viewer cannot show, such as an archive or a file too large to read. */
   | { kind: 'binary' }
+
+/**
+ * A file a worker reported as a preview artifact, which the viewer can render. Only
+ * reported previews in a task artifacts folder get one; any other HTML file is shown
+ * as source.
+ */
+export type TaskPreview = {
+  workerId: string
+  title: string
+  format: PreviewFormat
+  /**
+   * How the viewer can show it: rendered from an `owlto-preview://` URL served from the
+   * artifacts folder, or not at all because the file grew past its format's size limit
+   * after it was reported, in which case the viewer explains and shows what it can.
+   */
+  view: { kind: 'render'; url: string } | { kind: 'too_large'; limitBytes: number }
+}
 
 export type FilePreview = {
   /** The absolute path, which the open-in actions take back. */
@@ -43,6 +67,8 @@ export type FilePreview = {
   /** The line the reference pointed at (`file.ts:12`), counted from 1; null for none. */
   line: number | null
   body: FilePreviewBody
+  /** Set when the file is a worker's preview artifact; null for every other file. */
+  taskPreview: TaskPreview | null
 }
 
 /**
@@ -53,6 +79,16 @@ export type FilePreviewResult =
   | { status: 'ok'; preview: FilePreview }
   | { status: 'missing'; ref: string }
   | { status: 'outside'; path: string }
+  /**
+   * The file is in a root, but the OS refused to open or read it (permissions on it or a
+   * folder above it), or it changed while it was read.
+   */
+  | { status: 'unreadable'; path: string }
+  /**
+   * A folder in a worker's task artifacts: not listed, because a worker could swap it
+   * while it was listed. Its files still open one by one.
+   */
+  | { status: 'unlisted'; path: string }
 
 /** Opens a previewed file in an installed app; `finder` reveals it in its folder. */
 export const openFileInSchema = z.object({

@@ -676,7 +676,8 @@ export class AcpAgentService {
         return optionId ? { outcome: { outcome: 'selected', optionId } } : cancelled
       }
       const readable = this.notesFolder ? [this.notesFolder] : []
-      const policy = approvalPolicy(session.permission, state, session.cwd, readable)
+      const writable = this.profiles?.profile(session.id)?.writable ?? []
+      const policy = approvalPolicy(session.permission, state, session.cwd, readable, writable)
       if (policy !== 'ask') return Promise.resolve(select(policy))
       return this.ask(session, runtime, approvalRequest(state, runtime.turnId), {
         answer: (reply) => select(reply.decision === 'accept' ? 'allow' : 'reject'),

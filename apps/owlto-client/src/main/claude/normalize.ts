@@ -95,6 +95,7 @@ function inside(path: string, folder: string): boolean {
  * another project, so file edits there are denied: a worktree worker reads its
  * project's checkout but edits its worktree. `readOnly` folders, such as the
  * user's notes, are readable by every session and never edited with file tools.
+ * `writable` folders, such as a worker's task artifacts folder, may be edited.
  */
 export function folderAccess(input: {
   cwd: string
@@ -102,10 +103,11 @@ export function folderAccess(input: {
   workspace: string
   projects: string[]
   readOnly?: string[]
+  writable?: string[]
 }): { additionalDirectories: string[]; editDenied: string[] } {
-  const { cwd, projectPath, workspace, readOnly = [] } = input
+  const { cwd, projectPath, workspace, readOnly = [], writable = [] } = input
   const projects = projectPath === null ? input.projects : [projectPath]
-  const additionalDirectories = [...new Set([workspace, ...projects, ...readOnly])]
+  const additionalDirectories = [...new Set([workspace, ...projects, ...readOnly, ...writable])]
     .filter((folder) => folder !== cwd)
     .sort()
   const editDenied = [

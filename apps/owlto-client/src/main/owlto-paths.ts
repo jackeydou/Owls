@@ -83,6 +83,15 @@ export function attachmentsHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'attachments')
 }
 
+/**
+ * Task artifacts: one folder per Router worker for files it makes for the user to look
+ * at, such as HTML previews. They stay out of projects and worktrees, so they never mix
+ * with source files, and outlive a worker's worktree until its thread is deleted.
+ */
+export function taskArtifactsHome(dataRoot = getDataRoot()): string {
+  return join(dataRoot, 'task-artifacts')
+}
+
 /** Owlto's browser: its session (sign-ins), downloads, and the screenshots scripts return. */
 export function browserHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'browser')
