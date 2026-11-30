@@ -115,7 +115,8 @@ export async function startNodeRelay(options: NodeRelayOptions = {}): Promise<No
     room: (mailbox) => ({
       status: () => roomFor(mailbox).room.status(),
       evict: async () => roomFor(mailbox).room.evict(),
-      destroy: () => roomFor(mailbox).room.destroy()
+      destroy: () => roomFor(mailbox).room.destroy(),
+      introduce: (from, item) => roomFor(mailbox).room.introduce(from, item)
     })
   }
 

@@ -298,3 +298,70 @@ test('APNs gets a JWT signed with the .p8 key and an alert the phone can decrypt
     )
   )
 })
+
+test("an account's Macs can leave each other introductions, and nobody else can", async (t) => {
+  const { url } = await relay(t, { verifyIdentity: github })
+  const session = await signIn(url)
+  const mine = await host(t, url, { session })
+  const laptop = await signIn(url)
+  const theirs = await host(t, url, { session: laptop })
+  const item = JSON.stringify({ v: 1, kind: 'link', name: 'Mac mini' })
+
+  const sent = await account(url, 'POST', '/introduce', session, { to: theirs.mailbox, item })
+  assert.equal(sent.status, 200)
+  assert.equal(sent.body.from, mine.mailbox)
+  const queued = (await theirs.socket.next()) as {
+    t: string
+    items: { from: string; item: string }[]
+  }
+  assert.equal(queued.t, 'queued')
+  assert.deepEqual(
+    queued.items.map((each) => [each.from, each.item]),
+    [[`introduce:${mine.mailbox}`, item]]
+  )
+
+  // Not to itself, not to a mailbox outside the account, not without a session.
+  assert.equal(
+    (await account(url, 'POST', '/introduce', session, { to: mine.mailbox, item })).status,
+    404
+  )
+  const stranger = await signIn(url, 'gho_good_other_0123456789abcdef')
+  const outside = await host(t, url, { session: stranger })
+  assert.equal(
+    (await account(url, 'POST', '/introduce', session, { to: outside.mailbox, item })).status,
+    404
+  )
+  assert.equal(
+    (await account(url, 'POST', '/introduce', stranger, { to: theirs.mailbox, item })).status,
+    404
+  )
+  assert.equal(
+    (await account(url, 'POST', '/introduce', undefined, { to: theirs.mailbox, item })).status,
+    401
+  )
+  assert.equal(
+    (
+      await account(url, 'POST', '/introduce', session, {
+        to: theirs.mailbox,
+        item: 'x'.repeat(5000)
+      })
+    ).status,
+    400
+  )
+  // A session with no Mac of its own cannot introduce anything.
+  const bare = await signIn(url)
+  assert.equal(
+    (await account(url, 'POST', '/introduce', bare, { to: theirs.mailbox, item })).status,
+    409
+  )
+  // A few at most from one sender wait at a time.
+  for (let i = 1; i < 5; i++)
+    assert.equal(
+      (await account(url, 'POST', '/introduce', session, { to: theirs.mailbox, item })).status,
+      200
+    )
+  assert.equal(
+    (await account(url, 'POST', '/introduce', session, { to: theirs.mailbox, item })).status,
+    429
+  )
+})

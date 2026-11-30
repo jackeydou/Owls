@@ -193,6 +193,12 @@ export class RelayRoom extends DurableObject<Env> {
     if (this.mailboxId) await this.room().destroy()
   }
 
+  /** Another Mac on the same account left an introduction; the account route checked it. */
+  async introduce(from: string, item: string): Promise<'stored' | 'full' | null> {
+    await this.restoreMailbox()
+    return this.mailboxId ? this.room().introduce(from, item) : null
+  }
+
   /** Waking from hibernation or for an alarm loses memory; the id comes back from storage. */
   private async restoreMailbox(): Promise<void> {
     this.mailboxId ??= (await this.ctx.storage.get<string>('id')) ?? null

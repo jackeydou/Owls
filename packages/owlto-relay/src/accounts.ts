@@ -1,4 +1,9 @@
-import { MAILBOX_PATTERN, MAX_MAILBOXES_PER_ACCOUNT, sha256Hex } from './protocol.ts'
+import {
+  MAILBOX_PATTERN,
+  MAX_INTRODUCE_CHARS,
+  MAX_MAILBOXES_PER_ACCOUNT,
+  sha256Hex
+} from './protocol.ts'
 
 /**
  * Relay accounts. A Mac signs in once with an identity provider (only GitHub for now, through
@@ -231,6 +236,8 @@ export interface AccountServices {
     evict(): Promise<void>
     /** Deletes the mailbox, its queue, and its sockets. */
     destroy(): Promise<void>
+    /** Queues an introduction from another of the account's Macs; null for no mailbox. */
+    introduce(from: string, item: string): Promise<'stored' | 'full' | null>
   }
 }
 
@@ -296,6 +303,31 @@ export async function answerAccount(
   if (method === 'DELETE' && path === '/session') {
     for (const mailbox of await book.revoke(session)) await services.room(mailbox).evict()
     return reply(200, {})
+  }
+  if (method === 'POST' && path === '/introduce') {
+    // Lets one of the account's Macs leave a note for another, so they can pair without an
+    // invite. The relay only checks both belong to this account; the Macs confirm each
+    // other's keys with the safety code, as for any pairing.
+    const input = body as { to?: unknown; item?: unknown } | null
+    const to = input?.to
+    const item = input?.item
+    if (
+      typeof to !== 'string' ||
+      !MAILBOX_PATTERN.test(to) ||
+      typeof item !== 'string' ||
+      !item ||
+      item.length > MAX_INTRODUCE_CHARS
+    )
+      return reply(400, { error: 'bad_request' })
+    const info = await book.info()
+    const from = info?.mailboxes.find((owned) => owned.session === hash)?.mailbox
+    if (!from) return reply(409, { error: 'no_mailbox' })
+    if (from === to || !info?.mailboxes.some((owned) => owned.mailbox === to))
+      return reply(404, { error: 'not_found' })
+    const stored = await services.room(to).introduce(from, item)
+    if (stored === 'full') return reply(429, { error: 'full' })
+    if (!stored) return reply(404, { error: 'not_found' })
+    return reply(200, { from })
   }
   const removing = /^\/mailbox\/([^/]+)$/.exec(path)?.[1]
   if (method === 'DELETE' && removing) {
