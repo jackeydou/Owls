@@ -13,6 +13,7 @@ import { useCardsStore } from '../cards/store'
 import { useViewingRemote } from '../remote/viewing'
 import { byRelevance, projectHue, workerTitle } from './activity'
 import type { DraftAttachments } from './DraftAttachments'
+import { savedDraft, useDraftStore } from './drafts'
 import { ProjectIcon } from './ProjectIcon'
 import { type DraftQuote, withQuotes } from './quotes'
 import { useRouterStore } from './store'
@@ -175,7 +176,8 @@ export function useRouterDraft({
   linkedCards,
   onSent,
   attachments,
-  quotes
+  quotes,
+  draftKey
 }: {
   projectId: string | null
   router: Router | undefined
@@ -192,18 +194,29 @@ export function useRouterDraft({
   attachments?: DraftAttachments
   /** Passages of the thread the message quotes; they go out ahead of its text. */
   quotes?: DraftQuotes
+  /** Where the unsent draft is kept, so it survives leaving the page; none keeps nothing. */
+  draftKey?: string
 }) {
   const { createThread, send, sending } = useRouterStore()
   /** A thread made by a send that failed, so trying again does not leave another. */
   const created = useRef<Router | null>(null)
+  // The draft left here last time, read once: the editor starts from it.
+  const [saved] = useState(() => savedDraft(draftKey))
   const [empty, setEmpty] = useState(true)
-  const [mention, setMention] = useState<RouterWorker | null>(null)
-  // Cards sent here from the library start the draft; the store hands them over once.
+  const [mention, setMention] = useState<RouterWorker | null>(() => {
+    const id = saved?.mentionId
+    return id ? (useRouterStore.getState().workers.find((w) => w.id === id) ?? null) : null
+  })
+  // Cards sent here from the library join the draft; the store hands them over once.
   const [cards, setCards] = useState<CardRef[]>(() => {
     const pending = useCardsStore.getState().pendingCards
     if (pending.length) useCardsStore.getState().setPending([])
-    return pending
+    const kept = saved?.cards ?? []
+    const added = pending.filter((card) => !kept.some((c) => c.id === card.id))
+    return [...kept, ...added].slice(0, ATTACHED_CARD_LIMIT)
   })
+  /** Bumped on each edit, so the draft is saved once the render settles. */
+  const [edits, setEdits] = useState(0)
   const linkedKey = linkedCards?.map((c) => c.id).join(' ')
   // biome-ignore lint/correctness/useExhaustiveDependencies: follows the linked ids, not the array's identity.
   useEffect(() => {
@@ -229,6 +242,7 @@ export function useRouterDraft({
   }
   const editor = useEditor({
     extensions: [PlainText, ProjectMention],
+    content: saved?.doc ?? undefined,
     autofocus: 'end',
     editorProps: {
       attributes: { class: 'router-draft-input', role: 'textbox', 'aria-multiline': 'true' },
@@ -237,6 +251,7 @@ export function useRouterDraft({
       handleDrop: (_view, event) => takeFiles.current([...(event.dataTransfer?.files ?? [])])
     },
     onUpdate: ({ editor }) => {
+      setEdits((n) => n + 1)
       setEmpty(!editor.getText().trim())
       setTrigger(triggerAt(editor))
       setDismissed(false)
@@ -246,6 +261,16 @@ export function useRouterDraft({
   useEffect(() => {
     editor.setEditable(!sending && !disabled, false)
   }, [editor, sending, disabled])
+  useEffect(() => setEmpty(!editor.getText().trim()), [editor])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `edits` stands for the editor's content.
+  useEffect(() => {
+    if (!draftKey || editor.isDestroyed) return
+    useDraftStore.getState().saveText(draftKey, {
+      doc: editor.isEmpty ? null : editor.getJSON(),
+      mentionId: mention?.id ?? null,
+      cards
+    })
+  }, [draftKey, editor, edits, mention, cards])
   function pick(option: MentionOption) {
     if (!trigger) return
     const range = { from: trigger.from, to: trigger.to }
@@ -286,10 +311,12 @@ export function useRouterDraft({
     created.current = router ? null : current
     const cardIds = cards.map((card) => card.id)
     if (await send(current.id, message, addressed?.id, cardIds, files)) {
-      editor.commands.clearContent(true)
+      // The page may have closed while the message went out; the kept draft goes either way.
+      attachments?.clear()
+      if (draftKey) useDraftStore.getState().clear(draftKey)
+      if (!editor.isDestroyed) editor.commands.clearContent(true)
       setMention(null)
       setCards([])
-      attachments?.clear()
       quotes?.clear()
       onSent?.()
       created.current = null

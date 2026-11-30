@@ -1,7 +1,7 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { AlertCircleIcon, FileIcon, LoaderIcon, XIcon } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ATTACHMENT_LIMIT,
@@ -14,6 +14,7 @@ import {
   textExcerpt
 } from '../../../shared/attachments'
 import './draft-attachments.css'
+import { type DraftFile, draftFiles, useDraftFiles, useDraftStore } from './drafts'
 import { ImageViewer, type ViewerImage } from './ImageViewer'
 import { useRouterStore } from './store'
 
@@ -22,20 +23,6 @@ import { useRouterStore } from './store'
  * the Router page, where a file also shows its first lines.
  */
 export type AttachmentSize = 'compact' | 'preview'
-
-/** A file in a draft. Main keeps a copy as soon as it is added, so sending only names it. */
-type DraftFile = {
-  key: string
-  name: string
-  mimeType: string
-  size: number
-  /** An object URL for an image's thumbnail; revoked when the file leaves the draft. */
-  preview: string | null
-  /** A text file's first lines, read once it is added. */
-  excerpt: string | null
-  state: 'staging' | 'ready' | 'failed'
-  attachment: Attachment | null
-}
 
 const MEGABYTE = 1024 * 1024
 /** Lines of a text file a preview tile has room for. */
@@ -57,27 +44,27 @@ async function readExcerpt(file: File): Promise<string | null> {
 
 /**
  * The files a draft carries. Each is staged in main when added and shows as a chip
- * above the input; `error` explains the last file that could not be added.
+ * above the input; `error` explains the last file that could not be added. The
+ * files belong to the draft named by `draftKey`, so they wait there while the user
+ * is on another page or thread.
  */
-export function useDraftAttachments() {
+export function useDraftAttachments(draftKey: string) {
   const { t } = useTranslation()
-  const [files, setFiles] = useState<DraftFile[]>([])
+  const files = useDraftFiles(draftKey)
   const [error, setError] = useState<string | null>(null)
-  const live = useRef(files)
-  live.current = files
-  // Object URLs outlive the component unless revoked.
-  useEffect(
-    () => () => {
-      for (const file of live.current) if (file.preview) URL.revokeObjectURL(file.preview)
-    },
-    []
-  )
-  const update = (key: string, change: Partial<DraftFile>) =>
-    setFiles((list) => list.map((f) => (f.key === key ? { ...f, ...change } : f)))
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an error is about the draft it came from.
+  useEffect(() => setError(null), [draftKey])
   const add = useCallback(
     (picked: File[]) => {
+      // A file staged after the user moved on still lands in the draft it was added to.
+      const update = (key: string, change: Partial<DraftFile>) =>
+        useDraftStore
+          .getState()
+          .updateFiles(draftKey, (list) =>
+            list.map((f) => (f.key === key ? { ...f, ...change } : f))
+          )
       setError(null)
-      const room = ATTACHMENT_LIMIT - live.current.length
+      const room = ATTACHMENT_LIMIT - draftFiles(draftKey).length
       if (picked.length > room) setError(t('workerComposer.tooMany', { limit: ATTACHMENT_LIMIT }))
       for (const file of picked.slice(0, Math.max(0, room))) {
         const name = fileName(file)
@@ -96,7 +83,7 @@ export function useDraftAttachments() {
           state: 'staging',
           attachment: null
         }
-        setFiles((list) => [...list, entry])
+        useDraftStore.getState().updateFiles(draftKey, (list) => [...list, entry])
         if (!entry.preview && isTextAttachment({ name, mimeType }))
           void readExcerpt(file)
             .then((excerpt) => {
@@ -118,17 +105,17 @@ export function useDraftAttachments() {
           })
       }
     },
-    [t]
+    [t, draftKey]
   )
   const remove = (key: string) => {
-    const file = live.current.find((f) => f.key === key)
+    const file = draftFiles(draftKey).find((f) => f.key === key)
     if (file?.preview) URL.revokeObjectURL(file.preview)
-    setFiles((list) => list.filter((f) => f.key !== key))
+    useDraftStore.getState().updateFiles(draftKey, (list) => list.filter((f) => f.key !== key))
     setError(null)
   }
   const clear = () => {
-    for (const file of live.current) if (file.preview) URL.revokeObjectURL(file.preview)
-    setFiles([])
+    for (const file of draftFiles(draftKey)) if (file.preview) URL.revokeObjectURL(file.preview)
+    useDraftStore.getState().updateFiles(draftKey, () => [])
     setError(null)
   }
   const ready = files.flatMap((f) => (f.state === 'ready' && f.attachment ? [f.attachment] : []))
@@ -142,12 +129,13 @@ export function useDraftAttachments() {
     remove,
     /** Drops the last file, as Backspace in an empty input does. */
     removeLast: () => {
-      const last = live.current.at(-1)
+      const last = draftFiles(draftKey).at(-1)
       if (last) remove(last.key)
     },
     clear
   }
 }
+
 export type DraftAttachments = ReturnType<typeof useDraftAttachments>
 
 /** Which image of a list the viewer shows; null while it is closed. */
