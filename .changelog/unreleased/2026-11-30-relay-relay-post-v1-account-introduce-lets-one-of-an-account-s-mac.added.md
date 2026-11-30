@@ -1,0 +1,1 @@
+- Relay: `POST /v1/account/introduce` lets one of an account's Macs leave another a short note, used to link Macs for cross-device collaboration. Needs a relay deploy. (#251)

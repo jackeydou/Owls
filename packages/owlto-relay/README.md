@@ -28,6 +28,13 @@ the relay sees ciphertext, connection times, and sizes, never content.
   off at once, and `GET /v1/account` lists the account's Macs. One account owns at most 5
   mailboxes and 20 sessions; a session idle for 180 days stops working. Clients never sign
   in; they use tickets. A private deployment can set `REQUIRE_GITHUB = "false"`.
+- **Introductions.** One of an account's Macs can leave another a short note with
+  `POST /v1/account/introduce { to: <mailbox>, item }` (JSON text up to 4 KiB, at most 5
+  waiting per sender). The relay checks that both mailboxes belong to the caller's account
+  and queues it for the other host with `from: "introduce:<sender mailbox>"`. Owlto uses it
+  for cross-device collaboration: the note carries a pairing invite, so two Macs on one
+  account pair without typing a code; the users compare the safety code, as for any pairing,
+  so the relay or a stolen account cannot slip in its own key unnoticed.
 - **Rendezvous codes.** While a pairing invite is open the host asks for a 4-character code;
   `GET /v1/rendezvous/<code>` returns the mailbox and one-time ticket for 5 minutes. The
   app shows `K7Q2-ABCD-EFGH`: the first group finds the mailbox, the last two are the

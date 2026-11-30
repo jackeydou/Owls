@@ -1,0 +1,1 @@
+- Remote Router: cross-device collaboration (experiment). Routers on linked Macs can message each other, read each other's project list, and ask each other for help; answers come back on their own when the work is done, and asks can be cancelled. Macs on the same relay account can link without pairing by hand, and the iPhone shows these messages and can allow asks. (#251)

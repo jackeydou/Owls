@@ -1,3 +1,4 @@
+import type { ResolvePeerAsk } from '../../shared/peers.js'
 import type { OwltoHost } from '../app/host.js'
 import type { RemoteHostApi } from './server.js'
 
@@ -5,7 +6,10 @@ import type { RemoteHostApi } from './server.js'
  * What a paired device may do on this one: read and drive threads and workers. Each
  * method calls the same host method the local window uses.
  */
-export function remoteHostApi(host: OwltoHost): RemoteHostApi {
+export function remoteHostApi(
+  host: OwltoHost,
+  peers: { resolveAsk(input: ResolvePeerAsk): void }
+): RemoteHostApi {
   return {
     snapshot: () => {
       const { settings: _settings, github: _github, ...rest } = host.snapshot()
@@ -27,6 +31,10 @@ export function remoteHostApi(host: OwltoHost): RemoteHostApi {
     steerPendingMessage: (input) => host.steerPending(input),
     dropPendingMessage: (input) => host.dropPending(input),
     respond: (input) => host.respond(input),
-    previewFile: (input) => host.previewFile(input)
+    previewFile: (input) => host.previewFile(input),
+    resolvePeerAsk: (input) => {
+      peers.resolveAsk(input)
+      return null
+    }
   }
 }

@@ -23,6 +23,7 @@ import { runReason } from '../memory/SettingsMemory'
 import { useViewingRemote } from '../remote/viewing'
 import { DispatchGroup } from './DispatchGroup'
 import { MessageAttachments } from './DraftAttachments'
+import { PeerMessage } from './PeerMessage'
 import { isSetupFailure } from './RouterSetup'
 import { SelectionActions } from './SelectionActions'
 import { useRouterStore } from './store'
@@ -359,6 +360,8 @@ export function RouterTimeline({
                         <DispatchGroup workerIds={entry.workerIds} />
                       ) : entry.item.kind === 'forward' ? (
                         <ForwardedMessage item={entry.item} />
+                      ) : entry.item.kind === 'peer' ? (
+                        <PeerMessage item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.automation ? (
                         <AutomationRun item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.github ? (

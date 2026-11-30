@@ -19,7 +19,9 @@ import {
 } from '../../../shared/remote'
 import { failureMessage } from '../app/failures'
 import { SettingRow } from '../app/SettingRow'
+import { useAppStore } from '../app/store'
 import { PairWizard, SafetyCode } from './PairWizard'
+import { PeerLinks } from './PeerLinks'
 import { RelayStatusCard } from './RelayStatusCard'
 import { useRemoteStore, watchRemote } from './store'
 import './remote.css'
@@ -287,6 +289,7 @@ export function DevicesSettingsPane() {
   const [switching, setSwitching] = useState(false)
   useEffect(() => watchRemote(), [])
   const listening = overview?.listening ?? false
+  const crossDevice = useAppStore((s) => s.settings.experiments.crossDevice)
   async function toggle(enabled: boolean) {
     setSwitching(true)
     await setAccess(enabled)
@@ -390,6 +393,7 @@ export function DevicesSettingsPane() {
           />
         </>
       ) : null}
+      {crossDevice && overview ? <PeerLinks overview={overview} /> : null}
       {listening && overview?.devices.length ? (
         <SettingRow
           label={t('remote.devices')}

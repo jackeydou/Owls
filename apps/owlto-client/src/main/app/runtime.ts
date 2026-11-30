@@ -95,6 +95,8 @@ export { connectFrames, SocketFrames } from '../remote/frames.js'
 export { HandshakeError, initiate, respond } from '../remote/handshake.js'
 export { remoteHostApi } from '../remote/host-api.js'
 export { KeepAwake } from '../remote/keep-awake.js'
+export { PeerService } from '../remote/peer-service.js'
+export { PeerStore } from '../remote/peer-store.js'
 export {
   dialRelay,
   dropRelayItem,

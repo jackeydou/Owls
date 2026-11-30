@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Failure, Reply } from '../../../shared/app'
+import type { PeerPermission } from '../../../shared/peers'
 import type {
   RemoteOverview,
   RemotePair,
@@ -36,6 +37,10 @@ type RemoteState = {
   loadRelayMacs(): Promise<void>
   relayRemoveMac(mailbox: string): Promise<void>
   clearError(): void
+  linkPeer(deviceId: string): Promise<void>
+  acceptPeer(deviceId: string): Promise<void>
+  unlinkPeer(deviceId: string): Promise<void>
+  setPeerPermission(deviceId: string, permission: PeerPermission): Promise<void>
 }
 
 function unwrap<T>(reply: Reply<T>): T {
@@ -102,7 +107,12 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
         set({ relayMacsError: uiFailure(error) })
       }
     },
-    clearError: () => set({ error: null })
+    clearError: () => set({ error: null }),
+    linkPeer: (deviceId) => update(() => window.owlto.remote.linkPeer(deviceId)),
+    acceptPeer: (deviceId) => update(() => window.owlto.remote.acceptPeer(deviceId)),
+    unlinkPeer: (deviceId) => update(() => window.owlto.remote.unlinkPeer(deviceId)),
+    setPeerPermission: (deviceId, permission) =>
+      update(() => window.owlto.remote.setPeerPermission({ deviceId, permission }))
   }
 })
 

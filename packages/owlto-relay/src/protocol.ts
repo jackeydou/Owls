@@ -69,6 +69,14 @@ export const MAX_ITEM_CHARS = 64 * 1024
 /** Items one ticket may leave, and items a mailbox holds in all. */
 export const MAX_ITEMS_PER_TICKET = 50
 export const MAX_ITEMS_PER_MAILBOX = 200
+/**
+ * An introduction one of an account's Macs leaves for another (`POST /v1/account/introduce`):
+ * plain JSON the app reads, queued with `from` set to this prefix and the sender's mailbox.
+ */
+export const INTRODUCE_FROM_PREFIX = 'introduce:'
+export const MAX_INTRODUCE_CHARS = 4096
+/** Introductions one sender may have waiting in another Mac's queue. */
+export const MAX_INTRODUCTIONS_PER_SENDER = 5
 /** Queued items older than this are dropped unread. */
 export const ITEM_TTL_MS = 7 * 24 * 60 * 60_000
 /** `queued` messages are split to stay under this many characters. */

@@ -13,6 +13,7 @@ import {
 import { OwltoError } from '../app/errors.js'
 import type { FrameChannel } from './frames.js'
 import { HandshakeError, initiate, type Me, type Peer, type SecureChannel } from './handshake.js'
+import { isPeerMethod, type PeerMethod } from './peer-methods.js'
 import { RelayError, type RelayRoute, STABLE_MS } from './relay.js'
 import { RemoteCallError, RpcConnection } from './rpc.js'
 import { sealForHost } from './sealed.js'
@@ -143,6 +144,8 @@ export type HostLinksDeps = {
   /** A host's connection state changed. */
   changed: () => void
   event: (deviceId: string, event: RemoteEvent) => void
+  /** Answers a cross-device collaboration request (`peer.*`) a host sends back. */
+  peer: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
   now: () => Date
 }
 
@@ -198,6 +201,7 @@ export class HostLinks {
         address:
           peer.host && peer.port ? formatRemoteAddress({ host: peer.host, port: peer.port }) : null,
         relay: relayRouteOf(peer) !== null,
+        mailbox: peer.relayMailbox,
         via: link?.status === 'online' ? link.via : null,
         pairedAt: peer.pairedAt,
         lastSeenAt: peer.lastSeenAt,
@@ -339,6 +343,10 @@ export class HostLinks {
     }
     this.deps.store.saveQueueSeq(peer.deviceId, 'host', seq)
   }
+  /** Whether the connection to a host is open now. */
+  online(deviceId: string): boolean {
+    return this.links.get(deviceId)?.status === 'online'
+  }
   /** Sends one request to a host, connecting first when it is not connected. */
   async request(deviceId: string, method: string, params: unknown): Promise<unknown> {
     const rpc = await this.connect(deviceId)
@@ -467,7 +475,8 @@ export class HostLinks {
     const rpc = new RpcConnection(
       channel,
       {
-        request: async () => {
+        request: async (method, params) => {
+          if (isPeerMethod(method)) return this.deps.peer(deviceId, method, params ?? null)
           throw new OwltoError('remote_unsupported')
         },
         event: (event) => {

@@ -3,9 +3,11 @@ import {
   type ErrorCode,
   HELLO_TIMEOUT_MS,
   type HostMessage,
+  INTRODUCE_FROM_PREFIX,
   ITEM_TTL_MS,
   MAILBOX_IDLE_MS,
   MAX_CONNECTIONS_PER_MINUTE,
+  MAX_INTRODUCTIONS_PER_SENDER,
   MAX_ITEMS_PER_MAILBOX,
   MAX_ITEMS_PER_TICKET,
   MAX_MESSAGE_BYTES,
@@ -235,6 +237,26 @@ export class Room<S> {
   evict(): void {
     for (const socket of this.io.sockets())
       if (this.io.attachment(socket)?.kind === 'host') this.fail(socket, 'login')
+  }
+
+  /**
+   * Queues an introduction from another Mac on the same account; the account route checked
+   * that. `from` is the sender's mailbox. Returns null for no mailbox here.
+   */
+  async introduce(from: string, item: string): Promise<'stored' | 'full' | null> {
+    if (!(await this.io.load())) return null
+    const sender = `${INTRODUCE_FROM_PREFIX}${from}`
+    const items = await this.live()
+    if (
+      items.length >= MAX_ITEMS_PER_MAILBOX ||
+      items.filter((each) => each.from === sender).length >= MAX_INTRODUCTIONS_PER_SENDER
+    )
+      return 'full'
+    const queued: QueuedItem = { id: this.io.randomId(), from: sender, at: this.io.now(), item }
+    await this.io.saveItem(queued)
+    const host = this.host(null)
+    if (host) this.io.send(host, JSON.stringify({ t: 'queued', items: [queued] }))
+    return 'stored'
   }
 
   /** The owner removed this Mac on its account: close everything and forget the mailbox. */

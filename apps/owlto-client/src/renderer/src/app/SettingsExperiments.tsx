@@ -31,6 +31,19 @@ export function ExperimentsSettingsPane() {
           }
         />
       </SettingRow>
+      <SettingRow
+        label={t('experiments.crossDevice')}
+        htmlFor="experiments-cross-device"
+        description={t('experiments.crossDeviceHelp')}
+      >
+        <Switch
+          id="experiments-cross-device"
+          checked={experiments.crossDevice}
+          onCheckedChange={(crossDevice) =>
+            void saveSettings({ ...settings, experiments: { ...experiments, crossDevice } })
+          }
+        />
+      </SettingRow>
       <NotesICloudSetting />
     </section>
   )

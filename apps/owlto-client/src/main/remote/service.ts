@@ -2,6 +2,12 @@ import { hostname, networkInterfaces } from 'node:os'
 import type { AppEvent, Failure } from '../../shared/app.js'
 import type { Attachment } from '../../shared/attachments.js'
 import {
+  type PeerIntroduction,
+  type PeerIntroductionNote,
+  type PeerLink,
+  peerIntroductionNoteSchema
+} from '../../shared/peers.js'
+import {
   DEFAULT_RELAY_URL,
   isRemoteEvent,
   REMOTE_PORT,
@@ -22,6 +28,8 @@ import { type Dial, type DialRelay, HostLinks, type LookupRendezvous } from './c
 import { exportPrivateKey, generateKeyPair, importKeyPair, type KeyPair } from './crypto.js'
 import type { Me } from './handshake.js'
 import { KeepAwake, type KeepAwakePower } from './keep-awake.js'
+import type { PeerMethod } from './peer-methods.js'
+import type { PeerTransport } from './peer-service.js'
 import { newRelayToken, RelayListener, type RelayQueuedItem, type RelayRoute } from './relay.js'
 import { RelayAccount } from './relay-account.js'
 import { openFromClient, type PushMessage, sealPush } from './sealed.js'
@@ -68,6 +76,16 @@ export type RemoteServiceDeps = {
   changed: (overview: RemoteOverview) => void
   /** An event from a host this device drives. */
   remoteEvent: (deviceId: string, event: RemoteEvent) => void
+  /** Answers a cross-device collaboration request from a paired Mac; refused without it. */
+  peer?: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
+  /** Connections to or from paired devices opened or closed. */
+  connectionsChanged?: () => void
+  /** Cross-device collaboration links, for the overview. */
+  peerLinks?: () => PeerLink[]
+  /** Other Macs on the relay account that asked to link, for the overview. */
+  peerIntroductions?: () => PeerIntroduction[]
+  /** Another Mac on the relay account left an introduction. */
+  peerIntroduced?: (mailbox: string, note: PeerIntroductionNote) => void
   port?: number
   deviceName?: () => string
   addresses?: () => RemoteNetworkAddress[]
@@ -122,6 +140,15 @@ export function listAddresses(
  * key pair, handshake, and messages; only the transport differs later (TCP or relay).
  */
 /** Messages left on the relay are dropped after a week, as the relay does. */
+/** How the relay marks an introduction from another of the account's Macs. */
+const INTRODUCE_FROM = 'introduce:'
+const parseJsonText = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
 const QUEUE_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 /**
  * How often to look for a network change (another Wi-Fi, a VPN coming up). Electron's main
@@ -184,7 +211,8 @@ export class RemoteService {
       },
       ticketsChanged: () => this.relay?.pushTickets(),
       rendezvous: () => this.relay?.rendezvous() ?? null,
-      registerPush: (deviceId, push) => this.registerPush(deviceId, push)
+      registerPush: (deviceId, push) => this.registerPush(deviceId, push),
+      peer: (deviceId, method, params) => this.peer(deviceId, method, params)
     })
     this.links = new HostLinks({
       store: deps.store,
@@ -197,6 +225,7 @@ export class RemoteService {
       toFailure: deps.toFailure,
       changed,
       event: deps.remoteEvent,
+      peer: (deviceId, method, params) => this.peer(deviceId, method, params),
       now: this.now
     })
   }
@@ -273,7 +302,9 @@ export class RemoteService {
         lastSeenAt: peer.lastSeenAt,
         connected: this.server.connected(peer.deviceId)
       })),
-      devices: this.links.devices()
+      devices: this.links.devices(),
+      peers: this.deps.peerLinks?.() ?? [],
+      peerIntroductions: this.deps.peerIntroductions?.() ?? []
     }
   }
   async setAccess(enabled: boolean): Promise<RemoteOverview> {
@@ -424,7 +455,15 @@ export class RemoteService {
   private queued(items: RelayQueuedItem[]): void {
     this.queueWork = this.queueWork.then(() => this.runQueued(items)).catch(() => {})
   }
-  private async runQueued(items: RelayQueuedItem[]): Promise<void> {
+  private async runQueued(all: RelayQueuedItem[]): Promise<void> {
+    // Introductions come from the account's other Macs through the relay, not from clients.
+    const introductions = all.filter((item) => item.from.startsWith(INTRODUCE_FROM))
+    for (const item of introductions) {
+      const note = peerIntroductionNoteSchema.safeParse(parseJsonText(item.item))
+      if (note.success)
+        this.deps.peerIntroduced?.(item.from.slice(INTRODUCE_FROM.length), note.data)
+    }
+    const items = all.filter((item) => !item.from.startsWith(INTRODUCE_FROM))
     const me = await this.me()
     const clientKey = (id: string) => this.deps.store.peer(id, 'client')?.publicKey ?? null
     const opened = items
@@ -448,7 +487,7 @@ export class RemoteService {
         // The thread may be gone or archived by now; the message cannot run, so it is dropped.
       }
     }
-    this.relay?.ack(handled)
+    this.relay?.ack([...introductions.map((item) => item.id), ...handled])
   }
   /** Passes this device's events to the devices driving it. */
   observe(event: AppEvent): void {
@@ -591,7 +630,48 @@ export class RemoteService {
     this.keepAwake?.update()
     const overview = this.overview()
     this.deps.changed(overview)
+    this.deps.connectionsChanged?.()
     return overview
+  }
+  private peer(deviceId: string, method: PeerMethod, params: unknown): Promise<unknown> {
+    if (!this.deps.peer)
+      return Promise.reject(new OwltoError('remote_unsupported', 'This Owlto cannot collaborate.'))
+    return this.deps.peer(deviceId, method, params)
+  }
+  /**
+   * Paired Macs as cross-device collaboration reaches them: through this Mac's link when it
+   * drives the other one, else back over the other Mac's connection to this one.
+   */
+  peerTransport(): PeerTransport {
+    const store = this.deps.store
+    const isHost = (id: string) => store.peer(id, 'host') !== null
+    return {
+      hosts: () => store.peers('host').map((p) => ({ deviceId: p.deviceId, name: p.name })),
+      paired: (id) => isHost(id) || store.peer(id, 'client') !== null,
+      online: (id) => (isHost(id) && this.links.online(id)) || this.server.connected(id),
+      request: (id, method, params) =>
+        isHost(id) && (this.links.online(id) || !this.server.connected(id))
+          ? this.links.request(id, method, params)
+          : this.server.request(id, method, params),
+      deviceName: () => this.name(),
+      introduce: (mailbox, token) => this.introduce(mailbox, token),
+      pairInvite: (invite) => this.pair({ invite })
+    }
+  }
+  /**
+   * Opens a pairing invite and leaves it on the relay for another of this account's Macs,
+   * for cross-device collaboration. The invite closes as any other does.
+   */
+  private async introduce(mailbox: string, token: string): Promise<void> {
+    const invite = this.server.startPairing().invite
+    this.changed()
+    if (!invite) {
+      this.server.cancelPairing()
+      this.changed()
+      throw new OwltoError('remote_relay_login', 'Turn on internet connections first.')
+    }
+    const note: PeerIntroductionNote = { v: 1, kind: 'peer-link', name: this.name(), invite, token }
+    await this.account.introduce(mailbox, JSON.stringify(note))
   }
   private me(): Promise<Me> {
     this.identity ??= this.loadIdentity().catch((error) => {

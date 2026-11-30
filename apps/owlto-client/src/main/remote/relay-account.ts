@@ -187,6 +187,20 @@ export class RelayAccount {
     )
   }
 
+  /** Leaves a note for another of this account's Macs; the relay queues it for that Mac. */
+  async introduce(mailbox: string, item: string): Promise<void> {
+    const session = await this.session()
+    if (!session) throw new OwltoError('remote_relay_login', 'Sign in to the relay first.')
+    try {
+      await this.relay('POST', '/introduce', session, { to: mailbox, item })
+    } catch (error) {
+      // An older relay has no such route; the error names the status.
+      if (error instanceof OwltoError && /returned 404/.test(error.message))
+        throw new OwltoError('remote_unsupported', 'That Mac is not on this relay account now.')
+      throw error
+    }
+  }
+
   async removeMac(mailbox: string): Promise<RemoteRelayMac[]> {
     const session = await this.session()
     if (!session) throw new OwltoError('remote_relay_login', 'Sign in to the relay first.')
