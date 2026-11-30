@@ -633,8 +633,39 @@ test('two Macs with one relay mailbox do not push each other off forever', async
   await until(() => first.status().error === 'relay_replaced')
   // The first one waits for a wake instead of taking the mailbox back a second later.
   await new Promise((resolve) => setTimeout(resolve, 1_500))
-  assert.deepEqual(first.status(), { state: 'offline', error: 'relay_replaced' })
+  const stopped = first.status()
+  assert.equal(stopped.state, 'offline')
+  assert.equal(stopped.error, 'relay_replaced')
+  assert.equal(stopped.retryAt, null, 'no automatic retry is planned')
+  assert.ok(stopped.since && stopped.since <= Date.now(), 'it keeps when it was last connected')
   assert.equal(second.status().state, 'online')
+  assert.ok(second.status().since, 'an online listener says since when')
+  // The user's Reconnect takes the mailbox back.
+  first.retryNow()
+  await until(() => first.status().state === 'online')
+  await until(() => second.status().error === 'relay_replaced')
+})
+
+test('an unreachable relay says when the listener tries again', async (t) => {
+  const listener = new RelayListener({
+    url: 'ws://127.0.0.1:9',
+    mailbox: 'M'.repeat(32),
+    secret: 'S'.repeat(32),
+    tickets: () => [],
+    pairingTicket: () => null,
+    session: async () => null,
+    accept: (frames) => frames.close(),
+    queued: () => {},
+    pushGone: () => {},
+    changed: () => {}
+  })
+  t.after(() => listener.close())
+  listener.start()
+  await until(() => listener.status().state === 'offline')
+  const status = listener.status()
+  assert.equal(status.error, 'relay_unreachable')
+  assert.equal(status.since, null, 'it never connected')
+  assert.ok(status.retryAt && status.retryAt > Date.now(), 'a retry is planned')
 })
 
 test('a relay client keeps its ticket when it connects again', async (t) => {

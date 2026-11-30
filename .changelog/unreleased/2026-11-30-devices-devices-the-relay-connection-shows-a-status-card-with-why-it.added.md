@@ -1,0 +1,1 @@
+- Devices: the relay connection shows a status card with why it is not connected, when it last was, when it retries, and a Reconnect button.

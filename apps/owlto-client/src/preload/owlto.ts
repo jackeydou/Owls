@@ -163,6 +163,7 @@ const api: OwltoAPI = {
     pair: (input) => ipcRenderer.invoke('owlto:remote-pair', input),
     removeDevice: (deviceId) => ipcRenderer.invoke('owlto:remote-remove-device', deviceId),
     relaySignIn: (provider) => ipcRenderer.invoke('owlto:remote-relay-sign-in', provider),
+    relayRetry: () => ipcRenderer.invoke('owlto:remote-relay-retry'),
     relayCancelSignIn: () => ipcRenderer.invoke('owlto:remote-relay-cancel-sign-in'),
     relaySignOut: () => ipcRenderer.invoke('owlto:remote-relay-sign-out'),
     relayMacs: () => ipcRenderer.invoke('owlto:remote-relay-macs'),

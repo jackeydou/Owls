@@ -29,6 +29,7 @@ type RemoteState = {
   removeDevice(deviceId: string): Promise<void>
   relaySignIn(provider: RemoteRelayProvider): Promise<void>
   relayCancelSignIn(): Promise<void>
+  relayRetry(): Promise<void>
   relaySignOut(): Promise<void>
   /** The Macs on this relay account; null until loaded. */
   relayMacs: RemoteRelayMac[] | null
@@ -82,6 +83,7 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     },
     relaySignIn: (provider) => update(() => window.owlto.remote.relaySignIn(provider)),
     relayCancelSignIn: () => update(() => window.owlto.remote.relayCancelSignIn()),
+    relayRetry: () => update(() => window.owlto.remote.relayRetry()),
     relaySignOut: async () => {
       await update(() => window.owlto.remote.relaySignOut())
       set({ relayMacs: null, relayMacsError: null })

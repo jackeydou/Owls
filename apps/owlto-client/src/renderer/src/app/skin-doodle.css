@@ -205,7 +205,8 @@ html[data-skin="doodle"] .router-project[aria-current="true"] > b {
   box-shadow: var(--doodle-shadow-sm);
 }
 html[data-skin="doodle"] :is(.router-thread, .router-project) > i,
-html[data-skin="doodle"] .router-dot {
+html[data-skin="doodle"] .router-dot,
+html[data-skin="doodle"] .remote-relay-card > .remote-status {
   box-shadow: 0 0 0 1.5px var(--doodle-line);
 }
 
@@ -480,7 +481,8 @@ html[data-skin="doodle"]
   .pulls-list,
   .automations-list,
   .owlto-usage-plan,
-  .projects-card
+  .projects-card,
+  .remote-relay-card
 ) {
   border: var(--doodle-border);
   box-shadow: var(--doodle-shadow);

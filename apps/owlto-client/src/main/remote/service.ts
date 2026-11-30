@@ -290,6 +290,8 @@ export class RemoteService {
         enabled: this.deps.relayEnabled(),
         state: this.relay ? this.relay.status().state : 'off',
         error: this.relay ? this.relay.status().error : this.relayError,
+        since: this.relay?.status().since ?? null,
+        retryAt: this.relay?.status().retryAt ?? null,
         account: this.account.state(),
         signInToEnable: this.enableAfterSignIn
       },
@@ -366,6 +368,12 @@ export class RemoteService {
   }
   removeDevice(deviceId: string): RemoteOverview {
     this.links.remove(deviceId)
+    return this.changed()
+  }
+  /** Connects to the relay again at once, when the user asks after it went offline. */
+  async relayRetry(): Promise<RemoteOverview> {
+    if (this.relay) this.relay.retryNow()
+    else if (this.deps.relayEnabled() && this.server.listening()) await this.startRelay()
     return this.changed()
   }
   /** Starts the relay's GitHub sign-in; its code shows in the overview. */
