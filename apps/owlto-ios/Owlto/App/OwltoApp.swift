@@ -27,51 +27,58 @@ struct OwltoApp: App {
 
 struct RootView: View {
   @Environment(RemoteHub.self) private var hub
-  @State private var tab: Tab = .threads
-  @AppStorage(Skin.storageKey) private var skin: Skin = .standard
+  @State private var nav = AppNav()
+  @AppStorage(Skin.storageKey) private var skin: Skin = .night
   @AppStorage(ColorMode.storageKey) private var colorMode: ColorMode = .system
 
   enum Tab: Hashable {
-    case threads, inbox, notes, devices
+    case threads, inbox, notes
   }
 
   var body: some View {
     // Before any child resolves a color: Theme's UIColors read `Skin.current`, and UIKit
     // bars read their appearance when created. The id then rebuilds every view for a new
-    // skin; `tab` lives out here, so the selected tab stays.
+    // skin; `nav` lives out here, so the tab in front and an open Settings stay.
     let _ = Skin.activate(skin)
+    @Bindable var nav = nav
     content
       .id(skin)
       .environment(\.skin, skin)
+      .environment(nav)
       .onChange(of: colorMode, initial: true) { _, mode in mode.apply() }
       .sheet(isPresented: Binding(get: { hub.justPaired != nil }, set: { if !$0 { hub.justPaired = nil } })) {
         if let result = hub.justPaired { SafetyCodeView(result: result) }
       }
+      .sheet(isPresented: $nav.showSettings) {
+        NavigationStack { SettingsView() }
+          .id(skin)
+          .environment(\.skin, skin)
+          .environment(nav)
+      }
     #if DEBUG
-      .task { await DevLaunch.run(hub: hub, tab: $tab) }
+      .task { await DevLaunch.run(hub: hub, nav: nav) }
     #endif
   }
 
   @ViewBuilder
   private var content: some View {
+    @Bindable var nav = nav
     if hub.hosts.isEmpty {
-      NavigationStack { PairView(onPaired: { tab = .threads }) }
+      NavigationStack { PairView(onPaired: { nav.tab = .threads }) }
     } else {
-      TabView(selection: $tab) {
-        ThreadsView()
-          .tabItem { Label("Threads", systemImage: "bubble.left.and.text.bubble.right") }
-          .tag(Tab.threads)
-        NavigationStack { InboxView() }
-          .tabItem { Label("Needs You", systemImage: "tray") }
-          .badge(hub.attention.count)
-          .tag(Tab.inbox)
-        NotesView()
-          .tabItem { Label("Notes", systemImage: "note.text") }
-          .tag(Tab.notes)
-        NavigationStack { DevicesView() }
-          .tabItem { Label("Devices", systemImage: "desktopcomputer") }
-          .tag(Tab.devices)
+      // A tab view keeps every tab alive and takes the ones behind out of the way, for touch
+      // and for accessibility. Its own bar stays hidden: each tab's first page carries the dock.
+      TabView(selection: $nav.tab) {
+        page(.threads) { ThreadsView() }
+        page(.inbox) { NavigationStack { InboxView() } }
+        page(.notes) { NotesView() }
       }
     }
+  }
+
+  private func page<Content: View>(_ tab: Tab, @ViewBuilder content: () -> Content) -> some View {
+    content()
+      .withoutSystemTabBar()
+      .tag(tab)
   }
 }

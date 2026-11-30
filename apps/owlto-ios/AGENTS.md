@@ -40,11 +40,23 @@ Owlto's iCloud container, the same ones the Mac uses when iCloud sync is on
   holds the `NSUbiquitousContainers` keys that show the "Owlto" folder in Files.
 - `Owlto/UI/` — SwiftUI screens. Colors come from `Theme.swift`, which mirrors the
   desktop tokens in `assets/main.css` and, for the Doodle skin, `skin-doodle.css`,
-  light and dark. `Skin.swift` holds the phone's own Style setting (Devices → Style)
-  and the shared surfaces (`owlCard`, `StatusText`, `SectionLabel`); like the desktop
-  skin, Doodle changes colors, outlines, shadows, and title fonts, never layout, so new
-  UI should use those helpers instead of hand-drawn strokes. `OwlAvatar.swift` draws the
-  owls from the same SVG path data as `apps/owlto-client/resources/owl-avatars`.
+  light and dark, and adds the phone's own Night Shift (the default: a white page, deep
+  night in dark mode, gray cards, moon amber for the main action). `Skin.swift` holds
+  the phone's own Style setting (Settings → Style) and the shared surfaces (`owlCard`,
+  `StatusText`, `SectionLabel`); a skin changes colors, outlines, shadows, and title
+  fonts, never layout, so new UI should use those helpers instead of hand-drawn strokes.
+  `Typography.swift` has Night Shift's display and monospaced faces (Bricolage Grotesque
+  and JetBrains Mono, in `Owlto/Fonts` with their Open Font License texts), registered at
+  first use. `OwlAvatar.swift` draws the owls
+  from the same SVG path data as `apps/owlto-client/resources/owl-avatars`.
+- Navigation: `RootView` is a `TabView` with the system tab bar hidden. Each tab's first
+  page carries its own header (`PageHeader`, or the device switcher on Threads) and the
+  dock (`Dock.swift`, added with `.dock()`), so a pushed page covers the dock with its
+  own bottom bar; do not show or hide the dock from page lifecycle events. Every page
+  inside the tab view needs `.withoutSystemTabBar()`; `owltoDestinations()` adds it.
+  Settings (`SettingsView.swift`: devices, style, theme) is a sheet opened by
+  `SettingsButton`. `Roost.swift` is the night sky on Threads: the workers that are
+  running or waiting, in one row, opening the list of all of them.
 
 ## Resizable layout (iPhone Duo, iPad)
 

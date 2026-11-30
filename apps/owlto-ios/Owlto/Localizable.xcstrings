@@ -159,6 +159,26 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部"
+          }
+        }
+      }
+    },
+    "All owls": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部猫头鹰"
+          }
+        }
+      }
+    },
     "Allow": {
       "localizations": {
         "zh-Hans": {
@@ -175,16 +195,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "回答"
-          }
-        }
-      }
-    },
-    "Appearance": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "外观"
           }
         }
       }
@@ -285,6 +295,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "请确认 Mac 上显示的安全码相同："
+          }
+        }
+      }
+    },
+    "Choose an answer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择答案"
+          }
+        }
+      }
+    },
+    "Clear search": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除搜索"
           }
         }
       }
@@ -505,16 +535,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "涂鸦"
-          }
-        }
-      }
-    },
-    "Doodle matches the Owlto website: cream paper, bold outlines, and hard shadows.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "涂鸦风格与 Owlto 官网一致：米色纸面、粗描边和硬阴影。"
           }
         }
       }
@@ -870,6 +890,26 @@
         }
       }
     },
+    "Next up": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接下来"
+          }
+        }
+      }
+    },
+    "Night Shift": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜班"
+          }
+        }
+      }
+    },
     "No changes": {
       "localizations": {
         "zh-Hans": {
@@ -896,6 +936,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "还没有笔记"
+          }
+        }
+      }
+    },
+    "No owls are out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有猫头鹰在外面"
+          }
+        }
+      }
+    },
+    "No project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无项目"
           }
         }
       }
@@ -1050,6 +1110,26 @@
         }
       }
     },
+    "Other devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他设备"
+          }
+        }
+      }
+    },
+    "Out tonight": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今晚在外"
+          }
+        }
+      }
+    },
     "Outside your projects": {
       "localizations": {
         "zh-Hans": {
@@ -1134,16 +1214,6 @@
         }
       }
     },
-    "Paired Macs": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已配对的 Mac"
-          }
-        }
-      }
-    },
     "Paired with %@": {
       "localizations": {
         "zh-Hans": {
@@ -1184,16 +1254,6 @@
         }
       }
     },
-    "Pick a Mac to see its threads. Each Mac keeps its own threads, settings, agent accounts, and GitHub connection.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择一台 Mac 查看它的对话。每台 Mac 保留自己的对话、设置、Agent 账号和 GitHub 连接。"
-          }
-        }
-      }
-    },
     "Pick a thread": {
       "localizations": {
         "zh-Hans": {
@@ -1210,6 +1270,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "将相机对准 Mac 上 Owlto → 设置 → 设备 中的二维码。"
+          }
+        }
+      }
+    },
+    "Pull request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拉取请求"
           }
         }
       }
@@ -1394,6 +1464,16 @@
         }
       }
     },
+    "Review": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看"
+          }
+        }
+      }
+    },
     "Router is working…": {
       "localizations": {
         "zh-Hans": {
@@ -1494,6 +1574,36 @@
         }
       }
     },
+    "Sent ^[%lld worker](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "派出 %lld 个 worker"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置"
+          }
+        }
+      }
+    },
+    "Show": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示"
+          }
+        }
+      }
+    },
     "Show %lld earlier messages": {
       "localizations": {
         "zh-Hans": {
@@ -1510,16 +1620,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用哪台设备的 Router"
-          }
-        }
-      }
-    },
-    "Shown": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在显示"
           }
         }
       }
@@ -2090,6 +2190,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的回答"
+          }
+        }
+      }
+    },
+    "^[%lld file](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个文件"
+          }
+        }
+      }
+    },
+    "^[%lld owl](inflect: true) working": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 只猫头鹰在工作"
           }
         }
       }

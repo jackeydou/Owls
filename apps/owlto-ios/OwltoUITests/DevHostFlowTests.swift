@@ -27,26 +27,24 @@ final class DevHostFlowTests: XCTestCase {
     app.launch()
     confirmSafetyCode()
 
-    // A command approval: open it, allow it, and it leaves the inbox.
-    let command = button(containing: "为 remote-router 补集成测试")
-    XCTAssertTrue(command.waitForExistence(timeout: 15), "the command request shows up")
-    command.tap()
-    app.buttons["Allow"].tap()
-    XCTAssertTrue(command.waitForNonExistence(timeout: 10), "approving resolves the request")
+    // A command approval: bring up its answers, allow it, and it leaves the inbox.
+    open("为 remote-router 补集成测试")
+    app.buttons["Allow"].firstMatch.tap()
+    XCTAssertTrue(anything(containing: "为 remote-router 补集成测试").waitForNonExistence(timeout: 10), "approving resolves the request")
 
     // A question: pick an option and answer.
-    button(containing: "发布说明补 Highlights").tap()
+    open("发布说明补 Highlights", question: true)
     button(containing: "写，放第一条").tap()
     app.buttons["Answer"].tap()
-    XCTAssertTrue(button(containing: "发布说明补 Highlights").waitForNonExistence(timeout: 10))
+    XCTAssertTrue(anything(containing: "发布说明补 Highlights").waitForNonExistence(timeout: 10))
 
     // A batch whose delivery is unknown: resend it.
-    button(containing: "Release 2026.11.1800").tap()
-    app.buttons["Resend"].tap()
+    open("Release 2026.11.1800")
+    app.buttons["Resend"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["Nothing needs you"].waitForExistence(timeout: 10), "the inbox is empty")
 
     // Message the Router; the scripted Router answers and dispatches a worker.
-    app.tabBars.buttons["Threads"].tap()
+    app.buttons["Threads"].tap()
     button(containing: "移动端配对后的消息转发").tap()
     let composer = app.textFields["Message the Router…"].exists ? app.textFields["Message the Router…"] : app.textViews.firstMatch
     composer.tap()
@@ -69,7 +67,7 @@ final class DevHostFlowTests: XCTestCase {
   func testThreadMessagesMatchTheDesktop() throws {
     app.launch()
     confirmSafetyCode()
-    app.tabBars.buttons["Threads"].tap()
+    app.buttons["Threads"].tap()
 
     button(containing: "侧边栏 hover 颜色统一").tap()
     XCTAssertTrue(app.staticTexts["sidebar-hover.png"].waitForExistence(timeout: 10), "a message shows the files it carried")
@@ -122,6 +120,23 @@ final class DevHostFlowTests: XCTestCase {
   private func confirmSafetyCode() {
     let match = app.buttons["They match"]
     if match.waitForExistence(timeout: 5) { match.tap() }
+  }
+
+  /// Brings up an inbox item's answers. The item at the head of the inbox is a card that
+  /// already shows them (a question's card has a button that opens its options); any other is
+  /// a row that opens a sheet.
+  private func open(_ label: String, question: Bool = false) {
+    XCTAssertTrue(anything(containing: label).waitForExistence(timeout: 15), "\(label) shows up")
+    let row = button(containing: label)
+    if row.exists {
+      row.tap()
+    } else if question {
+      app.buttons["Choose an answer"].tap()
+    }
+  }
+
+  private func anything(containing text: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
   }
 
   private func text(containing text: String) -> XCUIElement {
