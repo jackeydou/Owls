@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { providerSchema } from './agents.js'
 import { ATTACHMENT_LIMIT, attachmentSchema } from './attachments.js'
 import { ATTACHED_CARD_LIMIT, cardIdSchema, messageQuoteSchema } from './cards.js'
 import { ROUTER_INSTRUCTIONS_LIMIT } from './router-instructions.js'
@@ -257,6 +258,11 @@ export const sendRouterSchema = z
     text: z.string().trim().max(8000),
     /** Delivers the message straight to this worker instead of the Router's model. */
     workerId: z.string().min(1).max(64).optional(),
+    /**
+     * The coding agent the user picked with `@` for any worker this message starts. The
+     * Router must dispatch on it; main refuses a dispatch on another agent in that batch.
+     */
+    agent: providerSchema.optional(),
     /** Cards the message carries as reference material; main freezes their text when it sends. */
     cardIds: z.array(cardIdSchema).max(ATTACHED_CARD_LIMIT).default([]),
     /** Files staged with `stageAttachment`, for the Router's model or the addressed worker. */
@@ -265,6 +271,10 @@ export const sendRouterSchema = z
   .refine((input) => input.text || input.attachments.length, {
     message: 'Write a message or attach a file.',
     path: ['text']
+  })
+  .refine((input) => !(input.workerId && input.agent), {
+    message: 'A message to a worker cannot pick an agent.',
+    path: ['agent']
   })
 export const forwardSchema = z.object({
   commandId: z.string().uuid(),

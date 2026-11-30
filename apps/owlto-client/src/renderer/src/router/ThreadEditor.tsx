@@ -7,7 +7,14 @@ import { useAppStore } from '../app/store'
 import { DraftAttachmentChips, type DraftAttachments } from './DraftAttachments'
 import { DraftQuoteTags } from './DraftQuotes'
 import { useQuoteStore, useThreadQuotes } from './quotes'
-import { DraftCards, DraftInput, DraftTarget, MentionMenu, useRouterDraft } from './RouterDraft'
+import {
+  DraftAgent,
+  DraftCards,
+  DraftInput,
+  DraftTarget,
+  MentionMenu,
+  useRouterDraft
+} from './RouterDraft'
 import { ThreadRow } from './ThreadRow'
 
 const isCommandEnter = (event: KeyboardEvent) =>
@@ -66,6 +73,7 @@ export function ThreadEditor({
     <ThreadRow speaker="user">
       <div className="router-editor">
         {addressed ? <DraftTarget worker={addressed} onClear={draft.clearMention} /> : null}
+        {draft.agent ? <DraftAgent agent={draft.agent} onClear={draft.clearAgent} /> : null}
         <DraftQuoteTags quotes={quotes} onRemove={(id) => routerId && removeQuote(routerId, id)} />
         <DraftAttachmentChips attachments={attachments} size="preview" />
         <DraftCards cards={draft.cards} onRemove={draft.removeCard} />

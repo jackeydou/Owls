@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Failure, Reply, Router, ThreadItem } from '../../../shared/app'
+import type { AgentProvider, Failure, Reply, Router, ThreadItem } from '../../../shared/app'
 import type { Attachment } from '../../../shared/attachments'
 import type { OpenFileIn } from '../../../shared/file-preview'
 import type { WorkerGitHubStatus } from '../../../shared/github'
@@ -22,6 +22,8 @@ function unwrap<T>(reply: Reply<T>): T {
 export type RouterPanel =
   | { kind: 'worker'; workerId: string }
   | { kind: 'router'; routerId: string }
+/** Where a message goes besides the Router's model: a worker, or an agent its workers must use. */
+export type SendTarget = { workerId: string } | { agent: AgentProvider }
 /** What the forward dialog is sending; `preview` and `projectId` only fill it in. */
 export type Forwarding = {
   source: ForwardMessage['source']
@@ -75,10 +77,11 @@ type State = {
   /** Follows a worker's GitHub status until the returned function is called. */
   watchGitHub(routerId: string, workerId: string): () => void
   /** Lasts until the app restarts: the guide comes back while setup is incomplete. */
+  /** `to` names the worker that takes the message, or the agent the Router must dispatch on. */
   send(
     routerId: string,
     text: string,
-    workerId?: string,
+    to?: SendTarget,
     cardIds?: string[],
     attachments?: Attachment[]
   ): Promise<boolean>
@@ -263,7 +266,7 @@ export const useRouterStore = create<State>((set, get) => {
       set({ forwarding: null })
       return router
     },
-    send: async (routerId, text, workerId, cardIds = [], attachments = []) => {
+    send: async (routerId, text, to, cardIds = [], attachments = []) => {
       if (get().sending) return false
       set({ sending: true, error: null, queued: false })
       try {
@@ -274,7 +277,7 @@ export const useRouterStore = create<State>((set, get) => {
             text,
             cardIds,
             attachments,
-            ...(workerId ? { workerId } : {})
+            ...to
           })
         )
         if (result?.queued) set({ queued: true })

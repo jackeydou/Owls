@@ -1957,3 +1957,12 @@ html[data-theme="dark"] .router-automation-run a {
   gap: 6px;
   margin-top: 8px;
 }
+
+/* The agent a message picked for its workers: its owl ahead of the name. */
+.router-target-agent .owlto-owl-avatar,
+.router-mentions .owlto-owl-avatar,
+.router-directed-agent .owlto-owl-avatar {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}

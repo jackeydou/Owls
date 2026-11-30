@@ -54,7 +54,8 @@ function eventText(event: InboxEvent): string {
     case 'user_message': {
       const names = event.files ?? event.attachments?.map((a) => a.name) ?? []
       const files = names.length ? `\nAttached files: ${escapeBatch(names.join(', '))}` : ''
-      const head = `[${event.seq}] user_message · user · ${clock(event.at)}${event.workerId ? ` · to ${event.workerId}` : ''}\n${escapeBatch(clip(event.text, USER_TEXT_LIMIT, event.seq))}${files}`
+      const agent = event.agent ? ` · agent ${event.agent}` : ''
+      const head = `[${event.seq}] user_message · user · ${clock(event.at)}${event.workerId ? ` · to ${event.workerId}` : ''}${agent}\n${escapeBatch(clip(event.text, USER_TEXT_LIMIT, event.seq))}${files}`
       if (!event.cards?.length) return head
       return `${head}\n${escapeBatch(cardsText(event.cards, { chars: CARD_TEXT_LIMIT, seq: event.seq }))}`
     }
@@ -168,6 +169,7 @@ export function renderBatch(
     only?.kind === 'user_message' &&
     !only.workerId &&
     !only.cards?.length &&
+    !only.agent &&
     !state &&
     !projects &&
     !memory

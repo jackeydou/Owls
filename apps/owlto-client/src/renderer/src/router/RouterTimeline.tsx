@@ -14,6 +14,7 @@ import type { Router, SessionItem } from '../../../shared/app'
 import type { FileBase } from '../../../shared/file-preview'
 import { ConversationItem } from '../app/Conversation'
 import { failureMessage } from '../app/failures'
+import { OwlAvatar } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { WorkingDots } from '../app/WorkingDots'
 import { MessageCards, SaveCardAction } from '../cards/CardActions'
@@ -169,6 +170,20 @@ function DirectedMessage({ item }: { item: SessionItem }) {
         <MessageAttachments attachments={item.attachments} size="preview" />
       ) : null}
       {item.text ? <UserText text={item.text} /> : null}
+    </>
+  )
+}
+/** A message whose workers must run on the agent the user picked: that agent above the message. */
+function PickedAgentMessage({ item }: { item: SessionItem }) {
+  const { t } = useTranslation()
+  if (!item.agent) return null
+  return (
+    <>
+      <div className="router-directed router-directed-agent">
+        <OwlAvatar speaker={item.agent} />
+        <span>{t('router.pickedAgent', { agent: t(`agent.${item.agent}`) })}</span>
+      </div>
+      <UserMessage item={item} />
     </>
   )
 }
@@ -368,6 +383,8 @@ export function RouterTimeline({
                         <GitHubActivity item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.workerId ? (
                         <DirectedMessage item={entry.item} />
+                      ) : entry.item.kind === 'user' && entry.item.agent ? (
+                        <PickedAgentMessage item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.attachments?.length ? (
                         <UserMessage item={entry.item} />
                       ) : entry.item.kind === 'user' ? (

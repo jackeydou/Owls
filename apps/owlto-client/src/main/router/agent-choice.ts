@@ -80,3 +80,34 @@ export function chooseAgent(request: AgentChoiceRequest, context: AgentChoiceCon
       : null
   return { provider, permission, model, effort }
 }
+
+/**
+ * The agent the user picked with `@` in a batch's messages to the Router; the latest one
+ * wins when several messages pick different agents. Null when none picked one.
+ */
+export function pickedAgent(
+  events: ReadonlyArray<{ seq: number; kind: string; workerId?: string; agent?: AgentProvider }>
+): AgentProvider | null {
+  let picked: { seq: number; agent: AgentProvider } | null = null
+  for (const event of events)
+    if (event.kind === 'user_message' && !event.workerId && event.agent)
+      if (!picked || event.seq > picked.seq) picked = { seq: event.seq, agent: event.agent }
+  return picked?.agent ?? null
+}
+
+/**
+ * Holds a dispatch to the agent the user picked: it fills in a missing provider and refuses
+ * another one, so no worker for that message runs on an agent the user did not choose.
+ */
+export function withPickedAgent<T extends { provider?: AgentProvider }>(
+  input: T,
+  picked: AgentProvider | null
+): T {
+  if (!picked) return input
+  if (input.provider && input.provider !== picked)
+    throw new RouterToolError(
+      'invalid_request',
+      `The user picked ${picked} for this task. Dispatch it with provider "${picked}".`
+    )
+  return { ...input, provider: picked }
+}
