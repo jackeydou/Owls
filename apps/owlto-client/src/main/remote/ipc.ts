@@ -1,15 +1,46 @@
 import { z } from 'zod'
 import { deviceIdSchema } from '../../shared/app.js'
 import {
+  peerLinkActionSchema,
+  resolvePeerAskSchema,
+  setPeerPermissionSchema
+} from '../../shared/peers.js'
+import {
   relayMailboxSchema,
   remoteCallSchema,
   remoteRelayProviderSchema
 } from '../../shared/remote.js'
 import type { IpcHandle } from '../app/ipc.js'
+import type { PeerService } from './peer-service.js'
 import type { RemoteService } from './service.js'
 
 /** The `remote-*` channels behind `window.owlto.remote`. */
-export function registerRemoteIpc(handle: IpcHandle, remote: RemoteService): void {
+export function registerRemoteIpc(
+  handle: IpcHandle,
+  remote: RemoteService,
+  peers: PeerService
+): void {
+  handle('remote-peer-link', async (input) => {
+    await peers.link(peerLinkActionSchema.shape.deviceId.parse(input))
+    return remote.overview()
+  })
+  handle('remote-peer-accept', async (input) => {
+    await peers.accept(peerLinkActionSchema.shape.deviceId.parse(input))
+    return remote.overview()
+  })
+  handle('remote-peer-unlink', async (input) => {
+    await peers.unlink(peerLinkActionSchema.shape.deviceId.parse(input))
+    return remote.overview()
+  })
+  handle('remote-peer-permission', (input) => {
+    const { deviceId, permission } = setPeerPermissionSchema.parse(input)
+    peers.setPermission(deviceId, permission)
+    return remote.overview()
+  })
+  handle('remote-peer-resolve-ask', (input) => {
+    peers.resolveAsk(resolvePeerAskSchema.parse(input))
+    return null
+  })
   handle('remote-overview', () => remote.overview())
   handle('remote-set-access', (input) => remote.setAccess(z.boolean().parse(input)))
   handle('remote-set-relay', (input) => remote.setRelay(z.boolean().parse(input)))

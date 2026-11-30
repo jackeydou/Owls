@@ -6,6 +6,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  Notification,
   powerMonitor,
   powerSaveBlocker,
   protocol,
@@ -69,6 +70,8 @@ import {
 import { connectFrames } from '../remote/frames.js'
 import { remoteHostApi } from '../remote/host-api.js'
 import { registerRemoteIpc } from '../remote/ipc.js'
+import { PeerService } from '../remote/peer-service.js'
+import { PeerStore } from '../remote/peer-store.js'
 import { dialRelay, dropRelayItem, lookupRendezvous } from '../remote/relay.js'
 import { tcpListen } from '../remote/server.js'
 import { RemoteService } from '../remote/service.js'
@@ -146,6 +149,7 @@ let browserGate: CdpGate | null = null
 let simulator: SimulatorService | null = null
 let simulatorHost: SimulatorHostClient | null = null
 let remote: RemoteService | null = null
+let peers: PeerService | null = null
 /** Anonymous usage analytics; null in every build but a release build with a PostHog key. */
 let analytics: Analytics | null = null
 /** Quitting waits once for queued analytics events, then quits for real. */
@@ -643,8 +647,39 @@ void app
       credentials: routerStore,
       toFailure,
       changed: remoteChanged,
-      remoteEvent
+      remoteEvent,
+      peer: (deviceId, method, params) =>
+        peers
+          ? peers.handle(deviceId, method, params)
+          : Promise.reject(new OwltoError('remote_unsupported')),
+      connectionsChanged: () => peers?.connectionsChanged(),
+      peerLinks: () => peers?.links() ?? []
     })
+    const remoteService = remote
+    peers = new PeerService({
+      store: new PeerStore(store.db),
+      transport: remoteService.peerTransport(),
+      enabled: () => store.settings().experiments.crossDevice,
+      changed: () => remoteChanged(remoteService.overview()),
+      notify: ({ title, body }) => {
+        if (window?.isFocused() || !Notification.isSupported()) return
+        const note = new Notification({ title, body: body.slice(0, 200) })
+        note.on('click', () => {
+          if (window && !window.isDestroyed()) window.show()
+        })
+        note.show()
+      }
+    })
+    const peerRouter = router
+    peers.attachRouter({
+      peerThread: (threadId, title) => peerRouter.peerThread(threadId, title),
+      peerDeliver: (routerId, item, event, wake) =>
+        peerRouter.peerDeliver(routerId, item, event, wake),
+      peersChanged: () => peerRouter.peersChanged(),
+      projects: () => store.projects(),
+      projectRemoteUrl: (project) => peerRouter.projectRemoteUrl(project)
+    })
+    peerRouter.attachPeers(peers)
     const handle = registerIpc(
       service,
       () => window,
@@ -653,6 +688,8 @@ void app
       (saved, previous) => {
         if (saved.requestNotifications !== previous.requestNotifications)
           attention?.settingsChanged()
+        if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
+          peers?.settingsChanged()
         analytics?.settingsChanged(saved, previous)
         if (
           saved.language !== previous.language ||
@@ -662,7 +699,7 @@ void app
       },
       analytics
     )
-    registerRemoteIpc(handle, remote)
+    registerRemoteIpc(handle, remote, peers)
     registerNotesStorageIpc(handle, notesStorage)
     registerBrowserIpc(handle, tabs, {
       settings: () => service?.snapshot().settings ?? settings(),
@@ -745,6 +782,8 @@ app.on('will-quit', (event) => {
   simulator = null
   simulatorHost?.close()
   simulatorHost = null
+  peers?.close()
+  peers = null
   remote?.close()
   remote = null
   service?.close()

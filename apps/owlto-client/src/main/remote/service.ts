@@ -1,6 +1,7 @@
 import { hostname, networkInterfaces } from 'node:os'
 import type { AppEvent, Failure } from '../../shared/app.js'
 import type { Attachment } from '../../shared/attachments.js'
+import type { PeerLink } from '../../shared/peers.js'
 import {
   DEFAULT_RELAY_URL,
   isRemoteEvent,
@@ -22,6 +23,8 @@ import { type Dial, type DialRelay, HostLinks, type LookupRendezvous } from './c
 import { exportPrivateKey, generateKeyPair, importKeyPair, type KeyPair } from './crypto.js'
 import type { Me } from './handshake.js'
 import { KeepAwake, type KeepAwakePower } from './keep-awake.js'
+import type { PeerMethod } from './peer-methods.js'
+import type { PeerTransport } from './peer-service.js'
 import { newRelayToken, RelayListener, type RelayQueuedItem, type RelayRoute } from './relay.js'
 import { RelayAccount } from './relay-account.js'
 import { openFromClient, type PushMessage, sealPush } from './sealed.js'
@@ -68,6 +71,12 @@ export type RemoteServiceDeps = {
   changed: (overview: RemoteOverview) => void
   /** An event from a host this device drives. */
   remoteEvent: (deviceId: string, event: RemoteEvent) => void
+  /** Answers a cross-device collaboration request from a paired Mac; refused without it. */
+  peer?: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
+  /** Connections to or from paired devices opened or closed. */
+  connectionsChanged?: () => void
+  /** Cross-device collaboration links, for the overview. */
+  peerLinks?: () => PeerLink[]
   port?: number
   deviceName?: () => string
   addresses?: () => RemoteNetworkAddress[]
@@ -184,7 +193,8 @@ export class RemoteService {
       },
       ticketsChanged: () => this.relay?.pushTickets(),
       rendezvous: () => this.relay?.rendezvous() ?? null,
-      registerPush: (deviceId, push) => this.registerPush(deviceId, push)
+      registerPush: (deviceId, push) => this.registerPush(deviceId, push),
+      peer: (deviceId, method, params) => this.peer(deviceId, method, params)
     })
     this.links = new HostLinks({
       store: deps.store,
@@ -197,6 +207,7 @@ export class RemoteService {
       toFailure: deps.toFailure,
       changed,
       event: deps.remoteEvent,
+      peer: (deviceId, method, params) => this.peer(deviceId, method, params),
       now: this.now
     })
   }
@@ -271,7 +282,8 @@ export class RemoteService {
         lastSeenAt: peer.lastSeenAt,
         connected: this.server.connected(peer.deviceId)
       })),
-      devices: this.links.devices()
+      devices: this.links.devices(),
+      peers: this.deps.peerLinks?.() ?? []
     }
   }
   async setAccess(enabled: boolean): Promise<RemoteOverview> {
@@ -583,7 +595,31 @@ export class RemoteService {
     this.keepAwake?.update()
     const overview = this.overview()
     this.deps.changed(overview)
+    this.deps.connectionsChanged?.()
     return overview
+  }
+  private peer(deviceId: string, method: PeerMethod, params: unknown): Promise<unknown> {
+    if (!this.deps.peer)
+      return Promise.reject(new OwltoError('remote_unsupported', 'This Owlto cannot collaborate.'))
+    return this.deps.peer(deviceId, method, params)
+  }
+  /**
+   * Paired Macs as cross-device collaboration reaches them: through this Mac's link when it
+   * drives the other one, else back over the other Mac's connection to this one.
+   */
+  peerTransport(): PeerTransport {
+    const store = this.deps.store
+    const isHost = (id: string) => store.peer(id, 'host') !== null
+    return {
+      hosts: () => store.peers('host').map((p) => ({ deviceId: p.deviceId, name: p.name })),
+      paired: (id) => isHost(id) || store.peer(id, 'client') !== null,
+      online: (id) => (isHost(id) && this.links.online(id)) || this.server.connected(id),
+      request: (id, method, params) =>
+        isHost(id) && (this.links.online(id) || !this.server.connected(id))
+          ? this.links.request(id, method, params)
+          : this.server.request(id, method, params),
+      deviceName: () => this.name()
+    }
   }
   private me(): Promise<Me> {
     this.identity ??= this.loadIdentity().catch((error) => {

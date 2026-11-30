@@ -47,6 +47,7 @@ import {
 } from './memory.js'
 import type { MenuCommand } from './menu.js'
 import { type OpenInApp, type OpenWorkerIn, openInAppIdSchema } from './open-in.js'
+import { peerItemSchema } from './peers.js'
 import { defaultProfile, type Profile, type ProfileUpdate, profileSchema } from './profile.js'
 import {
   type CloneProject,
@@ -175,7 +176,8 @@ export const itemSchema = z.object({
     'tool',
     'notice',
     'worker',
-    'forward'
+    'forward',
+    'peer'
   ]),
   status: z.enum(['running', 'completed', 'failed', 'interrupted']),
   text: z.string(),
@@ -185,6 +187,8 @@ export const itemSchema = z.object({
   workerId: z.string().optional(),
   /** On a `forward` item: where its frozen `text` came from. `detail` holds the user's note. */
   forward: forwardOriginSchema.optional(),
+  /** On a `peer` item: the other Mac and what it sent or was sent (cross-device collaboration). */
+  peer: peerItemSchema.optional(),
   /** On a `user` item: the cards the message carried, as they were named when sent. */
   cards: z.array(cardRefSchema).optional(),
   /** On a `user` item: the automation whose scheduled run it is. */
@@ -287,10 +291,15 @@ export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
 /** Features still being tried out; each is off until the user turns it on. */
 export const experimentsSettingsSchema = z.object({
   /** A thread bar button that starts Dreaming on that thread right away. */
-  manualDreaming: z.boolean().catch(false)
+  manualDreaming: z.boolean().catch(false),
+  /** Routers on paired Macs message each other and read each other's projects. */
+  crossDevice: z.boolean().catch(false)
 })
 export type ExperimentsSettings = z.infer<typeof experimentsSettingsSchema>
-export const defaultExperimentsSettings: ExperimentsSettings = { manualDreaming: false }
+export const defaultExperimentsSettings: ExperimentsSettings = {
+  manualDreaming: false,
+  crossDevice: false
+}
 export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
   rightWidth: null,

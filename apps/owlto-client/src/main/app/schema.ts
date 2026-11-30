@@ -307,3 +307,50 @@ export const remotePeersTable = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.deviceId, table.role] })]
 )
+/**
+ * Cross-device collaboration: paired Macs whose Routers may message each other. One row per
+ * other device, kept on both sides. `permission` is what that device may do here.
+ */
+export const peerLinksTable = sqliteTable('peer_links', {
+  deviceId: text('device_id').primaryKey(),
+  name: text('name').notNull(),
+  state: text('state', { enum: ['outgoing', 'incoming', 'active'] }).notNull(),
+  permission: text('permission', { enum: ['projects', 'conversation', 'trusted'] }).notNull(),
+  /** The thread that shows what this device sent here; made on its first message. */
+  threadId: text('thread_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+})
+/** Peer envelopes waiting for the other device to confirm it stored them. */
+export const peerOutboxTable = sqliteTable(
+  'peer_outbox',
+  {
+    id: text('id').primaryKey(),
+    deviceId: text('device_id').notNull(),
+    value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
+    createdAt: text('created_at').notNull()
+  },
+  (table) => [index('peer_outbox_device').on(table.deviceId, table.createdAt)]
+)
+/** Asks this device sent (`out`) or received (`in`), so replies and reconnects find them. */
+export const peerAsksTable = sqliteTable('peer_asks', {
+  id: text('id').primaryKey(),
+  direction: text('direction', { enum: ['out', 'in'] }).notNull(),
+  deviceId: text('device_id').notNull(),
+  /** `out`: the thread that asked. `in`: the thread that shows the ask. */
+  routerId: text('router_id').notNull(),
+  status: text('status', {
+    enum: ['sent', 'delivered', 'approval', 'running', 'done', 'declined', 'failed', 'cancelled']
+  }).notNull(),
+  text: text('text').notNull(),
+  /** `in`: the final reply sent, kept so a reconnect can send it again. */
+  reply: text('reply', { mode: 'json' }).$type<unknown>(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+})
+/** Envelope ids already handled, so a resent one is confirmed but not run twice. */
+export const peerSeenTable = sqliteTable('peer_seen', {
+  id: text('id').primaryKey(),
+  deviceId: text('device_id').notNull(),
+  at: text('at').notNull()
+})

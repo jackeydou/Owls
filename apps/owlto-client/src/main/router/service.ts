@@ -56,6 +56,7 @@ import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
 import type { EngineFactory } from './engines/factory.js'
 import { builtinRouterModels, catalog, OWLTO_PROVIDERS } from './engines/owlto-models.js'
 import { type InboxEvent, type InboxEventBody, isQuietEvent } from './events.js'
+import type { RouterPeers } from './peer-tools.js'
 import { ROUTER_PROMPT_VERSION } from './prompt.js'
 import { cardsText, renderBatch, renderProjects, renderState } from './render.js'
 import { WorkerReportServer } from './report-server.js'
@@ -164,6 +165,8 @@ export class RouterService implements TurnProfiles {
   private notes: AgentNotes | null = null
   /** Task artifacts folders; workers get no previews until attached. */
   private artifacts: TaskArtifacts | null = null
+  /** Cross-device collaboration; no peer tools or context until attached and active. */
+  private peers: RouterPeers | null = null
 
   constructor(
     private readonly store: RouterStore,
@@ -741,6 +744,44 @@ export class RouterService implements TurnProfiles {
     this.notes = notes
   }
 
+  attachPeers(peers: RouterPeers): void {
+    this.peers = peers
+    this.dropIdleEngines()
+  }
+
+  /** Linked Macs or the experiment changed: idle engines pick up the tools on their next batch. */
+  peersChanged(): void {
+    this.dropIdleEngines()
+  }
+
+  /** The thread that shows one linked Mac's messages: `threadId` while it exists, else a new one. */
+  peerThread(threadId: string | null, title: string): string {
+    const existing = threadId ? this.routers.get(threadId) : undefined
+    if (existing && this.local(existing)) return existing.id
+    const router = this.createThread({ projectId: null })
+    router.title = title
+    this.changed(router)
+    return router.id
+  }
+
+  /**
+   * Shows a cross-device item in a thread and, with `event`, gives it to the Router. A
+   * thread that was archived comes back, as it does when the user writes in it.
+   */
+  peerDeliver(
+    routerId: string,
+    item: SessionItem,
+    event: InboxEventBody | null,
+    wake: boolean
+  ): void {
+    const router = this.routers.get(routerId)
+    if (!router || !this.local(router)) return
+    router.archivedAt = null
+    this.put(router, item)
+    this.changed(router)
+    if (event) this.add(router.id, crypto.randomUUID(), event, wake)
+  }
+
   /** Gives workers a task artifacts folder for previews, and the viewer a way to render them. */
   attachArtifacts(artifacts: TaskArtifacts): void {
     this.artifacts = artifacts
@@ -1133,11 +1174,13 @@ export class RouterService implements TurnProfiles {
     const state = this.needsState(router, settings.engine, history) ? this.stateOf(router) : null
     // A context that starts without this thread's history reads memory once, frozen there.
     const memory = !history || state ? this.memory.injection(router.projectId) : null
-    const projects = renderProjects(
-      this.host.projects(),
-      router.projectId,
-      this.connectedAgents(),
-      this.host.settings().workspaceAgents
+    const projects = this.withPeers(
+      renderProjects(
+        this.host.projects(),
+        router.projectId,
+        this.connectedAgents(),
+        this.host.settings().workspaceAgents
+      )
     )
     // A context that gets the state reads the list there.
     const newProjects = !state && projects !== router.projectsShown ? projects : null
@@ -1237,7 +1280,8 @@ export class RouterService implements TurnProfiles {
     const settings = this.host.settings().router
     const memory = this.memory.enabled()
     const notes = this.notes !== null
-    const key = JSON.stringify([settings, memory, notes])
+    const peers = this.peers?.active() ?? null
+    const key = JSON.stringify([settings, memory, notes, peers?.key ?? null])
     const cached = this.engines.get(router.id)
     if (cached?.key === key) return cached.engine
     const engine = this.createEngine({
@@ -1273,7 +1317,8 @@ export class RouterService implements TurnProfiles {
               edit: (input) =>
                 toolFailure(() => this.editNote(input), 'The note could not be edited.')
             })
-          : [])
+          : []),
+        ...(peers && this.peers ? this.peers.tools(router.id) : [])
       ].sort((a, b) => a.name.localeCompare(b.name)),
       history: this.store.messages(router.id),
       state: () => this.stateOf(router, true),
@@ -1363,34 +1408,47 @@ export class RouterService implements TurnProfiles {
       if (!found || found.routerId !== routerId) throw missing()
       const { event, status, batchId } = found
       const text =
-        event.kind === 'user_message'
-          ? event.cards?.length
-            ? `${event.text}\n\n${cardsText(event.cards)}`
-            : event.text
-          : event.kind === 'forwarded' || event.kind === 'automation_run'
-            ? event.kind === 'forwarded'
-              ? event.text
-              : event.instructions
-            : event.kind === 'worker_report'
-              ? event.report.summary
-              : event.kind === 'worker_progress'
-                ? event.summary
-                : event.kind === 'worker_waiting'
-                  ? event.detail
-                  : event.kind === 'github_event'
-                    ? event.events.map((e) => e.detail).join('\n')
-                    : null
+        event.kind === 'peer_message' || event.kind === 'peer_ask' || event.kind === 'peer_reply'
+          ? event.text
+          : event.kind === 'peer_cancel'
+            ? null
+            : event.kind === 'user_message'
+              ? event.cards?.length
+                ? `${event.text}\n\n${cardsText(event.cards)}`
+                : event.text
+              : event.kind === 'forwarded' || event.kind === 'automation_run'
+                ? event.kind === 'forwarded'
+                  ? event.text
+                  : event.instructions
+                : event.kind === 'worker_report'
+                  ? event.report.summary
+                  : event.kind === 'worker_progress'
+                    ? event.summary
+                    : event.kind === 'worker_waiting'
+                      ? event.detail
+                      : event.kind === 'github_event'
+                        ? event.events.map((e) => e.detail).join('\n')
+                        : null
       return {
         id: base,
         kind: event.kind,
         at: event.at,
         status,
         batchId,
-        ...(event.kind === 'user_message'
-          ? { workerId: event.workerId }
-          : event.kind === 'automation_run'
-            ? { workerId: event.workerId, automationId: event.automationId, name: event.name }
-            : { workerId: event.workerId, goal: event.goal }),
+        ...(event.kind === 'peer_message' ||
+        event.kind === 'peer_ask' ||
+        event.kind === 'peer_reply' ||
+        event.kind === 'peer_cancel'
+          ? {
+              from: event.name,
+              deviceId: event.deviceId,
+              ...('askId' in event ? { askId: event.askId } : {})
+            }
+          : event.kind === 'user_message'
+            ? { workerId: event.workerId }
+            : event.kind === 'automation_run'
+              ? { workerId: event.workerId, automationId: event.automationId, name: event.name }
+              : { workerId: event.workerId, goal: event.goal }),
         ...(event.kind === 'forwarded'
           ? { from: event.from, note: event.note, branch: event.branch }
           : {}),
@@ -1449,16 +1507,23 @@ export class RouterService implements TurnProfiles {
    * lacks them. A context the engine trimmed also lost the memory block, so it
    * gets a line naming the categories it can still search.
    */
+  /** Adds the linked Macs line while cross-device collaboration is active. */
+  private withPeers(projects: string): string {
+    const peers = this.peers?.active()
+    return peers ? `${projects}\n${peers.summary}` : projects
+  }
   private connectedAgents(): AgentProvider[] {
     return providerSchema.options.filter((p) => this.host.providerReady(p))
   }
   private stateOf(router: Router, trimmed = false): string {
     const list = this.host.projects()
-    const projects = renderProjects(
-      list,
-      router.projectId,
-      this.connectedAgents(),
-      this.host.settings().workspaceAgents
+    const projects = this.withPeers(
+      renderProjects(
+        list,
+        router.projectId,
+        this.connectedAgents(),
+        this.host.settings().workspaceAgents
+      )
     )
     const workers = renderState(this.pool.list(router.id), (worker) =>
       list.length ? this.pool.projectName(worker) : null

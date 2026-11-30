@@ -16,8 +16,9 @@ import { OwltoError } from '../app/errors.js'
 import { newPairingCode } from './crypto.js'
 import { type FrameChannel, SocketFrames } from './frames.js'
 import { HandshakeError, type Me, respond } from './handshake.js'
+import { isPeerMethod, type PeerMethod } from './peer-methods.js'
 import { newRelayToken, relayTicketHash } from './relay.js'
-import { RpcConnection } from './rpc.js'
+import { RemoteCallError, RpcConnection } from './rpc.js'
 import { NEW_PEER_EXTRAS, type RemoteStore } from './store.js'
 
 /** What a host does for a request; params are already checked against the method's schema. */
@@ -92,6 +93,8 @@ export type HostServerDeps = {
   registerPush: (deviceId: string, push: RegisterPush) => Promise<void>
   /** The relay's rendezvous code for a pairing ticket, once the relay gave one. */
   rendezvous: () => { ticket: string; code: string } | null
+  /** Answers a cross-device collaboration request (`peer.*`) from a paired device. */
+  peer: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
 }
 
 /** How long the just-paired device and its safety code stay on screen. */
@@ -209,6 +212,17 @@ export class HostServer {
     for (const client of this.clients) if (client.deviceId === deviceId) return true
     return false
   }
+  /** Sends a request to a connected device over its own connection, as for a peer reply. */
+  async request(deviceId: string, method: string, params: unknown): Promise<unknown> {
+    const client = [...this.clients].find((c) => c.deviceId === deviceId)
+    if (!client) throw new OwltoError('remote_offline')
+    try {
+      return await client.rpc.request(method, params)
+    } catch (error) {
+      if (error instanceof RemoteCallError) throw new OwltoError(error.failure.code, error.message)
+      throw error
+    }
+  }
   /** Drops a device's connections, as after revoking it. */
   disconnect(deviceId: string): void {
     for (const client of [...this.clients]) if (client.deviceId === deviceId) client.rpc.close()
@@ -317,6 +331,7 @@ export class HostServer {
     if (!this.deps.store.peer(deviceId, 'client'))
       throw new OwltoError('remote_identity_changed', 'This device was removed.')
     if (method === RELAY_ROUTE_METHOD) return this.relayRoute(deviceId)
+    if (isPeerMethod(method)) return this.deps.peer(deviceId, method, params ?? null)
     if (method === REGISTER_PUSH_METHOD) {
       await this.deps.registerPush(deviceId, registerPushSchema.parse(params ?? null))
       return null

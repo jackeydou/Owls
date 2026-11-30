@@ -4,6 +4,7 @@ import { deviceIdSchema, respondSchema } from './app.js'
 import { ATTACHMENT_MAX_BYTES, type Attachment, stageAttachmentSchema } from './attachments.js'
 import type { FilePreviewResult } from './file-preview.js'
 import { fileTargetSchema } from './file-preview.js'
+import type { PeerLink, PeerPermission, ResolvePeerAsk } from './peers.js'
 import {
   archiveThreadSchema,
   createThreadSchema,
@@ -265,6 +266,8 @@ export type RemoteOverview = {
   relay: RemoteRelayState
   clients: RemoteClient[]
   devices: RemoteDevice[]
+  /** Macs linked or asking to link for cross-device collaboration; empty while it is off. */
+  peers: PeerLink[]
 }
 
 /**
@@ -388,6 +391,19 @@ export interface RemoteAPI {
   relayMacs(): Promise<Reply<RemoteRelayMac[]>>
   /** Removes a Mac from the account: its mailbox is deleted and its session ends. */
   relayRemoveMac(mailbox: string): Promise<Reply<RemoteRelayMac[]>>
+  /** Cross-device collaboration: asks a paired Mac this one connects to to link. */
+  linkPeer(deviceId: string): Promise<Reply<RemoteOverview>>
+  /** Accepts a Mac that asked to link. */
+  acceptPeer(deviceId: string): Promise<Reply<RemoteOverview>>
+  /** Declines a request or ends a link, on both Macs. */
+  unlinkPeer(deviceId: string): Promise<Reply<RemoteOverview>>
+  /** Sets what a linked Mac may do on this one. */
+  setPeerPermission(input: {
+    deviceId: string
+    permission: PeerPermission
+  }): Promise<Reply<RemoteOverview>>
+  /** Allows or declines another Mac's ask that waits for the user. */
+  resolvePeerAsk(input: ResolvePeerAsk): Promise<Reply<null>>
   /** Runs one Router action on a paired device. */
   call<M extends RemoteMethod>(input: RemoteCall<M>): Promise<Reply<RemoteResults[M]>>
   onEvent(listener: (envelope: RemoteEventEnvelope) => void): () => void

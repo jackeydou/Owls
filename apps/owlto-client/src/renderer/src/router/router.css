@@ -1939,3 +1939,16 @@ html[data-theme="dark"] .router-automation-run a {
   font-weight: 500;
   -webkit-app-region: no-drag;
 }
+.router-peer-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.router-peer-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}

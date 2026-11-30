@@ -435,3 +435,14 @@
 .owlto-settings-content:has(.remote-wizard) {
   max-width: 1080px;
 }
+.remote-peer-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.remote-peer-empty {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+}

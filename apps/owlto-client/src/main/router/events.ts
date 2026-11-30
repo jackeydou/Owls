@@ -8,6 +8,12 @@ const workerEvent = {
   workerId: z.string(),
   goal: z.string()
 }
+const peerEvent = {
+  at: z.string(),
+  /** The other Mac, by device id, and its name when the event came. */
+  deviceId: z.string(),
+  name: z.string()
+}
 /** The body of one Router Inbox event, stored as the row's JSON value. */
 export const inboxEventBodySchema = z.discriminatedUnion('kind', [
   z.object({
@@ -88,7 +94,27 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
     goal: z.string().optional(),
     branch: z.string().nullable(),
     artifacts: workerReportSchema.shape.artifacts
-  })
+  }),
+  /** Cross-device collaboration: another Mac's Router sent a message; only for the record. */
+  z.object({ kind: z.literal('peer_message'), ...peerEvent, text: z.string() }),
+  /** Another Mac's Router asks this one to answer or do something. */
+  z.object({
+    kind: z.literal('peer_ask'),
+    ...peerEvent,
+    askId: z.string(),
+    text: z.string(),
+    projectId: z.string().nullable()
+  }),
+  /** An answer to an ask this thread sent; `progress` never starts a batch by itself. */
+  z.object({
+    kind: z.literal('peer_reply'),
+    ...peerEvent,
+    askId: z.string(),
+    status: z.enum(['progress', 'done', 'declined', 'failed']),
+    text: z.string()
+  }),
+  /** The Mac that asked no longer wants the answer. */
+  z.object({ kind: z.literal('peer_cancel'), ...peerEvent, askId: z.string() })
 ])
 export type InboxEventBody = z.infer<typeof inboxEventBodySchema>
 /** One Router Inbox event. `seq` orders events across all Routers. */
@@ -97,6 +123,8 @@ export type InboxEvent = InboxEventBody & { seq: number }
 export const isQuietEvent = (event: InboxEventBody) =>
   event.kind === 'worker_waiting' ||
   event.kind === 'worker_progress' ||
+  event.kind === 'peer_message' ||
+  (event.kind === 'peer_reply' && event.status === 'progress') ||
   (event.kind === 'github_event' && event.delivered !== 'router') ||
   ((event.kind === 'user_message' || event.kind === 'automation_run') && Boolean(event.workerId))
 /** `pending` events wait for a batch; the others are settled. */
