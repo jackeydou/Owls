@@ -1,0 +1,1 @@
+- Router: a thread's unsent draft, with its files and notes, now stays when you switch pages or threads; each thread and the new thread keep their own, and sending clears it. (#258)

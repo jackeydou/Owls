@@ -9,6 +9,7 @@ import { SetupCard, useSetupCardVisible } from '../onboarding/SetupCard'
 import { useViewingRemote } from '../remote/viewing'
 import { threadTitle, useThreadTitle } from './activity'
 import { useDraftAttachments } from './DraftAttachments'
+import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
 import { RequestTray } from './RequestTray'
 import { RouterSetupNotice, RouterStarting, useRouterSetup, useStartingAgent } from './RouterSetup'
@@ -61,11 +62,9 @@ export function RouterChat() {
   useEffect(() => {
     if (threadId) void loadItems(threadId)
   }, [threadId, loadItems])
-  const attachments = useDraftAttachments()
-  const { clear } = attachments
-  // A draft's files belong to the thread they were dropped on.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: clears when the thread changes.
-  useEffect(() => clear(), [threadId])
+  // Each thread keeps its own unsent draft, files included, as does the new thread's line.
+  const draftKey = threadDraftKey(router?.id)
+  const attachments = useDraftAttachments(draftKey)
   // Files stay on this Mac, and a thread in Dreaming takes no input.
   const remote = useViewingRemote()
   const drop = useFileDrop(remote || locked ? null : attachments.add)
@@ -103,7 +102,12 @@ export function RouterChat() {
                 <RouterSetupNotice need={setup} />
               ) : null}
               {router ? <RequestTray routerId={router.id} /> : null}
-              <ThreadEditor router={router} attachments={attachments} />
+              <ThreadEditor
+                key={draftKey}
+                draftKey={draftKey}
+                router={router}
+                attachments={attachments}
+              />
             </div>
           }
         />

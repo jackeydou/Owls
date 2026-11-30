@@ -6,6 +6,7 @@ import type { RouterWorker } from '../../../shared/router'
 import { useViewingRemote } from '../remote/viewing'
 import { workerTitle } from './activity'
 import { DraftAttachmentChips, useDraftAttachments } from './DraftAttachments'
+import { workerDraftKey } from './drafts'
 import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDraft'
 import { useRouterStore } from './store'
 import { isBusy, WorkerPendingQueue } from './WorkerPendingQueue'
@@ -21,8 +22,10 @@ const isEnter = (event: KeyboardEvent) => event.key === 'Enter' && !event.shiftK
 export function WorkerComposer({ worker }: { worker: RouterWorker }) {
   const { t } = useTranslation()
   const router = useRouterStore((s) => s.routers.find((r) => r.id === worker.routerId))
-  const attachments = useDraftAttachments()
+  const draftKey = workerDraftKey(worker.id)
+  const attachments = useDraftAttachments(draftKey)
   const draft = useRouterDraft({
+    draftKey,
     projectId: worker.projectId,
     router,
     target: worker,

@@ -21,9 +21,12 @@ const isCommandEnter = (event: KeyboardEvent) =>
  */
 export function ThreadEditor({
   router,
+  draftKey,
   attachments
 }: {
   router: Router | undefined
+  /** Where the unsent draft waits while the user is elsewhere. */
+  draftKey: string
   /** Files for the message, dropped anywhere on the page or pasted here. */
   attachments: DraftAttachments
 }) {
@@ -39,6 +42,7 @@ export function ThreadEditor({
     isSendKey: isCommandEnter,
     onThread: showThread,
     attachments,
+    draftKey,
     quotes: routerId
       ? {
           items: quotes,
