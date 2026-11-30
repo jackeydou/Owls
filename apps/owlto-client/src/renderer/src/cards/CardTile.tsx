@@ -11,10 +11,10 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui/menu'
-import { type MouseEvent, useRef, useState } from 'react'
+import { type MouseEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Card } from '../../../shared/cards'
-import { CardBody } from './CardBody'
+import { plainExcerpt } from './list-groups'
 import { useCardsStore } from './store'
 
 type Point = { x: number; y: number }
@@ -111,26 +111,30 @@ function CardTileMenu({
 }
 
 /**
- * One card in the list: its title and body, nothing else. The whole tile opens
- * the card; the check, shown on hover or once picked, picks it for sending.
+ * One note in the list: its title, a few lines of its text, and its tags and age. The whole
+ * tile opens the note; the check, shown on hover or once picked, picks it for sending.
  * Right-click opens its menu, which also holds delete.
  */
 export function CardTile({
   card,
   selected,
   open,
+  time,
   onToggle,
   onOpen
 }: {
   card: Card
   selected: boolean
   open: boolean
+  /** When the note last changed, already in words. */
+  time: string
   onToggle: () => void
   onOpen: () => void
 }) {
   const { t } = useTranslation()
   const [point, setPoint] = useState<Point | null>(null)
   const openButton = useRef<HTMLButtonElement>(null)
+  const excerpt = useMemo(() => plainExcerpt(card.body), [card.body])
   const onContextMenu = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault()
     const fromKeyboard = event.button !== 2 && event.clientX === 0 && event.clientY === 0
@@ -146,7 +150,19 @@ export function CardTile({
       data-menu-open={point ? true : undefined}
     >
       <h4>{card.title}</h4>
-      {card.body ? <CardBody body={card.body} /> : null}
+      {excerpt ? <p className="card-tile-excerpt">{excerpt}</p> : null}
+      <footer>
+        {card.tags.length ? (
+          <span className="card-tile-tags">
+            {card.tags.map((tag) => (
+              <span key={tag}>#{tag}</span>
+            ))}
+          </span>
+        ) : (
+          <span className="card-tile-tags" />
+        )}
+        <time dateTime={card.updatedAt}>{time}</time>
+      </footer>
       <button
         ref={openButton}
         type="button"

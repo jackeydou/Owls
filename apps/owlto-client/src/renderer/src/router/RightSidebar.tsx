@@ -14,9 +14,11 @@ import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RightPanel } from '../../../shared/app'
 import type { Card } from '../../../shared/cards'
+import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { BrowserPane } from '../browser/BrowserPane'
-import { NEW_CARD } from '../cards/CardEditor'
+import { CardEditor, NEW_CARD } from '../cards/CardEditor'
+import { plainExcerpt } from '../cards/list-groups'
 import { useCardsStore } from '../cards/store'
 import { FileViewerPane } from '../files/FileViewer'
 import { SimulatorPane } from '../simulator/SimulatorPane'
@@ -50,21 +52,17 @@ export function RightSidebarToggle() {
 const byUpdated = (a: Card, b: Card) =>
   b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)
 
+/** The notes, newest first. A note opens right here, so the main view stays where it is. */
 function CardsPane() {
   const { t } = useTranslation()
   const allCards = useCardsStore((s) => s.cards)
-  const openCardId = useCardsStore((s) => s.openCardId)
-  const inCards = useAppStore((s) => s.view === 'cards')
-  const showCards = useAppStore((s) => s.showCards)
+  const openCard = useCardsStore((s) => s.openCard)
+  const now = useMinuteClock()
+  const relative = useRelativeTime()
   const cards = useMemo(
     () => allCards.filter((card) => card.status === 'active').sort(byUpdated),
     [allCards]
   )
-  // Cards open in the Cards page's editor, so the page comes first.
-  const open = (cardId: string) => {
-    if (!inCards) showCards()
-    useCardsStore.getState().openCard(cardId)
-  }
   return (
     <section className="router-right-pane" aria-label={t('router.panel.cards')}>
       <header>
@@ -75,20 +73,22 @@ function CardsPane() {
           tooltip={t('router.panel.newCard')}
           tooltipSide="left"
           icon={<PlusIcon size={16} />}
-          onClick={() => open(NEW_CARD)}
+          onClick={() => openCard(NEW_CARD)}
         />
       </header>
       {cards.length ? (
         <ul className="router-right-cards" aria-label={t('router.panel.cards')}>
           {cards.map((card) => (
             <li key={card.id}>
-              <button
-                type="button"
-                aria-current={(inCards && openCardId === card.id) || undefined}
-                onClick={() => open(card.id)}
-              >
+              <button type="button" onClick={() => openCard(card.id)}>
                 <strong>{card.title}</strong>
-                {card.body ? <span>{card.body}</span> : null}
+                {card.body ? <span>{plainExcerpt(card.body, 160, true)}</span> : null}
+                <small>
+                  <time dateTime={card.updatedAt}>{relative(card.updatedAt, now)}</time>
+                  {card.tags.slice(0, 3).map((tag) => (
+                    <span key={tag}>#{tag}</span>
+                  ))}
+                </small>
               </button>
             </li>
           ))}
@@ -134,8 +134,11 @@ export function RightSidebar() {
     const panel = s.panel
     return panel?.kind === 'worker' ? s.workers.find((w) => w.id === panel.workerId) : undefined
   })
-  // An open worker covers the lists until the user goes back or picks a tab.
-  const panel = worker ? null : tab
+  const openCardId = useCardsStore((s) => s.openCardId)
+  const editorSession = useCardsStore((s) => s.editorSession)
+  // An open worker covers the lists until the user goes back or picks a tab; an open note
+  // covers them the same way, under the Notes tab.
+  const panel = worker ? null : openCardId ? 'cards' : tab
   // One width for every tab and an open worker, so switching never resizes the sidebar.
   const { width, handle } = usePaneWidth('right', 'left')
   return (
@@ -157,6 +160,8 @@ export function RightSidebar() {
       </header>
       {worker ? (
         <WorkerDetail key={worker.id} worker={worker} />
+      ) : openCardId ? (
+        <CardEditor key={editorSession} cardId={openCardId} />
       ) : panel === 'simulator' ? (
         <SimulatorPane />
       ) : panel === 'browser' ? (

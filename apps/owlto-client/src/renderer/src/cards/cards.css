@@ -180,15 +180,11 @@
   font-size: var(--owl-text-xs);
   line-height: 1.55;
 }
-.card-tile .card-body,
 .board-card .card-body {
   position: relative;
   overflow: hidden;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
-}
-.card-tile .card-body {
-  max-height: 168px;
 }
 .board-card .card-body {
   max-height: 320px;
@@ -217,38 +213,94 @@
   color: var(--color-muted-foreground);
 }
 
-/* Card list: cards flow in columns like a board without the canvas */
+/* Note list: tag chips, then the notes in sections by age, as even tiles in a grid */
 .cards-scroll {
   flex: 1;
   min-height: 0;
+  padding-bottom: 32px;
   overflow-y: auto;
 }
-.cards-grid {
-  columns: 260px;
-  column-gap: 14px;
-  padding: 8px 20px 32px;
+.cards-count {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-variant-numeric: tabular-nums;
 }
-.cards-grid > li {
-  break-inside: avoid;
-  margin-bottom: 14px;
+.cards-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 20px 2px;
+}
+.cards-tags > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-xs);
+  transition:
+    background 120ms,
+    border-color 120ms,
+    transform 120ms ease;
+}
+.cards-tags > button:hover {
+  background: var(--color-sidebar-hover);
+}
+.cards-tags > button:active {
+  transform: scale(0.96);
+}
+.cards-tags > button small {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.cards-tags > button[aria-pressed="true"] {
+  border-color: var(--color-foreground);
+  background: var(--color-foreground);
+  color: var(--color-background);
+}
+.cards-tags > button[aria-pressed="true"] small {
+  color: inherit;
+  opacity: 0.7;
+}
+.cards-section > h3 {
+  padding: 18px 20px 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 0 20px;
 }
 .card-tile {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  height: 148px;
   padding: 14px 16px 12px;
-  border-radius: var(--owl-radius-sm);
+  border-radius: var(--owl-radius-md);
   background: var(--color-card);
   box-shadow: var(--owl-card-shadow);
-  transition: box-shadow 120ms;
+  transition:
+    box-shadow 120ms,
+    transform 120ms ease;
 }
 .card-tile:hover {
   box-shadow: var(--owl-card-shadow-hover);
 }
+.card-tile:has(.card-tile-open:active) {
+  transform: scale(0.985);
+}
 .card-tile[aria-current="true"] {
   box-shadow:
-    0 0 0 1.5px var(--color-border-strong),
+    0 0 0 1.5px var(--color-foreground),
     var(--owl-card-shadow);
 }
 .card-tile[data-selected] {
@@ -262,6 +314,48 @@
   font-size: var(--owl-text-sm);
   font-weight: 600;
   line-height: 1.4;
+}
+.card-tile h4 {
+  display: -webkit-box;
+  flex-shrink: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.card-tile-excerpt {
+  display: -webkit-box;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  line-height: 1.55;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.card-tile > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.card-tile-tags {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.card-tile-tags > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-tile > footer time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 .card-tile-open {
   position: absolute;
@@ -292,122 +386,6 @@
   border-color: var(--owl-card-picked);
   background: var(--owl-card-picked);
   color: white;
-}
-
-/* Editor panel: a page, not a form */
-.card-editor {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  /* Dragged wider by its left edge; the card list always keeps some room. */
-  width: min(var(--owl-card-width), 70%);
-  border-left: 1px solid var(--color-border);
-  background: var(--color-card);
-}
-.card-editor > header {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: var(--owl-bar-height);
-  padding: 0 10px;
-  -webkit-app-region: drag;
-}
-.card-editor > header > * {
-  -webkit-app-region: no-drag;
-}
-.card-editor-space {
-  flex: 1;
-  -webkit-app-region: drag;
-}
-.card-editor-scroll {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  padding: 4px 28px 40px;
-  overflow-y: auto;
-}
-.card-editor-title {
-  field-sizing: content;
-  width: 100%;
-  background: transparent;
-  font-size: var(--owl-text-xl);
-  font-weight: 600;
-  line-height: 1.3;
-  resize: none;
-  outline: none;
-}
-.card-editor-title::placeholder,
-.card-editor-body::placeholder,
-.card-editor-tags::placeholder {
-  color: var(--color-muted-foreground);
-  opacity: 0.6;
-}
-.card-editor-props {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 6px 0 18px -8px;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-}
-.card-editor-props .card-editor-project {
-  width: auto;
-  height: 26px;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-}
-.card-editor-props .card-editor-project:hover {
-  background: var(--color-sidebar-hover);
-}
-.card-editor-tags {
-  flex: 1;
-  min-width: 0;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: var(--owl-radius-xs);
-  background: transparent;
-  font-size: var(--owl-text-xs);
-  outline: none;
-}
-.card-editor-tags:hover,
-.card-editor-tags:focus {
-  background: var(--color-sidebar-hover);
-  color: var(--color-foreground);
-}
-.card-editor-body {
-  field-sizing: content;
-  width: 100%;
-  min-height: 240px;
-  background: transparent;
-  font-size: var(--owl-text-sm);
-  line-height: 1.65;
-  resize: none;
-  outline: none;
-}
-.card-editor-read {
-  position: relative;
-  min-height: 120px;
-}
-.card-editor-read .card-body.owlto-markdown {
-  font-size: var(--owl-text-sm);
-  line-height: 1.65;
-}
-.card-editor-read > button {
-  position: absolute;
-  inset: -6px -10px;
-  border-radius: var(--owl-radius-sm);
-  cursor: text;
-}
-.card-menu-source {
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Boards */
@@ -735,4 +713,123 @@
 }
 .card-tile[data-menu-open]:not([data-selected], [aria-current="true"]) {
   box-shadow: var(--owl-card-shadow-hover);
+}
+
+/* An open note, in the right sidebar under its tabs: a second bar like a worker's, then a
+   page, not a form. */
+.router-right-pane.card-editor {
+  position: relative;
+  flex: 1;
+  gap: 0;
+  margin: 0 -8px -12px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-card);
+}
+.router-right-pane.card-editor > header {
+  gap: 4px;
+  height: var(--owl-bar-height);
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+.card-editor-back {
+  flex: none;
+  color: var(--color-foreground);
+}
+.card-editor-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-editor-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 20px 40px;
+  overflow-y: auto;
+}
+.card-editor-title {
+  field-sizing: content;
+  width: 100%;
+  background: transparent;
+  font-size: var(--owl-text-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  resize: none;
+  outline: none;
+}
+.card-editor-title::placeholder,
+.card-editor-body::placeholder,
+.card-editor-tags::placeholder {
+  color: var(--color-muted-foreground);
+  opacity: 0.6;
+}
+.card-editor-props {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 16px -8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.card-editor-props .card-editor-project {
+  width: auto;
+  height: 26px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.card-editor-props .card-editor-project:hover {
+  background: var(--color-sidebar-hover);
+}
+.card-editor-tags {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--owl-radius-xs);
+  background: transparent;
+  font-size: var(--owl-text-xs);
+  outline: none;
+}
+.card-editor-tags:hover,
+.card-editor-tags:focus {
+  background: var(--color-sidebar-hover);
+  color: var(--color-foreground);
+}
+.card-editor-body {
+  field-sizing: content;
+  width: 100%;
+  min-height: 240px;
+  background: transparent;
+  font-size: var(--owl-text-sm);
+  line-height: 1.65;
+  resize: none;
+  outline: none;
+}
+.card-editor-read {
+  position: relative;
+  min-height: 120px;
+}
+.card-editor-read .card-body.owlto-markdown {
+  font-size: var(--owl-text-sm);
+  line-height: 1.65;
+}
+.card-editor-read > button {
+  position: absolute;
+  inset: -6px -10px;
+  border-radius: var(--owl-radius-sm);
+  cursor: text;
+}
+.card-menu-source {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

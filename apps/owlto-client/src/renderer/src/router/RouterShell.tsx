@@ -114,17 +114,19 @@ function ActionError() {
 }
 /** Keys whose ⌘ shortcuts the macOS application menu owns there; see main/app/menu.ts. */
 const MENU_SHORTCUTS = new Set(window.owltoPlatform === 'darwin' ? [',', 'b', 'n', 'j', 'k'] : [])
-/** Backs out one level at a time: Settings, then details, then the map. */
+/** Backs out one level at a time: Settings, then an open note or details, then the map. */
 function stepBack() {
   const { panel, showPanel } = useRouterStore.getState()
   const { view, showChat, leaveSettings } = useAppStore.getState()
-  if (view === 'cards') {
-    // Escape in a card's fields leaves the field, so an unsaved edit is not closed away.
+  const cards = useCardsStore.getState()
+  if (view !== 'settings' && cards.openCardId) {
+    // Escape in a note's fields leaves the field, so an unsaved edit is not closed away.
     const focused = document.activeElement
     if (focused instanceof HTMLElement && focused.closest('.card-editor')) return focused.blur()
-    const cards = useCardsStore.getState()
-    if (cards.openCardId) cards.openCard(null)
-    else if (cards.selected.length) cards.setSelected([])
+    return cards.openCard(null)
+  }
+  if (view === 'cards') {
+    if (cards.selected.length) cards.setSelected([])
     return
   }
   if (view === 'settings') leaveSettings()
@@ -142,15 +144,26 @@ export function RouterShell() {
   useEffect(() => watchDreaming(), [])
   useEffect(() => watchBrowser(), [])
   useEffect(() => watchSimulator(), [])
-  // A worker's conversation lives in the right sidebar, so opening one from anywhere opens it.
-  useEffect(
-    () =>
-      useRouterStore.subscribe((state, prev) => {
-        if (state.panel?.kind === 'worker' && state.panel !== prev.panel)
-          useAppStore.getState().openRightSidebar()
-      }),
-    []
-  )
+  // A worker's conversation and an open note live in the right sidebar, one at a time, so
+  // opening either from anywhere opens the sidebar and closes the other.
+  useEffect(() => {
+    const offWorkers = useRouterStore.subscribe((state, prev) => {
+      if (state.panel?.kind !== 'worker' || state.panel === prev.panel) return
+      const cards = useCardsStore.getState()
+      if (cards.openCardId) cards.openCard(null)
+      useAppStore.getState().openRightSidebar()
+    })
+    const offCards = useCardsStore.subscribe((state, prev) => {
+      if (!state.openCardId || state.editorSession === prev.editorSession) return
+      const router = useRouterStore.getState()
+      if (router.panel?.kind === 'worker') router.showPanel(null)
+      useAppStore.getState().openRightSidebar()
+    })
+    return () => {
+      offWorkers()
+      offCards()
+    }
+  }, [])
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) return stepBack()

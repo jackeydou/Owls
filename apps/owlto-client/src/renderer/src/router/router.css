@@ -488,9 +488,9 @@ div.router-project:hover {
 .router-right-cards button {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px;
   border-radius: var(--owl-radius-xs);
   color: var(--color-foreground);
   text-align: left;
@@ -506,7 +506,7 @@ div.router-project:hover {
   background: var(--color-sidebar-active);
 }
 .router-right-cards strong,
-.router-right-cards span {
+.router-right-cards button > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -515,9 +515,19 @@ div.router-project:hover {
   font-size: var(--owl-text-sm);
   font-weight: 500;
 }
-.router-right-cards span {
+.router-right-cards button > span {
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
+}
+.router-right-cards small {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  white-space: nowrap;
+  opacity: 0.8;
 }
 /* Fixed like the left sidebar's toggle, so it stays put whichever view the stage shows. */
 .router-projects-toggle {
@@ -547,20 +557,15 @@ html.pane-resizing * {
   padding-left: calc(var(--owl-toggle-left) + var(--owl-toggle-size) + 12px);
 }
 /* With the Projects sidebar closed, whatever reaches the window's right edge makes room for its
-   toggle: the view's title bar, or the details panel's or card editor's head when one is open. */
+   toggle: the view's title bar, or the details panel's head when one is open. */
 .router-stage.projects-hidden {
   --owl-projects-toggle-room: calc(var(--owl-toggle-right) + var(--owl-right-toggles-width) + 8px);
 }
 .router-stage.projects-hidden .owlto-topbar,
 .router-stage.projects-hidden .map-hud,
 .router-stage.projects-hidden .cards-hud,
-.router-stage.projects-hidden .card-editor > header,
 .router-stage.projects-hidden .router-panel > header {
   padding-right: var(--owl-projects-toggle-room);
-}
-/* An open card editor takes the window's right edge, so the card list's bar keeps its own. */
-.router-stage.projects-hidden .cards-view:has(> .card-editor) .cards-hud {
-  padding-right: 12px;
 }
 .router-stage {
   position: relative;

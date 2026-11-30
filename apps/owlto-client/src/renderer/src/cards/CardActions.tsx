@@ -3,7 +3,6 @@ import { CardPlusIcon, CardsIcon, CheckIcon } from '@renderer/components/ui/icon
 import { MenuItem } from '@renderer/components/ui/menu'
 import { useTranslation } from 'react-i18next'
 import type { CardCapture, CardRef } from '../../../shared/cards'
-import { useAppStore } from '../app/store'
 import { useViewingRemote } from '../remote/viewing'
 import { useCardsStore } from './store'
 
@@ -20,15 +19,9 @@ export function titleFrom(text: string): string {
   return plain.length > TITLE_LIMIT ? `${plain.slice(0, TITLE_LIMIT)}…` : plain
 }
 
-/** Opens a card in the library. */
+/** Opens a note in the right sidebar, leaving the main view where it is. */
 function useOpenCard(): (cardId: string) => void {
-  const showCards = useAppStore((s) => s.showCards)
-  const { openCard, showBoard } = useCardsStore()
-  return (cardId) => {
-    showBoard(null)
-    openCard(cardId)
-    showCards()
-  }
+  return useCardsStore((s) => s.openCard)
 }
 
 type SaveCardProps = {

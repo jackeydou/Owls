@@ -267,8 +267,7 @@ export const paneWidthBounds = {
    * an open worker), so switching tabs never makes it jump; only the user's drag changes it.
    */
   right: { min: 260, max: 1280, initial: 360 },
-  panel: { min: 360, max: 960, initial: 480 },
-  card: { min: 340, max: 960, initial: 460 }
+  panel: { min: 360, max: 960, initial: 480 }
 } as const
 export type ResizablePane = keyof typeof paneWidthBounds
 /** A width the user dragged to, or null to follow the pane's current default. */
@@ -280,8 +279,6 @@ export const layoutSettingsSchema = z.object({
   /** The right sidebar, shared by all its tabs; replaced per-tab widths, so older rows reset. */
   rightWidth: paneWidthSchema.catch(null),
   panelWidth: paneWidthSchema,
-  /** The open card's editor on the Cards page; added later, so older rows follow the default. */
-  cardWidth: paneWidthSchema.catch(null),
   /** Whether the right-hand sidebar is open; named for its first and once only content. */
   projectsOpen: z.boolean(),
   /** Which list the right-hand sidebar shows; added later, so older rows show projects. */
@@ -304,7 +301,6 @@ export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
   rightWidth: null,
   panelWidth: null,
-  cardWidth: null,
   projectsOpen: false,
   rightPanel: 'projects'
 }

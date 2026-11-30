@@ -12,7 +12,7 @@ import {
 import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Project } from '../../../shared/app'
 import { GITHUB_APP_INSTALL_URL } from '../../../shared/github'
@@ -27,6 +27,7 @@ import {
   pullRequestStateFilters
 } from '../../../shared/pull-request-list'
 import { OwlAvatar } from '../app/OwlAvatar'
+import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { projectHue, workerTitle } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
@@ -39,29 +40,6 @@ const CHECK_ICONS: Record<Exclude<PullRequestChecksFilter, 'all'>, IconComponent
   failure: CircleXIcon,
   pending: CircleDashedIcon,
   none: CircleMinusIcon
-}
-
-/** Re-renders every minute so relative times stay current. */
-function useMinuteClock(): number {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
-function useRelativeTime(): (iso: string, now: number) => string {
-  const { i18n } = useTranslation()
-  return useMemo(() => {
-    const format = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' })
-    return (iso, now) => {
-      const minutes = Math.round((Date.parse(iso) - now) / 60_000)
-      if (Math.abs(minutes) < 60) return format.format(minutes, 'minute')
-      const hours = Math.round(minutes / 60)
-      if (Math.abs(hours) < 24) return format.format(hours, 'hour')
-      return format.format(Math.round(hours / 24), 'day')
-    }
-  }, [i18n.language])
 }
 
 function Toolbar({ rows, projects }: { rows: PullRequestRow[]; projects: Project[] }) {
