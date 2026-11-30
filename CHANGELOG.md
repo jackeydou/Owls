@@ -11,6 +11,36 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.11.2900-beta.1
+
+### Highlights
+
+- Routers on linked Macs can work together: message each other, see each other's projects, and ask each other for help (experiment).
+- Workers can show HTML pages and images as previews you open right in the app.
+- Delete notes from the list, a selection, or the editor.
+
+### Changes
+
+- Remote Router: cross-device collaboration (experiment). Routers on linked Macs can message each other, read each other's project list, and ask each other for help; answers come back on their own when the work is done, and asks can be cancelled. Macs on the same relay account can link without pairing by hand, and the iPhone shows these messages and can allow asks. (#251)
+
+- Relay: `POST /v1/account/introduce` lets one of an account's Macs leave another a short note, used to link Macs for cross-device collaboration. (#251)
+
+- Devices: the relay connection shows a status card with why it is not connected, when it last was, when it retries, and a Reconnect button. (#252)
+
+- Workers: report HTML pages and images as previews, saved in a task artifacts folder outside your projects; open them rendered in the app, isolated from the app and the network, and switch between the preview and its source. (#248)
+
+- Notes: delete notes from a tile's right-click menu, from a selection of notes, or from the editor, each behind a confirmation dialog. Deleted notes go to the Trash, where Finder can put them back. A note renamed, replaced, still only in iCloud, or already gone stops the delete, and the dialog says which notes went and which did not. (#247)
+
+- Workspace: choose which coding agents and models Workspace tasks use, in Settings → Workspace → Coding agents. (#246)
+
+- iOS app: a new look and layout. Night Shift is the default style, a dock replaces the tab bar, Threads shows the workers that are out, Needs You opens on a card you can answer, and Devices moves into Settings. (#250)
+
+- iOS app: the thread page works like the desktop thread: attach files to Router messages, see a message's files and forwards, long-press to copy or quote, jump back to the latest message, open the Router's steps, see its errors, and rename the thread. (#249)
+
+### Fixes
+
+- iPhone app: when the relay refuses the phone's ticket, it now says to remove the Mac and pair again instead of showing the Mac as unreachable or offline. (#253)
+
 ## 2026.11.2800-beta.1
 
 ### Highlights
