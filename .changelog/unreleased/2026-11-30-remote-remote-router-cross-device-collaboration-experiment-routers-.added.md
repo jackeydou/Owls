@@ -1,0 +1,1 @@
+- Remote Router: cross-device collaboration (experiment). Routers on linked Macs can message each other, read each other's project list, and ask each other for help. (#251)
