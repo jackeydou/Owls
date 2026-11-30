@@ -342,6 +342,13 @@ export type RelayStatus = {
   state: 'connecting' | 'online' | 'offline'
   /** Why the last attempt failed, such as `relay_denied`; null when online. */
   error: string | null
+  /**
+   * Epoch ms. While online, when this connection came up; otherwise when the last one ended.
+   * Null before the first connection since the listener started.
+   */
+  since: number | null
+  /** Epoch ms of the next automatic attempt; null when none is planned. */
+  retryAt: number | null
 }
 export type RelayListenerOptions = {
   url: string
@@ -382,7 +389,7 @@ export class RelayListener {
   private heartbeat: SocketHeartbeat | null = null
   private failures = 0
   private stopped = false
-  private current: RelayStatus = { state: 'connecting', error: null }
+  private current: RelayStatus = { state: 'connecting', error: null, since: null, retryAt: null }
   private meet: RelayRendezvous | null = null
   /** The session the last connect showed, so a refusal can be told apart from a newer sign-in. */
   private shown: string | null = null
@@ -439,7 +446,9 @@ export class RelayListener {
   }
 
   private set(state: RelayStatus['state'], error: string | null): void {
-    this.current = { state, error }
+    const was = this.current
+    const since = state === 'online' || was.state === 'online' ? Date.now() : was.since
+    this.current = { state, error, since, retryAt: null }
     this.options.changed()
   }
   private async connect(): Promise<void> {
@@ -520,7 +529,8 @@ export class RelayListener {
       }
     } else if (message?.t === 'error' && typeof message.code === 'string') {
       const reason = `relay_${message.code}`
-      if (FINAL_ERRORS.has(reason)) this.current = { state: 'offline', error: reason }
+      if (FINAL_ERRORS.has(reason))
+        this.current = { ...this.current, state: 'offline', error: reason, since: Date.now() }
     }
   }
   private openPipe(pipe: string): void {
@@ -546,6 +556,8 @@ export class RelayListener {
     const base = HOST_BACKOFF_MS[Math.min(this.failures, HOST_BACKOFF_MS.length - 1)]
     this.failures++
     const delay = Math.round(base * (0.8 + Math.random() * 0.4))
+    this.current = { ...this.current, retryAt: Date.now() + delay }
+    this.options.changed()
     this.retry = setTimeout(() => {
       this.retry = null
       void this.connect()
@@ -566,6 +578,17 @@ export class RelayListener {
     // A wake may end a takeover by another Mac, but not a missing or ended sign-in.
     const error = this.current.error
     if (error && error !== 'relay_replaced' && FINAL_ERRORS.has(error)) return
+    this.connectAgain()
+  }
+  /**
+   * Tries again at once because the user asked, even after an answer that would usually stop
+   * retries (another Mac took over, the relay turned this Mac away): they may have fixed it.
+   */
+  retryNow(): void {
+    if (this.stopped || this.current.state !== 'offline') return
+    this.connectAgain()
+  }
+  private connectAgain(): void {
     if (this.retry) clearTimeout(this.retry)
     this.retry = null
     this.failures = 0

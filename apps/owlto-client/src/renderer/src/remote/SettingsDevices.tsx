@@ -15,12 +15,12 @@ import {
   type RemotePaired,
   type RemoteRelayAccount,
   type RemoteRelayMac,
-  type RemoteRelayState,
   remotePairSchema
 } from '../../../shared/remote'
 import { failureMessage } from '../app/failures'
 import { SettingRow } from '../app/SettingRow'
 import { PairWizard, SafetyCode } from './PairWizard'
+import { RelayStatusCard } from './RelayStatusCard'
 import { useRemoteStore, watchRemote } from './store'
 import './remote.css'
 
@@ -30,27 +30,6 @@ function LastSeen({ at }: { at: string | null }) {
   return t('remote.lastSeen', {
     time: new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   })
-}
-
-const RELAY_ERRORS = new Set(['relay_login', 'relay_quota', 'relay_replaced', 'relay_denied'])
-
-/** The relay switch's status line: connected, connecting, or why it cannot connect. */
-function RelayStatus({ relay }: { relay: RemoteRelayState }) {
-  const { t } = useTranslation()
-  if (relay.state === 'off') return null
-  const state =
-    relay.state === 'online' ? 'online' : relay.state === 'connecting' ? 'connecting' : 'offline'
-  return (
-    <p className="remote-relay-status">
-      <i className={`remote-status remote-status-${state}`} aria-hidden />
-      {relay.state === 'offline' && relay.error && RELAY_ERRORS.has(relay.error)
-        ? t(`remote.relayError.${relay.error}`)
-        : t(`remote.relay.${state}`)}
-      {relay.state === 'offline' && relay.error && !RELAY_ERRORS.has(relay.error)
-        ? ` (${relay.error})`
-        : null}
-    </p>
-  )
 }
 
 /**
@@ -352,7 +331,7 @@ export function DevicesSettingsPane() {
             htmlFor="remote-relay"
             detail={
               <>
-                <RelayStatus relay={overview.relay} />
+                <RelayStatusCard relay={overview.relay} />
                 {overview.relay.enabled || overview.relay.signInToEnable ? (
                   <RelayAccountPanel
                     account={overview.relay.account}
