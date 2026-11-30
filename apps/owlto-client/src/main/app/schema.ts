@@ -345,6 +345,8 @@ export const peerAsksTable = sqliteTable('peer_asks', {
     enum: ['sent', 'delivered', 'approval', 'running', 'done', 'declined', 'failed', 'cancelled']
   }).notNull(),
   text: text('text').notNull(),
+  /** The project on the receiving Mac the ask is about, as the asking Router named it. */
+  projectId: text('project_id'),
   /** `in`: the final reply sent, kept so a reconnect can send it again. */
   reply: text('reply', { mode: 'json' }).$type<unknown>(),
   /** `in`: workers this Mac's Router started for the ask; it is answered once they finish. */

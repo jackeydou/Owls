@@ -475,3 +475,11 @@
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-sm);
 }
+
+.remote-peer-accepted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+}

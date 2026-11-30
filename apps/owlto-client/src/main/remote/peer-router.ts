@@ -109,6 +109,7 @@ export class PeerRouterSide implements RouterPeers {
           routerId,
           status: 'sent',
           text: input.text,
+          projectId: input.projectId ?? null,
           reply: null,
           workers: [],
           createdAt: at,

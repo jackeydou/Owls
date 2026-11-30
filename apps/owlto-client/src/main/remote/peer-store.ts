@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt } from 'drizzle-orm'
+import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
 import {
   type PeerAskStatus,
   type PeerEnvelope,
@@ -26,6 +26,8 @@ export type PeerAskRecord = {
   routerId: string
   status: PeerAskStatus
   text: string
+  /** The project on the receiving Mac the ask is about. */
+  projectId: string | null
   /** `in`: the final reply sent, so a reconnect can send it again. */
   reply: PeerEnvelope | null
   /** `in`: workers this Mac's Router started for the ask. */
@@ -82,7 +84,8 @@ export class PeerStore {
       .select()
       .from(peerOutboxTable)
       .where(eq(peerOutboxTable.deviceId, deviceId))
-      .orderBy(asc(peerOutboxTable.createdAt), asc(peerOutboxTable.id))
+      // rowid follows insertion, so envelopes queued in the same millisecond keep their order.
+      .orderBy(sql`rowid`)
       .all()
     const entries: OutboxEntry[] = []
     for (const row of rows) {

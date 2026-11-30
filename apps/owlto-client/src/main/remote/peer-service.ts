@@ -228,7 +228,7 @@ export class PeerService implements RouterPeers {
       this.declineAsk(ask, link?.name ?? '', 'The user on that Mac declined this ask.')
       return
     }
-    this.startAsk(ask, link, null)
+    this.startAsk(ask, link)
   }
 
   // ── Connections ────────────────────────────────────────────────────────
@@ -321,7 +321,7 @@ export class PeerService implements RouterPeers {
         const link = this.deps.store.link(deviceId)
         this.deps.store.enqueue(
           deviceId,
-          { kind: 'ask', id: ask.id, at: ask.createdAt, text: ask.text, projectId: null },
+          { kind: 'ask', id: ask.id, at: ask.createdAt, text: ask.text, projectId: ask.projectId },
           this.now().toISOString()
         )
         if (link) void this.flush(deviceId)
@@ -447,6 +447,7 @@ export class PeerService implements RouterPeers {
           routerId: this.threadFor(link),
           status: 'approval',
           text: envelope.text,
+          projectId: envelope.projectId,
           reply: null,
           workers: [],
           createdAt: at,
@@ -458,7 +459,7 @@ export class PeerService implements RouterPeers {
           return
         }
         if (link.permission === 'trusted') {
-          this.startAsk(ask, link, envelope.projectId)
+          this.startAsk(ask, link)
           return
         }
         this.deps.store.saveAsk(ask)
@@ -475,7 +476,10 @@ export class PeerService implements RouterPeers {
         const ask = this.deps.store.ask(envelope.askId)
         if (!ask || ask.direction !== 'out' || ask.deviceId !== link.deviceId) return
         const status: PeerAskStatus = envelope.status === 'progress' ? 'running' : envelope.status
-        if (ask.status !== 'cancelled') this.updateOutAsk(ask, status)
+        // A late progress reply never reopens an ask that is already settled.
+        const settled = ['done', 'declined', 'failed', 'cancelled'].includes(ask.status)
+        if (!settled || (ask.status !== 'cancelled' && status !== 'running'))
+          this.updateOutAsk(ask, status)
         router.peerDeliver(
           ask.routerId,
           peerItem(
@@ -513,7 +517,7 @@ export class PeerService implements RouterPeers {
     }
   }
   /** Hands an ask to this Mac's Router in the linked Mac's thread. */
-  private startAsk(ask: PeerAskRecord, link: PeerLinkRecord, projectId: string | null): void {
+  private startAsk(ask: PeerAskRecord, link: PeerLinkRecord): void {
     const at = this.now().toISOString()
     const started = { ...ask, status: 'running' as const, updatedAt: at }
     this.deps.store.saveAsk(started)
@@ -527,7 +531,7 @@ export class PeerService implements RouterPeers {
         name: link.name,
         askId: ask.id,
         text: ask.text,
-        projectId
+        projectId: ask.projectId
       },
       true
     )

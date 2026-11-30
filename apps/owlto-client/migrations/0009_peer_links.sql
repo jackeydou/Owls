@@ -5,6 +5,7 @@ CREATE TABLE `peer_asks` (
 	`router_id` text NOT NULL,
 	`status` text NOT NULL,
 	`text` text NOT NULL,
+	`project_id` text,
 	`reply` text,
 	`workers` text DEFAULT '[]' NOT NULL,
 	`created_at` text NOT NULL,

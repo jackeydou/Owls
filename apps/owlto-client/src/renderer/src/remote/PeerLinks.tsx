@@ -1,4 +1,5 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
+import { Button } from '@renderer/components/ui/button'
 import { type Choice, ChoiceSelect } from '@renderer/components/ui/choice-select'
 import { FolderIcon, MessageStarIcon, ShieldCheckIcon } from '@renderer/components/ui/icons'
 import { useEffect, useState } from 'react'
@@ -47,6 +48,8 @@ export function PeerLinks({ overview }: { overview: RemoteOverview }) {
   const list = [...rows.values()].sort(
     (a, b) => a.name.localeCompare(b.name) || a.deviceId.localeCompare(b.deviceId)
   )
+  // Kept here: accepting removes the introduction's row before the digits come back.
+  const [accepted, setAccepted] = useState<{ name: string; safetyCode: string } | null>(null)
   const signedIn = overview.relay.enabled && overview.relay.account.status === 'signed-in'
   const known = new Set(
     [...overview.devices.map((d) => d.mailbox), ...overview.peers.map((p) => p.mailbox)].flatMap(
@@ -59,10 +62,24 @@ export function PeerLinks({ overview }: { overview: RemoteOverview }) {
       description={t('remote.peers.help')}
       detail={
         <>
+          {accepted ? (
+            <div className="remote-peer-accepted">
+              <strong>{t('remote.peers.pairedWith', { name: accepted.name })}</strong>
+              <SafetyCode code={accepted.safetyCode} />
+              <small>{t('remote.safetyHelpClient')}</small>
+              <Button size="sm" variant="outline" onClick={() => setAccepted(null)}>
+                {t('remote.peers.digitsMatch')}
+              </Button>
+            </div>
+          ) : null}
           {overview.peerIntroductions.length ? (
             <ul className="remote-device-list">
               {overview.peerIntroductions.map((introduction) => (
-                <IntroductionRow key={introduction.id} introduction={introduction} />
+                <IntroductionRow
+                  key={introduction.id}
+                  introduction={introduction}
+                  onAccepted={setAccepted}
+                />
               ))}
             </ul>
           ) : null}
@@ -143,13 +160,18 @@ function AccountMacRow({ mac }: { mac: RemoteRelayMac }) {
 }
 
 /** Another Mac on the account asked to link: accepting pairs and links, then shows the digits. */
-function IntroductionRow({ introduction }: { introduction: PeerIntroduction }) {
+function IntroductionRow({
+  introduction,
+  onAccepted
+}: {
+  introduction: PeerIntroduction
+  onAccepted: (paired: { name: string; safetyCode: string }) => void
+}) {
   const { t } = useTranslation()
-  const [safetyCode, setSafetyCode] = useState<string | null>(null)
   const accept = async () => {
     const reply = await window.owlto.remote.acceptPeerIntroduction(introduction.id)
     if (!reply.ok) throw new UIError(reply.error)
-    setSafetyCode(reply.value.safetyCode)
+    onAccepted(reply.value)
     return 'quiet' as const
   }
   const decline = async () => {
@@ -163,23 +185,15 @@ function IntroductionRow({ introduction }: { introduction: PeerIntroduction }) {
       <div>
         <strong>{introduction.name}</strong>
         <small>{t('remote.peers.asking')}</small>
-        {safetyCode ? (
-          <>
-            <SafetyCode code={safetyCode} />
-            <small>{t('remote.safetyHelpClient')}</small>
-          </>
-        ) : null}
       </div>
-      {safetyCode ? null : (
-        <div className="remote-peer-actions">
-          <ActionButton size="sm" variant="default" onAction={accept}>
-            {t('remote.peers.accept')}
-          </ActionButton>
-          <ActionButton size="sm" variant="ghost" onAction={decline}>
-            {t('remote.peers.decline')}
-          </ActionButton>
-        </div>
-      )}
+      <div className="remote-peer-actions">
+        <ActionButton size="sm" variant="default" onAction={accept}>
+          {t('remote.peers.accept')}
+        </ActionButton>
+        <ActionButton size="sm" variant="ghost" onAction={decline}>
+          {t('remote.peers.decline')}
+        </ActionButton>
+      </div>
     </li>
   )
 }

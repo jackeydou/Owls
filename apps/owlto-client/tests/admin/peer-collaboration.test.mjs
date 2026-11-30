@@ -411,3 +411,51 @@ test('a declined introduction, or a link with a token this Mac never sent, does 
   })
   assert.equal(state, 'incoming', 'an unknown token is an ordinary request')
 })
+
+test('an ask that waits for approval keeps the project it is about', async (t) => {
+  const { a, b } = await linked(t, 'conversation')
+  const asked = await call(a, 'thread-A', 'ask_peer', {
+    peer: 'B',
+    text: 'Run its tests',
+    projectId: 'p-B'
+  })
+  await settle()
+  b.service.resolveAsk({ askId: asked.askId, allow: true })
+  await settle()
+  const started = b.router.delivered.find((d) => d.event?.kind === 'peer_ask')
+  assert.equal(started.event.projectId, 'p-B')
+})
+
+test('a late progress reply does not reopen an answered ask', async (t) => {
+  const { a, b } = await linked(t, 'trusted')
+  const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Status?' })
+  await settle()
+  const threadB = b.router.delivered.find((d) => d.event?.kind === 'peer_ask').routerId
+  await call(b, threadB, 'reply_to_peer', { askId: asked.askId, status: 'done', text: 'Done' })
+  await settle()
+  const late = {
+    kind: 'reply',
+    id: crypto.randomUUID(),
+    at: new Date().toISOString(),
+    askId: asked.askId,
+    status: 'progress',
+    text: 'Still going'
+  }
+  await a.service.handle('B', 'peer.deliver', { envelope: late })
+  const shown = a.router.delivered
+    .filter((d) => d.item.peer?.askId === asked.askId && d.item.peer.kind === 'ask')
+    .at(-1)
+  assert.equal(shown.item.peer.status, 'done')
+})
+
+test('envelopes queued in the same millisecond go out in the order they were queued', async (t) => {
+  const { a } = await linked(t)
+  const peers = new PeerStore(a.store.db)
+  const at = new Date().toISOString()
+  const ids = Array.from({ length: 20 }, () => crypto.randomUUID())
+  for (const id of ids) peers.enqueue('B', { kind: 'message', id, at, text: 'x' }, at)
+  assert.deepEqual(
+    peers.outbox('B').map((entry) => entry.envelope.id),
+    ids
+  )
+})
