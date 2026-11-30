@@ -715,6 +715,70 @@
   box-shadow: var(--owl-card-shadow-hover);
 }
 
+/* Plain list: one row per note, title then a line of text, tags and age at the end */
+.cards-grid[data-layout="list"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 8px;
+}
+.card-tile[data-layout="list"] {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--owl-radius-sm);
+  background: transparent;
+  box-shadow: none;
+}
+.card-tile[data-layout="list"]:hover {
+  background: var(--color-sidebar-hover);
+  box-shadow: none;
+}
+.card-tile[data-layout="list"]:has(.card-tile-open:active) {
+  transform: none;
+  background: var(--color-sidebar-active);
+}
+.card-tile[data-layout="list"][aria-current="true"] {
+  background: var(--color-sidebar-active);
+  box-shadow: none;
+}
+.card-tile[data-layout="list"][data-selected] {
+  box-shadow: inset 0 0 0 1.5px var(--owl-card-picked);
+}
+.card-tile[data-layout="list"] > h4 {
+  display: block;
+  flex: 0 1 auto;
+  max-width: 45%;
+  padding-right: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-tile[data-layout="list"] .card-tile-excerpt {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The pick check sits at the row's end, so it never pushes the title around. */
+.card-tile[data-layout="list"] > footer {
+  flex: none;
+  max-width: 35%;
+  margin: 0 28px 0 auto;
+}
+.card-tile[data-layout="list"] .card-tile-tags {
+  flex: 0 1 auto;
+}
+.card-tile[data-layout="list"] .card-tile-check {
+  top: 50%;
+  right: 12px;
+  translate: 0 -50%;
+}
+
 /* An open note, in the right sidebar under its tabs: a second bar like a worker's, then a
    page, not a form. */
 .router-right-pane.card-editor {

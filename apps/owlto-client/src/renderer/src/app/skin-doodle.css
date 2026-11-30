@@ -503,6 +503,13 @@ html[data-skin="doodle"] .card-tile[aria-current="true"] {
   background: color-mix(in srgb, var(--doodle-amber) 14%, var(--doodle-card));
   box-shadow: var(--owl-card-shadow-hover);
 }
+html[data-skin="doodle"] .card-tile[data-layout="list"] {
+  box-shadow: none;
+}
+html[data-skin="doodle"] .card-tile[data-layout="list"][aria-current="true"] {
+  background: color-mix(in srgb, var(--doodle-amber) 18%, transparent);
+  box-shadow: none;
+}
 html[data-skin="doodle"] .cards-tags > button {
   border: var(--doodle-border-thin);
   font-weight: 600;

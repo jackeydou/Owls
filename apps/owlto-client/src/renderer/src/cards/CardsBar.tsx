@@ -4,6 +4,8 @@ import {
   BoardIcon,
   CardsIcon,
   CheckIcon,
+  GridIcon,
+  ListIcon,
   PlusIcon,
   SearchIcon,
   TrashIcon,
@@ -17,8 +19,10 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui/menu'
+import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAppStore } from '../app/store'
 import { BoardMenu, BoardTitle } from './BoardCanvas'
 import { NEW_CARD } from './CardEditor'
 import { useCardsStore } from './store'
@@ -148,6 +152,25 @@ function SearchField() {
   )
 }
 
+/** Switches the list between tiles and plain rows; the choice is saved with the layout. */
+function LayoutToggle() {
+  const { t } = useTranslation()
+  const view = useAppStore((s) => s.settings.layout.notesView)
+  const setNotesView = useAppStore((s) => s.setNotesView)
+  return (
+    <SegmentedControl
+      className="cards-layout"
+      label={t('cards.layout')}
+      value={view}
+      onValueChange={setNotesView}
+      options={[
+        { value: 'cards', label: t('cards.layoutCards'), icon: <GridIcon size={14} /> },
+        { value: 'list', label: t('cards.layoutList'), icon: <ListIcon size={14} /> }
+      ]}
+    />
+  )
+}
+
 /**
  * The Cards page's only chrome: where you are on the left, and icons on the
  * right whose menus hold the tag filter and the boards.
@@ -209,6 +232,7 @@ export function CardsBar() {
           </Button>
         </>
       ) : null}
+      {board ? null : <LayoutToggle />}
       <div className="cards-hud-icons">
         {board ? null : <SearchField />}
         <BoardsMenu />

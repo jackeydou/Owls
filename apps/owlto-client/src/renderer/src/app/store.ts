@@ -10,6 +10,7 @@ import type {
   ClaudeConnection,
   CodexConnection,
   Failure,
+  NotesView,
   Project,
   Reply,
   ResizablePane,
@@ -200,6 +201,8 @@ type State = {
   openRightSidebar(): void
   /** Opens the right-hand sidebar on one of its lists. */
   showRightPanel(panel: RightPanel): void
+  /** Lays out the Notes page as tiles or as rows, and remembers it. */
+  setNotesView(view: NotesView): void
   /** Clamps and persists one pane's width, typically once a drag ends. */
   setPaneWidth(pane: ResizablePane, width: number): void
   connect(): Promise<void>
@@ -648,6 +651,13 @@ export const useAppStore = create<State>((set, get) => {
       if (cards.openCardId) cards.openCard(null)
       if (settings.layout.projectsOpen && settings.layout.rightPanel === rightPanel) return
       const layout = { ...settings.layout, projectsOpen: true, rightPanel }
+      set({ settings: { ...settings, layout } })
+      void saveSettings({ ...settings, layout })
+    },
+    setNotesView: (notesView) => {
+      const { settings, saveSettings } = get()
+      if (settings.layout.notesView === notesView) return
+      const layout = { ...settings.layout, notesView }
       set({ settings: { ...settings, layout } })
       void saveSettings({ ...settings, layout })
     },

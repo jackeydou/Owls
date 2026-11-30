@@ -13,6 +13,7 @@ import {
 } from '@renderer/components/ui/menu'
 import { type MouseEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { NotesView } from '../../../shared/app'
 import type { Card } from '../../../shared/cards'
 import { plainExcerpt } from './list-groups'
 import { useCardsStore } from './store'
@@ -117,6 +118,7 @@ function CardTileMenu({
  */
 export function CardTile({
   card,
+  layout,
   selected,
   open,
   time,
@@ -124,6 +126,8 @@ export function CardTile({
   onOpen
 }: {
   card: Card
+  /** Tiles in a grid, or one row per note. */
+  layout: NotesView
   selected: boolean
   open: boolean
   /** When the note last changed, already in words. */
@@ -145,6 +149,7 @@ export function CardTile({
   return (
     <article
       className="card-tile"
+      data-layout={layout}
       aria-current={open || undefined}
       data-selected={selected || undefined}
       data-menu-open={point ? true : undefined}

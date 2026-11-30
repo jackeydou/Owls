@@ -385,6 +385,16 @@ export const GlobeIcon = createIcon(
     <ellipse cx="8" cy="8" rx="2.5" ry="6" />
   </g>
 )
+export const GridIcon = createIcon(
+  'Grid',
+  'outline',
+  <g>
+    <rect x="2" y="2" width="5" height="5" rx="1" />
+    <rect x="9" y="2" width="5" height="5" rx="1" />
+    <rect x="2" y="9" width="5" height="5" rx="1" />
+    <rect x="9" y="9" width="5" height="5" rx="1" />
+  </g>
+)
 export const GripVerticalIcon = createIcon(
   'GripVertical',
   'solid',
@@ -422,6 +432,15 @@ export const LaptopIcon = createIcon(
   <g>
     <rect x="3" y="3.25" width="10" height="7.5" rx="1.25" />
     <path d="M1.5 12.75 H14.5" />
+  </g>
+)
+export const ListIcon = createIcon(
+  'List',
+  'outline',
+  <g>
+    <line x1="2" y1="4" x2="14" y2="4" />
+    <line x1="2" y1="8" x2="14" y2="8" />
+    <line x1="2" y1="12" x2="14" y2="12" />
   </g>
 )
 export const LoaderIcon = createIcon(

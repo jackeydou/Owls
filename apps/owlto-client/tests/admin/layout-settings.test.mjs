@@ -63,3 +63,15 @@ test('the old note panel width is dropped, since notes open in the right sidebar
   })
   assert.equal('cardWidth' in older, false)
 })
+
+test('the Notes layout defaults to cards and keeps a saved choice', () => {
+  const older = layoutSettingsSchema.parse({
+    sidebarWidth: null,
+    rightWidth: null,
+    panelWidth: null,
+    projectsOpen: false
+  })
+  assert.equal(older.notesView, 'cards')
+  assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'list' }).notesView, 'list')
+  assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'board' }).notesView, 'cards')
+})

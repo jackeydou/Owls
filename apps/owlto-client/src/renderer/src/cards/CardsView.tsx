@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { Card } from '../../../shared/cards'
 import { failureMessage } from '../app/failures'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
+import { useAppStore } from '../app/store'
 import { BoardCanvas } from './BoardCanvas'
 import { DeleteCardsDialog } from './CardDialogs'
 import { CardsBar } from './CardsBar'
@@ -59,6 +60,7 @@ function CardList() {
   const selected = useCardsStore((s) => s.selected)
   const openCardId = useCardsStore((s) => s.openCardId)
   const { toggleSelected, openCard } = useCardsStore()
+  const layout = useAppStore((s) => s.settings.layout.notesView)
   const now = useMinuteClock()
   const relative = useRelativeTime()
   const groups = useMemo(() => groupByAge([...cards].sort(byUpdated), now), [cards, now])
@@ -81,11 +83,12 @@ function CardList() {
             aria-labelledby={`cards-age-${group.age}`}
           >
             <h3 id={`cards-age-${group.age}`}>{t(`cards.age.${group.age}`)}</h3>
-            <ul className="cards-grid">
+            <ul className="cards-grid" data-layout={layout}>
               {group.cards.map((card) => (
                 <li key={card.id}>
                   <CardTile
                     card={card}
+                    layout={layout}
                     selected={selected.includes(card.id)}
                     open={openCardId === card.id}
                     time={relative(card.updatedAt, now)}
