@@ -23,6 +23,8 @@ struct ThreadView: View {
   @State private var atBottom = true
   /// The last title sent to the Mac, so the title field committing twice renames once.
   @State private var requestedTitle: String?
+  /// An iPhone Duo half open and turned: the hinge runs across the thread.
+  @State private var fold: FoldBelow?
 
   private var store: HostStore? { hub.stores[hostId] }
   private var router: Router? { store?.router(routerId) }
@@ -79,9 +81,16 @@ struct ThreadView: View {
     }
     // The composer is content, not a toolbar: it stays horizontal at the bottom of the content
     // area even where the system moves the bars into a vertical column.
+    // Across a fold the bar takes everything from the hinge down: the conversation stays on
+    // the half that stands up, and the composer leads the half that lies flat, where a
+    // keyboard then covers only what is under it.
     .bottomBar {
       VStack(spacing: 0) {
-        banners
+        if let fold {
+          Color.clear.frame(height: fold.hinge)
+        } else {
+          banners
+        }
         Composer(
           text: $draft,
           placeholder: "Message the Router…",
@@ -92,8 +101,13 @@ struct ThreadView: View {
           quotes: $quotes,
           focusRequest: focusRequest
         )
+        if fold != nil {
+          FoldDeck(hostId: hostId, routerId: routerId, waiting: waiting, open: { attention = $0 }, onError: { error = $0 })
+        }
       }
+      .frame(height: fold?.below, alignment: .top)
     }
+    .onGeometryChange(for: FoldBelow?.self, of: FoldBelow.of) { fold = $0 }
     .background(Theme.background)
     .navigationTitle(titleBinding)
     .navigationBarTitleDisplayMode(.inline)
@@ -285,13 +299,19 @@ struct ThreadView: View {
   }
 
   @ViewBuilder
-  private var banners: some View {
-    let items = (store?.attention ?? []).filter { item in
+  /// What in this thread waits on the user.
+  private var waiting: [AttentionItem] {
+    (store?.attention ?? []).filter { item in
       switch item {
       case .request(_, let worker, _, _, _): return worker.routerId == routerId
       case .batch(_, let router, _): return router.id == routerId
       }
     }
+  }
+
+  @ViewBuilder
+  private var banners: some View {
+    let items = waiting
     if let first = items.first {
       Button {
         attention = first

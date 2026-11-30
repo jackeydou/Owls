@@ -1,0 +1,1 @@
+- iOS app: laid out for iPhone Duo. The dock stands in the side bar, Threads splits at the hinge, Needs You shows two cards side by side, and a half-open, turned thread keeps the conversation above the hinge with the composer and its decisions below. (#255)

@@ -7,20 +7,29 @@ struct InboxView: View {
   @Environment(RemoteHub.self) private var hub
   @State private var selected: AttentionItem?
   @State private var error: String?
+  @State private var split = ColumnSplit(leading: 0, gap: 0)
+  @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
     let items = hub.attention
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         PageHeader(title: "Needs You", count: items.isEmpty ? nil : items.count)
-        if let first = items.first {
+        if sizeClass == .regular, items.count > 1, split.leading > 24 {
+          // Room for two: a card on each side of the middle (an iPhone Duo's hinge), each
+          // answered where it stands.
+          HStack(alignment: .top, spacing: split.gap + 16) {
+            column(items, offset: 0).frame(width: split.leading - 24)
+            column(items, offset: 1).frame(maxWidth: .infinity)
+          }
+        } else if let first = items.first {
           DecisionCard(item: first, hostName: hostName(first), open: { selected = first }, onError: { error = $0 })
             // Room for the owl that looks over the card's top edge.
             .padding(.top, 56)
         } else {
           EmptyState(speaker: .dreaming, title: "Nothing needs you", message: "When a worker asks for approval or has a question, it shows up here.")
         }
-        if items.count > 1 {
+        if items.count > 1, !(sizeClass == .regular && split.leading > 24) {
           SectionLabel("Next up").padding(.top, 10).padding(.horizontal, 4)
           ForEach(items.dropFirst()) { item in
             Button {
@@ -38,6 +47,7 @@ struct InboxView: View {
       .padding(.top, 4)
       .padding(.bottom, 24)
     }
+    .onGeometryChange(for: ColumnSplit.self, of: ColumnSplit.of) { split = $0 }
     .background(Theme.background)
     .navigationTitle("Needs You")
     .toolbar(.hidden, for: .navigationBar)
@@ -55,6 +65,16 @@ struct InboxView: View {
     #endif
   }
 
+  /// Every other card, starting at `offset`.
+  private func column(_ items: [AttentionItem], offset: Int) -> some View {
+    VStack(spacing: 12) {
+      ForEach(Array(items.enumerated()).filter { $0.offset % 2 == offset }.map(\.element)) { item in
+        DecisionCard(item: item, hostName: hostName(item), open: { selected = item }, onError: { error = $0 })
+          .padding(.top, 56)
+      }
+    }
+  }
+
   private func hostName(_ item: AttentionItem) -> String? {
     hub.hosts.count > 1 ? hub.hosts.first { $0.deviceId == item.hostId }?.name : nil
   }
@@ -65,6 +85,8 @@ struct InboxView: View {
 struct DecisionCard: View {
   let item: AttentionItem
   var hostName: String?
+  /// The asker's owl looking over the card's top edge; it needs room above the card.
+  var showsOwl = true
   var open: () -> Void
   var onError: (String) -> Void
   @Environment(RemoteHub.self) private var hub
@@ -89,7 +111,7 @@ struct DecisionCard: View {
     .owlCard(Theme.card, radius: 28)
     // Behind the card, so only the owl's head shows over the edge.
     .background(alignment: .topLeading) {
-      OwlAvatar(speaker: item.speaker, size: 84).offset(x: 22, y: -56)
+      if showsOwl { OwlAvatar(speaker: item.speaker, size: 84).offset(x: 22, y: -56) }
     }
   }
 
