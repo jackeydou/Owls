@@ -1,0 +1,1 @@
+- iPhone app: when the relay refuses the phone's ticket, it now says to remove the Mac and pair again instead of showing the Mac as unreachable or offline. (#253)

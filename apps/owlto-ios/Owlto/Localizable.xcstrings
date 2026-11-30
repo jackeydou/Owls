@@ -1774,6 +1774,16 @@
         }
       }
     },
+    "That Mac no longer accepts this phone over the internet. Remove it in Settings and pair again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 Mac 不再接受这部手机通过互联网连接。请在“设置”中移除它，然后重新配对。"
+          }
+        }
+      }
+    },
     "That Mac no longer recognizes this phone, or its identity changed. Remove it and pair again.": {
       "localizations": {
         "zh-Hans": {

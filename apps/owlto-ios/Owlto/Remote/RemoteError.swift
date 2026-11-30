@@ -34,6 +34,9 @@ enum RemoteError: Error, Equatable {
   case unreachable(detail: String?)
   case pairingFailed
   case identityChanged
+  /// The relay turned this phone's ticket away: the Mac replaced or revoked it, and only
+  /// pairing again gives the phone a new one.
+  case ticketRefused
   case version
   case unsupported
   case invalidAddress
@@ -51,6 +54,8 @@ enum RemoteError: Error, Equatable {
       case "version": return .version
       // The host is not on the relay right now.
       case "offline": return .offline
+      // While pairing, a refused ticket is a spent or expired invite, not a lost pairing.
+      case "denied" where !pairing: return .ticketRefused
       default: return .unreachable(detail: "relay_\(relay.reason)")
       }
     }
@@ -69,7 +74,7 @@ enum RemoteError: Error, Equatable {
     switch self {
     case .offline: return "remote_offline"
     case .timeout: return "remote_timeout"
-    case .unreachable: return "remote_unreachable"
+    case .unreachable, .ticketRefused: return "remote_unreachable"
     case .pairingFailed: return "remote_pairing_failed"
     case .identityChanged: return "remote_identity_changed"
     case .version: return "remote_version"
@@ -97,6 +102,8 @@ extension RemoteError: LocalizedError {
       return String(localized: "The code did not work. Check it, or show a new code on the Mac.")
     case .identityChanged:
       return String(localized: "That Mac no longer recognizes this phone, or its identity changed. Remove it and pair again.")
+    case .ticketRefused:
+      return String(localized: "That Mac no longer accepts this phone over the internet. Remove it in Settings and pair again.")
     case .version:
       return String(localized: "That Mac runs a different version of Owlto. Update both apps.")
     case .unsupported:
