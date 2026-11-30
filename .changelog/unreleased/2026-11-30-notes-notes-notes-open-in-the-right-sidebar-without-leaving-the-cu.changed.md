@@ -1,0 +1,1 @@
+- Notes: notes open in the right sidebar without leaving the current view, and the Notes list is redesigned with tag chips, sections by date, and a switch between cards and a plain list. (#256)

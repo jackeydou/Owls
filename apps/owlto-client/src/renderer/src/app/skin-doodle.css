@@ -157,13 +157,14 @@ html[data-skin="doodle"] :is(.router-sidebar, .owlto-settings-nav) {
 html[data-skin="doodle"] .router-projects {
   border-left: var(--doodle-border);
 }
-html[data-skin="doodle"] :is(.owlto-topbar, .router-panel > header, .worker-panel > header) {
+html[data-skin="doodle"]
+  :is(.owlto-topbar, .router-panel > header, .worker-panel > header, .card-editor > header) {
   border-bottom: var(--doodle-border);
 }
 html[data-skin="doodle"] .router-panel {
   border-left: var(--doodle-border);
 }
-html[data-skin="doodle"] .worker-panel {
+html[data-skin="doodle"] :is(.worker-panel, .card-editor) {
   border-top: var(--doodle-border);
 }
 
@@ -501,6 +502,22 @@ html[data-skin="doodle"] .projects-card-badge {
 html[data-skin="doodle"] .card-tile[aria-current="true"] {
   background: color-mix(in srgb, var(--doodle-amber) 14%, var(--doodle-card));
   box-shadow: var(--owl-card-shadow-hover);
+}
+html[data-skin="doodle"] .card-tile[data-layout="list"] {
+  box-shadow: none;
+}
+html[data-skin="doodle"] .card-tile[data-layout="list"][aria-current="true"] {
+  background: color-mix(in srgb, var(--doodle-amber) 18%, transparent);
+  box-shadow: none;
+}
+html[data-skin="doodle"] .cards-tags > button {
+  border: var(--doodle-border-thin);
+  font-weight: 600;
+}
+html[data-skin="doodle"] .cards-tags > button[aria-pressed="true"] {
+  background: var(--doodle-amber);
+  box-shadow: var(--doodle-shadow-sm);
+  color: var(--doodle-ink);
 }
 html[data-skin="doodle"] :is(.owlto-setting-textarea, .owlto-path, .memory-search, .cards-search) {
   border-color: var(--doodle-line);

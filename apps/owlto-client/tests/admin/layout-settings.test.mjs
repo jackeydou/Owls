@@ -53,14 +53,25 @@ test('the right sidebar keeps one width; older per-tab widths are dropped', () =
   assert.equal('browserWidth' in older, false)
 })
 
-test('the card panel width is kept, and older rows follow its default', () => {
+test('the old note panel width is dropped, since notes open in the right sidebar', () => {
+  const older = layoutSettingsSchema.parse({
+    sidebarWidth: null,
+    rightWidth: null,
+    panelWidth: null,
+    cardWidth: 620,
+    projectsOpen: false
+  })
+  assert.equal('cardWidth' in older, false)
+})
+
+test('the Notes layout defaults to cards and keeps a saved choice', () => {
   const older = layoutSettingsSchema.parse({
     sidebarWidth: null,
     rightWidth: null,
     panelWidth: null,
     projectsOpen: false
   })
-  assert.equal(older.cardWidth, null)
-  const saved = layoutSettingsSchema.parse({ ...older, cardWidth: 620 })
-  assert.equal(saved.cardWidth, 620)
+  assert.equal(older.notesView, 'cards')
+  assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'list' }).notesView, 'list')
+  assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'board' }).notesView, 'cards')
 })

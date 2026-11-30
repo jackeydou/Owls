@@ -1,11 +1,11 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
+  ArrowLeftIcon,
   BoardIcon,
   EllipsisIcon,
   ExternalLinkIcon,
   FolderOpenIcon,
-  TrashIcon,
-  XIcon
+  TrashIcon
 } from '@renderer/components/ui/icons'
 import {
   Menu,
@@ -15,18 +15,18 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui/menu'
-import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { Select } from '@renderer/components/ui/select'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CARD_BODY_LIMIT, CARD_TITLE_LIMIT, type Card, type CardSave } from '../../../shared/cards'
+import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
-import { usePaneWidth } from '../router/pane-width'
 import { useRouterStore } from '../router/store'
 import { nextSlot } from './board'
 import { CardBody } from './CardBody'
 import { useSourceLabel } from './CardTile'
 import { NEW_CARD, useCardsStore } from './store'
+import './cards.css'
 
 export { NEW_CARD }
 
@@ -170,8 +170,9 @@ function CardMenu({ card }: { card: Card }) {
 }
 
 /**
- * The open card, in the right-hand panel: a title and a body, edited in place
- * and saved as you type. Project and tags sit on one quiet line under the title.
+ * The open note, in the right sidebar under its tabs: a second bar to go back, then a title
+ * and a body, edited in place and saved as you type. Project and tags sit on one quiet line
+ * under the title.
  */
 export function CardEditor({ cardId }: { cardId: string }) {
   const { t } = useTranslation()
@@ -189,7 +190,8 @@ export function CardEditor({ cardId }: { cardId: string }) {
   const [projectId, setProjectId] = useState<string | null>(card?.projectId ?? null)
   const [editing, setEditing] = useState(creating || !card?.body)
   const bodyField = useRef<HTMLTextAreaElement>(null)
-  const { width, handle } = usePaneWidth('card', 'left')
+  const now = useMinuteClock()
+  const relative = useRelativeTime()
   useAutosave(cardId, { title, body, tags: parseTags(tags), projectId }, (created) => {
     adoptCard(created.id)
     // A card written on a board lands on that board.
@@ -202,22 +204,21 @@ export function CardEditor({ cardId }: { cardId: string }) {
   })
   if (!creating && !card) return null
   return (
-    <aside
-      className="card-editor"
-      aria-label={t('cards.editor')}
-      style={{ '--owl-card-width': `${width}px` } as React.CSSProperties}
-    >
-      <ResizeHandle {...handle} />
+    <section className="router-right-pane card-editor" aria-label={t('cards.editor')}>
+      {/* The sidebar's second bar: back to the list, when the note changed, and its menu. */}
       <header>
-        <span className="card-editor-space" />
-        {card ? <CardMenu card={card} /> : null}
         <IconButton
           size="sm"
-          label={t('cards.close')}
-          tooltip={t('cards.close')}
-          icon={<XIcon size={16} />}
+          className="card-editor-back"
+          label={t('cards.back')}
+          tooltip={t('cards.back')}
+          icon={<ArrowLeftIcon size={16} />}
           onClick={() => openCard(null)}
         />
+        <span className="card-editor-meta">
+          {card ? t('cards.edited', { time: relative(card.updatedAt, now) }) : t('cards.newNote')}
+        </span>
+        {card ? <CardMenu card={card} /> : null}
       </header>
       <div className="card-editor-scroll">
         <textarea
@@ -284,6 +285,6 @@ export function CardEditor({ cardId }: { cardId: string }) {
           </div>
         )}
       </div>
-    </aside>
+    </section>
   )
 }

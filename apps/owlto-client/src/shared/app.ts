@@ -267,12 +267,14 @@ export const paneWidthBounds = {
    * an open worker), so switching tabs never makes it jump; only the user's drag changes it.
    */
   right: { min: 260, max: 1280, initial: 360 },
-  panel: { min: 360, max: 960, initial: 480 },
-  card: { min: 340, max: 960, initial: 460 }
+  panel: { min: 360, max: 960, initial: 480 }
 } as const
 export type ResizablePane = keyof typeof paneWidthBounds
 /** A width the user dragged to, or null to follow the pane's current default. */
 const paneWidthSchema = z.number().int().positive().nullable()
+/** How the Notes page lays out its notes: tiles in a grid, or one row each. */
+export const notesViewSchema = z.enum(['cards', 'list'])
+export type NotesView = z.infer<typeof notesViewSchema>
 export const rightPanelSchema = z.enum(['projects', 'cards', 'files', 'browser', 'simulator'])
 export type RightPanel = z.infer<typeof rightPanelSchema>
 export const layoutSettingsSchema = z.object({
@@ -280,12 +282,12 @@ export const layoutSettingsSchema = z.object({
   /** The right sidebar, shared by all its tabs; replaced per-tab widths, so older rows reset. */
   rightWidth: paneWidthSchema.catch(null),
   panelWidth: paneWidthSchema,
-  /** The open card's editor on the Cards page; added later, so older rows follow the default. */
-  cardWidth: paneWidthSchema.catch(null),
   /** Whether the right-hand sidebar is open; named for its first and once only content. */
   projectsOpen: z.boolean(),
   /** Which list the right-hand sidebar shows; added later, so older rows show projects. */
-  rightPanel: rightPanelSchema.catch('projects')
+  rightPanel: rightPanelSchema.catch('projects'),
+  /** The Notes page's layout; added later, so older rows show cards. */
+  notesView: notesViewSchema.catch('cards').default('cards')
 })
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
 /** Features still being tried out; each is off until the user turns it on. */
@@ -304,9 +306,9 @@ export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
   rightWidth: null,
   panelWidth: null,
-  cardWidth: null,
   projectsOpen: false,
-  rightPanel: 'projects'
+  rightPanel: 'projects',
+  notesView: 'cards'
 }
 /**
  * The app's look: `standard`, or `doodle`, the hand-drawn style of the Owlto website.

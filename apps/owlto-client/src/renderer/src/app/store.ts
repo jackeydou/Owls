@@ -10,6 +10,7 @@ import type {
   ClaudeConnection,
   CodexConnection,
   Failure,
+  NotesView,
   Project,
   Reply,
   ResizablePane,
@@ -37,6 +38,7 @@ import type {
 import { defaultRouterSettings } from '../../../shared/router'
 import { defaultSimulatorSettings } from '../../../shared/simulator'
 import { WORKSPACE_ID } from '../../../shared/workspace'
+import { useCardsStore } from '../cards/store'
 import { backend } from '../remote/backend'
 import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
@@ -199,6 +201,8 @@ type State = {
   openRightSidebar(): void
   /** Opens the right-hand sidebar on one of its lists. */
   showRightPanel(panel: RightPanel): void
+  /** Lays out the Notes page as tiles or as rows, and remembers it. */
+  setNotesView(view: NotesView): void
   /** Clamps and persists one pane's width, typically once a drag ends. */
   setPaneWidth(pane: ResizablePane, width: number): void
   connect(): Promise<void>
@@ -222,8 +226,7 @@ type State = {
 export const paneWidthKey = {
   sidebar: 'sidebarWidth',
   right: 'rightWidth',
-  panel: 'panelWidth',
-  card: 'cardWidth'
+  panel: 'panelWidth'
 } as const satisfies Record<ResizablePane, keyof typeof defaultLayoutSettings>
 export function clampPaneWidth(pane: ResizablePane, width: number): number {
   const { min, max } = paneWidthBounds[pane]
@@ -641,11 +644,20 @@ export const useAppStore = create<State>((set, get) => {
     },
     showRightPanel: (rightPanel) => {
       const { settings, saveSettings } = get()
-      // A worker's conversation covers the sidebar's lists, so showing a list closes it.
+      // A worker's conversation or a note covers the sidebar's lists, so showing a list closes it.
       const router = useRouterStore.getState()
       if (router.panel?.kind === 'worker') router.showPanel(null)
+      const cards = useCardsStore.getState()
+      if (cards.openCardId) cards.openCard(null)
       if (settings.layout.projectsOpen && settings.layout.rightPanel === rightPanel) return
       const layout = { ...settings.layout, projectsOpen: true, rightPanel }
+      set({ settings: { ...settings, layout } })
+      void saveSettings({ ...settings, layout })
+    },
+    setNotesView: (notesView) => {
+      const { settings, saveSettings } = get()
+      if (settings.layout.notesView === notesView) return
+      const layout = { ...settings.layout, notesView }
       set({ settings: { ...settings, layout } })
       void saveSettings({ ...settings, layout })
     },

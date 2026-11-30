@@ -4,9 +4,10 @@ import {
   BoardIcon,
   CardsIcon,
   CheckIcon,
+  GridIcon,
+  ListIcon,
   PlusIcon,
   SearchIcon,
-  TagIcon,
   TrashIcon,
   XIcon
 } from '@renderer/components/ui/icons'
@@ -18,8 +19,10 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui/menu'
-import { useMemo, useState } from 'react'
+import { SegmentedControl } from '@renderer/components/ui/segmented-control'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAppStore } from '../app/store'
 import { BoardMenu, BoardTitle } from './BoardCanvas'
 import { NEW_CARD } from './CardEditor'
 import { useCardsStore } from './store'
@@ -42,52 +45,6 @@ function CheckRow({
       <span className="flex-1 truncate">{label}</span>
       {count === undefined ? null : <small className="cards-menu-count">{count}</small>}
     </MenuItem>
-  )
-}
-
-/** Filters the list by one of the user's tags. */
-function TagMenu() {
-  const { t } = useTranslation()
-  const cards = useCardsStore((s) => s.cards)
-  const tag = useCardsStore((s) => s.filter.tag)
-  const setFilter = useCardsStore((s) => s.setFilter)
-  const tags = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const card of cards) for (const t of card.tags) counts.set(t, (counts.get(t) ?? 0) + 1)
-    return [...counts].sort(([a], [b]) => a.localeCompare(b))
-  }, [cards])
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <IconButton
-          size="sm"
-          label={t('cards.tags')}
-          tooltip={t('cards.tags')}
-          tooltipSide="bottom"
-          aria-pressed={tag !== null}
-          icon={<TagIcon size={17} />}
-        />
-      </MenuTrigger>
-      <MenuContent align="end" className="cards-menu">
-        <CheckRow
-          checked={tag === null}
-          label={t('cards.allTags')}
-          count={cards.length}
-          onSelect={() => setFilter({ tag: null })}
-        />
-        {tags.length ? <MenuSeparator /> : null}
-        {tags.map(([name, count]) => (
-          <CheckRow
-            key={name}
-            checked={tag === name}
-            label={`#${name}`}
-            count={count}
-            onSelect={() => setFilter({ tag: name })}
-          />
-        ))}
-        {tags.length ? null : <MenuLabel>{t('cards.noTags')}</MenuLabel>}
-      </MenuContent>
-    </Menu>
   )
 }
 
@@ -195,6 +152,25 @@ function SearchField() {
   )
 }
 
+/** Switches the list between tiles and plain rows; the choice is saved with the layout. */
+function LayoutToggle() {
+  const { t } = useTranslation()
+  const view = useAppStore((s) => s.settings.layout.notesView)
+  const setNotesView = useAppStore((s) => s.setNotesView)
+  return (
+    <SegmentedControl
+      className="cards-layout"
+      label={t('cards.layout')}
+      value={view}
+      onValueChange={setNotesView}
+      options={[
+        { value: 'cards', label: t('cards.layoutCards'), icon: <GridIcon size={14} /> },
+        { value: 'list', label: t('cards.layoutList'), icon: <ListIcon size={14} /> }
+      ]}
+    />
+  )
+}
+
 /**
  * The Cards page's only chrome: where you are on the left, and icons on the
  * right whose menus hold the tag filter and the boards.
@@ -204,6 +180,7 @@ export function CardsBar() {
   const tag = useCardsStore((s) => s.filter.tag)
   const selected = useCardsStore((s) => s.selected)
   const board = useCardsStore((s) => s.boards.find((b) => b.id === s.boardId))
+  const total = useCardsStore((s) => s.cards.length)
   const { setFilter, openCard, setSelected, chooseTarget, showBoard, askDelete } = useCardsStore()
   return (
     <header className="cards-hud">
@@ -221,6 +198,7 @@ export function CardsBar() {
         ) : (
           <strong>{t('cards.title')}</strong>
         )}
+        {board || tag ? null : <small className="cards-count">{total}</small>}
         {board ? (
           <>
             <span aria-hidden>/</span>
@@ -254,9 +232,9 @@ export function CardsBar() {
           </Button>
         </>
       ) : null}
+      {board ? null : <LayoutToggle />}
       <div className="cards-hud-icons">
         {board ? null : <SearchField />}
-        {board ? null : <TagMenu />}
         <BoardsMenu />
         {board ? null : (
           <IconButton
