@@ -1,30 +1,5 @@
 import SwiftUI
 
-/// Hands its content whether the system has moved this view's bars into a vertical column at
-/// the side of the screen, as iPhone Duo does in most poses with the iOS 27.1 SDK. Earlier
-/// systems never do.
-struct VerticalBarReader<Content: View>: View {
-  @ViewBuilder var content: (Bool) -> Content
-
-  var body: some View {
-    if #available(iOS 27.1, *) {
-      VerticalBarProbe(content: content)
-    } else {
-      content(false)
-    }
-  }
-}
-
-@available(iOS 27.1, *)
-private struct VerticalBarProbe<Content: View>: View {
-  @Environment(\.toolbarVerticalEdge) private var edge
-  var content: (Bool) -> Content
-
-  var body: some View {
-    content(edge != nil)
-  }
-}
-
 /// Leaves the thread a split view's detail column shows, since `dismiss` cannot pop a column's
 /// root. Every instance compares equal: the action only clears the split view's selection, so
 /// a fresh closure never needs to re-render its readers.
@@ -51,5 +26,71 @@ extension View {
     } else {
       safeAreaInset(edge: .bottom) { bar() }
     }
+  }
+}
+
+/// Hands its content the edge that holds the system's vertical bar, or nil where the bars are
+/// horizontal. `VerticalBarReader` answers only whether; this says where.
+struct BarEdgeReader<Content: View>: View {
+  @ViewBuilder var content: (HorizontalEdge?) -> Content
+
+  var body: some View {
+    if #available(iOS 27.1, *) {
+      BarEdgeProbe(content: content)
+    } else {
+      content(nil)
+    }
+  }
+}
+
+@available(iOS 27.1, *)
+private struct BarEdgeProbe<Content: View>: View {
+  @Environment(\.toolbarVerticalEdge) private var edge
+  var content: (HorizontalEdge?) -> Content
+
+  var body: some View {
+    content(edge)
+  }
+}
+
+extension EnvironmentValues {
+  /// The dock sits in the system's vertical bar at the side, so pages leave it and Settings
+  /// out of their own layout.
+  @Entry var sideDock = false
+}
+
+/// Where two side-by-side columns meet: on an iPhone Duo's hinge when it runs top to bottom
+/// (active or not, so the columns do not jump as the device folds), else halfway across.
+/// `gap` is the hinge's own width, which neither column should draw in.
+struct ColumnSplit: Equatable {
+  var leading: CGFloat
+  var gap: CGFloat
+
+  static func of(_ proxy: GeometryProxy) -> ColumnSplit {
+    if #available(iOS 27.1, *),
+       let hinge = proxy.reservedRegions(kind: .division, options: .includeInactive)
+         .first(where: { $0.frame.height > $0.frame.width }) {
+      return ColumnSplit(leading: hinge.frame.minX, gap: hinge.frame.width)
+    }
+    return ColumnSplit(leading: proxy.size.width / 2, gap: 0)
+  }
+}
+
+/// A fold across the view: an iPhone Duo half open and turned, with the hinge running side
+/// to side. `below` is the height from the hinge's top edge to the view's bottom, and
+/// `hinge` the hinge's own height, which nothing should draw in.
+struct FoldBelow: Equatable {
+  var below: CGFloat
+  var hinge: CGFloat
+
+  static func of(_ proxy: GeometryProxy) -> FoldBelow? {
+    if #available(iOS 27.1, *),
+       let hinge = proxy.reservedRegions(kind: .division)
+         .first(where: { $0.frame.width > $0.frame.height }) {
+      let below = proxy.size.height - hinge.frame.minY
+      // A keyboard that reaches the hinge leaves nothing below it to lay out.
+      return below > hinge.frame.height + 120 && hinge.frame.minY > 120 ? FoldBelow(below: below, hinge: hinge.frame.height) : nil
+    }
+    return nil
   }
 }

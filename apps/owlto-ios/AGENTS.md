@@ -65,10 +65,18 @@ orientation. Threads is a `NavigationSplitView`: two columns when the width is r
 (iPad, an open iPhone Duo), one stack when compact, with the list column sized to an
 iPhone Duo's hinge (`reservedRegions(kind: .division)`) when there is room. With the
 iOS 27.1 SDK the system moves bars into a vertical column at the side in most Duo
-poses, so `Adaptive.swift` provides `VerticalBarReader` for toolbar views that need a
-narrow form, and `bottomBar` for composers, which stay horizontal content rather than
-toolbars. Keep toolbar items as plain symbol buttons instead of "More" menus; the
-system folds them into its own overflow menu. Check layout changes in an iPhone Duo
+poses; that column is the safe area's inset on that edge (84 points on the trailing edge
+of a Duo, closed or open), and nothing sits above the page. `Dock.swift` then stands the
+dock in that column (`sideDock()` on the tabs, read through `\.sideDock`), and pages drop
+their own dock and Settings button. `Adaptive.swift` has the readers: `BarEdgeReader` for
+the bar's edge, `ColumnSplit` for where two columns meet (the hinge when it runs top to
+bottom), `FoldBelow` for a hinge across the view (half open and turned), which
+`ThreadView` uses to keep the conversation above the hinge and the composer and
+`FoldDeck` below it, and `bottomBar` for composers, which stay horizontal content rather
+than toolbars. While the hinge is active the system ends a split view's list on it and
+starts the detail past it; do not pad for it again. Keep toolbar items as plain symbol
+buttons instead of "More" menus; the system folds them into its own overflow menu.
+Check layout changes in an iPhone Duo
 simulator, which needs the `iOS-27-2-iPhone19-4` runtime (the plain iOS 27.2 runtime
 cannot create one), in the closed, open, and half-open poses. iPhone stays portrait
 only; the Duo's inner display and iPad rotate regardless.

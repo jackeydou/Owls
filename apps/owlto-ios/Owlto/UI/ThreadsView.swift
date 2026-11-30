@@ -40,7 +40,8 @@ struct ThreadsView: View {
   @Environment(AppNav.self) private var nav
   @State private var selection: ThreadRoute?
   @State private var path = NavigationPath()
-  @State private var sidebarWidth: CGFloat = 0
+  @State private var split = ColumnSplit(leading: 0, gap: 0)
+  @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var columns = NavigationSplitViewVisibility.all
   @State private var error: String?
   @State private var showOwls = false
@@ -57,11 +58,15 @@ struct ThreadsView: View {
       // bar stays out of the way; the title still names the back button.
       .navigationTitle("Threads")
       .toolbar(.hidden, for: .navigationBar)
+      // Side by side the list has no bar of its own to hold a toggle; collapsed, the same
+      // item is the thread's way back, so it stays.
+      .toolbar(removing: sizeClass == .regular ? .sidebarToggle : nil)
       .withoutSystemTabBar()
       .dock()
       // An ideal, not a fixed width: when the detail column's vertical bar leaves too little
-      // room, the system narrows the list to keep both columns side by side.
-      .navigationSplitViewColumnWidth(min: 300, ideal: min(max(sidebarWidth, 300), 520), max: 520)
+      // room, the system narrows the list to keep both columns side by side. While the hinge
+      // is active the system itself ends the list on it and starts the thread past it.
+      .navigationSplitViewColumnWidth(min: 300, ideal: min(max(split.leading, 300), 520), max: 520)
     } detail: {
       NavigationStack(path: $path) {
         Group {
@@ -78,7 +83,7 @@ struct ThreadsView: View {
       .environment(\.leaveThread, LeaveThreadAction { selection = nil })
     }
     .navigationSplitViewStyle(.balanced)
-    .onGeometryChange(for: CGFloat.self, of: Self.hingeOffset) { sidebarWidth = $0 }
+    .onGeometryChange(for: ColumnSplit.self, of: ColumnSplit.of) { split = $0 }
     .onChange(of: selection) { path = NavigationPath() }
     .onChange(of: hub.selectedHostId) { selection = nil }
     .onChange(of: nav.newThreadTick) { Task { await createThread() } }
@@ -103,17 +108,6 @@ struct ThreadsView: View {
       }
     }
     #endif
-  }
-
-  /// Where the list column should end: on an iPhone Duo's hinge when it runs top to bottom
-  /// (active or not, so the columns do not jump as the device folds), else halfway across.
-  private static func hingeOffset(_ proxy: GeometryProxy) -> CGFloat {
-    if #available(iOS 27.1, *),
-       let hinge = proxy.reservedRegions(kind: .division, options: .includeInactive)
-         .first(where: { $0.frame.height > $0.frame.width }) {
-      return hinge.frame.midX
-    }
-    return proxy.size.width / 2
   }
 
   @ViewBuilder
@@ -287,9 +281,6 @@ struct ThreadRow: View {
 struct DevicePicker: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(\.skin) private var skin
-  /// Show only the icon and status dot even in a horizontal bar.
-  var iconOnly = false
-
   var body: some View {
     Menu {
       Picker("Show the Router on", selection: Binding(get: { hub.selectedHost?.deviceId ?? "" }, set: { hub.selectedHostId = $0 })) {
@@ -299,24 +290,13 @@ struct DevicePicker: View {
       }
     } label: {
       if let host = hub.selectedHost {
-        VerticalBarReader { vertical in
-          // A vertical bar has a fixed narrow width: keep the icon and status dot, and let the
-          // thread list show the name.
-          if vertical || iconOnly {
-            Image(systemName: "desktopcomputer")
-              .overlay(alignment: .topTrailing) {
-                statusDot(host).offset(x: 3, y: -2)
-              }
-          } else {
-            HStack(spacing: 8) {
-              statusDot(host)
-              Text(host.name).lineLimit(1).displayFont(.headline, size: 18, relativeTo: .headline)
-              Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-          }
+        HStack(spacing: 8) {
+          statusDot(host)
+          Text(host.name).lineLimit(1).displayFont(.headline, size: 18, relativeTo: .headline)
+          Image(systemName: "chevron.down").font(.caption2.weight(.bold))
         }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
         .foregroundStyle(Theme.foreground)
       }
     }

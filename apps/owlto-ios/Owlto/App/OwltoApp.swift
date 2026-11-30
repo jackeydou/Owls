@@ -73,6 +73,7 @@ struct RootView: View {
         page(.inbox) { NavigationStack { InboxView() } }
         page(.notes) { NotesView() }
       }
+      .sideDock()
     }
   }
 
