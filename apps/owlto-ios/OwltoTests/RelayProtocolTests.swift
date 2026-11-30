@@ -127,4 +127,13 @@ final class RelayProtocolTests: XCTestCase {
     XCTAssertNil(hosts.first?.relay)
     XCTAssertNil(hosts.first?.queueSeq)
   }
+
+  func testARefusedTicketAsksToPairAgain() {
+    // A paired phone whose ticket the relay refuses has to pair again; a refused invite
+    // while pairing stays an ordinary relay failure.
+    XCTAssertEqual(RemoteError.from(RelayFailure(reason: "denied"), pairing: false), .ticketRefused)
+    XCTAssertEqual(RemoteError.from(RelayFailure(reason: "denied"), pairing: true), .unreachable(detail: "relay_denied"))
+    XCTAssertEqual(RemoteError.from(RelayFailure(reason: "offline"), pairing: false), .offline)
+    XCTAssertEqual(RemoteError.ticketRefused.code, "remote_unreachable")
+  }
 }

@@ -327,7 +327,9 @@ final class RemoteHub {
       if let route = host.relay, !link.relayDenied {
         attempts.append(RaceAttempt(path: .relay, delay: attempts.isEmpty ? 0 : Self.relayHeadStart) { try await RelaySocket.dial(route) })
       }
-      guard !attempts.isEmpty else { throw RemoteError.offline }
+      // The relay refused this phone's ticket and there is no other way to the Mac: say so
+      // on every later try, instead of calling the Mac offline.
+      guard !attempts.isEmpty else { throw host.relay != nil ? RemoteError.ticketRefused : RemoteError.offline }
       let (opened, path) = try await Self.race(attempts, me: me, mode: .auth(deviceId: host.deviceId, publicKey: host.publicKey))
       guard links[host.deviceId] === link else {
         opened.channel.close()
