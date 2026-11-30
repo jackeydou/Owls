@@ -201,6 +201,7 @@ export class HostLinks {
         address:
           peer.host && peer.port ? formatRemoteAddress({ host: peer.host, port: peer.port }) : null,
         relay: relayRouteOf(peer) !== null,
+        mailbox: peer.relayMailbox,
         via: link?.status === 'online' ? link.via : null,
         pairedAt: peer.pairedAt,
         lastSeenAt: peer.lastSeenAt,

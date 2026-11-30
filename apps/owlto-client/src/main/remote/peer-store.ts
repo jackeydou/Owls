@@ -15,6 +15,7 @@ export type PeerLinkRecord = {
   state: PeerLinkState
   permission: PeerPermission
   threadId: string | null
+  mailbox: string | null
   createdAt: string
   updatedAt: string
 }
@@ -27,6 +28,8 @@ export type PeerAskRecord = {
   text: string
   /** `in`: the final reply sent, so a reconnect can send it again. */
   reply: PeerEnvelope | null
+  /** `in`: workers this Mac's Router started for the ask. */
+  workers: string[]
   createdAt: string
   updatedAt: string
 }
@@ -162,5 +165,8 @@ export class PeerStore {
 
 function toAsk(row: typeof peerAsksTable.$inferSelect): PeerAskRecord {
   const reply = row.reply ? peerEnvelopeSchema.safeParse(row.reply) : null
-  return { ...row, reply: reply?.success ? reply.data : null }
+  const workers = Array.isArray(row.workers)
+    ? row.workers.filter((w): w is string => typeof w === 'string')
+    : []
+  return { ...row, reply: reply?.success ? reply.data : null, workers }
 }

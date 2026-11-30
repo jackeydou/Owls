@@ -21,7 +21,28 @@ export type PeerLink = {
   /** What that Mac may do here. */
   permission: PeerPermission
   online: boolean
+  /** Its relay mailbox when linked through the relay account, to match the account's Macs. */
+  mailbox: string | null
 }
+
+/**
+ * Another Mac on this relay account asked to link: accepting pairs with the invite it
+ * left on the relay and links at once. Kept only while that invite is open.
+ */
+export type PeerIntroduction = { id: string; name: string; mailbox: string; at: string }
+/** What one Mac leaves on the relay for another of the account's Macs. */
+export const peerIntroductionNoteSchema = z.object({
+  v: z.literal(1),
+  kind: z.literal('peer-link'),
+  name: z.string().trim().min(1).max(100),
+  /** A pairing invite for the sender, as `formatRemoteInvite` writes it. */
+  invite: z.string().min(1).max(2048),
+  /** Shown back in `peer.link`, so the sender knows its own request came back. */
+  token: z.string().uuid()
+})
+export type PeerIntroductionNote = z.infer<typeof peerIntroductionNoteSchema>
+export const introducePeerSchema = z.object({ mailbox: z.string().min(1).max(200) }).strict()
+export const peerIntroductionActionSchema = z.object({ id: z.string().uuid() }).strict()
 
 export const peerLinkActionSchema = z.object({ deviceId: z.string().min(1).max(100) }).strict()
 export const setPeerPermissionSchema = z

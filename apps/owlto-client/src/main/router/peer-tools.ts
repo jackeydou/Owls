@@ -9,6 +9,23 @@ import { defineTool, type RouterTool } from './tools.js'
 export type RouterPeers = {
   active(): { key: string; summary: string } | null
   tools(routerId: string): RouterTool[]
+  /** A batch ended; asks it worked on that the Router did not answer get its reply. */
+  batchFinished(batch: PeerBatch): void
+}
+/** What one Router batch in a thread read and did. */
+export type PeerBatch = {
+  routerId: string
+  /** Asks whose events the batch read. */
+  askIds: string[]
+  /** Workers whose report, failure, stop, or removal the batch read. */
+  reportedWorkers: string[]
+  /** Workers the batch started. */
+  startedWorkers: string[]
+  /** This thread's workers still at work after the batch. */
+  busyWorkers: string[]
+  /** The Router's last reply in the batch. */
+  text: string | null
+  failed: boolean
 }
 
 const peer = z
@@ -62,6 +79,10 @@ export const replyToPeerInput = z
   })
   .strict()
 
+export const cancelPeerAskInput = z
+  .object({ askId: z.string().uuid().describe('The askId ask_peer returned.') })
+  .strict()
+
 export type PeerToolHandlers = {
   listPeers(): unknown
   listPeerProjects(input: z.infer<typeof listPeerProjectsInput>): unknown
@@ -69,6 +90,7 @@ export type PeerToolHandlers = {
   sendToPeer(input: z.infer<typeof sendToPeerInput>): unknown
   askPeer(input: z.infer<typeof askPeerInput>): unknown
   replyToPeer(input: z.infer<typeof replyToPeerInput>): unknown
+  cancelPeerAsk(input: z.infer<typeof cancelPeerAskInput>): unknown
 }
 
 /** The peer tools, sorted by name with the rest of the Router's tools. */
@@ -80,6 +102,13 @@ export function routerPeerTools(handlers: PeerToolHandlers): RouterTool[] {
       "Ask the Router on another of the user's Macs to answer something or do something there: its threads, its workers' progress, its notes, or work in its projects. Returns at once with an askId and whether it was delivered or waits for that Mac to come online; the answer arrives later as a peer_reply event in this thread. Do not wait or poll for it.",
       askPeerInput,
       handlers.askPeer
+    ),
+    defineTool(
+      'cancel_peer_ask',
+      'Cancel peer ask',
+      'Withdraw an ask this thread sent with ask_peer that is still open, when the answer is no longer needed. The other Mac stops work started only for it.',
+      cancelPeerAskInput,
+      handlers.cancelPeerAsk
     ),
     defineTool(
       'get_peer_project',
@@ -105,7 +134,7 @@ export function routerPeerTools(handlers: PeerToolHandlers): RouterTool[] {
     defineTool(
       'reply_to_peer',
       'Reply to peer',
-      'Answer a peer_ask event from another Mac. Send done, declined, or failed once per ask when it is settled; progress any time before that. If you dispatched workers for it, reply when their reports are in.',
+      'Answer a peer_ask event from another Mac yourself. Optional: when you do not call it, your reply at the end of the batch goes back on its own, as progress while workers you started for the ask are still at work and as done once they have finished. Use it to decline, to report a failure, or to send a reply other than your last message.',
       replyToPeerInput,
       handlers.replyToPeer
     ),

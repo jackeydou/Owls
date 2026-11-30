@@ -6,6 +6,7 @@ CREATE TABLE `peer_asks` (
 	`status` text NOT NULL,
 	`text` text NOT NULL,
 	`reply` text,
+	`workers` text DEFAULT '[]' NOT NULL,
 	`created_at` text NOT NULL,
 	`updated_at` text NOT NULL
 );
@@ -16,6 +17,7 @@ CREATE TABLE `peer_links` (
 	`state` text NOT NULL,
 	`permission` text NOT NULL,
 	`thread_id` text,
+	`mailbox` text,
 	`created_at` text NOT NULL,
 	`updated_at` text NOT NULL
 );

@@ -622,7 +622,12 @@ void app
       deviceId: store.deviceId,
       appVersion: app.getVersion(),
       relayUrl: RELAY_URL,
-      api: remoteHostApi(host),
+      api: remoteHostApi(host, {
+        resolveAsk: (input) => {
+          if (!peers) throw new OwltoError('request_unavailable')
+          peers.resolveAsk(input)
+        }
+      }),
       accessEnabled: () => store.settings().remoteAccess,
       saveAccess: (enabled) =>
         host.saveSettings({ ...host.snapshot().settings, remoteAccess: enabled }),
@@ -653,7 +658,9 @@ void app
           ? peers.handle(deviceId, method, params)
           : Promise.reject(new OwltoError('remote_unsupported')),
       connectionsChanged: () => peers?.connectionsChanged(),
-      peerLinks: () => peers?.links() ?? []
+      peerLinks: () => peers?.links() ?? [],
+      peerIntroductions: () => peers?.introductionList() ?? [],
+      peerIntroduced: (mailbox, note) => peers?.receiveIntroduction(mailbox, note)
     })
     const remoteService = remote
     peers = new PeerService({

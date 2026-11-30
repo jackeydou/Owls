@@ -183,6 +183,10 @@ struct ThreadView: View {
         ForwardedMessage(item: item)
           .messageActions(text: item.text, quote: addQuote)
       }
+    case .peer(let item):
+      PeerMessage(item: item, hostId: hostId, onError: { error = describe($0) })
+        .messageActions(text: item.text, quote: addQuote)
+        .padding(.leading, 38)
     case .directed(let item):
       let worker = item.workerId.flatMap { store?.worker($0) }
       SpeakerRow(speaker: .user, name: String(localized: "You → \(worker?.label ?? String(localized: "a worker"))")) {
@@ -476,6 +480,7 @@ struct TimelineEntry: Identifiable {
   enum Kind {
     case user(Item)
     case forward(Item)
+    case peer(Item)
     case directed(Item)
     case router([Item])
     case dispatch([String])
@@ -489,7 +494,7 @@ struct TimelineEntry: Identifiable {
   var continuesRouterTurn: Bool {
     switch kind {
     case .router, .dispatch, .steps: return true
-    case .user, .forward, .directed: return false
+    case .user, .forward, .peer, .directed: return false
     }
   }
 
@@ -520,6 +525,9 @@ struct TimelineEntry: Identifiable {
       case .forward:
         flush()
         entries.append(TimelineEntry(id: item.id, kind: .forward(item)))
+      case .peer:
+        flush()
+        entries.append(TimelineEntry(id: item.id, kind: .peer(item)))
       case .user:
         flush()
         if item.workerId != nil && item.automation == nil && item.github == nil {

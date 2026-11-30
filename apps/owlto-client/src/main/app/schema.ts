@@ -318,6 +318,8 @@ export const peerLinksTable = sqliteTable('peer_links', {
   permission: text('permission', { enum: ['projects', 'conversation', 'trusted'] }).notNull(),
   /** The thread that shows what this device sent here; made on its first message. */
   threadId: text('thread_id'),
+  /** The other Mac's relay mailbox when the relay account introduced them. */
+  mailbox: text('mailbox'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 })
@@ -345,6 +347,8 @@ export const peerAsksTable = sqliteTable('peer_asks', {
   text: text('text').notNull(),
   /** `in`: the final reply sent, kept so a reconnect can send it again. */
   reply: text('reply', { mode: 'json' }).$type<unknown>(),
+  /** `in`: workers this Mac's Router started for the ask; it is answered once they finish. */
+  workers: text('workers', { mode: 'json' }).$type<string[]>().notNull().default([]),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 })

@@ -3,6 +3,7 @@ import { LaptopIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import type { SessionItem } from '../../../shared/app'
 import { UIError } from '../app/failures'
+import { backend } from '../remote/backend'
 
 /**
  * Cross-device collaboration in a thread: a message, ask, or reply between this Mac's
@@ -44,7 +45,7 @@ export function PeerMessage({ item }: { item: SessionItem }) {
 function AskApproval({ askId }: { askId: string }) {
   const { t } = useTranslation()
   const resolve = async (allow: boolean) => {
-    const reply = await window.owlto.remote.resolvePeerAsk({ askId, allow })
+    const reply = await backend().resolvePeerAsk({ askId, allow })
     if (!reply.ok) throw new UIError(reply.error)
     return 'quiet' as const
   }

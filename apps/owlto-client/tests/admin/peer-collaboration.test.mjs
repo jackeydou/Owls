@@ -82,7 +82,21 @@ function twoMacs(t) {
           )
           return reply === undefined ? null : JSON.parse(JSON.stringify(reply))
         },
-        deviceName: () => name
+        deviceName: () => name,
+        // The relay account hands the other Mac an invite for this one.
+        introduce: async (_mailbox, token) => {
+          macs[other].service.receiveIntroduction(`mbox-${id}`, {
+            v: 1,
+            kind: 'peer-link',
+            name,
+            invite: `invite-${id}`,
+            token
+          })
+        },
+        pairInvite: async (invite) => {
+          assert.equal(invite, `invite-${other}`)
+          return { deviceId: other, name: macs[other].name, safetyCode: '123456' }
+        }
       }
     })
     service.attachRouter(router)
@@ -266,4 +280,134 @@ test('unlinking on one Mac ends the link on both', async (t) => {
   assert.deepEqual(b.service.links(), [])
   assert.deepEqual(a.service.links(), [])
   assert.equal(a.service.active(), null)
+})
+
+test('the Router reply goes back on its own: progress while its workers run, then the answer', async (t) => {
+  const { a, b } = await linked(t, 'trusted')
+  const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Run the tests' })
+  await settle()
+  const threadB = b.router.delivered.find((d) => d.event?.kind === 'peer_ask').routerId
+  const batch = (fields) => ({
+    routerId: threadB,
+    askIds: [],
+    reportedWorkers: [],
+    startedWorkers: [],
+    busyWorkers: [],
+    text: null,
+    failed: false,
+    ...fields
+  })
+  const replies = () =>
+    a.router.delivered.filter((d) => d.event?.kind === 'peer_reply' && d.event.text !== 'Started.')
+
+  b.service.batchFinished(
+    batch({
+      askIds: [asked.askId],
+      startedWorkers: ['w_1'],
+      busyWorkers: ['w_1'],
+      text: 'Running them now.'
+    })
+  )
+  await settle()
+  assert.deepEqual(
+    replies().map((d) => [d.event.status, d.event.text, d.wake]),
+    [['progress', 'Running them now.', false]]
+  )
+  // A batch about something else in that thread does not answer the ask.
+  b.service.batchFinished(batch({ text: 'Unrelated' }))
+  await settle()
+  assert.equal(replies().length, 1)
+
+  b.service.batchFinished(batch({ reportedWorkers: ['w_1'], text: 'All 40 tests pass.' }))
+  await settle()
+  const done = replies().at(-1)
+  assert.deepEqual(
+    [done.event.status, done.event.text, done.wake],
+    ['done', 'All 40 tests pass.', true]
+  )
+  assert.equal(done.routerId, 'thread-A')
+  // Settled: later batches send nothing more.
+  b.service.batchFinished(batch({ reportedWorkers: ['w_1'], text: 'Again' }))
+  await settle()
+  assert.equal(replies().length, 2)
+})
+
+test('an ask the Router answered itself gets no second, automatic answer', async (t) => {
+  const { a, b } = await linked(t, 'trusted')
+  const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Status?' })
+  await settle()
+  const threadB = b.router.delivered.find((d) => d.event?.kind === 'peer_ask').routerId
+  await call(b, threadB, 'reply_to_peer', {
+    askId: asked.askId,
+    status: 'progress',
+    text: 'Checking'
+  })
+  b.service.batchFinished({
+    routerId: threadB,
+    askIds: [asked.askId],
+    reportedWorkers: [],
+    startedWorkers: [],
+    busyWorkers: [],
+    text: 'Checking',
+    failed: false
+  })
+  await settle()
+  const replies = a.router.delivered.filter(
+    (d) => d.event?.kind === 'peer_reply' && d.event.text !== 'Started.'
+  )
+  assert.deepEqual(
+    replies.map((d) => d.event.status),
+    ['progress'],
+    'only the reply the Router sent'
+  )
+})
+
+test('the asking Router can cancel an open ask, and the other Router learns it', async (t) => {
+  const { a, b } = await linked(t, 'trusted')
+  const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Long job' })
+  await settle()
+  const cancelled = await call(a, 'thread-A', 'cancel_peer_ask', { askId: asked.askId })
+  assert.equal(cancelled.status, 'delivered')
+  await settle()
+  const event = b.router.delivered.find((d) => d.event?.kind === 'peer_cancel')
+  assert.ok(event, 'the other Router is told')
+  assert.equal(event.wake, true)
+  assert.equal(event.event.askId, asked.askId)
+  await assert.rejects(tool(a, 'thread-A', 'cancel_peer_ask').execute({ askId: asked.askId }))
+  const shown = a.router.delivered.filter((d) => d.item.peer?.askId === asked.askId).at(-1)
+  assert.equal(shown.item.peer.status, 'cancelled')
+})
+
+test('Macs on one relay account link from an introduction, without pairing by hand', async (t) => {
+  const { a, b } = twoMacs(t)
+  await b.service.introduce('mbox-A')
+  const [introduction] = a.service.introductionList()
+  assert.equal(introduction.name, 'iMac')
+  assert.equal(introduction.mailbox, 'mbox-B')
+  const paired = await a.service.acceptIntroduction(introduction.id)
+  assert.equal(paired.safetyCode, '123456', 'the digits to compare come back')
+  await settle()
+  assert.deepEqual(
+    a.service.links().map((l) => [l.deviceId, l.state, l.mailbox]),
+    [['B', 'active', 'mbox-B']]
+  )
+  assert.deepEqual(
+    b.service.links().map((l) => [l.deviceId, l.state, l.mailbox]),
+    [['A', 'active', 'mbox-A']],
+    'the Mac that asked links at once: its user already asked'
+  )
+  assert.deepEqual(a.service.introductionList(), [])
+})
+
+test('a declined introduction, or a link with a token this Mac never sent, does not link', async (t) => {
+  const { a, b } = twoMacs(t)
+  await b.service.introduce('mbox-A')
+  a.service.declineIntroduction(a.service.introductionList()[0].id)
+  assert.deepEqual(a.service.introductionList(), [])
+  await assert.rejects(a.service.acceptIntroduction(crypto.randomUUID()))
+  const state = await b.service.handle('A', 'peer.link', {
+    name: 'MacBook',
+    token: crypto.randomUUID()
+  })
+  assert.equal(state, 'incoming', 'an unknown token is an ordinary request')
 })

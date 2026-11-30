@@ -31,7 +31,7 @@ enum AgentProvider: String, Decodable {
 
 struct Item: Decodable, Identifiable, Equatable, Hashable {
   enum Kind: String, Decodable {
-    case user, assistant, reasoning, command, files, plan, tool, notice, worker, forward, unknown
+    case user, assistant, reasoning, command, files, plan, tool, notice, worker, forward, peer, unknown
     init(from decoder: Decoder) throws {
       self = Kind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
     }
@@ -49,6 +49,8 @@ struct Item: Decodable, Identifiable, Equatable, Hashable {
   let attachments: [MessageAttachment]?
   /// On a `forward` item: where its frozen `text` came from. `detail` holds the user's note.
   let forward: ForwardOrigin?
+  /// On a `peer` item: the other Mac and what went between the two Routers.
+  let peer: PeerRef?
   /// On a `user` item: the automation whose scheduled run it is.
   let automation: AutomationRef?
   /// On a `user` item: the pull request whose GitHub activity it carries.
@@ -68,6 +70,18 @@ struct Item: Decodable, Identifiable, Equatable, Hashable {
     let title: String?
     let workerId: String?
     let branch: String?
+  }
+
+  /// Cross-device collaboration (`peerItemSchema` in `shared/peers.ts`).
+  struct PeerRef: Decodable, Equatable, Hashable {
+    let deviceId: String
+    let name: String
+    /// `in` or `out`.
+    let direction: String
+    /// `message`, `ask`, or `reply`.
+    let kind: String
+    let askId: String?
+    let status: String?
   }
 
   struct AutomationRef: Decodable, Equatable, Hashable {

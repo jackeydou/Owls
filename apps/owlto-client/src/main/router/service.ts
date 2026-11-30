@@ -28,7 +28,8 @@ import type {
   SetRouterKey,
   WorkerAction,
   WorkerPullRequestLink,
-  WorkerReport
+  WorkerReport,
+  WorkerStatus
 } from '../../shared/router.js'
 import { totalTokens, type UsageEntry } from '../../shared/usage-stats.js'
 import type { AttachmentFile } from '../app/attachments.js'
@@ -104,7 +105,11 @@ type ActiveBatch = {
   engine: RouterEngineId
   /** Workers dispatched in this batch that the conversation does not show yet. */
   dispatches: Set<string>
+  /** The Router's last finished reply in the batch. */
+  reply: string | null
 }
+/** Worker states that still owe a report. */
+const BUSY_WORKER: ReadonlySet<WorkerStatus> = new Set(['queued', 'starting', 'running', 'waiting'])
 /** Characters recall returns per call; longer text continues at `<id>@<offset>`. */
 const RECALL_PAGE = 4000
 const TITLE_LIMIT = 60
@@ -1157,7 +1162,8 @@ export class RouterService implements TurnProfiles {
       startedAt: Date.now(),
       tokens: 0,
       engine: settings.engine,
-      dispatches: new Set()
+      dispatches: new Set(),
+      reply: null
     }
     this.store.openBatch(
       {
@@ -1190,6 +1196,7 @@ export class RouterService implements TurnProfiles {
     router.error = null
     this.changed(router)
     this.dispatched.set(routerId, new Map())
+    const workersBefore = new Set(this.pool.list(routerId).map((w) => w.id))
     const outcome = await this.runBatch(engine, router, batch, events, {
       state,
       projects: newProjects,
@@ -1213,8 +1220,39 @@ export class RouterService implements TurnProfiles {
     router.error = outcome.error
     this.finishItems(router, outcome.status)
     this.changed(router)
+    this.peersBatchFinished(router, batch, events, workersBefore, outcome.status !== 'completed')
     if (this.store.events(routerId, 'pending').some((e) => !isQuietEvent(e)))
       void this.pump(routerId)
+  }
+
+  /** Lets cross-device collaboration answer the asks this batch worked on. */
+  private peersBatchFinished(
+    router: Router,
+    batch: ActiveBatch,
+    events: InboxEvent[],
+    workersBefore: Set<string>,
+    failed: boolean
+  ): void {
+    if (!this.peers?.active()) return
+    const workers = this.pool.list(router.id)
+    this.peers.batchFinished({
+      routerId: router.id,
+      askIds: events.flatMap((e) =>
+        e.kind === 'peer_ask' || e.kind === 'peer_cancel' ? [e.askId] : []
+      ),
+      reportedWorkers: events.flatMap((e) =>
+        e.kind === 'worker_report' ||
+        e.kind === 'worker_failed' ||
+        e.kind === 'worker_stopped' ||
+        e.kind === 'worker_removed'
+          ? [e.workerId]
+          : []
+      ),
+      startedWorkers: workers.filter((w) => !workersBefore.has(w.id)).map((w) => w.id),
+      busyWorkers: workers.filter((w) => BUSY_WORKER.has(w.status)).map((w) => w.id),
+      text: batch.reply,
+      failed
+    })
   }
 
   private async runBatch(
@@ -1354,6 +1392,8 @@ export class RouterService implements TurnProfiles {
   private sink(router: Router, batch: ActiveBatch): RouterSink {
     return {
       item: (item: SessionItem) => {
+        if (item.kind === 'assistant' && item.status !== 'running' && item.text.trim())
+          batch.reply = item.text
         this.put(router, item)
         if (item.kind === 'tool') this.showDispatches(router, batch)
       },

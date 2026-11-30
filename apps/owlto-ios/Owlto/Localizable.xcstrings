@@ -14,6 +14,16 @@
         }
       }
     },
+    "%@ asks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的请求"
+          }
+        }
+      }
+    },
     "%@ has a question": {
       "localizations": {
         "zh-Hans": {
@@ -229,6 +239,16 @@
         }
       }
     },
+    "Asked %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求 %@"
+          }
+        }
+      }
+    },
     "Attach files": {
       "localizations": {
         "zh-Hans": {
@@ -265,6 +285,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消"
+          }
+        }
+      }
+    },
+    "Cancelled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消"
           }
         }
       }
@@ -465,6 +495,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "拒绝"
+          }
+        }
+      }
+    },
+    "Declined": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拒绝"
+          }
+        }
+      }
+    },
+    "Delivered": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已送达"
           }
         }
       }
@@ -719,6 +769,16 @@
         }
       }
     },
+    "In progress": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "处理中"
+          }
+        }
+      }
+    },
     "It ends its current turn on the Mac. Its worktree and conversation stay.": {
       "localizations": {
         "zh-Hans": {
@@ -789,6 +849,16 @@
         }
       }
     },
+    "Message from %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@ 的消息"
+          }
+        }
+      }
+    },
     "Message the Router…": {
       "localizations": {
         "zh-Hans": {
@@ -805,6 +875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "发消息给这个 Worker…"
+          }
+        }
+      }
+    },
+    "Message to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发给 %@ 的消息"
           }
         }
       }
@@ -1400,6 +1480,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已移除"
+          }
+        }
+      }
+    },
+    "Reply from %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@ 的回复"
           }
         }
       }
@@ -2140,6 +2230,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "等你批准"
+          }
+        }
+      }
+    },
+    "Waiting for that Mac to come online": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待对方上线"
           }
         }
       }

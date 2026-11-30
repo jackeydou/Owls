@@ -172,6 +172,10 @@ const api: OwltoAPI = {
     unlinkPeer: (deviceId) => ipcRenderer.invoke('owlto:remote-peer-unlink', deviceId),
     setPeerPermission: (input) => ipcRenderer.invoke('owlto:remote-peer-permission', input),
     resolvePeerAsk: (input) => ipcRenderer.invoke('owlto:remote-peer-resolve-ask', input),
+    introducePeer: (mailbox) => ipcRenderer.invoke('owlto:remote-peer-introduce', mailbox),
+    acceptPeerIntroduction: (id) => ipcRenderer.invoke('owlto:remote-peer-accept-introduction', id),
+    declinePeerIntroduction: (id) =>
+      ipcRenderer.invoke('owlto:remote-peer-decline-introduction', id),
     call: (input) => ipcRenderer.invoke('owlto:remote-call', input),
     onEvent: (listener) => {
       const handler = (_: Electron.IpcRendererEvent, envelope: RemoteEventEnvelope) =>

@@ -188,6 +188,73 @@ struct ForwardedMessage: View {
   }
 }
 
+/// Cross-device collaboration in a thread: a message, ask, or reply between this Mac's
+/// Router and another Mac's, as the desktop's `PeerMessage` shows it. An ask that waits
+/// for the user carries Allow and Decline.
+struct PeerMessage: View {
+  let item: Item
+  let hostId: String
+  var onError: (Error) -> Void
+  @Environment(RemoteHub.self) private var hub
+
+  var body: some View {
+    if let peer = item.peer {
+      VStack(alignment: .leading, spacing: 6) {
+        Label {
+          Text(verbatim: [Self.label(peer), Self.status(peer)].compactMap { $0 }.joined(separator: " · "))
+        } icon: {
+          Image(systemName: "laptopcomputer")
+        }
+        .font(.caption)
+        .foregroundStyle(Theme.secondary)
+        Text(item.text).font(.subheadline)
+        if peer.kind == "ask", peer.direction == "in", peer.status == "approval", let askId = peer.askId {
+          HStack(spacing: 10) {
+            AsyncButton(action: { try await resolve(askId, allow: false) }, onError: onError) { Text("Decline") }
+              .buttonStyle(OwltoButtonStyle(kind: .secondary, height: 40))
+            AsyncButton(action: { try await resolve(askId, allow: true) }, onError: onError) { Text("Allow") }
+              .buttonStyle(OwltoButtonStyle(height: 40))
+          }
+          .padding(.top, 2)
+        }
+      }
+      .padding(.leading, 10)
+      .overlay(alignment: .leading) {
+        Rectangle().fill(Theme.connector).frame(width: 3).clipShape(Capsule())
+      }
+    }
+  }
+
+  private func resolve(_ askId: String, allow: Bool) async throws {
+    try await hub.perform(hostId, "resolvePeerAsk", ["askId": askId, "allow": allow] as [String: Any])
+  }
+
+  static func label(_ peer: Item.PeerRef) -> String {
+    switch (peer.kind, peer.direction) {
+    case ("reply", _): return String(localized: "Reply from \(peer.name)")
+    case ("ask", "in"): return String(localized: "\(peer.name) asks")
+    case ("ask", _): return String(localized: "Asked \(peer.name)")
+    case (_, "in"): return String(localized: "Message from \(peer.name)")
+    default: return String(localized: "Message to \(peer.name)")
+    }
+  }
+
+  static func status(_ peer: Item.PeerRef) -> String? {
+    guard peer.kind != "message", let status = peer.status else { return nil }
+    switch status {
+    case "sent": return String(localized: "Waiting for that Mac to come online")
+    case "delivered": return String(localized: "Delivered")
+    case "approval": return String(localized: "Waiting for approval")
+    case "running", "progress": return String(localized: "In progress")
+    case "done": return String(localized: "Done")
+    case "declined": return String(localized: "Declined")
+    case "failed": return String(localized: "Failed")
+    case "cancelled": return String(localized: "Cancelled")
+    default: return nil
+    }
+  }
+}
+
 /// The Router's steps between messages, folded into a count that opens to one line per step,
 /// the way the desktop shows each activity as one quiet line.
 struct StepsRow: View {

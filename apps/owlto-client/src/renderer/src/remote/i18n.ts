@@ -172,6 +172,10 @@ export const remoteEn = {
   'remote.peers.help':
     "Linked Macs' Routers can message this Mac's Router, see its project list, and, if you allow it, ask it for help. Each Mac keeps its own threads and workers.",
   'remote.peers.empty': 'Pair with another Mac first.',
+  'remote.peers.accountMacs': 'Your other Macs on this relay account',
+  'remote.peers.onAccount': 'On your relay account, not paired yet',
+  'remote.peers.introduced': 'Asked. Accept on that Mac, then compare the digits.',
+  'remote.peers.askedLabel': 'Asked',
   'remote.peers.notLinked': 'Not linked',
   'remote.peers.waiting': 'Waiting for that Mac to accept',
   'remote.peers.asking': 'Wants to collaborate with this Mac',
@@ -382,6 +386,10 @@ export const remoteZh: Record<keyof typeof remoteEn, string> = {
   'remote.peers.help':
     '已连接协作的 Mac 上的 Router 可以给这台 Mac 的 Router 发消息、查看项目列表；在你允许时，还能请它帮忙。每台 Mac 保留各自的对话和 worker。',
   'remote.peers.empty': '请先和另一台 Mac 配对。',
+  'remote.peers.accountMacs': '同一 relay 账号下的其他 Mac',
+  'remote.peers.onAccount': '在你的 relay 账号下，还没有配对',
+  'remote.peers.introduced': '已发出请求。请在那台 Mac 上接受，然后核对两边的数字。',
+  'remote.peers.askedLabel': '已发出',
   'remote.peers.notLinked': '未连接协作',
   'remote.peers.waiting': '等待对方接受',
   'remote.peers.asking': '想和这台 Mac 协作',

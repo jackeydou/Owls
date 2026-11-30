@@ -1,20 +1,29 @@
 import { z } from 'zod'
-import type { Project, SessionItem } from '../../shared/app.js'
+import type { SessionItem } from '../../shared/app.js'
 import {
   type PeerAskStatus,
   type PeerEnvelope,
-  type PeerItem,
+  type PeerIntroduction,
+  type PeerIntroductionNote,
   type PeerLink,
   type PeerPermission,
   peerEnvelopeSchema,
   type ResolvePeerAsk
 } from '../../shared/peers.js'
 import { OwltoError } from '../app/errors.js'
-import { parseGitHubRemote } from '../github/pull-requests.js'
 import type { InboxEventBody } from '../router/events.js'
-import { type RouterPeers, routerPeerTools } from '../router/peer-tools.js'
-import { RouterToolError } from '../router/tools.js'
+import type { PeerBatch, RouterPeers } from '../router/peer-tools.js'
+import { PeerIntroductions } from './peer-introductions.js'
+import {
+  OPEN_OUT,
+  type PeerProjects,
+  peerItem,
+  peerProjectDetail,
+  peerProjectList,
+  replyEnvelope
+} from './peer-items.js'
 import type { PeerMethod } from './peer-methods.js'
+import { PeerRouterSide } from './peer-router.js'
 import type { PeerAskRecord, PeerLinkRecord, PeerStore } from './peer-store.js'
 
 const nameSchema = z.string().trim().min(1).max(100)
@@ -23,13 +32,6 @@ const infoReplySchema = z.object({
   permission: z.enum(['projects', 'conversation', 'trusted']).nullable()
 })
 const statusReplySchema = z.record(z.string(), z.string())
-const projectSummarySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string(),
-  repository: z.string().nullable()
-})
-export type PeerProjectSummary = z.infer<typeof projectSummarySchema>
 
 /** How the Router and the Remote Router connections are reached; desktop.ts wires them. */
 export type PeerTransport = {
@@ -41,8 +43,12 @@ export type PeerTransport = {
   /** Sends one request; fails when the device is not connected. */
   request(deviceId: string, method: PeerMethod, params: unknown): Promise<unknown>
   deviceName(): string
+  /** Opens a pairing invite and leaves it, with the token, for another of the account's Macs. */
+  introduce(mailbox: string, token: string): Promise<void>
+  /** Pairs with a Mac from its invite; returns it with the safety code to compare. */
+  pairInvite(invite: string): Promise<{ deviceId: string; name: string; safetyCode: string }>
 }
-export type PeerRouter = {
+export type PeerRouter = PeerProjects & {
   peerThread(threadId: string | null, title: string): string
   peerDeliver(
     routerId: string,
@@ -51,8 +57,6 @@ export type PeerRouter = {
     wake: boolean
   ): void
   peersChanged(): void
-  projects(): Project[]
-  projectRemoteUrl(project: Project): Promise<string | null>
 }
 export type PeerServiceDeps = {
   store: PeerStore
@@ -66,8 +70,6 @@ export type PeerServiceDeps = {
   now?: () => Date
 }
 
-/** Asks still waiting for an answer, checked again after every reconnect. */
-const OPEN_OUT: readonly PeerAskStatus[] = ['sent', 'delivered', 'approval', 'running']
 /** How often waiting envelopes are sent again while their device is online. */
 const RETRY_MS = 60_000
 
@@ -83,10 +85,28 @@ export class PeerService implements RouterPeers {
   /** What each linked Mac lets this one do, as it last said; it is set over there. */
   private readonly granted = new Map<string, PeerPermission>()
   private readonly flushing = new Map<string, Promise<void>>()
+  private readonly intros: PeerIntroductions
+  private readonly routerSide: PeerRouterSide
   private readonly timer: NodeJS.Timeout
   private readonly now: () => Date
   constructor(private readonly deps: PeerServiceDeps) {
     this.now = deps.now ?? (() => new Date())
+    this.routerSide = new PeerRouterSide({
+      store: deps.store,
+      transport: deps.transport,
+      enabled: () => deps.enabled(),
+      now: () => this.now(),
+      router: () => this.router,
+      granted: (deviceId) => this.granted.get(deviceId),
+      send: (deviceId, envelope) => this.send(deviceId, envelope),
+      updateOutAsk: (ask, status) => this.updateOutAsk(ask, status)
+    })
+    this.intros = new PeerIntroductions({
+      introduce: (mailbox, token) => deps.transport.introduce(mailbox, token),
+      changed: deps.changed,
+      notify: deps.notify,
+      now: this.now
+    })
     this.timer = setInterval(() => this.retry(), RETRY_MS)
     this.timer.unref?.()
   }
@@ -111,8 +131,38 @@ export class PeerService implements RouterPeers {
         name: link.name,
         state: link.state,
         permission: link.permission,
-        online: this.deps.transport.online(link.deviceId)
+        online: this.deps.transport.online(link.deviceId),
+        mailbox: link.mailbox
       }))
+  }
+  /** Other Macs on the relay account that asked to link, while their invites are open. */
+  introductionList(): PeerIntroduction[] {
+    return this.deps.enabled() ? this.intros.list() : []
+  }
+  /**
+   * Asks another Mac on this relay account to link, without pairing first: the relay passes
+   * it a pairing invite for this Mac. When it accepts, it pairs and links at once.
+   */
+  async introduce(mailbox: string): Promise<void> {
+    this.requireEnabled()
+    await this.intros.introduce(mailbox)
+  }
+  /** Another Mac on the account left an introduction on the relay. */
+  receiveIntroduction(mailbox: string, note: PeerIntroductionNote): void {
+    if (this.deps.enabled()) this.intros.receive(mailbox, note)
+  }
+  /** Pairs with the Mac that left an introduction and links; returns the safety code. */
+  async acceptIntroduction(
+    id: string
+  ): Promise<{ deviceId: string; name: string; safetyCode: string }> {
+    this.requireEnabled()
+    const found = this.intros.take(id)
+    const paired = await this.deps.transport.pairInvite(found.invite)
+    await this.link(paired.deviceId, { token: found.token, mailbox: found.mailbox })
+    return paired
+  }
+  declineIntroduction(id: string): void {
+    this.intros.decline(id)
   }
   /** The experiment was switched. */
   settingsChanged(): void {
@@ -121,17 +171,27 @@ export class PeerService implements RouterPeers {
     this.deps.changed()
   }
   /** Asks a paired Mac this one connects to to link; it shows as waiting until accepted there. */
-  async link(deviceId: string): Promise<void> {
+  async link(
+    deviceId: string,
+    introduced: { token: string; mailbox: string } | null = null
+  ): Promise<void> {
     this.requireEnabled()
     const host = this.deps.transport.hosts().find((h) => h.deviceId === deviceId)
     if (!host) throw new OwltoError('invalid_request', 'Pair with this Mac first.')
     const reply = infoReplySchema.shape.state.parse(
       await this.deps.transport.request(deviceId, 'peer.link', {
-        name: this.deps.transport.deviceName()
+        name: this.deps.transport.deviceName(),
+        ...(introduced ? { token: introduced.token } : {})
       })
     )
     const existing = this.deps.store.link(deviceId)
-    this.saveLink(deviceId, host.name, reply === 'active' ? 'active' : 'outgoing', existing)
+    this.saveLink(
+      deviceId,
+      host.name,
+      reply === 'active' ? 'active' : 'outgoing',
+      existing,
+      introduced?.mailbox
+    )
   }
   /** Accepts a Mac that asked to link. */
   async accept(deviceId: string): Promise<void> {
@@ -282,8 +342,12 @@ export class PeerService implements RouterPeers {
         const link = this.deps.store.link(deviceId)
         return { state: link?.state ?? null, permission: link?.permission ?? null }
       }
-      case 'peer.link':
-        return this.linkRequested(deviceId, z.object({ name: nameSchema }).parse(params).name)
+      case 'peer.link': {
+        const input = z
+          .object({ name: nameSchema, token: z.string().uuid().optional() })
+          .parse(params)
+        return this.linkRequested(deviceId, input.name, input.token ?? null)
+      }
       case 'peer.unlink':
         if (this.deps.store.link(deviceId)) {
           this.deps.store.removeLink(deviceId)
@@ -296,7 +360,9 @@ export class PeerService implements RouterPeers {
         const input = z
           .object({ projectId: z.string().max(200).nullable() })
           .parse(params ?? { projectId: null })
-        return input.projectId ? this.projectDetail(input.projectId) : this.projectList()
+        return input.projectId
+          ? peerProjectDetail(this.router, input.projectId)
+          : peerProjectList(this.router)
       }
       case 'peer.deliver': {
         const link = this.activeLink(deviceId)
@@ -323,11 +389,21 @@ export class PeerService implements RouterPeers {
       }
     }
   }
-  private linkRequested(deviceId: string, name: string): PeerLinkRecord['state'] {
+  private linkRequested(
+    deviceId: string,
+    name: string,
+    token: string | null
+  ): PeerLinkRecord['state'] {
     if (!this.deps.transport.paired(deviceId))
       throw new OwltoError('remote_identity_changed', 'This device is not paired.')
     const link = this.deps.store.link(deviceId)
     if (link?.state === 'active') return 'active'
+    // This Mac introduced itself: the user asked here, and accepted there.
+    const mailbox = token ? this.intros.claim(token) : null
+    if (mailbox) {
+      this.saveLink(deviceId, name, 'active', link, mailbox)
+      return 'active'
+    }
     // Both Macs asked: that is consent on both sides.
     const state = link?.state === 'outgoing' ? 'active' : 'incoming'
     this.saveLink(deviceId, name, state, link)
@@ -345,33 +421,6 @@ export class PeerService implements RouterPeers {
       throw new OwltoError('remote_unsupported', 'This Mac is not linked for collaboration.')
     return link
   }
-  private projectList(): PeerProjectSummary[] {
-    return (this.router?.projects() ?? [])
-      .map((project) => ({
-        id: project.id,
-        name: project.name,
-        description: project.settings.description,
-        repository: null
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-  }
-  /** One project's settings, without its path or the user's instructions. */
-  private async projectDetail(projectId: string): Promise<unknown> {
-    const project = this.router?.projects().find((p) => p.id === projectId)
-    if (!project) throw new OwltoError('request_unavailable', 'No such project on this Mac.')
-    const url = await this.router?.projectRemoteUrl(project).catch(() => null)
-    const repo = url ? parseGitHubRemote(url) : null
-    return {
-      id: project.id,
-      name: project.name,
-      description: project.settings.description,
-      repository: repo ? `${repo.owner}/${repo.name}` : null,
-      baseBranch: project.settings.git.baseBranch,
-      agents: project.settings.agents.order.filter((a) => a.on).map((a) => a.id),
-      models: project.settings.agents.models
-    }
-  }
-
   /** Handles an envelope stored for the first time. */
   private receive(link: PeerLinkRecord, envelope: PeerEnvelope): void {
     const router = this.router
@@ -383,7 +432,7 @@ export class PeerService implements RouterPeers {
         const routerId = this.threadFor(link)
         router.peerDeliver(
           routerId,
-          this.item(`peer:${envelope.id}`, envelope.text, link, 'in', 'message', null, null),
+          peerItem(`peer:${envelope.id}`, envelope.text, link, 'in', 'message', null, null),
           { kind: 'peer_message', ...base, text: envelope.text },
           false
         )
@@ -399,6 +448,7 @@ export class PeerService implements RouterPeers {
           status: 'approval',
           text: envelope.text,
           reply: null,
+          workers: [],
           createdAt: at,
           updatedAt: at
         }
@@ -414,7 +464,7 @@ export class PeerService implements RouterPeers {
         this.deps.store.saveAsk(ask)
         router.peerDeliver(
           ask.routerId,
-          this.item(`peer:${ask.id}`, ask.text, link, 'in', 'ask', ask.id, 'approval'),
+          peerItem(`peer:${ask.id}`, ask.text, link, 'in', 'ask', ask.id, 'approval'),
           null,
           false
         )
@@ -428,7 +478,7 @@ export class PeerService implements RouterPeers {
         if (ask.status !== 'cancelled') this.updateOutAsk(ask, status)
         router.peerDeliver(
           ask.routerId,
-          this.item(
+          peerItem(
             `peer:${envelope.id}`,
             envelope.text,
             link,
@@ -455,7 +505,7 @@ export class PeerService implements RouterPeers {
         this.deps.store.saveAsk({ ...ask, status: 'cancelled', updatedAt: at })
         router.peerDeliver(
           ask.routerId,
-          this.item(`peer:${ask.id}`, ask.text, link, 'in', 'ask', ask.id, 'cancelled'),
+          peerItem(`peer:${ask.id}`, ask.text, link, 'in', 'ask', ask.id, 'cancelled'),
           wasRunning ? { kind: 'peer_cancel', ...base, askId: ask.id } : null,
           wasRunning
         )
@@ -469,7 +519,7 @@ export class PeerService implements RouterPeers {
     this.deps.store.saveAsk(started)
     this.router?.peerDeliver(
       ask.routerId,
-      this.item(`peer:${ask.id}`, ask.text, link, 'in', 'ask', ask.id, 'running'),
+      peerItem(`peer:${ask.id}`, ask.text, link, 'in', 'ask', ask.id, 'running'),
       {
         kind: 'peer_ask',
         at,
@@ -481,10 +531,10 @@ export class PeerService implements RouterPeers {
       },
       true
     )
-    this.send(link.deviceId, this.replyEnvelope(ask.id, 'progress', 'Started.'))
+    this.send(link.deviceId, replyEnvelope(this.now(), ask.id, 'progress', 'Started.'))
   }
   private declineAsk(ask: PeerAskRecord, name: string, text: string): void {
-    const reply = this.replyEnvelope(ask.id, 'declined', text)
+    const reply = replyEnvelope(this.now(), ask.id, 'declined', text)
     this.deps.store.saveAsk({
       ...ask,
       status: 'declined',
@@ -494,7 +544,7 @@ export class PeerService implements RouterPeers {
     if (name)
       this.router?.peerDeliver(
         ask.routerId,
-        this.item(
+        peerItem(
           `peer:${ask.id}`,
           ask.text,
           { deviceId: ask.deviceId, name },
@@ -514,7 +564,7 @@ export class PeerService implements RouterPeers {
     const link = this.deps.store.link(ask.deviceId)
     this.router?.peerDeliver(
       ask.routerId,
-      this.item(
+      peerItem(
         `peer:${ask.id}`,
         ask.text,
         { deviceId: ask.deviceId, name: link?.name ?? '' },
@@ -534,39 +584,6 @@ export class PeerService implements RouterPeers {
       this.deps.store.saveLink({ ...link, threadId, updatedAt: this.now().toISOString() })
     return threadId
   }
-  private item(
-    id: string,
-    text: string,
-    link: { deviceId: string; name: string },
-    direction: PeerItem['direction'],
-    kind: PeerItem['kind'],
-    askId: string | null,
-    status: string | null
-  ): SessionItem {
-    return {
-      id,
-      kind: 'peer',
-      status: 'completed',
-      text,
-      detail: '',
-      turnId: null,
-      peer: { deviceId: link.deviceId, name: link.name, direction, kind, askId, status }
-    }
-  }
-  private replyEnvelope(
-    askId: string,
-    status: 'progress' | 'done' | 'declined' | 'failed',
-    text: string
-  ): PeerEnvelope {
-    return {
-      kind: 'reply',
-      id: crypto.randomUUID(),
-      at: this.now().toISOString(),
-      askId,
-      status,
-      text
-    }
-  }
   /** Queues an envelope and sends it now when its device is online. */
   private send(deviceId: string, envelope: PeerEnvelope): 'delivered' | 'queued' {
     this.deps.store.enqueue(deviceId, envelope, this.now().toISOString())
@@ -578,7 +595,8 @@ export class PeerService implements RouterPeers {
     deviceId: string,
     name: string,
     state: PeerLinkRecord['state'],
-    existing: PeerLinkRecord | null
+    existing: PeerLinkRecord | null,
+    mailbox?: string
   ): void {
     const at = this.now().toISOString()
     this.deps.store.saveLink({
@@ -587,6 +605,7 @@ export class PeerService implements RouterPeers {
       state,
       permission: existing?.permission ?? 'projects',
       threadId: existing?.threadId ?? null,
+      mailbox: mailbox ?? existing?.mailbox ?? null,
       createdAt: existing?.createdAt ?? at,
       updatedAt: at
     })
@@ -600,144 +619,13 @@ export class PeerService implements RouterPeers {
 
   // ── The Router's side ──────────────────────────────────────────────────
 
-  private activeLinks(): PeerLinkRecord[] {
-    return this.deps.store
-      .links()
-      .filter((link) => link.state === 'active' && this.deps.transport.paired(link.deviceId))
-  }
-  /** Null while off or unlinked, so the Router sees nothing of peers. */
   active(): { key: string; summary: string } | null {
-    if (!this.deps.enabled()) return null
-    const links = this.activeLinks()
-    if (!links.length) return null
-    const granted = (l: PeerLinkRecord) => this.granted.get(l.deviceId) ?? 'projects'
-    const lines = links.map((l) => `- ${l.name} (${l.deviceId}): ${permissionText(granted(l))}`)
-    return {
-      key: JSON.stringify(links.map((l) => [l.deviceId, l.name, granted(l)])),
-      summary: `Linked Macs for cross-device collaboration: ${links.length}. Each runs its own Router, projects, and workers; reach them with the peer tools.\n${lines.join('\n')}`
-    }
+    return this.routerSide.active()
   }
   tools(routerId: string) {
-    return routerPeerTools({
-      listPeers: () => ({
-        peers: this.activeLinks().map((l) => ({
-          id: l.deviceId,
-          name: l.name,
-          online: this.deps.transport.online(l.deviceId),
-          allows: this.granted.get(l.deviceId) ?? 'projects'
-        }))
-      }),
-      listPeerProjects: async (input) => {
-        const link = this.toolLink(input.peer)
-        return { projects: await this.toolRequest(link, { projectId: null }) }
-      },
-      getPeerProject: async (input) => {
-        const link = this.toolLink(input.peer)
-        return { project: await this.toolRequest(link, { projectId: input.projectId }) }
-      },
-      sendToPeer: (input) => {
-        const link = this.toolLink(input.peer)
-        const envelope: PeerEnvelope = {
-          kind: 'message',
-          id: crypto.randomUUID(),
-          at: this.now().toISOString(),
-          text: input.text
-        }
-        this.router?.peerDeliver(
-          routerId,
-          this.item(`peer:${envelope.id}`, input.text, link, 'out', 'message', null, null),
-          null,
-          false
-        )
-        return { status: this.send(link.deviceId, envelope) }
-      },
-      askPeer: (input) => {
-        const link = this.toolLink(input.peer)
-        // A thread that shows another Mac's asks answers them; asking on from there could loop.
-        if (this.deps.store.links().some((l) => l.threadId === routerId))
-          throw new RouterToolError(
-            'permission_not_allowed',
-            "This thread answers another Mac's asks; use reply_to_peer here."
-          )
-        const at = this.now().toISOString()
-        const envelope: PeerEnvelope = {
-          kind: 'ask',
-          id: crypto.randomUUID(),
-          at,
-          text: input.text,
-          projectId: input.projectId ?? null
-        }
-        const ask: PeerAskRecord = {
-          id: envelope.id,
-          direction: 'out',
-          deviceId: link.deviceId,
-          routerId,
-          status: 'sent',
-          text: input.text,
-          reply: null,
-          createdAt: at,
-          updatedAt: at
-        }
-        this.deps.store.saveAsk(ask)
-        this.router?.peerDeliver(
-          routerId,
-          this.item(`peer:${ask.id}`, ask.text, link, 'out', 'ask', ask.id, 'sent'),
-          null,
-          false
-        )
-        return { askId: ask.id, status: this.send(link.deviceId, envelope) }
-      },
-      replyToPeer: (input) => {
-        const ask = this.deps.store.ask(input.askId)
-        if (!ask || ask.direction !== 'in' || ask.routerId !== routerId)
-          throw new RouterToolError('not_found', 'No ask with this id in this thread.')
-        if (ask.status !== 'running')
-          throw new RouterToolError('invalid_request', `This ask is already ${ask.status}.`)
-        const reply = this.replyEnvelope(ask.id, input.status, input.text)
-        const settled = input.status !== 'progress'
-        const status: PeerAskStatus = input.status === 'progress' ? 'running' : input.status
-        this.deps.store.saveAsk({
-          ...ask,
-          status,
-          reply: settled ? reply : ask.reply,
-          updatedAt: this.now().toISOString()
-        })
-        const link = this.deps.store.link(ask.deviceId)
-        if (link)
-          this.router?.peerDeliver(
-            routerId,
-            this.item(`peer:${ask.id}`, ask.text, link, 'in', 'ask', ask.id, status),
-            null,
-            false
-          )
-        return { status: this.send(ask.deviceId, reply) }
-      }
-    })
+    return this.routerSide.tools(routerId)
   }
-  private toolLink(peer: string): PeerLinkRecord {
-    const links = this.activeLinks()
-    const link =
-      links.find((l) => l.deviceId === peer) ??
-      links.find((l) => l.name.toLowerCase() === peer.toLowerCase())
-    if (!link) throw new RouterToolError('not_found', 'No linked Mac by that id or name.')
-    return link
+  batchFinished(batch: PeerBatch): void {
+    this.routerSide.batchFinished(batch)
   }
-  private async toolRequest(link: PeerLinkRecord, params: { projectId: string | null }) {
-    if (!this.deps.transport.online(link.deviceId))
-      throw new RouterToolError('tool_failed', `${link.name} is offline.`)
-    try {
-      return await this.deps.transport.request(link.deviceId, 'peer.projects', params)
-    } catch (error) {
-      throw new RouterToolError(
-        'tool_failed',
-        error instanceof Error ? error.message : `${link.name} did not answer.`
-      )
-    }
-  }
-}
-
-function permissionText(permission: PeerPermission): string {
-  return permission === 'projects'
-    ? 'lets you read its project list and send messages'
-    : 'lets you read its project list, send messages, and ask_peer'
 }

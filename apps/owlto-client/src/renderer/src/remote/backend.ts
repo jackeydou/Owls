@@ -33,7 +33,8 @@ const local: Backend = {
   steerPendingMessage: (input) => window.owlto.steerPendingMessage(input),
   dropPendingMessage: (input) => window.owlto.dropPendingMessage(input),
   respond: (input) => window.owlto.respond(input),
-  previewFile: (input) => window.owlto.previewFile(input)
+  previewFile: (input) => window.owlto.previewFile(input),
+  resolvePeerAsk: (input) => window.owlto.remote.resolvePeerAsk(input)
 }
 
 function remote(deviceId: string): Backend {
@@ -57,7 +58,8 @@ function remote(deviceId: string): Backend {
     steerPendingMessage: call('steerPendingMessage'),
     dropPendingMessage: call('dropPendingMessage'),
     respond: call('respond'),
-    previewFile: call('previewFile')
+    previewFile: call('previewFile'),
+    resolvePeerAsk: call('resolvePeerAsk')
   }
 }
 

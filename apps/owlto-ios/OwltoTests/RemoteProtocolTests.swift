@@ -125,19 +125,21 @@ final class RemoteParsingTests: XCTestCase {
       entry(5, "worker", workerId: "w2"),
       entry(6, "assistant"),
       entry(7, "user", workerId: "w1"),
-      entry(8, "forward")
+      entry(8, "forward"),
+      entry(10, "peer")
     ])
     let kinds = entries.map { entry -> String in
       switch entry.kind {
       case .user: return "user"
       case .forward: return "forward"
+      case .peer: return "peer"
       case .directed: return "directed"
       case .router(let items): return "router\(items.count)"
       case .dispatch(let ids): return "dispatch\(ids.count)"
       case .steps(let items): return "steps\(items.count)"
       }
     }
-    XCTAssertEqual(kinds, ["user", "steps2", "router1", "dispatch2", "router1", "directed", "forward"])
+    XCTAssertEqual(kinds, ["user", "steps2", "router1", "dispatch2", "router1", "directed", "forward", "peer"])
   }
 
   func testQuotesAreSentAsTheDesktopWritesThem() {

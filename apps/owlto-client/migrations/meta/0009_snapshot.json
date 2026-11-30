@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4a24e290-fc43-4dff-8911-91924eb273d6",
+  "id": "c065d6aa-45da-4631-a303-8a7c1bf7d5b8",
   "prevId": "8352fad8-9057-4c9b-865f-482fc97514f8",
   "tables": {
     "automations": {
@@ -594,6 +594,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "workers": {
+          "name": "workers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -648,6 +656,13 @@
         },
         "thread_id": {
           "name": "thread_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mailbox": {
+          "name": "mailbox",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

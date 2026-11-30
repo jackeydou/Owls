@@ -4,7 +4,13 @@ import { deviceIdSchema, respondSchema } from './app.js'
 import { ATTACHMENT_MAX_BYTES, type Attachment, stageAttachmentSchema } from './attachments.js'
 import type { FilePreviewResult } from './file-preview.js'
 import { fileTargetSchema } from './file-preview.js'
-import type { PeerLink, PeerPermission, ResolvePeerAsk } from './peers.js'
+import {
+  type PeerIntroduction,
+  type PeerLink,
+  type PeerPermission,
+  type ResolvePeerAsk,
+  resolvePeerAskSchema
+} from './peers.js'
 import {
   archiveThreadSchema,
   createThreadSchema,
@@ -161,6 +167,8 @@ export type RemoteDevice = {
   address: string | null
   /** Whether this device can also reach it through the relay. */
   relay: boolean
+  /** Its relay mailbox, to match it with the Macs on this relay account. */
+  mailbox: string | null
   /** How the open connection goes; null while not connected. */
   via: 'direct' | 'relay' | null
   pairedAt: string
@@ -268,6 +276,8 @@ export type RemoteOverview = {
   devices: RemoteDevice[]
   /** Macs linked or asking to link for cross-device collaboration; empty while it is off. */
   peers: PeerLink[]
+  /** Other Macs on the relay account that asked to link; empty while the experiment is off. */
+  peerIntroductions: PeerIntroduction[]
 }
 
 /**
@@ -316,7 +326,8 @@ export const remoteMethodSchemas = {
   steerPendingMessage: pendingMessageActionSchema,
   dropPendingMessage: pendingMessageActionSchema,
   respond: respondSchema,
-  previewFile: fileTargetSchema
+  previewFile: fileTargetSchema,
+  resolvePeerAsk: resolvePeerAskSchema
 } as const
 export type RemoteMethod = keyof typeof remoteMethodSchemas
 export const remoteMethodSchema = z.enum(
@@ -341,6 +352,7 @@ export type RemoteResults = {
   dropPendingMessage: void
   respond: void
   previewFile: FilePreviewResult
+  resolvePeerAsk: null
 }
 export type RemoteSendResult = { queued: true } | undefined | void
 
@@ -404,6 +416,11 @@ export interface RemoteAPI {
   }): Promise<Reply<RemoteOverview>>
   /** Allows or declines another Mac's ask that waits for the user. */
   resolvePeerAsk(input: ResolvePeerAsk): Promise<Reply<null>>
+  /** Asks another Mac on the relay account (by mailbox) to pair and link. */
+  introducePeer(mailbox: string): Promise<Reply<RemoteOverview>>
+  /** Pairs with and links a Mac that asked; returns the safety code to compare. */
+  acceptPeerIntroduction(id: string): Promise<Reply<{ name: string; safetyCode: string }>>
+  declinePeerIntroduction(id: string): Promise<Reply<RemoteOverview>>
   /** Runs one Router action on a paired device. */
   call<M extends RemoteMethod>(input: RemoteCall<M>): Promise<Reply<RemoteResults[M]>>
   onEvent(listener: (envelope: RemoteEventEnvelope) => void): () => void

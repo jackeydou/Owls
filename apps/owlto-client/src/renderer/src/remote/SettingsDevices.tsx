@@ -414,9 +414,7 @@ export function DevicesSettingsPane() {
           />
         </>
       ) : null}
-      {crossDevice && overview && (overview.devices.length || overview.peers.length) ? (
-        <PeerLinks overview={overview} />
-      ) : null}
+      {crossDevice && overview ? <PeerLinks overview={overview} /> : null}
       {listening && overview?.devices.length ? (
         <SettingRow
           label={t('remote.devices')}

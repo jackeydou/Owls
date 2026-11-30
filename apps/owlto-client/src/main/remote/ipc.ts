@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { deviceIdSchema } from '../../shared/app.js'
 import {
+  peerIntroductionActionSchema,
   peerLinkActionSchema,
   resolvePeerAskSchema,
   setPeerPermissionSchema
@@ -40,6 +41,20 @@ export function registerRemoteIpc(
   handle('remote-peer-resolve-ask', (input) => {
     peers.resolveAsk(resolvePeerAskSchema.parse(input))
     return null
+  })
+  handle('remote-peer-introduce', async (input) => {
+    await peers.introduce(relayMailboxSchema.parse(input))
+    return remote.overview()
+  })
+  handle('remote-peer-accept-introduction', async (input) => {
+    const { name, safetyCode } = await peers.acceptIntroduction(
+      peerIntroductionActionSchema.shape.id.parse(input)
+    )
+    return { name, safetyCode }
+  })
+  handle('remote-peer-decline-introduction', (input) => {
+    peers.declineIntroduction(peerIntroductionActionSchema.shape.id.parse(input))
+    return remote.overview()
   })
   handle('remote-overview', () => remote.overview())
   handle('remote-set-access', (input) => remote.setAccess(z.boolean().parse(input)))
