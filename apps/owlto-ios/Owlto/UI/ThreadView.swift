@@ -8,6 +8,7 @@ struct ThreadView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.leaveThread) private var leaveThread
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.skin) private var skin
   @State private var draft = ""
   @State private var attachments: [PendingAttachment] = []
   @State private var quotes: [DraftQuote] = []
@@ -205,14 +206,28 @@ struct ThreadView: View {
         }
       }
     case .dispatch(let workerIds):
-      VStack(alignment: .leading, spacing: 2) {
-        ForEach(workerIds, id: \.self) { id in
-          if let worker = store?.worker(id), worker.status != .removed {
+      let workers = workerIds.compactMap { store?.worker($0) }.filter { $0.status != .removed }
+      if skin == .night {
+        // The flight out: a dashed line from the Router down past each worker it sent.
+        VStack(alignment: .leading, spacing: 10) {
+          SectionLabel(verbatim: String(AttributedString(localized: "Sent ^[\(workers.count) worker](inflect: true)").characters))
+          ForEach(workers) { worker in
+            DispatchRow(hostId: hostId, worker: worker, pending: store?.pendingRequests(for: worker).count ?? 0, project: store?.project(worker.projectId)?.name)
+          }
+        }
+        .padding(.leading, 18)
+        .overlay(alignment: .leading) {
+          DashedRail().stroke(Theme.connector, style: StrokeStyle(lineWidth: 2, dash: [5, 5])).frame(width: 2)
+        }
+        .padding(.leading, 13)
+      } else {
+        VStack(alignment: .leading, spacing: 2) {
+          ForEach(workers) { worker in
             DispatchRow(hostId: hostId, worker: worker, pending: store?.pendingRequests(for: worker).count ?? 0)
           }
         }
+        .padding(.leading, 38)
       }
-      .padding(.leading, 38)
     case .steps(let items):
       StepsRow(items: items, expanded: Binding(
         get: { expandedSteps.contains(entry.id) },
@@ -232,23 +247,36 @@ struct ThreadView: View {
         UserMessageText(text: item.text)
           .padding(.horizontal, 12)
           .padding(.vertical, 9)
-          .owlCard(Theme.userBubble, shadow: 0)
+          .owlCard(Theme.userBubble, radius: skin == .night ? 20 : 12, shadow: 0)
           .messageActions(text: item.text, quote: addQuote)
       }
     }
   }
 
+  @ViewBuilder
   private var workingRow: some View {
-    HStack(spacing: 10) {
-      OwlAvatar(speaker: .router, working: true, size: 28)
-      Text("Router is working…").font(.subheadline).foregroundStyle(Theme.secondary)
-      Spacer()
-      AsyncButton(action: interrupt, onError: { error = describe($0) }) {
-        RoundIcon(systemName: "stop.fill")
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+    let stop = AsyncButton(action: interrupt, onError: { error = describe($0) }) {
+      RoundIcon(systemName: "stop.fill")
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+    }
+    .accessibilityLabel(Text("Stop the Router"))
+    if skin == .night {
+      // One pill: the Router is busy, and the way to stop it.
+      HStack(spacing: 10) {
+        Circle().fill(Theme.moon).frame(width: 8, height: 8)
+        Text("Router is working…").font(.subheadline.weight(.medium)).foregroundStyle(Theme.foreground)
+        stop
       }
-      .accessibilityLabel(Text("Stop the Router"))
+      .padding(.leading, 14)
+      .background(Theme.card, in: Capsule())
+    } else {
+      HStack(spacing: 10) {
+        OwlAvatar(speaker: .router, working: true, size: 28)
+        Text("Router is working…").font(.subheadline).foregroundStyle(Theme.secondary)
+        Spacer()
+        stop
+      }
     }
   }
 
@@ -345,6 +373,7 @@ struct SpeakerRow<Content: View>: View {
   /// Continues the same speaker's turn, so the avatar and name are not repeated.
   var follows = false
   @ViewBuilder var content: () -> Content
+  @Environment(\.skin) private var skin
 
   var body: some View {
     HStack(alignment: .top, spacing: 10) {
@@ -355,7 +384,12 @@ struct SpeakerRow<Content: View>: View {
       }
       VStack(alignment: .leading, spacing: 4) {
         if !follows {
-          Text(name).font(.footnote.weight(.semibold)).frame(minHeight: 28, alignment: .leading)
+          if skin == .night {
+            Text(name).font(OwlFont.monoBold).tracking(1.2).textCase(.uppercase).foregroundStyle(Theme.secondary)
+              .frame(minHeight: 28, alignment: .leading)
+          } else {
+            Text(name).font(.footnote.weight(.semibold)).frame(minHeight: 28, alignment: .leading)
+          }
         }
         content()
       }
@@ -369,9 +403,41 @@ struct DispatchRow: View {
   let hostId: String
   let worker: Worker
   let pending: Int
+  /// The worker's project, shown under its name on Night Shift's card.
+  var project: String?
   @Environment(\.skin) private var skin
 
+  @ViewBuilder
   var body: some View {
+    if skin == .night {
+      NavigationLink(value: WorkerRoute(hostId: hostId, workerId: worker.id)) {
+        HStack(spacing: 12) {
+          OwlAvatar(speaker: OwlSpeaker(worker.provider), working: worker.isWorking, size: 40)
+          VStack(alignment: .leading, spacing: 6) {
+            Text(worker.label).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(Theme.foreground)
+            HStack(spacing: 8) {
+              StatusText(worker.stateLabel(pendingRequests: pending), tone: worker.tone(pendingRequests: pending))
+              if let project, !project.isEmpty {
+                Text(project).font(OwlFont.mono).lineLimit(1).foregroundStyle(Theme.secondary)
+              }
+            }
+          }
+          Spacer(minLength: 8)
+          Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 14)
+        .padding(.vertical, 12)
+        .owlCard(Theme.card, radius: 20, stroke: pending > 0 ? Theme.moon : nil)
+      }
+      .buttonStyle(PressStyle())
+      .accessibilityLabel(Text("\(worker.label), \(worker.stateLabel(pendingRequests: pending))"))
+    } else {
+      plain
+    }
+  }
+
+  private var plain: some View {
     NavigationLink(value: WorkerRoute(hostId: hostId, workerId: worker.id)) {
       HStack(spacing: 8) {
         Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(Theme.connector)
@@ -390,6 +456,16 @@ struct DispatchRow: View {
       }
     }
     .accessibilityLabel(Text("\(worker.label), \(worker.stateLabel(pendingRequests: pending))"))
+  }
+}
+
+/// A vertical line down the leading edge, for the dashed flight path beside dispatched workers.
+private struct DashedRail: Shape {
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+    path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+    return path
   }
 }
 

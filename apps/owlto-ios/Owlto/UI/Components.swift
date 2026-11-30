@@ -42,6 +42,7 @@ struct AsyncButton<Label: View>: View {
 }
 
 /// Primary and secondary button looks from the desktop app: ink fill, or a quiet tinted fill.
+/// Night Shift makes them pills, with moon amber for the main action.
 /// Doodle draws them as outlined cards with a hard shadow that the press pushes into, with
 /// amber for the main action.
 struct OwltoButtonStyle: ButtonStyle {
@@ -61,12 +62,13 @@ struct OwltoButtonStyle: ButtonStyle {
         .font(font)
         .frame(maxWidth: .infinity, minHeight: height)
         .foregroundStyle(foreground)
-        .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(background, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay {
           if kind == .danger {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.danger.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.danger.opacity(0.35), lineWidth: 1)
           }
         }
+        .opacity(isEnabled ? 1 : 0.5)
         .scaleEffect(configuration.isPressed ? 0.97 : 1)
         .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -87,9 +89,12 @@ struct OwltoButtonStyle: ButtonStyle {
       .animation(.easeOut(duration: 0.08), value: pressed)
   }
 
+  /// Night Shift's buttons are pills.
+  private var radius: CGFloat { skin == .night ? height / 2 : 12 }
+
   private var foreground: Color {
     switch kind {
-    case .primary: return Theme.background
+    case .primary: return Theme.onPrimary
     case .secondary: return Theme.foreground
     case .danger: return Theme.danger
     }
@@ -97,8 +102,8 @@ struct OwltoButtonStyle: ButtonStyle {
 
   private var background: Color {
     switch kind {
-    case .primary: return Theme.accent
-    case .secondary: return Theme.fill
+    case .primary: return Theme.primary
+    case .secondary: return skin == .night ? Theme.chip : Theme.fill
     case .danger: return .clear
     }
   }
@@ -217,7 +222,7 @@ struct Composer: View {
     .padding(.leading, 14)
     .padding(.trailing, 6)
     .padding(.vertical, 4)
-    .owlCard(Theme.elevated, radius: 16, stroke: Theme.border)
+    .owlCard(Theme.elevated, radius: skin == .night ? 26 : 16, stroke: skin == .night ? nil : Theme.border)
     .shadow(color: .black.opacity(skin == .doodle ? 0 : 0.04), radius: 6, y: 2)
     .tint(skin == .doodle ? Theme.doodleAmber : nil)
     .padding(.horizontal, 12)
@@ -237,8 +242,8 @@ struct Composer: View {
         .background(Circle().fill(Theme.border).offset(x: 2, y: 2))
     } else {
       icon
-        .foregroundStyle(canSend ? Theme.background : Theme.secondary)
-        .background(canSend ? Theme.accent : Theme.fill, in: Circle())
+        .foregroundStyle(canSend ? Theme.onPrimary : Theme.secondary)
+        .background(canSend ? Theme.primary : (skin == .night ? Theme.chip : Theme.fill), in: Circle())
     }
   }
 

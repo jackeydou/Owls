@@ -8,41 +8,46 @@ struct NoteRoute: Hashable {
 /// there (Settings → Experiments). Newest first, with search and a button for a new note.
 struct NotesView: View {
   @Environment(NotesStore.self) private var store
+  @Environment(AppNav.self) private var nav
   @State private var search = ""
   @State private var composing = false
   @State private var path = NavigationPath()
+  @FocusState private var searching: Bool
+  @Environment(\.skin) private var skin
 
   var body: some View {
     NavigationStack(path: $path) {
       content
+        .background(Theme.background)
+        // The page has its own header (the title and Settings); the dock's round button
+        // starts a note. The title still names the back button.
         .navigationTitle("Notes")
-        .navigationDestination(for: NoteRoute.self) { NoteDetailView(url: $0.url) }
-        .toolbar {
-          if store.state == .ready {
-            ToolbarItem(placement: .primaryAction) {
-              Button {
-                composing = true
-              } label: {
-                Image(systemName: "square.and.pencil")
-              }
-              .accessibilityLabel(Text("New note"))
-            }
-          }
-        }
+        .toolbar(.hidden, for: .navigationBar)
+        .withoutSystemTabBar()
+        // While the search field has the keyboard, the dock would only ride on top of it.
+        .dock(hidden: searching)
+        .navigationDestination(for: NoteRoute.self) { NoteDetailView(url: $0.url).withoutSystemTabBar() }
         .sheet(isPresented: $composing) {
           NoteEditorView(mode: .new) { path.append(NoteRoute(url: $0)) }
         }
     }
     .task { await store.start() }
+    .onChange(of: nav.newNoteTick) {
+      if store.state == .ready { composing = true }
+    }
   }
 
   @ViewBuilder
   private var content: some View {
     switch store.state {
     case .loading:
-      ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      VStack(spacing: 0) {
+        header.padding(.horizontal, 16).padding(.top, 4)
+        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
     case .unavailable:
       ScrollView {
+        header.padding(.horizontal, 16).padding(.top, 4)
         EmptyState(speaker: .dreaming, title: "iCloud is off", message: "Sign in to iCloud and turn on iCloud Drive for Owlto in Settings to see your notes.") {
           AsyncButton(action: { await store.start() }, onError: { _ in }) { Text("Try again") }
             .buttonStyle(OwltoButtonStyle(kind: .secondary, height: 44))
@@ -54,9 +59,45 @@ struct NotesView: View {
     }
   }
 
+  private var header: some View {
+    PageHeader(title: "Notes", count: store.state == .ready && !store.notes.isEmpty ? store.notes.count : nil)
+  }
+
+  private var searchField: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondary)
+      TextField("Search notes", text: $search)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .submitLabel(.search)
+        .focused($searching)
+      if !search.isEmpty {
+        Button {
+          search = ""
+        } label: {
+          Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondary).frame(width: 32, height: 44)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(Text("Clear search"))
+      }
+    }
+    .padding(.leading, 14)
+    .padding(.trailing, 6)
+    .frame(minHeight: 44)
+    .owlCard(Theme.card, radius: 22, shadow: 2)
+  }
+
   private var list: some View {
     let notes = filtered
     return List {
+      Section {
+        header.listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        if !store.notes.isEmpty {
+          searchField.listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+        }
+      }
+      .listRowSeparator(.hidden)
+      .skinnedRow()
       if store.notes.isEmpty {
         EmptyState(speaker: .dreaming, title: "No notes yet", message: "Turn on iCloud sync in Owlto for Mac (Settings → Experiments), and your notes show up here.")
           .listRowSeparator(.hidden)
@@ -70,12 +111,15 @@ struct NotesView: View {
       ForEach(notes) { note in
         NavigationLink(value: NoteRoute(url: note.url)) { NoteRow(note: note) }
           .disabled(!note.isDownloaded)
+          .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 16))
+          .listRowSeparator(skin == .doodle ? .hidden : .automatic)
           .skinnedRow()
       }
     }
     .listStyle(.plain)
     .skinnedList()
-    .searchable(text: $search, prompt: Text("Search notes"))
+    .buttonStyle(.borderless)
+    .scrollDismissesKeyboard(.immediately)
   }
 
   private var filtered: [NoteItem] {
@@ -89,32 +133,40 @@ struct NotesView: View {
   }
 }
 
+/// A note in two lines, the same height as a thread: its title, then when it changed and
+/// how it starts.
 private struct NoteRow: View {
   let note: NoteItem
   @Environment(\.skin) private var skin
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      HStack(alignment: .firstTextBaseline) {
-        Text(note.title).font(.body.weight(skin == .doodle ? .heavy : .semibold)).lineLimit(1)
-        Spacer(minLength: 8)
-        if let updated = note.updated {
-          Text(updated, format: .relative(presentation: .numeric)).font(.caption).foregroundStyle(Theme.tertiary)
-        }
-      }
-      if note.isDownloaded {
-        let preview = note.preview
-        if !preview.isEmpty {
-          Text(preview).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1)
-        }
-      } else {
-        HStack(spacing: 6) {
-          ProgressView().controlSize(.mini)
-          Text("Downloading from iCloud…").font(.subheadline).foregroundStyle(Theme.secondary)
-        }
+      Text(note.title)
+        .font(.callout.weight(skin == .doodle ? .heavy : .semibold))
+        .lineLimit(1)
+        .foregroundStyle(Theme.foreground)
+      HStack(spacing: 6) {
+        if !note.isDownloaded { ProgressView().controlSize(.mini) }
+        (time + Text(verbatim: separator) + detail)
+          .font(.footnote)
+          .foregroundStyle(Theme.secondary)
+          .lineLimit(1)
       }
     }
     .padding(.vertical, 4)
+  }
+
+  private var time: Text {
+    guard let updated = note.updated else { return Text(verbatim: "") }
+    return Text(updated, format: .relative(presentation: .numeric)).font(OwlFont.mono)
+  }
+
+  private var detail: Text {
+    note.isDownloaded ? Text(verbatim: note.preview) : Text("Downloading from iCloud…")
+  }
+
+  private var separator: String {
+    note.updated != nil && (!note.isDownloaded || !note.preview.isEmpty) ? " · " : ""
   }
 }
 

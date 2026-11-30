@@ -1,13 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The app's look, as the desktop's `settings.skin` names it. Standard follows the desktop's
+/// The app's look. Standard and Doodle are the desktop's `settings.skin`; Night Shift is the
+/// phone's own and the default. Standard follows the desktop's
 /// `assets/main.css`; Doodle follows `skin-doodle.css` and the Owlto website: cream paper,
 /// 2pt ink outlines, hard offset shadows, an amber main action, condensed titles, and outlined
 /// status pills. Like on the desktop, a skin changes colors, outlines, shadows, and title
 /// fonts, never the layout. The phone keeps its own choice; it is not synced from the Mac.
 enum Skin: String, CaseIterable, Identifiable {
-  case standard, doodle
+  case standard, doodle, night
 
   static let storageKey = "skin"
 
@@ -17,6 +18,7 @@ enum Skin: String, CaseIterable, Identifiable {
     switch self {
     case .standard: return "Standard"
     case .doodle: return "Doodle"
+    case .night: return "Night Shift"
     }
   }
 
@@ -24,7 +26,7 @@ enum Skin: String, CaseIterable, Identifiable {
   /// environment, so `RootView` mirrors the stored setting here (see `activate`) and rebuilds
   /// its views when it changes, which makes every color resolve again.
   nonisolated(unsafe) private(set) static var current: Skin =
-    Skin(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .standard
+    Skin(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .night
 
   /// Whether `SkinAppearance` has styled UIKit's bars in this process yet.
   @MainActor private static var appliedToBars = false
@@ -43,7 +45,7 @@ enum Skin: String, CaseIterable, Identifiable {
 }
 
 extension EnvironmentValues {
-  @Entry var skin: Skin = .standard
+  @Entry var skin: Skin = .night
 }
 
 /// Doodle's navigation and tab bars: warm paper with a 2pt ink rule and condensed titles.
@@ -156,7 +158,8 @@ extension View {
     modifier(DisplayFont(standard: standard, size: size, style: style))
   }
 
-  /// Cream paper behind a list in Doodle, without row separators. Standard keeps the system list.
+  /// The skin's own page behind a list (cream paper in Doodle, the night in Night Shift's dark
+  /// mode). Standard keeps the system list.
   func skinnedList(grouped: Bool = false) -> some View {
     modifier(SkinnedList(grouped: grouped))
   }
@@ -174,10 +177,10 @@ private struct DisplayFont: ViewModifier {
   @Environment(\.skin) private var skin
 
   func body(content: Content) -> some View {
-    if skin == .doodle {
-      content.font(.custom("AvenirNextCondensed-Heavy", size: size, relativeTo: style)).tracking(0.3)
-    } else {
-      content.font(standard)
+    switch skin {
+    case .doodle: content.font(.custom("AvenirNextCondensed-Heavy", size: size, relativeTo: style)).tracking(0.3)
+    case .night: content.font(OwlFont.display(size, relativeTo: style)).tracking(size >= 30 ? -0.8 : -0.3)
+    case .standard: content.font(standard)
     }
   }
 }
@@ -187,7 +190,7 @@ private struct SkinnedList: ViewModifier {
   @Environment(\.skin) private var skin
 
   func body(content: Content) -> some View {
-    if skin == .doodle {
+    if skin != .standard {
       content
         .scrollContentBackground(.hidden)
         .background(grouped ? Theme.groupedBackground : Theme.background)
@@ -202,7 +205,7 @@ private struct SkinnedRow: ViewModifier {
   @Environment(\.skin) private var skin
 
   func body(content: Content) -> some View {
-    if skin == .doodle {
+    if skin != .standard {
       content.listRowBackground(fill).listRowSeparatorTint(Theme.border)
     } else {
       content
@@ -216,13 +219,16 @@ struct StatusText: View {
   let color: Color
   var tint: Color = Theme.elevated
   var font: Font = .caption
+  /// Waiting on the user: Night Shift fills the pill with the main action's amber.
+  var waiting = false
   @Environment(\.skin) private var skin
 
   init(_ text: String, tone: Tone, font: Font = .caption) {
     self.text = text
     self.color = tone.text
-    self.tint = tone.tint
+    self.tint = tone == .idle ? Theme.chip : tone.tint
     self.font = font
+    self.waiting = tone == .waiting
   }
 
   init(_ text: String, color: Color, tint: Color, font: Font = .caption) {
@@ -242,6 +248,15 @@ struct StatusText: View {
         .frame(height: 20)
         .background(tint, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1.5))
+        .fixedSize()
+    } else if skin == .night {
+      Text(text)
+        .font(OwlFont.monoBold)
+        .foregroundStyle(waiting ? Theme.onPrimary : color)
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .frame(height: 24)
+        .background(waiting ? Theme.primary : tint, in: Capsule())
         .fixedSize()
     } else {
       Text(text).font(font).foregroundStyle(color)
@@ -272,6 +287,8 @@ struct SectionLabel: View {
   var body: some View {
     if skin == .doodle {
       text.font(.footnote.weight(.heavy)).tracking(0.8).foregroundStyle(Theme.secondary).textCase(nil)
+    } else if skin == .night {
+      text.font(OwlFont.mono).tracking(1.2).textCase(.uppercase).foregroundStyle(color)
     } else {
       text.font(font).foregroundStyle(color)
     }
@@ -296,7 +313,7 @@ struct RoundIcon: View {
         .overlay(Circle().strokeBorder(Theme.border, lineWidth: 2))
         .background(Circle().fill(Theme.border).offset(x: 2, y: 2))
     } else {
-      icon.overlay(Circle().stroke(Theme.border))
+      icon.background(skin == .night ? Theme.raised : .clear, in: Circle()).overlay(Circle().stroke(Theme.border))
     }
   }
 }

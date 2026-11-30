@@ -99,9 +99,43 @@ struct WorkerView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .owlCard(Theme.elevated, radius: 14)
+    } else if skin == .night {
+      nightHeader(worker, pending: pending)
     } else {
       headerRow(worker, pending: pending)
     }
+  }
+
+  /// Night Shift sets the worker on the night sky: who it is, how it is doing, and where.
+  private func nightHeader(_ worker: Worker, pending: Int) -> some View {
+    let agent = worker.provider?.displayName ?? String(localized: "Agent")
+    let place = [store?.project(worker.projectId)?.name, worker.workspace?.branch].compactMap { $0 }.joined(separator: " · ")
+    return VStack(alignment: .leading, spacing: 14) {
+      HStack(spacing: 14) {
+        OwlAvatar(speaker: OwlSpeaker(worker.provider), working: worker.isWorking, size: 64)
+          .padding(3)
+          .background(Theme.nightRaised, in: Circle())
+        VStack(alignment: .leading, spacing: 4) {
+          Text(agent).font(OwlFont.mono).tracking(1.2).textCase(.uppercase).foregroundStyle(Theme.onNightMuted)
+          Text(worker.label).displayFont(.title2.weight(.bold), size: 24, relativeTo: .title2).foregroundStyle(Theme.onNight).lineLimit(2)
+        }
+      }
+      // Clear of the moon in the corner.
+      .padding(.trailing, 48)
+      VStack(alignment: .leading, spacing: 8) {
+        StatusText(worker.stateLabel(pendingRequests: pending), tone: worker.tone(pendingRequests: pending))
+        if !place.isEmpty {
+          Text(place).font(OwlFont.mono).foregroundStyle(Theme.onNightMuted).lineLimit(2)
+        }
+      }
+    }
+    .padding(20)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Theme.night)
+    .overlay(alignment: .topTrailing) {
+      Circle().fill(Theme.moon).frame(width: 88, height: 88).offset(x: 22, y: -26).accessibilityHidden(true)
+    }
+    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
   }
 
   private func headerRow(_ worker: Worker, pending: Int) -> some View {
@@ -172,7 +206,32 @@ struct WorkerView: View {
   @ViewBuilder
   private func links(_ worker: Worker, session: Session?) -> some View {
     let diff = session?.diff ?? ""
-    if worker.pullRequest != nil || !diff.isEmpty {
+    if skin == .night, worker.pullRequest != nil || !diff.isEmpty {
+      HStack(alignment: .top, spacing: 10) {
+        if let pr = worker.pullRequest, let url = pr.url {
+          Link(destination: url) {
+            ticket(String(localized: "Pull request")) {
+              Text(verbatim: "#\(pr.number)").displayFont(.title2.weight(.bold), size: 24, relativeTo: .title2)
+              Text(verbatim: "\(pr.owner)/\(pr.name)").font(OwlFont.mono).foregroundStyle(Theme.secondary).lineLimit(1)
+            }
+          }
+        }
+        if !diff.isEmpty {
+          let files = DiffFile.parse(diff)
+          let stats = files.reduce((0, 0)) { ($0.0 + $1.added, $0.1 + $1.removed) }
+          NavigationLink(value: DiffRoute(title: worker.label, diff: diff)) {
+            ticket(String(localized: "Changes")) {
+              (Text(verbatim: "+\(stats.0)").foregroundStyle(Theme.success) + Text(verbatim: " −\(stats.1)").foregroundStyle(Theme.danger))
+                .displayFont(.title2.weight(.bold), size: 24, relativeTo: .title2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+              Text("^[\(files.count) file](inflect: true)").font(OwlFont.mono).foregroundStyle(Theme.secondary)
+            }
+          }
+        }
+      }
+      .buttonStyle(PressStyle())
+    } else if worker.pullRequest != nil || !diff.isEmpty {
       VStack(spacing: 8) {
         if let pr = worker.pullRequest, let url = pr.url {
           Link(destination: url) {
@@ -208,6 +267,18 @@ struct WorkerView: View {
     }
   }
 
+  /// One fact about the worker's output as a card: a label, the figure, and a line under it.
+  private func ticket<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      SectionLabel(verbatim: title)
+      content()
+    }
+    .foregroundStyle(Theme.foreground)
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .owlCard(Theme.card, radius: 20)
+  }
+
   @ViewBuilder
   private func conversation(_ session: Session) -> some View {
     let items = session.items.filter { $0.kind != .reasoning }
@@ -235,7 +306,7 @@ struct WorkerView: View {
           .tint(Theme.link)
           .padding(.horizontal, 12)
           .padding(.vertical, 9)
-          .owlCard(Theme.userBubble, shadow: 0)
+          .owlCard(Theme.userBubble, radius: skin == .night ? 20 : 12, shadow: 0)
       }
     case .assistant:
       SpeakerRow(speaker: OwlSpeaker(provider), name: provider?.displayName ?? String(localized: "Agent")) {

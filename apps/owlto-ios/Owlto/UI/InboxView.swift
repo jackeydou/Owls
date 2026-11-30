@@ -1,34 +1,51 @@
 import SwiftUI
 
-/// Everything waiting on the user across every paired Mac. Rows stay short; tapping one opens
-/// a sheet with the details and the buttons.
+/// Everything waiting on the user across every paired Mac. The first one is a card that can be
+/// answered where it stands; the rest wait under it, and tapping one opens a sheet with the
+/// details and the buttons.
 struct InboxView: View {
   @Environment(RemoteHub.self) private var hub
   @State private var selected: AttentionItem?
+  @State private var error: String?
 
   var body: some View {
     let items = hub.attention
-    List {
-      if items.isEmpty {
-        EmptyState(speaker: .dreaming, title: "Nothing needs you", message: "When a worker asks for approval or has a question, it shows up here.")
-          .listRowSeparator(.hidden)
-          .skinnedRow()
-      }
-      ForEach(items) { item in
-        Button {
-          selected = item
-        } label: {
-          AttentionRow(item: item, hostName: hub.hosts.count > 1 ? hub.hosts.first { $0.deviceId == item.hostId }?.name : nil)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        PageHeader(title: "Needs You", count: items.isEmpty ? nil : items.count)
+        if let first = items.first {
+          DecisionCard(item: first, hostName: hostName(first), open: { selected = first }, onError: { error = $0 })
+            // Room for the owl that looks over the card's top edge.
+            .padding(.top, 56)
+        } else {
+          EmptyState(speaker: .dreaming, title: "Nothing needs you", message: "When a worker asks for approval or has a question, it shows up here.")
         }
-        .buttonStyle(.plain)
-        .skinnedRow()
+        if items.count > 1 {
+          SectionLabel("Next up").padding(.top, 10).padding(.horizontal, 4)
+          ForEach(items.dropFirst()) { item in
+            Button {
+              selected = item
+            } label: {
+              AttentionRow(item: item, compact: true, hostName: hostName(item))
+                .padding(12)
+                .owlCard(Theme.card, radius: 20)
+            }
+            .buttonStyle(PressStyle())
+          }
+        }
       }
+      .padding(.horizontal, 16)
+      .padding(.top, 4)
+      .padding(.bottom, 24)
     }
-    .listStyle(.plain)
-    .skinnedList()
+    .background(Theme.background)
     .navigationTitle("Needs You")
+    .toolbar(.hidden, for: .navigationBar)
+    .withoutSystemTabBar()
+    .dock()
     .sheet(item: $selected) { AttentionSheet(item: $0) }
     .owltoDestinations()
+    .errorToast($error)
     #if DEBUG
     .onChange(of: items.count, initial: true) { _, count in
       guard count > 0, DevLaunch.pendingOpen == "sheet" else { return }
@@ -36,6 +53,131 @@ struct InboxView: View {
       selected = items.first
     }
     #endif
+  }
+
+  private func hostName(_ item: AttentionItem) -> String? {
+    hub.hosts.count > 1 ? hub.hosts.first { $0.deviceId == item.hostId }?.name : nil
+  }
+}
+
+/// The request at the head of the inbox, large enough to decide on: who asks, what for, the
+/// command or change itself, and the answers. A question opens the sheet, where its options are.
+struct DecisionCard: View {
+  let item: AttentionItem
+  var hostName: String?
+  var open: () -> Void
+  var onError: (String) -> Void
+  @Environment(RemoteHub.self) private var hub
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(alignment: .top) {
+        Spacer(minLength: 0)
+        StatusText(item.kindLabel, color: item.tint, tint: item.tintFill, font: .caption.weight(.semibold))
+      }
+      SectionLabel(verbatim: meta)
+      Text(heading).displayFont(.title2.weight(.semibold), size: 24, relativeTo: .title2).foregroundStyle(Theme.foreground)
+      switch item {
+      case .request(let hostId, let worker, let sessionId, let request, _):
+        requestBody(hostId: hostId, worker: worker, sessionId: sessionId, request: request)
+      case .batch(let hostId, let router, let batch):
+        batchBody(hostId: hostId, router: router, batch: batch)
+      }
+    }
+    .padding(20)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .owlCard(Theme.card, radius: 28)
+    // Behind the card, so only the owl's head shows over the edge.
+    .background(alignment: .topLeading) {
+      OwlAvatar(speaker: item.speaker, size: 84).offset(x: 22, y: -56)
+    }
+  }
+
+  private var meta: String {
+    let who: String
+    switch item {
+    case .request(_, let worker, _, _, _):
+      let agent = worker.provider?.displayName ?? String(localized: "Agent")
+      // The worker's name is the heading when the request has no title of its own.
+      who = heading == worker.label ? agent : "\(agent) · \(worker.label)"
+    case .batch(_, let router, _):
+      who = router.title ?? String(localized: "New thread")
+    }
+    return [who, hostName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+  }
+
+  private var heading: String {
+    switch item {
+    case .request(_, _, _, let request, _):
+      if request.kind == .question, let question = request.questions.first { return question.question }
+      // A title that only repeats the kind says nothing the pill does not.
+      if case .request(_, let worker, _, _, _) = item, request.title.isEmpty || request.title == item.kindLabel {
+        return worker.label
+      }
+      return request.title
+    case .batch(_, _, let batch):
+      return String(localized: "\(batch.events) events were not confirmed")
+    }
+  }
+
+  @ViewBuilder
+  private func requestBody(hostId: String, worker: Worker, sessionId: String, request: AgentRequest) -> some View {
+    if request.kind == .question {
+      Button(action: open) { Text("Choose an answer") }
+        .buttonStyle(OwltoButtonStyle())
+    } else {
+      if !request.detail.isEmpty && request.detail != request.title {
+        Text(request.detail)
+          .font(request.kind == .command ? .footnote.monospaced() : .subheadline)
+          .foregroundStyle(request.kind == .command ? Theme.onNight : Theme.foreground)
+          .lineLimit(8)
+          .textSelection(.enabled)
+          .padding(12)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(request.kind == .command ? Theme.night : Theme.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+      }
+      HStack(spacing: 10) {
+        AsyncButton(role: .destructive, action: { try await respond(hostId, sessionId, request, "decline") }, onError: { onError(describe($0)) }) { Text("Decline") }
+          .buttonStyle(OwltoButtonStyle(kind: .secondary, height: 52))
+        AsyncButton(action: { try await respond(hostId, sessionId, request, "accept") }, onError: { onError(describe($0)) }) { Text("Allow") }
+          .buttonStyle(OwltoButtonStyle(height: 52))
+      }
+      HStack {
+        NavigationLink(value: WorkerRoute(hostId: hostId, workerId: worker.id)) {
+          Text("View context ›").font(.footnote.weight(.semibold)).frame(minHeight: 44)
+        }
+        Spacer(minLength: 8)
+        AsyncButton(action: { try await respond(hostId, sessionId, request, "cancel") }, onError: { onError(describe($0)) }) {
+          Text("Stop the turn").font(.footnote.weight(.semibold)).frame(minHeight: 44)
+        }
+      }
+      .foregroundStyle(Theme.foreground)
+    }
+  }
+
+  @ViewBuilder
+  private func batchBody(hostId: String, router: Router, batch: UnknownBatch) -> some View {
+    Text("Owlto restarted on the Mac before the Router confirmed it got these events. Resending may show the Router a message twice; dropping means it never learns about them.")
+      .font(.subheadline)
+      .foregroundStyle(Theme.secondary)
+    HStack(spacing: 10) {
+      AsyncButton(action: { try await resolve(hostId, router, batch, "ignore") }, onError: { onError(describe($0)) }) { Text("Drop") }
+        .buttonStyle(OwltoButtonStyle(kind: .secondary, height: 52))
+      AsyncButton(action: { try await resolve(hostId, router, batch, "retry") }, onError: { onError(describe($0)) }) { Text("Resend") }
+        .buttonStyle(OwltoButtonStyle(height: 52))
+    }
+    NavigationLink(value: ThreadRoute(hostId: hostId, routerId: router.id)) {
+      Text("Open the thread ›").font(.footnote.weight(.semibold)).frame(minHeight: 44)
+    }
+    .foregroundStyle(Theme.foreground)
+  }
+
+  private func respond(_ hostId: String, _ sessionId: String, _ request: AgentRequest, _ decision: String) async throws {
+    try await hub.perform(hostId, "respond", ["sessionId": sessionId, "requestId": request.id, "decision": decision])
+  }
+
+  private func resolve(_ hostId: String, _ router: Router, _ batch: UnknownBatch, _ decision: String) async throws {
+    try await hub.perform(hostId, "resolveBatch", ["routerId": router.id, "batchId": batch.id, "decision": decision])
   }
 }
 
@@ -89,7 +231,7 @@ extension AttentionItem {
   var tintFill: Color {
     switch self {
     case .request(_, _, _, let request, _): return request.kind == .question ? Theme.infoTint : Theme.warningTint
-    case .batch: return Theme.elevated
+    case .batch: return Theme.chip
     }
   }
 

@@ -25,24 +25,25 @@ struct FileRoute: Hashable {
 extension View {
   /// Where rows in any tab can lead.
   func owltoDestinations() -> some View {
-    navigationDestination(for: ThreadRoute.self) { ThreadView(hostId: $0.hostId, routerId: $0.routerId) }
-      .navigationDestination(for: WorkerRoute.self) { WorkerView(hostId: $0.hostId, workerId: $0.workerId) }
-      .navigationDestination(for: DiffRoute.self) { DiffView(title: $0.title, diff: $0.diff) }
-      .navigationDestination(for: FileRoute.self) { FilePreviewView(route: $0) }
+    navigationDestination(for: ThreadRoute.self) { ThreadView(hostId: $0.hostId, routerId: $0.routerId).withoutSystemTabBar() }
+      .navigationDestination(for: WorkerRoute.self) { WorkerView(hostId: $0.hostId, workerId: $0.workerId).withoutSystemTabBar() }
+      .navigationDestination(for: DiffRoute.self) { DiffView(title: $0.title, diff: $0.diff).withoutSystemTabBar() }
+      .navigationDestination(for: FileRoute.self) { FilePreviewView(route: $0).withoutSystemTabBar() }
   }
 }
 
-/// The selected Mac's threads, newest first, with what is running and what waits on the user.
-/// Where there is room (iPad, an open iPhone Duo) the selected thread sits beside the list;
-/// on a compact width the split collapses into one stack.
+/// The selected Mac's threads, newest first, under the owls that are out and what waits on the
+/// user. Where there is room (iPad, an open iPhone Duo) the selected thread sits beside the
+/// list; on a compact width the split collapses into one stack.
 struct ThreadsView: View {
   @Environment(RemoteHub.self) private var hub
-  @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(AppNav.self) private var nav
   @State private var selection: ThreadRoute?
   @State private var path = NavigationPath()
   @State private var sidebarWidth: CGFloat = 0
   @State private var columns = NavigationSplitViewVisibility.all
   @State private var error: String?
+  @State private var showOwls = false
   @Environment(\.skin) private var skin
 
   var body: some View {
@@ -52,11 +53,12 @@ struct ThreadsView: View {
           list(host: host, store: store)
         }
       }
+      // The list has its own header (the device switcher, Settings, and the title), so the
+      // bar stays out of the way; the title still names the back button.
       .navigationTitle("Threads")
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) { DevicePicker(iconOnly: isSplit) }
-        ToolbarItem(placement: .topBarTrailing) { newThreadButton }
-      }
+      .toolbar(.hidden, for: .navigationBar)
+      .withoutSystemTabBar()
+      .dock()
       // An ideal, not a fixed width: when the detail column's vertical bar leaves too little
       // room, the system narrows the list to keep both columns side by side.
       .navigationSplitViewColumnWidth(min: 300, ideal: min(max(sidebarWidth, 300), 520), max: 520)
@@ -70,6 +72,7 @@ struct ThreadsView: View {
             EmptyState(title: "Pick a thread", message: "Its conversation and the workers it sent out show up here.")
           }
         }
+        .withoutSystemTabBar()
         .owltoDestinations()
       }
       .environment(\.leaveThread, LeaveThreadAction { selection = nil })
@@ -78,12 +81,22 @@ struct ThreadsView: View {
     .onGeometryChange(for: CGFloat.self, of: Self.hingeOffset) { sidebarWidth = $0 }
     .onChange(of: selection) { path = NavigationPath() }
     .onChange(of: hub.selectedHostId) { selection = nil }
+    .onChange(of: nav.newThreadTick) { Task { await createThread() } }
+    .sheet(isPresented: $showOwls) {
+      if let host = hub.selectedHost {
+        NavigationStack { AllOwlsView(hostId: host.deviceId).owltoDestinations() }
+      }
+    }
     .errorToast($error)
     #if DEBUG
     .onChange(of: hub.selectedStore?.threads.count ?? 0) { _, count in
-      guard count > 0, let open = DevLaunch.pendingOpen, open == "thread" || open == "worker",
+      guard count > 0, let open = DevLaunch.pendingOpen, open == "thread" || open == "worker" || open == "owls",
             let host = hub.selectedHost, let store = hub.stores[host.deviceId], let first = store.threads.first else { return }
       DevLaunch.pendingOpen = nil
+      if open == "owls" {
+        showOwls = true
+        return
+      }
       selection = ThreadRoute(hostId: host.deviceId, routerId: first.id)
       if open == "worker", let worker = store.workers(in: first.id).last {
         Task { @MainActor in path.append(WorkerRoute(hostId: host.deviceId, workerId: worker.id)) }
@@ -91,10 +104,6 @@ struct ThreadsView: View {
     }
     #endif
   }
-
-  /// Both columns show. The list column's bar then puts the title inline, between the device
-  /// picker and the new-thread button, so the picker drops its name to leave the title room.
-  private var isSplit: Bool { sizeClass == .regular }
 
   /// Where the list column should end: on an iPhone Duo's hinge when it runs top to bottom
   /// (active or not, so the columns do not jump as the device folds), else halfway across.
@@ -110,33 +119,47 @@ struct ThreadsView: View {
   @ViewBuilder
   private func list(host: PairedHost, store: HostStore) -> some View {
     let threads = store.threads
+    let roost = Roost(store: store)
+    let waiting = hub.attention.filter { $0.hostId == store.deviceId }
     List(selection: $selection) {
       Section {
-        VerticalBarReader { vertical in
-          // Wherever the device picker shrinks to an icon, its name moves here.
-          if vertical || isSplit {
-            HStack(spacing: 6) {
-              Circle().fill(DevicePicker.color(hub.status(of: host.deviceId))).frame(width: 7, height: 7)
-              Text(host.name).lineLimit(1)
-            }
-            .font(.footnote)
-            .foregroundStyle(Theme.secondary)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
-          }
+        HStack(spacing: 8) {
+          DevicePicker()
+          Spacer(minLength: 8)
+          SettingsButton()
         }
-        ConnectionBanner(host: host)
-          .listRowSeparator(.hidden)
-          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-          .skinnedRow()
-        summary(store)
-          .listRowSeparator(.hidden)
-          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
-          .skinnedRow()
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 0, trailing: 16))
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          Text("Threads").displayFont(.largeTitle.weight(.bold), size: 38, relativeTo: .largeTitle)
+          Text(verbatim: "\(threads.count)").font(OwlFont.mono(13, relativeTo: .footnote)).foregroundStyle(Theme.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+        if hub.status(of: host.deviceId) != .online {
+          ConnectionBanner(host: host)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
+        }
+        if !roost.owls.isEmpty {
+          RoostPanel(roost: roost, store: store) { showOwls = true }
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
+        }
+        if let first = waiting.first {
+          NeedsYouStrip(count: waiting.count, item: first)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+        }
       }
+      .listRowSeparator(.hidden)
+      .skinnedRow()
       if threads.isEmpty && store.loaded {
         EmptyState(title: "No threads yet", message: "Start one and the Router will send workers to your projects.") {
-          newThreadButton.buttonStyle(OwltoButtonStyle(height: 44)).frame(maxWidth: 220)
+          Button {
+            nav.newThreadTick += 1
+          } label: {
+            Label("New thread", systemImage: "plus")
+          }
+          .buttonStyle(OwltoButtonStyle(height: 44))
+          .frame(maxWidth: 220)
         }
         .listRowSeparator(.hidden)
         .skinnedRow()
@@ -156,76 +179,32 @@ struct ThreadsView: View {
               }
               .tint(Theme.secondary)
             }
+            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 16))
             .listRowSeparator(skin == .doodle ? .hidden : .automatic)
             .skinnedRow()
           }
         } header: {
-          if skin == .doodle {
-            SectionLabel(verbatim: group.title)
-          } else {
-            Text(group.title)
-          }
+          SectionLabel(verbatim: group.title)
         }
       }
     }
     .listStyle(.plain)
     .skinnedList()
+    .buttonStyle(.borderless)
     .refreshable { hub.reconnect(host.deviceId) }
   }
 
-  @ViewBuilder
-  private func summary(_ store: HostStore) -> some View {
-    let working = store.workers.filter(\.isWorking)
-    let waiting = hub.attention.filter { $0.hostId == store.deviceId }.count
-    if !working.isEmpty || waiting > 0 {
-      HStack(spacing: 8) {
-        if !working.isEmpty {
-          HStack(spacing: 6) {
-            HStack(spacing: -6) {
-              ForEach(Array(working.prefix(3))) { worker in
-                OwlAvatar(speaker: OwlSpeaker(worker.provider), working: true, size: 20).owlRing(1.5)
-              }
-            }
-            Text("\(working.count) working")
-          }
-          .font(skin == .doodle ? .footnote.weight(.bold) : .footnote)
-          .foregroundStyle(Theme.running)
-          .padding(.leading, 3)
-          .padding(.trailing, 10)
-          .frame(height: 28)
-          .background(Theme.runningTint, in: Capsule())
-          .overlay { if skin == .doodle { Capsule().strokeBorder(Theme.border, lineWidth: 1.5) } }
-        }
-        if waiting > 0 {
-          Label {
-            Text("\(waiting) waiting on you")
-          } icon: {
-            Circle()
-              .fill(Theme.warningDot)
-              .frame(width: skin == .doodle ? 8 : 6, height: skin == .doodle ? 8 : 6)
-              .overlay { if skin == .doodle { Circle().stroke(Theme.border, lineWidth: 1.5) } }
-          }
-          .font(skin == .doodle ? .footnote.weight(.bold) : .footnote)
-          .foregroundStyle(Theme.warning)
-          .padding(.horizontal, 10)
-          .frame(height: 28)
-          .background(Theme.warningTint, in: Capsule())
-          .overlay { if skin == .doodle { Capsule().strokeBorder(Theme.border, lineWidth: 1.5) } }
-        }
-      }
-    }
-  }
-
   /// Starts a thread with no project, so the Router names a project for each worker it sends.
-  private var newThreadButton: some View {
-    AsyncButton(action: {
-      guard let host = hub.selectedHost else { return }
+  private func createThread() async {
+    guard let host = hub.selectedHost, !nav.creatingThread else { return }
+    nav.creatingThread = true
+    defer { nav.creatingThread = false }
+    do {
       let router: Router = try await hub.request(host.deviceId, "createThread", ["projectId": NSNull()])
       selection = ThreadRoute(hostId: host.deviceId, routerId: router.id)
-    }, onError: { error = describe($0) }) {
-      Label("New thread", systemImage: "square.and.pencil")
+    } catch {
+      self.error = describe(error)
     }
-    .disabled(hub.selectedHost == nil)
   }
 
   private struct ThreadGroup: Identifiable {
@@ -251,49 +230,60 @@ struct ThreadsView: View {
   }
 }
 
+/// A thread in two lines: its title, then when it last moved and the Router's last message.
+/// The owls beside it are the workers that are running or waiting on the user.
 struct ThreadRow: View {
   let router: Router
   let store: HostStore
   @Environment(\.skin) private var skin
 
+  private static let shown = 2
+
   var body: some View {
-    let workers = store.workers(in: router.id)
-    HStack(alignment: .top, spacing: 12) {
-      OwlAvatar(speaker: .router, working: store.isWorking(router.id), size: 40)
-        .statusBadge(badge, size: 12)
+    let owls = Roost(store: store).owls.filter { $0.worker.routerId == router.id }
+    HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
-        HStack(alignment: .firstTextBaseline) {
-          Text(router.title ?? String(localized: "New thread"))
-            .font(.body.weight(skin == .doodle ? .heavy : .semibold))
-            .lineLimit(1)
-          Spacer(minLength: 8)
-          Text(RelativeTime.short(router.updatedAt)).font(.caption).foregroundStyle(Theme.tertiary)
-        }
-        if let preview = router.preview, !preview.isEmpty {
-          Text(preview).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(2)
-        }
-        HStack(spacing: 4) {
-          if let project = store.project(router.projectId) { Text(project.name) }
-          if !workers.isEmpty {
-            if store.project(router.projectId) != nil { Text("·") }
-            Text("^[\(workers.count) worker](inflect: true)")
+        Text(router.title ?? String(localized: "New thread"))
+          .font(.callout.weight(skin == .doodle ? .heavy : .semibold))
+          .lineLimit(1)
+          .foregroundStyle(Theme.foreground)
+        (Text(RelativeTime.compact(router.updatedAt)).font(OwlFont.mono)
+          + Text(verbatim: (router.preview ?? "").isEmpty ? "" : " · \(router.preview ?? "")"))
+          .font(.footnote)
+          .foregroundStyle(Theme.secondary)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 8)
+      if router.status == "failed" {
+        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.dangerDot)
+          .accessibilityLabel(Text("Failed"))
+      }
+      if !owls.isEmpty {
+        HStack(spacing: -8) {
+          ForEach(owls.prefix(Self.shown)) { owl in
+            OwlAvatar(speaker: OwlSpeaker(owl.worker.provider), working: owl.worker.isWorking, size: 28)
+              .padding(2)
+              .background(owl.needsYou ? Theme.moon : Theme.background, in: Circle())
+          }
+          if owls.count > Self.shown {
+            Text(verbatim: "+\(owls.count - Self.shown)")
+              .font(OwlFont.monoBold)
+              .foregroundStyle(Theme.background)
+              .frame(minWidth: 28, minHeight: 28)
+              .background(Theme.accent, in: Circle())
+              .padding(2)
+              .background(Theme.background, in: Circle())
           }
         }
-        .font(.caption)
-        .foregroundStyle(Theme.tertiary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("^[\(owls.count) worker](inflect: true)"))
       }
     }
     .padding(.vertical, 4)
   }
-
-  private var badge: Color? {
-    if store.needsAttention(router.id) { return Theme.warningDot }
-    if router.status == "failed" { return Theme.dangerDot }
-    return nil
-  }
 }
 
-/// Which Mac's threads to show.
+/// Which Mac's threads to show: the Mac's name at the top left, opening a menu of every paired Mac.
 struct DevicePicker: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(\.skin) private var skin
@@ -318,13 +308,13 @@ struct DevicePicker: View {
                 statusDot(host).offset(x: 3, y: -2)
               }
           } else {
-            HStack(spacing: 6) {
-              Image(systemName: "desktopcomputer")
-              Text(host.name).lineLimit(1)
+            HStack(spacing: 8) {
               statusDot(host)
+              Text(host.name).lineLimit(1).displayFont(.headline, size: 18, relativeTo: .headline)
               Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
-            .font(.subheadline.weight(skin == .doodle ? .bold : .semibold))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
           }
         }
         .foregroundStyle(Theme.foreground)

@@ -1,0 +1,1 @@
+- iOS app: a new look and layout. Night Shift is the default style, a dock replaces the tab bar, Threads shows the workers that are out, Needs You opens on a card you can answer, and Devices moves into Settings. (#250)
