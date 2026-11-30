@@ -11,6 +11,19 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.11.3000-beta.1
+
+### Highlights
+
+- Notes open in the right sidebar, so you can read and edit them without leaving the thread you are in.
+- The Notes list has tag chips, sections by date, and a switch between cards and a plain list.
+
+### Changes
+
+- iOS app: laid out for iPhone Duo. The dock stands in the side bar, Threads splits at the hinge, Needs You shows two cards side by side, and a half-open, turned thread keeps the conversation above the hinge with the composer and its decisions below. (#255)
+
+- Notes: notes open in the right sidebar without leaving the current view, and the Notes list is redesigned with tag chips, sections by date, and a switch between cards and a plain list. (#256)
+
 ## 2026.11.2900-beta.1
 
 ### Highlights
