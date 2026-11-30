@@ -23,6 +23,7 @@ export function registerRemoteIpc(handle: IpcHandle, remote: RemoteService): voi
   handle('remote-relay-sign-in', (input) =>
     remote.relaySignIn(remoteRelayProviderSchema.parse(input))
   )
+  handle('remote-relay-retry', () => remote.relayRetry())
   handle('remote-relay-cancel-sign-in', () => remote.relayCancelSignIn())
   handle('remote-relay-sign-out', () => remote.relaySignOut())
   handle('remote-relay-macs', () => remote.relayMacs())

@@ -199,6 +199,13 @@ export type RemoteRelayState = {
   state: 'off' | 'connecting' | 'online' | 'offline'
   /** Why the relay is not reachable, such as `relay_unreachable`; null otherwise. */
   error: string | null
+  /**
+   * Epoch ms. While online, when the connection came up; otherwise when the last one ended.
+   * Null when it has not connected since the relay was turned on or the app started.
+   */
+  since: number | null
+  /** Epoch ms of the next automatic attempt; null when none is planned. */
+  retryAt: number | null
   account: RemoteRelayAccount
   /**
    * The user turned the switch on while signed out: the relay starts once they sign in.
@@ -379,6 +386,8 @@ export interface RemoteAPI {
   /** Pairs with a device that shows a code, or from its invite. */
   pair(input: RemotePair): Promise<Reply<RemotePaired>>
   removeDevice(deviceId: string): Promise<Reply<RemoteOverview>>
+  /** Connects to the relay again now, also after an answer that stops automatic retries. */
+  relayRetry(): Promise<Reply<RemoteOverview>>
   /** Starts the relay sign-in with a provider; its code shows in the overview. */
   relaySignIn(provider: RemoteRelayProvider): Promise<Reply<RemoteOverview>>
   relayCancelSignIn(): Promise<Reply<RemoteOverview>>
