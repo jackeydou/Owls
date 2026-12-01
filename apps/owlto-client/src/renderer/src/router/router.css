@@ -1438,10 +1438,61 @@ html[data-theme="dark"] .router-automation-run a {
 .router-mentions button[aria-selected="true"] {
   background: var(--color-sidebar-hover);
 }
-.router-mentions button > small {
-  margin-left: auto;
+/* The search line on top echoes what follows `@`; the groups scroll under it. */
+.router-mentions-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-sidebar-hover);
+  font-size: var(--owl-text-xs);
+}
+.router-mentions-search > svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+.router-mentions-search > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.router-mentions-search.empty > span {
+  color: var(--color-muted-foreground);
+}
+.router-mentions-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+}
+.router-mentions-list[hidden] {
+  display: none;
+}
+.router-mentions-none {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+/* Each kind of mention under its own heading, groups split by a hairline. */
+.router-mentions-group {
+  display: flex;
+  flex-direction: column;
+}
+.router-mentions-group + .router-mentions-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+.router-mentions-head {
+  padding: 4px 8px 2px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-2xs);
+  font-weight: 500;
+  user-select: none;
 }
 .router-mentions .owlto-project-icon {
   display: grid;
@@ -1956,4 +2007,13 @@ html[data-theme="dark"] .router-automation-run a {
   display: flex;
   gap: 6px;
   margin-top: 8px;
+}
+
+/* The agent a message picked for its workers: its owl ahead of the name. */
+.router-target-agent .owlto-owl-avatar,
+.router-mentions .owlto-owl-avatar,
+.router-directed-agent .owlto-owl-avatar {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
 }

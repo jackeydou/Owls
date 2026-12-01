@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 import { create } from 'zustand'
+import type { AgentProvider } from '../../../shared/agents'
 import type { Attachment } from '../../../shared/attachments'
 import type { CardRef } from '../../../shared/cards'
 
@@ -15,11 +16,15 @@ export const threadDraftKey = (threadId: string | undefined): string =>
   threadId ? `thread:${threadId}` : NEW_THREAD_DRAFT
 export const workerDraftKey = (workerId: string): string => `worker:${workerId}`
 
-/** What the editor held: its document, the worker it addressed, and the notes it carried. */
+/**
+ * What the editor held: its document, the worker it addressed or the agent it picked,
+ * and the notes it carried.
+ */
 export type SavedDraft = {
   /** The editor's document; null when nothing is typed. */
   doc: JSONContent | null
   mentionId: string | null
+  agent: AgentProvider | null
   cards: CardRef[]
 }
 
@@ -50,7 +55,7 @@ type DraftState = {
 const NO_FILES: DraftFile[] = []
 
 export const isBlankDraft = (draft: SavedDraft): boolean =>
-  !draft.doc && !draft.mentionId && !draft.cards.length
+  !draft.doc && !draft.mentionId && !draft.agent && !draft.cards.length
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   if (!(key in record)) return record

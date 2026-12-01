@@ -250,6 +250,45 @@ test('a disconnected agent and the worker limit are tool errors', async () => {
   service.close()
 })
 
+test('an agent the user picked with @ holds every dispatch of that batch', async () => {
+  const seen = []
+  const errors = []
+  const { service, router, current, created } = harness([
+    (context) => {
+      seen.push(lastUserText(context))
+      return fauxAssistantMessage(
+        [
+          fauxToolCall('dispatch_task', { goal: 'Fix the bug' }),
+          fauxToolCall('dispatch_task', { goal: 'Write a test', provider: 'codex' })
+        ],
+        { stopReason: 'toolUse' }
+      )
+    },
+    (context) => {
+      for (const m of context.messages.filter((m) => m.role === 'toolResult' && m.isError))
+        errors.push(JSON.parse(m.content[0].text).error)
+      return fauxAssistantMessage(fauxText('Started Claude Code.'))
+    }
+  ])
+  service.send({
+    routerId: router.id,
+    commandId: crypto.randomUUID(),
+    text: 'Fix the bug and add a test',
+    agent: 'claude-code'
+  })
+  await waitFor(() => current().status === 'idle' && errors.length === 1, 'picked agent batch')
+  assert.match(seen[0], /user_message · user · \d\d:\d\d:\d\d · agent claude-code\n/)
+  assert.deepEqual(
+    created.map((c) => c.provider),
+    ['claude-code'],
+    'the dispatch without a provider runs on the picked agent'
+  )
+  assert.equal(errors[0].code, 'invalid_request')
+  assert.match(errors[0].message, /picked claude-code/)
+  assert.equal(current().items.find((i) => i.kind === 'user').agent, 'claude-code')
+  service.close()
+})
+
 test('an unconfigured engine fails the batch and keeps its events', async () => {
   const store = memoryRouterStore()
   const credentials = new RouterCredentials(store, cipher)

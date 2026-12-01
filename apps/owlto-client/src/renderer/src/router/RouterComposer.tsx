@@ -5,7 +5,14 @@ import { useTranslation } from 'react-i18next'
 import type { Router } from '../../../shared/app'
 import type { CardRef } from '../../../shared/cards'
 import type { RouterWorker } from '../../../shared/router'
-import { DraftCards, DraftInput, DraftTarget, MentionMenu, useRouterDraft } from './RouterDraft'
+import {
+  DraftAgent,
+  DraftCards,
+  DraftInput,
+  DraftTarget,
+  MentionMenu,
+  useRouterDraft
+} from './RouterDraft'
 import { useRouterStore } from './store'
 
 const isEnter = (event: KeyboardEvent) => event.key === 'Enter' && !event.shiftKey
@@ -48,7 +55,12 @@ export function RouterComposer({
   const label = addressed ? t('router.promptWorker') : (prompt ?? t('router.prompt'))
   return (
     <div className="router-composer">
-      <MentionMenu options={draft.options} highlight={draft.highlight} onPick={draft.pick} />
+      <MentionMenu
+        options={draft.options}
+        query={draft.query}
+        highlight={draft.highlight}
+        onPick={draft.pick}
+      />
       <div className="owlto-composer">
         {addressed ? (
           <DraftTarget
@@ -56,6 +68,7 @@ export function RouterComposer({
             onClear={() => (target ? onClearTarget?.() : draft.clearMention())}
           />
         ) : null}
+        {draft.agent ? <DraftAgent agent={draft.agent} onClear={draft.clearAgent} /> : null}
         <DraftCards cards={draft.cards} onRemove={draft.removeCard} />
         <DraftInput editor={draft.editor} empty={empty} label={label} placeholder={label} />
         <div className="owlto-composer-toolbar">

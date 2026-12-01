@@ -30,9 +30,14 @@ test('each thread, the new thread, and each worker keep their own draft', () => 
   assert.equal(threadDraftKey(undefined), NEW_THREAD_DRAFT)
   const a = threadDraftKey('a')
   const b = threadDraftKey('b')
-  store.saveText(a, { doc: doc('for a'), mentionId: null, cards: [] })
-  store.saveText(NEW_THREAD_DRAFT, { doc: doc('a new thread'), mentionId: null, cards: [] })
-  store.saveText(workerDraftKey('w1'), { doc: null, mentionId: 'w1', cards: [] })
+  store.saveText(a, { doc: doc('for a'), mentionId: null, agent: null, cards: [] })
+  store.saveText(NEW_THREAD_DRAFT, {
+    doc: doc('a new thread'),
+    mentionId: null,
+    agent: null,
+    cards: []
+  })
+  store.saveText(workerDraftKey('w1'), { doc: null, mentionId: 'w1', agent: null, cards: [] })
   store.updateFiles(b, (list) => [...list, file('notes')])
 
   assert.deepEqual(savedDraft(a)?.doc, doc('for a'))
@@ -46,15 +51,27 @@ test('each thread, the new thread, and each worker keep their own draft', () => 
   assert.equal(useDraftStore.getState().files[a], undefined)
 })
 
+test('a draft that only picked an agent is kept', () => {
+  const key = threadDraftKey('agent-only')
+  useDraftStore.getState().saveText(key, { doc: null, mentionId: null, agent: 'cursor', cards: [] })
+  assert.equal(savedDraft(key)?.agent, 'cursor')
+  useDraftStore.getState().clear(key)
+})
+
 test('a blank draft is dropped, and a send clears text and files', () => {
   const store = useDraftStore.getState()
   const key = threadDraftKey('a')
-  store.saveText(key, { doc: doc('hello'), mentionId: null, cards: [{ id: 'c', title: 'C' }] })
+  store.saveText(key, {
+    doc: doc('hello'),
+    mentionId: null,
+    agent: null,
+    cards: [{ id: 'c', title: 'C' }]
+  })
   store.updateFiles(key, (list) => [...list, file('one'), file('two')])
-  store.saveText(key, { doc: null, mentionId: null, cards: [] })
+  store.saveText(key, { doc: null, mentionId: null, agent: null, cards: [] })
   assert.equal(savedDraft(key), undefined, 'erasing everything leaves nothing kept')
 
-  store.saveText(key, { doc: doc('again'), mentionId: null, cards: [] })
+  store.saveText(key, { doc: doc('again'), mentionId: null, agent: null, cards: [] })
   store.updateFiles(key, (list) => list.filter((f) => f.key !== 'one'))
   assert.deepEqual(
     useDraftStore.getState().files[key].map((f) => f.key),

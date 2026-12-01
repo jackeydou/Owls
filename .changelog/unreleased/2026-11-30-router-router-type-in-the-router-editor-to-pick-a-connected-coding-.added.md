@@ -1,0 +1,1 @@
+- Router: type @ in the Router editor to pick a connected coding agent (Claude Code, Codex, Cursor, Antigravity); the Router must start that message's workers on it.

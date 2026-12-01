@@ -45,7 +45,12 @@ export function WorkerComposer({ worker }: { worker: RouterWorker }) {
   return (
     <div className="worker-composer">
       <WorkerPendingQueue worker={worker} />
-      <MentionMenu options={draft.options} highlight={draft.highlight} onPick={draft.pick} />
+      <MentionMenu
+        options={draft.options}
+        query={draft.query}
+        highlight={draft.highlight}
+        onPick={draft.pick}
+      />
       <fieldset
         className="owlto-composer"
         aria-label={t('workerComposer.label', { title })}

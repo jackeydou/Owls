@@ -696,10 +696,6 @@
   flex-basis: 100%;
   padding: 4px 0 0;
 }
-.router-mentions button small {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
 .router-draft-cards svg,
 .message-cards svg {
   flex-shrink: 0;

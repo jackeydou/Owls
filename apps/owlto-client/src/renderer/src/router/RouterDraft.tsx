@@ -1,14 +1,17 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { CardsIcon, XIcon } from '@renderer/components/ui/icons'
+import { CardsIcon, SearchIcon, XIcon } from '@renderer/components/ui/icons'
 import { type Editor, Node } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
+import { type AgentProvider, allowedAgents, providerSchema } from '../../../shared/agents'
 import type { Project, Router } from '../../../shared/app'
 import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '../../../shared/cards'
 import type { RouterWorker } from '../../../shared/router'
-import { useAppStore } from '../app/store'
+import { OwlAvatar } from '../app/OwlAvatar'
+import { agentConnection, isAgentReady, useAppStore } from '../app/store'
 import { useCardsStore } from '../cards/store'
 import { useViewingRemote } from '../remote/viewing'
 import { byRelevance, projectHue, workerTitle } from './activity'
@@ -20,9 +23,8 @@ import { useRouterStore } from './store'
 import { WorkerDot } from './WorkerLink'
 
 const MENTION = /(?:^|\s)@([^\s@]*)$/
-const MENU_SIZE = 8
-/** Cards offered before anything is typed after `@`; typing searches them all. */
-const RECENT_CARDS = 3
+/** Most options each kind shows at once; typing after `@` searches every one of them. */
+const GROUP_SIZE = 4
 /** Stands in for inline nodes when the text before the caret is searched for `@`. */
 const LEAF = '￼'
 
@@ -82,13 +84,17 @@ export type MentionOption =
   | { kind: 'project'; project: Project }
   | { kind: 'worker'; worker: RouterWorker }
   | { kind: 'card'; card: Card }
+  /** A coding agent the Router must dispatch this message's workers on. */
+  | { kind: 'agent'; agent: AgentProvider }
 
 const optionKey = (option: MentionOption) =>
   option.kind === 'project'
     ? `project:${option.project.id}`
     : option.kind === 'worker'
       ? `worker:${option.worker.id}`
-      : `card:${option.card.id}`
+      : option.kind === 'agent'
+        ? `agent:${option.agent}`
+        : `card:${option.card.id}`
 
 /** The `@query` the caret is in, as a range of the document. */
 type Trigger = { query: string; from: number; to: number }
@@ -97,7 +103,10 @@ function triggerAt(editor: Editor): Trigger | null {
   const { selection } = editor.state
   if (!selection.empty) return null
   const { $from } = selection
-  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, LEAF)
+  // A line break counts as whitespace, so `@` at the start of a new line opens the menu.
+  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, (node) =>
+    node.type.name === 'hardBreak' ? '\n' : LEAF
+  )
   const match = MENTION.exec(before)
   if (!match) return null
   return { query: match[1], from: $from.pos - match[1].length - 1, to: $from.pos }
@@ -114,19 +123,47 @@ function firstProject(editor: Editor): string | null {
   return found
 }
 
+/**
+ * The connected coding agents a message may pick. In a thread or a draft that already has
+ * a project, only the agents that project lets take its tasks.
+ */
+function useAgentChoices(projectId: string | null): AgentProvider[] {
+  const ready = useAppStore(
+    useShallow((s) => providerSchema.options.filter((p) => isAgentReady(agentConnection(s, p))))
+  )
+  const project = useAppStore((s) =>
+    projectId ? s.projects.find((p) => p.id === projectId) : undefined
+  )
+  return useMemo(() => {
+    const agents = project?.settings.agents
+    if (!agents) return ready
+    // The project's own order, so its preferred agent comes first.
+    return allowedAgents(agents).filter((p) => ready.includes(p))
+  }, [ready, project])
+}
+
 function useMentions(
   router: Router | undefined,
   query: string | null,
-  attached: CardRef[]
+  attached: CardRef[],
+  agents: AgentProvider[]
 ): MentionOption[] {
+  const { t } = useTranslation()
   const workers = useRouterStore((s) => s.workers)
   const projects = useAppStore((s) => s.projects)
   const cards = useCardsStore((s) => s.cards)
   return useMemo(() => {
     if (query === null) return []
     const needle = query.toLocaleLowerCase()
+    const agentOptions: MentionOption[] = agents
+      .filter(
+        (agent) =>
+          agent.includes(needle) || t(`agent.${agent}`).toLocaleLowerCase().includes(needle)
+      )
+      .map((agent) => ({ kind: 'agent', agent }))
     const projectOptions: MentionOption[] = projects
       .filter((p) => p.name.toLocaleLowerCase().includes(needle))
+      .slice(0, GROUP_SIZE)
       .map((project) => ({ kind: 'project', project }))
     const workerOptions: MentionOption[] = router
       ? workers
@@ -137,6 +174,7 @@ function useMentions(
               (workerTitle(w).toLocaleLowerCase().includes(needle) || w.id.includes(needle))
           )
           .sort(byRelevance)
+          .slice(0, GROUP_SIZE)
           .map((worker) => ({ kind: 'worker', worker }))
       : []
     const matching = cards.filter(
@@ -145,12 +183,18 @@ function useMentions(
         (card.title.toLocaleLowerCase().includes(needle) ||
           card.tags.some((tag) => tag.toLocaleLowerCase().includes(needle)))
     )
-    const cardOptions: MentionOption[] = (needle ? matching : matching.slice(0, RECENT_CARDS)).map(
-      (card) => ({ kind: 'card', card })
-    )
+    const cardOptions: MentionOption[] = matching
+      .slice(0, GROUP_SIZE)
+      .map((card) => ({ kind: 'card', card }))
     // In a thread, its workers come first: they are what `@` usually addresses there.
-    return [...workerOptions, ...cardOptions, ...projectOptions].slice(0, MENU_SIZE)
-  }, [workers, projects, cards, attached, router, query])
+    // The agents follow, for a new task that must run on one of them.
+    return [
+      ...workerOptions,
+      ...agentOptions.slice(0, GROUP_SIZE),
+      ...cardOptions,
+      ...projectOptions
+    ]
+  }, [workers, projects, cards, attached, router, query, agents, t])
 }
 
 export type DraftQuotes = {
@@ -162,7 +206,8 @@ export type DraftQuotes = {
 /**
  * A message being written. Text goes to the thread's Router, creating the thread
  * on the first send, unless a worker is addressed, by `@` here or by `target`
- * when the map has one selected. `@` also names projects; a new thread runs its
+ * when the map has one selected. `@` also picks a coding agent, which the Router
+ * must start this message's workers on, and names projects; a new thread runs its
  * workers in the first project its first message names, or in `projectId`, and
  * otherwise in the workspace folder.
  */
@@ -207,6 +252,7 @@ export function useRouterDraft({
     const id = saved?.mentionId
     return id ? (useRouterStore.getState().workers.find((w) => w.id === id) ?? null) : null
   })
+  const [agent, setAgent] = useState<AgentProvider | null>(() => saved?.agent ?? null)
   // Cards sent here from the library join the draft; the store hands them over once.
   const [cards, setCards] = useState<CardRef[]>(() => {
     const pending = useCardsStore.getState().pendingCards
@@ -229,8 +275,13 @@ export function useRouterDraft({
   const query = dismissed || !trigger ? null : trigger.query
   // Notes stay on this Mac, so another device's Router is not offered them.
   const remote = useViewingRemote()
-  const options = useMentions(router, query, cards).filter(
-    (option) => !(addressed && option.kind === 'worker') && !(remote && option.kind === 'card')
+  // Another device's Router dispatches on the agents connected there, which this Mac cannot see.
+  const agents = useAgentChoices(router?.projectId ?? projectId)
+  const options = useMentions(router, query, cards, remote ? [] : agents).filter(
+    (option) =>
+      !(addressed && (option.kind === 'worker' || option.kind === 'agent')) &&
+      !(agent && option.kind === 'agent') &&
+      !(remote && option.kind === 'card')
   )
   // ProseMirror keeps the props it was made with; the key handler reads the latest render.
   const keyDown = useRef<(event: KeyboardEvent) => boolean>(() => false)
@@ -268,15 +319,21 @@ export function useRouterDraft({
     useDraftStore.getState().saveText(draftKey, {
       doc: editor.isEmpty ? null : editor.getJSON(),
       mentionId: mention?.id ?? null,
+      agent,
       cards
     })
-  }, [draftKey, editor, edits, mention, cards])
+  }, [draftKey, editor, edits, mention, agent, cards])
   function pick(option: MentionOption) {
     if (!trigger) return
     const range = { from: trigger.from, to: trigger.to }
     if (option.kind === 'worker') {
       editor.chain().focus().deleteRange(range).run()
+      // A worker takes the message itself, so no agent is left to pick.
       setMention(option.worker)
+      setAgent(null)
+    } else if (option.kind === 'agent') {
+      editor.chain().focus().deleteRange(range).run()
+      setAgent(option.agent)
     } else if (option.kind === 'card') {
       editor.chain().focus().deleteRange(range).run()
       const { id, title } = option.card
@@ -310,12 +367,14 @@ export function useRouterDraft({
     if (!current) return
     created.current = router ? null : current
     const cardIds = cards.map((card) => card.id)
-    if (await send(current.id, message, addressed?.id, cardIds, files)) {
+    const to = addressed ? { workerId: addressed.id } : agent ? { agent } : undefined
+    if (await send(current.id, message, to, cardIds, files)) {
       // The page may have closed while the message went out; the kept draft goes either way.
       attachments?.clear()
       if (draftKey) useDraftStore.getState().clear(draftKey)
       if (!editor.isDestroyed) editor.commands.clearContent(true)
       setMention(null)
+      setAgent(null)
       setCards([])
       quotes?.clear()
       onSent?.()
@@ -336,14 +395,18 @@ export function useRouterDraft({
         pick(options[Math.min(highlight, options.length - 1)])
         return true
       }
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        setDismissed(true)
-        return true
-      }
+    }
+    if (query !== null && event.key === 'Escape') {
+      event.stopPropagation()
+      setDismissed(true)
+      return true
     }
     if (event.key === 'Backspace' && editor.isEmpty && mention) {
       setMention(null)
+      return true
+    }
+    if (event.key === 'Backspace' && editor.isEmpty && agent && !target) {
+      setAgent(null)
       return true
     }
     if (event.key === 'Backspace' && editor.isEmpty && cards.length) {
@@ -373,10 +436,15 @@ export function useRouterDraft({
     sending,
     addressed,
     options,
+    /** The text after `@` while the menu is open; null while it is closed. */
+    query,
     highlight,
     pick,
     submit,
     clearMention: () => setMention(null),
+    /** The agent picked for this message's workers; never set while a worker is addressed. */
+    agent: addressed ? null : agent,
+    clearAgent: () => setAgent(null),
     cards,
     removeCard: (cardId: string) => setCards((list) => list.filter((c) => c.id !== cardId))
   }
@@ -403,58 +471,116 @@ export function DraftInput({
   return <EditorContent editor={editor} className="router-draft" />
 }
 
+/** Runs of options of one kind, in menu order; each gets its own heading. */
+function mentionGroups(options: MentionOption[]) {
+  const groups: {
+    kind: MentionOption['kind']
+    items: { option: MentionOption; index: number }[]
+  }[] = []
+  options.forEach((option, index) => {
+    const last = groups.at(-1)
+    if (last?.kind === option.kind) last.items.push({ option, index })
+    else groups.push({ kind: option.kind, items: [{ option, index }] })
+  })
+  return groups
+}
+
 export function MentionMenu({
   options,
+  query,
   highlight,
   onPick
 }: {
   options: MentionOption[]
+  query: string | null
   highlight: number
   onPick: (option: MentionOption) => void
 }) {
   const { t } = useTranslation()
-  if (!options.length) return null
+  const id = useId()
+  const list = useRef<HTMLDivElement>(null)
+  // Arrow keys move the highlight from the editor, so the list follows it.
+  useEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [highlight, query])
+  if (query === null) return null
   return (
-    <div className="router-mentions" role="listbox" aria-label={t('router.mentions')}>
-      {options.map((option, index) => (
-        <button
-          type="button"
-          role="option"
-          aria-selected={index === highlight}
-          key={optionKey(option)}
-          style={
-            option.kind === 'project'
-              ? ({
-                  '--owl-c': projectHue(option.project.id, option.project.settings.color)
-                } as CSSProperties)
-              : undefined
-          }
-          onPointerDown={(event) => {
-            // Keeps focus and the caret in the editor.
-            event.preventDefault()
-            onPick(option)
-          }}
-        >
-          {option.kind === 'worker' ? (
-            <>
-              <WorkerDot worker={option.worker} />
-              <span>{workerTitle(option.worker)}</span>
-            </>
-          ) : option.kind === 'card' ? (
-            <>
-              <CardsIcon size={15} className="router-mention-card" />
-              <span>{option.card.title}</span>
-              <small>{t('router.mentionCard')}</small>
-            </>
-          ) : (
-            <>
-              <ProjectIcon project={option.project} />
-              <span>{option.project.name}</span>
-              <small>{t('router.mentionProject')}</small>
-            </>
-          )}
-        </button>
-      ))}
+    <div className="router-mentions">
+      {/* Mirrors what follows `@`: the caret stays in the editor, where typing searches. */}
+      <div className={`router-mentions-search${query ? '' : ' empty'}`} aria-hidden="true">
+        <SearchIcon size={14} />
+        <span>{query || t('router.mentionSearch')}</span>
+      </div>
+      {!options.length ? (
+        <p className="router-mentions-none" role="status">
+          {t('router.mentionNone')}
+        </p>
+      ) : null}
+      <div
+        ref={list}
+        className="router-mentions-list"
+        role="listbox"
+        aria-label={t('router.mentions')}
+        hidden={!options.length}
+      >
+        {mentionGroups(options).map((group) => (
+          // biome-ignore lint/a11y/useSemanticElements: an ARIA group of options inside a listbox; a fieldset groups form controls.
+          <div
+            key={group.kind}
+            role="group"
+            className="router-mentions-group"
+            aria-labelledby={`${id}-${group.kind}`}
+          >
+            <div className="router-mentions-head" id={`${id}-${group.kind}`} role="presentation">
+              {t(`router.mentionGroup.${group.kind}`)}
+            </div>
+            {group.items.map(({ option, index }) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === highlight}
+                key={optionKey(option)}
+                style={
+                  option.kind === 'project'
+                    ? ({
+                        '--owl-c': projectHue(option.project.id, option.project.settings.color)
+                      } as CSSProperties)
+                    : undefined
+                }
+                onPointerDown={(event) => {
+                  // Keeps focus and the caret in the editor.
+                  event.preventDefault()
+                  onPick(option)
+                }}
+              >
+                {option.kind === 'worker' ? (
+                  <>
+                    <WorkerDot worker={option.worker} />
+                    <span>{workerTitle(option.worker)}</span>
+                  </>
+                ) : option.kind === 'agent' ? (
+                  <>
+                    <OwlAvatar speaker={option.agent} />
+                    <span>{t(`agent.${option.agent}`)}</span>
+                  </>
+                ) : option.kind === 'card' ? (
+                  <>
+                    <CardsIcon size={15} className="router-mention-card" />
+                    <span>{option.card.title}</span>
+                  </>
+                ) : (
+                  <>
+                    <ProjectIcon project={option.project} />
+                    <span>{option.project.name}</span>
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -468,6 +594,24 @@ export function DraftTarget({ worker, onClear }: { worker: RouterWorker; onClear
       <IconButton
         size="sm"
         label={t('router.clearTarget', { title: workerTitle(worker) })}
+        icon={<XIcon size={14} />}
+        onClick={onClear}
+      />
+    </div>
+  )
+}
+
+/** The coding agent a draft picked for its workers, removable like an addressed worker. */
+export function DraftAgent({ agent, onClear }: { agent: AgentProvider; onClear: () => void }) {
+  const { t } = useTranslation()
+  const name = t(`agent.${agent}`)
+  return (
+    <div className="router-target router-target-agent">
+      <OwlAvatar speaker={agent} />
+      <span>{t('router.pickedAgent', { agent: name })}</span>
+      <IconButton
+        size="sm"
+        label={t('router.clearAgent', { agent: name })}
         icon={<XIcon size={14} />}
         onClick={onClear}
       />
