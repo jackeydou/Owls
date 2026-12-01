@@ -138,8 +138,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A sent message is Markdown; its own newlines come from the Markdown, not pre-wrap. */
+.owlto-user-message.owlto-markdown {
+  white-space: normal;
+}
 /* A sent message's quotes, set off above the text that follows each. */
-.owlto-user-message .router-message-quote {
+.owlto-user-message blockquote {
   margin: 0 0 6px;
   padding-left: 10px;
   border-left: 2px solid var(--color-border-strong);
@@ -167,6 +171,6 @@ html[data-skin="doodle"] .router-draft-quote-label::before {
   background: var(--doodle-line);
 }
 html[data-skin="doodle"] .owlto-quote-panel-text,
-html[data-skin="doodle"] .owlto-user-message .router-message-quote {
+html[data-skin="doodle"] .owlto-user-message blockquote {
   border-left-color: var(--doodle-line);
 }

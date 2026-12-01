@@ -16,6 +16,8 @@ import { useCardsStore } from '../cards/store'
 import { useViewingRemote } from '../remote/viewing'
 import { byRelevance, projectHue, workerTitle } from './activity'
 import type { DraftAttachments } from './DraftAttachments'
+import { DraftMarkdown } from './draft-markdown'
+import './draft-markdown.css'
 import { savedDraft, useDraftStore } from './drafts'
 import { ProjectIcon } from './ProjectIcon'
 import { type DraftQuote, withQuotes } from './quotes'
@@ -59,7 +61,10 @@ const ProjectMention = Node.create({
   }
 })
 
-/** Plain text only: a message is sent as text, so formatting would be lost on the way. */
+/**
+ * Plain text only: a message is sent as the Markdown typed, so the document holds no rich
+ * formatting. DraftMarkdown styles that Markdown as you write.
+ */
 const PlainText = StarterKit.configure({
   blockquote: false,
   bold: false,
@@ -292,7 +297,7 @@ export function useRouterDraft({
     return true
   }
   const editor = useEditor({
-    extensions: [PlainText, ProjectMention],
+    extensions: [PlainText, ProjectMention, DraftMarkdown],
     content: saved?.doc ?? undefined,
     autofocus: 'end',
     editorProps: {

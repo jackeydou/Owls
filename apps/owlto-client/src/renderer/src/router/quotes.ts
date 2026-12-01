@@ -66,21 +66,3 @@ export function withQuotes(quotes: DraftQuote[], message: string): string {
   if (message) parts.push(message)
   return parts.join('\n\n')
 }
-
-export type MessagePart = { kind: 'quote' | 'text'; text: string }
-
-/** Splits a user's message into its quoted blocks (lines starting with `>`) and plain text. */
-export function messageParts(text: string): MessagePart[] {
-  const parts: MessagePart[] = []
-  for (const line of text.split('\n')) {
-    const quoted = /^>\s?(.*)$/.exec(line)
-    const kind = quoted ? 'quote' : 'text'
-    const body = quoted ? quoted[1] : line
-    const last = parts.at(-1)
-    if (last?.kind === kind) last.text += `\n${body}`
-    else parts.push({ kind, text: body })
-  }
-  return parts
-    .map((part) => ({ ...part, text: part.text.replace(/^\n+|\n+$/g, '') }))
-    .filter((part) => part.text.trim())
-}

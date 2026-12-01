@@ -1,0 +1,1 @@
+- Router: the message box shows Markdown as you type, and sent messages render as Markdown. (#262)
