@@ -1,0 +1,1 @@
+- Notes: edit notes in place as live Markdown, with no double-click and the file saved exactly as typed. (#261)
