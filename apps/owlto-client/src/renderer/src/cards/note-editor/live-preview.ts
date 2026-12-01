@@ -16,6 +16,7 @@ import {
   WidgetType
 } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { TableWidget } from './table-widget'
 
 /**
  * Live preview for Markdown, the way Typora and Obsidian do it: the document is the Markdown
@@ -298,63 +299,6 @@ const livePreview = ViewPlugin.fromClass(
   },
   { decorations: (plugin) => plugin.decorations }
 )
-
-type Align = 'left' | 'center' | 'right' | null
-
-const splitRow = (text: string) => {
-  const cells = text
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/(?<!\\)\|$/, '')
-    .split(/(?<!\\)\|/)
-  return cells.map((cell) => cell.trim().replace(/\\\|/g, '|'))
-}
-
-const alignOf = (cell: string): Align => {
-  const left = cell.startsWith(':')
-  const right = cell.endsWith(':')
-  return left && right ? 'center' : right ? 'right' : left ? 'left' : null
-}
-
-class TableWidget extends WidgetType {
-  constructor(readonly source: string) {
-    super()
-  }
-  eq(other: TableWidget) {
-    return other.source === this.source
-  }
-  toDOM(view: EditorView) {
-    const [head = '', delimiter = '', ...rows] = this.source.split('\n')
-    const aligns = splitRow(delimiter).map(alignOf)
-    const wrap = document.createElement('div')
-    wrap.className = 'cm-md-table'
-    const table = document.createElement('table')
-    const fill = (row: HTMLTableRowElement, cells: string[], tag: 'th' | 'td') => {
-      cells.forEach((text, index) => {
-        const cell = document.createElement(tag)
-        cell.textContent = text
-        const align = aligns[index]
-        if (align) cell.style.textAlign = align
-        row.append(cell)
-      })
-    }
-    fill(table.createTHead().insertRow(), splitRow(head), 'th')
-    const body = table.createTBody()
-    for (const row of rows) fill(body.insertRow(), splitRow(row), 'td')
-    wrap.append(table)
-    // A click opens the table's Markdown for editing, the caret at its start.
-    wrap.addEventListener('mousedown', (event) => {
-      event.preventDefault()
-      const pos = view.posAtDOM(wrap)
-      view.focus()
-      view.dispatch({ selection: { anchor: pos } })
-    })
-    return wrap
-  }
-  ignoreEvent() {
-    return true
-  }
-}
 
 function tableDecorations(state: EditorState): DecorationSet {
   const ranges = activeRanges(state)
