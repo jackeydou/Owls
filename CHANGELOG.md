@@ -11,6 +11,23 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.11.3000-beta.2
+
+### Highlights
+
+- Type @ in the Router editor to pick which coding agent the message's workers use.
+- Unsent drafts stay put when you switch pages or threads.
+
+### Changes
+
+- Router: type @ in the Router editor to pick a connected coding agent (Claude Code, Codex, Cursor, Antigravity); the Router must start that message's workers on it. (#259)
+
+### Fixes
+
+- Router: a thread's unsent draft, with its files and notes, now stays when you switch pages or threads; each thread and the new thread keep their own, and sending clears it. (#258)
+
+- Router: typing @ at the start of a new line opens the mention menu again. (#259)
+
 ## 2026.11.3000-beta.1
 
 ### Highlights
