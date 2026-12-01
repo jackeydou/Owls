@@ -11,6 +11,21 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.100-beta.1
+
+### Highlights
+
+- @ mentions stay inline in the Router editor, and one message can name several workers, agents, and notes.
+- Click a table cell in a note to edit just that cell.
+
+### Changes
+
+- Router: @ mentions of workers, agents, and notes stay inline where they were typed as chips, and one message can name several of each. (#265)
+
+### Fixes
+
+- Notes: click a table cell to edit just that cell, instead of the table turning back into Markdown. (#264)
+
 ## 2026.11.3000
 
 ### Highlights
