@@ -217,10 +217,10 @@ function useMentions(
   }, [workers, projects, cards, attached, router, query, agents, t])
 }
 
+/** Quotes leave the draft only by their remove button or by sending, never by Backspace. */
 export type DraftQuotes = {
   items: DraftQuote[]
   clear: () => void
-  removeLast: () => void
 }
 
 /**
@@ -432,10 +432,6 @@ export function useRouterDraft({
     }
     if (event.key === 'Backspace' && editor.isEmpty && cards.length) {
       setCards((list) => list.slice(0, -1))
-      return true
-    }
-    if (event.key === 'Backspace' && editor.isEmpty && quoted.length) {
-      quotes?.removeLast()
       return true
     }
     if (event.key === 'Backspace' && editor.isEmpty && attachments?.files.length) {

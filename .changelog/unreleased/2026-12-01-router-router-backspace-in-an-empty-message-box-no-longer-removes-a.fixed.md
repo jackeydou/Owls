@@ -1,0 +1,1 @@
+- Router: Backspace in an empty message box no longer removes a quoted passage; remove a quote with its X.

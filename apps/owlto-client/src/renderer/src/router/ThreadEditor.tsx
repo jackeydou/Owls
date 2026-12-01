@@ -46,11 +46,7 @@ export function ThreadEditor({
     quotes: routerId
       ? {
           items: quotes,
-          clear: () => clearQuotes(routerId),
-          removeLast: () => {
-            const last = quotes.at(-1)
-            if (last) removeQuote(routerId, last.id)
-          }
+          clear: () => clearQuotes(routerId)
         }
       : undefined
   })
