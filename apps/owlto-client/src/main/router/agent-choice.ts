@@ -4,7 +4,8 @@ import {
   allowedAgents,
   chosenModels,
   type Permission,
-  type ProjectAgents
+  type ProjectAgents,
+  pickedAgents
 } from '../../shared/agents.js'
 import type { AgentModel, Effort } from '../../shared/app.js'
 import { RouterToolError } from './tools.js'
@@ -82,32 +83,43 @@ export function chooseAgent(request: AgentChoiceRequest, context: AgentChoiceCon
 }
 
 /**
- * The agent the user picked with `@` in a batch's messages to the Router; the latest one
- * wins when several messages pick different agents. Null when none picked one.
+ * The agents the user picked with `@` in a batch's messages to the Router; the latest
+ * message that picks any wins. Empty when none picked one.
  */
-export function pickedAgent(
-  events: ReadonlyArray<{ seq: number; kind: string; workerId?: string; agent?: AgentProvider }>
-): AgentProvider | null {
-  let picked: { seq: number; agent: AgentProvider } | null = null
-  for (const event of events)
-    if (event.kind === 'user_message' && !event.workerId && event.agent)
-      if (!picked || event.seq > picked.seq) picked = { seq: event.seq, agent: event.agent }
-  return picked?.agent ?? null
+export function batchAgents(
+  events: ReadonlyArray<{
+    seq: number
+    kind: string
+    workerId?: string
+    agents?: AgentProvider[]
+    agent?: AgentProvider
+  }>
+): AgentProvider[] {
+  let picked: { seq: number; agents: AgentProvider[] } | null = null
+  for (const event of events) {
+    if (event.kind !== 'user_message' || event.workerId) continue
+    const agents = pickedAgents(event)
+    if (agents.length && (!picked || event.seq > picked.seq)) picked = { seq: event.seq, agents }
+  }
+  return picked?.agents ?? []
 }
 
 /**
- * Holds a dispatch to the agent the user picked: it fills in a missing provider and refuses
- * another one, so no worker for that message runs on an agent the user did not choose.
+ * Holds a dispatch to the agents the user picked: it fills in the first one for a missing
+ * provider and refuses any other, so no worker for that message runs on an agent the user
+ * did not choose.
  */
-export function withPickedAgent<T extends { provider?: AgentProvider }>(
+export function withPickedAgents<T extends { provider?: AgentProvider }>(
   input: T,
-  picked: AgentProvider | null
+  picked: readonly AgentProvider[]
 ): T {
-  if (!picked) return input
-  if (input.provider && input.provider !== picked)
+  if (!picked.length) return input
+  if (input.provider && !picked.includes(input.provider))
     throw new RouterToolError(
       'invalid_request',
-      `The user picked ${picked} for this task. Dispatch it with provider "${picked}".`
+      `The user picked ${picked.join(', ')} for this task. Dispatch it with provider ${picked
+        .map((p) => `"${p}"`)
+        .join(' or ')}.`
     )
-  return { ...input, provider: picked }
+  return { ...input, provider: input.provider ?? picked[0] }
 }

@@ -21,7 +21,7 @@ import './draft-markdown.css'
 import { savedDraft, useDraftStore } from './drafts'
 import { ProjectIcon } from './ProjectIcon'
 import { type DraftQuote, withQuotes } from './quotes'
-import { useRouterStore } from './store'
+import { type SendTarget, useRouterStore } from './store'
 import { WorkerDot } from './WorkerLink'
 
 const MENTION = /(?:^|\s)@([^\s@]*)$/
@@ -30,29 +30,40 @@ const GROUP_SIZE = 4
 /** Stands in for inline nodes when the text before the caret is searched for `@`. */
 const LEAF = '￼'
 
+type MentionKind = 'project' | 'worker' | 'agent' | 'card'
+const MENTION_KINDS: readonly MentionKind[] = ['project', 'worker', 'agent', 'card']
+/** What the draft names with `@`, read from its chips in the order they appear. */
+type Mentioned = { kind: MentionKind; id: string; label: string }
+
 /**
- * A project named in the draft. It reads as `@name` in the message, and the first
- * one in a new thread's first message becomes that thread's project.
+ * Something named in the draft: a project, a worker, a coding agent, or a note. It stays
+ * where it was typed and reads as `@label` in the message. Several of each may be named.
  */
-const ProjectMention = Node.create({
-  name: 'projectMention',
+const Mention = Node.create({
+  name: 'mention',
   group: 'inline',
   inline: true,
   atom: true,
   selectable: false,
   addAttributes() {
     return {
-      id: { default: null, parseHTML: (el) => el.getAttribute('data-project') },
+      kind: { default: 'project', parseHTML: (el) => el.getAttribute('data-kind') },
+      id: { default: null, parseHTML: (el) => el.getAttribute('data-id') },
       label: { default: '', parseHTML: (el) => el.getAttribute('data-label') ?? '' }
     }
   },
   parseHTML() {
-    return [{ tag: 'span[data-project]' }]
+    return [{ tag: 'span[data-kind][data-id]' }]
   },
   renderHTML({ node }) {
     return [
       'span',
-      { class: 'router-mention', 'data-project': node.attrs.id, 'data-label': node.attrs.label },
+      {
+        class: 'router-mention',
+        'data-kind': node.attrs.kind,
+        'data-id': node.attrs.id,
+        'data-label': node.attrs.label
+      },
       `@${node.attrs.label}`
     ]
   },
@@ -60,6 +71,21 @@ const ProjectMention = Node.create({
     return `@${node.attrs.label}`
   }
 })
+
+function mentionedIn(editor: Editor): Mentioned[] {
+  const found: Mentioned[] = []
+  editor.state.doc.descendants((node) => {
+    const { kind, id, label } = node.attrs
+    if (
+      node.type.name === 'mention' &&
+      MENTION_KINDS.includes(kind) &&
+      typeof id === 'string' &&
+      !found.some((m) => m.kind === kind && m.id === id)
+    )
+      found.push({ kind, id, label: String(label) })
+  })
+  return found
+}
 
 /**
  * Plain text only: a message is sent as the Markdown typed, so the document holds no rich
@@ -115,17 +141,6 @@ function triggerAt(editor: Editor): Trigger | null {
   const match = MENTION.exec(before)
   if (!match) return null
   return { query: match[1], from: $from.pos - match[1].length - 1, to: $from.pos }
-}
-
-function firstProject(editor: Editor): string | null {
-  let found: string | null = null
-  editor.state.doc.descendants((node) => {
-    if (found) return false
-    if (node.type.name === 'projectMention' && typeof node.attrs.id === 'string')
-      found = node.attrs.id
-    return !found
-  })
-  return found
 }
 
 /**
@@ -210,11 +225,12 @@ export type DraftQuotes = {
 
 /**
  * A message being written. Text goes to the thread's Router, creating the thread
- * on the first send, unless a worker is addressed, by `@` here or by `target`
- * when the map has one selected. `@` also picks a coding agent, which the Router
- * must start this message's workers on, and names projects; a new thread runs its
- * workers in the first project its first message names, or in `projectId`, and
- * otherwise in the workspace folder.
+ * on the first send, unless a worker is addressed: by `target` when the map or a
+ * worker panel has one, or when the draft names exactly one worker with `@` and no
+ * agent. `@` names workers, coding agents (the Router must start this message's
+ * workers on one of them), notes, and projects, as chips where they were typed; a
+ * new thread runs its workers in the first project its first message names, or in
+ * `projectId`, and otherwise in the workspace folder.
  */
 export function useRouterDraft({
   projectId,
@@ -247,17 +263,15 @@ export function useRouterDraft({
   /** Where the unsent draft is kept, so it survives leaving the page; none keeps nothing. */
   draftKey?: string
 }) {
+  const { t } = useTranslation()
   const { createThread, send, sending } = useRouterStore()
   /** A thread made by a send that failed, so trying again does not leave another. */
   const created = useRef<Router | null>(null)
   // The draft left here last time, read once: the editor starts from it.
   const [saved] = useState(() => savedDraft(draftKey))
   const [empty, setEmpty] = useState(true)
-  const [mention, setMention] = useState<RouterWorker | null>(() => {
-    const id = saved?.mentionId
-    return id ? (useRouterStore.getState().workers.find((w) => w.id === id) ?? null) : null
-  })
-  const [agent, setAgent] = useState<AgentProvider | null>(() => saved?.agent ?? null)
+  /** What the draft names with `@`, read from its chips after each edit. */
+  const [mentioned, setMentioned] = useState<Mentioned[]>([])
   // Cards sent here from the library join the draft; the store hands them over once.
   const [cards, setCards] = useState<CardRef[]>(() => {
     const pending = useCardsStore.getState().pendingCards
@@ -276,7 +290,19 @@ export function useRouterDraft({
   const [trigger, setTrigger] = useState<Trigger | null>(null)
   const [highlight, setHighlight] = useState(0)
   const [dismissed, setDismissed] = useState(false)
-  const addressed = target ?? mention
+  const allWorkers = useRouterStore((s) => s.workers)
+  const namedWorkers = mentioned.flatMap((m) =>
+    m.kind === 'worker' ? (allWorkers.find((w) => w.id === m.id) ?? []) : []
+  )
+  const namedAgents = mentioned.flatMap((m) =>
+    m.kind === 'agent' && providerSchema.safeParse(m.id).success ? [m.id as AgentProvider] : []
+  )
+  // One worker and no agent: the message goes straight to that worker, as before. Anything
+  // more goes to the Router, which passes the named workers their part.
+  const addressed =
+    target ?? (namedWorkers.length === 1 && !namedAgents.length ? namedWorkers[0] : null)
+  const namedCards = mentioned.filter((m) => m.kind === 'card').map((m) => m.id)
+  const cardCount = new Set([...cards.map((c) => c.id), ...namedCards]).size
   const query = dismissed || !trigger ? null : trigger.query
   // Notes stay on this Mac, so another device's Router is not offered them.
   const remote = useViewingRemote()
@@ -284,9 +310,11 @@ export function useRouterDraft({
   const agents = useAgentChoices(router?.projectId ?? projectId)
   const options = useMentions(router, query, cards, remote ? [] : agents).filter(
     (option) =>
-      !(addressed && (option.kind === 'worker' || option.kind === 'agent')) &&
-      !(agent && option.kind === 'agent') &&
-      !(remote && option.kind === 'card')
+      // A worker panel already addresses its worker.
+      !(target && (option.kind === 'worker' || option.kind === 'agent')) &&
+      !(remote && option.kind === 'card') &&
+      !(option.kind === 'card' && cardCount >= ATTACHED_CARD_LIMIT) &&
+      !mentioned.some((m) => `${m.kind}:${m.id}` === optionKey(option))
   )
   // ProseMirror keeps the props it was made with; the key handler reads the latest render.
   const keyDown = useRef<(event: KeyboardEvent) => boolean>(() => false)
@@ -297,7 +325,7 @@ export function useRouterDraft({
     return true
   }
   const editor = useEditor({
-    extensions: [PlainText, ProjectMention, DraftMarkdown],
+    extensions: [PlainText, Mention, DraftMarkdown],
     content: saved?.doc ?? undefined,
     autofocus: 'end',
     editorProps: {
@@ -308,6 +336,7 @@ export function useRouterDraft({
     },
     onUpdate: ({ editor }) => {
       setEdits((n) => n + 1)
+      setMentioned(mentionedIn(editor))
       setEmpty(!editor.getText().trim())
       setTrigger(triggerAt(editor))
       setDismissed(false)
@@ -317,47 +346,36 @@ export function useRouterDraft({
   useEffect(() => {
     editor.setEditable(!sending && !disabled, false)
   }, [editor, sending, disabled])
-  useEffect(() => setEmpty(!editor.getText().trim()), [editor])
+  useEffect(() => {
+    setEmpty(!editor.getText().trim())
+    setMentioned(mentionedIn(editor))
+  }, [editor])
   // biome-ignore lint/correctness/useExhaustiveDependencies: `edits` stands for the editor's content.
   useEffect(() => {
     if (!draftKey || editor.isDestroyed) return
     useDraftStore.getState().saveText(draftKey, {
       doc: editor.isEmpty ? null : editor.getJSON(),
-      mentionId: mention?.id ?? null,
-      agent,
       cards
     })
-  }, [draftKey, editor, edits, mention, agent, cards])
+  }, [draftKey, editor, edits, cards])
   function pick(option: MentionOption) {
     if (!trigger) return
-    const range = { from: trigger.from, to: trigger.to }
-    if (option.kind === 'worker') {
-      editor.chain().focus().deleteRange(range).run()
-      // A worker takes the message itself, so no agent is left to pick.
-      setMention(option.worker)
-      setAgent(null)
-    } else if (option.kind === 'agent') {
-      editor.chain().focus().deleteRange(range).run()
-      setAgent(option.agent)
-    } else if (option.kind === 'card') {
-      editor.chain().focus().deleteRange(range).run()
-      const { id, title } = option.card
-      setCards((list) =>
-        list.length >= ATTACHED_CARD_LIMIT || list.some((c) => c.id === id)
-          ? list
-          : [...list, { id, title }]
-      )
-    } else {
-      const { id, name } = option.project
-      editor
-        .chain()
-        .focus()
-        .insertContentAt(range, [
-          { type: 'projectMention', attrs: { id, label: name } },
-          { type: 'text', text: ' ' }
-        ])
-        .run()
-    }
+    const { id, label } =
+      option.kind === 'project'
+        ? { id: option.project.id, label: option.project.name }
+        : option.kind === 'worker'
+          ? { id: option.worker.id, label: workerTitle(option.worker) }
+          : option.kind === 'agent'
+            ? { id: option.agent, label: t(`agent.${option.agent}`) }
+            : { id: option.card.id, label: option.card.title }
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: trigger.from, to: trigger.to }, [
+        { type: 'mention', attrs: { kind: option.kind, id, label } },
+        { type: 'text', text: ' ' }
+      ])
+      .run()
     setHighlight(0)
   }
   const files = attachments?.ready ?? []
@@ -367,19 +385,25 @@ export function useRouterDraft({
     const typed = editor.getText({ blockSeparator: '\n' }).trim()
     const message = withQuotes(quoted, typed)
     if ((!message && !files.length) || sending || waiting) return
-    const chosen = router ? null : (firstProject(editor) ?? projectId)
+    const chosen = router ? null : (mentioned.find((m) => m.kind === 'project')?.id ?? projectId)
     const current = router ?? created.current ?? (await createThread(chosen))
     if (!current) return
     created.current = router ? null : current
-    const cardIds = cards.map((card) => card.id)
-    const to = addressed ? { workerId: addressed.id } : agent ? { agent } : undefined
+    const cardIds = [...new Set([...cards.map((card) => card.id), ...namedCards])].slice(
+      0,
+      ATTACHED_CARD_LIMIT
+    )
+    const to: SendTarget | undefined = addressed
+      ? { workerId: addressed.id }
+      : namedWorkers.length || namedAgents.length
+        ? { agents: namedAgents, mentions: namedWorkers.map((w) => w.id) }
+        : undefined
     if (await send(current.id, message, to, cardIds, files)) {
       // The page may have closed while the message went out; the kept draft goes either way.
       attachments?.clear()
       if (draftKey) useDraftStore.getState().clear(draftKey)
       if (!editor.isDestroyed) editor.commands.clearContent(true)
-      setMention(null)
-      setAgent(null)
+      setMentioned([])
       setCards([])
       quotes?.clear()
       onSent?.()
@@ -404,14 +428,6 @@ export function useRouterDraft({
     if (query !== null && event.key === 'Escape') {
       event.stopPropagation()
       setDismissed(true)
-      return true
-    }
-    if (event.key === 'Backspace' && editor.isEmpty && mention) {
-      setMention(null)
-      return true
-    }
-    if (event.key === 'Backspace' && editor.isEmpty && agent && !target) {
-      setAgent(null)
       return true
     }
     if (event.key === 'Backspace' && editor.isEmpty && cards.length) {
@@ -446,10 +462,6 @@ export function useRouterDraft({
     highlight,
     pick,
     submit,
-    clearMention: () => setMention(null),
-    /** The agent picked for this message's workers; never set while a worker is addressed. */
-    agent: addressed ? null : agent,
-    clearAgent: () => setAgent(null),
     cards,
     removeCard: (cardId: string) => setCards((list) => list.filter((c) => c.id !== cardId))
   }
@@ -599,24 +611,6 @@ export function DraftTarget({ worker, onClear }: { worker: RouterWorker; onClear
       <IconButton
         size="sm"
         label={t('router.clearTarget', { title: workerTitle(worker) })}
-        icon={<XIcon size={14} />}
-        onClick={onClear}
-      />
-    </div>
-  )
-}
-
-/** The coding agent a draft picked for its workers, removable like an addressed worker. */
-export function DraftAgent({ agent, onClear }: { agent: AgentProvider; onClear: () => void }) {
-  const { t } = useTranslation()
-  const name = t(`agent.${agent}`)
-  return (
-    <div className="router-target router-target-agent">
-      <OwlAvatar speaker={agent} />
-      <span>{t('router.pickedAgent', { agent: name })}</span>
-      <IconButton
-        size="sm"
-        label={t('router.clearAgent', { agent: name })}
         icon={<XIcon size={14} />}
         onClick={onClear}
       />

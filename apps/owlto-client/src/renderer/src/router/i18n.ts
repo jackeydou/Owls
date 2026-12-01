@@ -58,7 +58,7 @@ export const routerEn = {
   'router.mentionGroup.card': 'Notes',
   'router.mentionGroup.project': 'Projects',
   'router.pickedAgent': 'Run with {{agent}}',
-  'router.clearAgent': 'Stop picking {{agent}}',
+  'router.agentSeparator': ', ',
   'router.keptWorktrees': 'Kept worktrees',
   'router.keptWorktreesBody':
     'These removed workers left uncommitted changes in their worktrees. Commits on their branches stay either way.',
@@ -412,7 +412,7 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'router.mentionGroup.card': '笔记',
   'router.mentionGroup.project': '项目',
   'router.pickedAgent': '交给 {{agent}} 执行',
-  'router.clearAgent': '取消指定 {{agent}}',
+  'router.agentSeparator': '、',
   'router.keptWorktrees': '保留的 worktree',
   'router.keptWorktreesBody':
     '这些 Worker 已移除，但 worktree 中还有未提交的修改。无论是否丢弃，分支上已提交的内容都会保留。',

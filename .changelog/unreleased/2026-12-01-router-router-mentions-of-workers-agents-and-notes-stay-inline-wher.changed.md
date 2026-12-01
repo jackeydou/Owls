@@ -1,0 +1,1 @@
+- Router: @ mentions of workers, agents, and notes stay inline where they were typed as chips, and one message can name several of each.

@@ -10,6 +10,7 @@ import {
 } from '@renderer/components/ui/icons'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { pickedAgents } from '../../../shared/agents'
 import type { Router, SessionItem } from '../../../shared/app'
 import type { FileBase } from '../../../shared/file-preview'
 import { ConversationItem } from '../app/Conversation'
@@ -173,15 +174,22 @@ function DirectedMessage({ item }: { item: SessionItem }) {
     </>
   )
 }
-/** A message whose workers must run on the agent the user picked: that agent above the message. */
+/** A message whose workers must run on an agent the user picked: those agents above the message. */
 function PickedAgentMessage({ item }: { item: SessionItem }) {
   const { t } = useTranslation()
-  if (!item.agent) return null
+  const agents = pickedAgents(item)
+  if (!agents.length) return null
   return (
     <>
       <div className="router-directed router-directed-agent">
-        <OwlAvatar speaker={item.agent} />
-        <span>{t('router.pickedAgent', { agent: t(`agent.${item.agent}`) })}</span>
+        {agents.map((agent) => (
+          <OwlAvatar key={agent} speaker={agent} />
+        ))}
+        <span>
+          {t('router.pickedAgent', {
+            agent: agents.map((agent) => t(`agent.${agent}`)).join(t('router.agentSeparator'))
+          })}
+        </span>
       </div>
       <UserMessage item={item} />
     </>
@@ -383,7 +391,7 @@ export function RouterTimeline({
                         <GitHubActivity item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.workerId ? (
                         <DirectedMessage item={entry.item} />
-                      ) : entry.item.kind === 'user' && entry.item.agent ? (
+                      ) : entry.item.kind === 'user' && pickedAgents(entry.item).length ? (
                         <PickedAgentMessage item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.attachments?.length ? (
                         <UserMessage item={entry.item} />

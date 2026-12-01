@@ -251,6 +251,8 @@ export const threadItemsSchema = z.object({
   /** Returns items changed after this version; 0 for the whole thread. */
   after: z.number().int().nonnegative().default(0)
 })
+/** Most workers one message to the Router can name with `@`. */
+export const MENTIONED_WORKER_LIMIT = 20
 export const sendRouterSchema = z
   .object({
     routerId: z.string().uuid(),
@@ -259,10 +261,16 @@ export const sendRouterSchema = z
     /** Delivers the message straight to this worker instead of the Router's model. */
     workerId: z.string().min(1).max(64).optional(),
     /**
-     * The coding agent the user picked with `@` for any worker this message starts. The
-     * Router must dispatch on it; main refuses a dispatch on another agent in that batch.
+     * The coding agents the user picked with `@` for any worker this message starts. The
+     * Router must dispatch on one of them; main refuses any other agent in that batch.
      */
-    agent: providerSchema.optional(),
+    agents: z
+      .array(providerSchema)
+      .max(providerSchema.options.length)
+      .refine((list) => new Set(list).size === list.length, 'Duplicate agent')
+      .default([]),
+    /** Workers the user named with `@` in a message for the Router, which passes them their part. */
+    mentions: z.array(z.string().min(1).max(64)).max(MENTIONED_WORKER_LIMIT).default([]),
     /** Cards the message carries as reference material; main freezes their text when it sends. */
     cardIds: z.array(cardIdSchema).max(ATTACHED_CARD_LIMIT).default([]),
     /** Files staged with `stageAttachment`, for the Router's model or the addressed worker. */
@@ -272,9 +280,9 @@ export const sendRouterSchema = z
     message: 'Write a message or attach a file.',
     path: ['text']
   })
-  .refine((input) => !(input.workerId && input.agent), {
-    message: 'A message to a worker cannot pick an agent.',
-    path: ['agent']
+  .refine((input) => !(input.workerId && (input.agents.length || input.mentions.length)), {
+    message: 'A message to a worker cannot pick agents or name other workers.',
+    path: ['workerId']
   })
 export const forwardSchema = z.object({
   commandId: z.string().uuid(),

@@ -250,7 +250,21 @@ test('a disconnected agent and the worker limit are tool errors', async () => {
   service.close()
 })
 
-test('an agent the user picked with @ holds every dispatch of that batch', async () => {
+test('a message stored with one picked agent still reads as picking it', () => {
+  const event = {
+    seq: 3,
+    kind: 'user_message',
+    at: '2026-11-30T10:00:01.000Z',
+    text: 'Fix it',
+    agent: 'cursor'
+  }
+  assert.match(
+    renderBatch('b_1', [event], null),
+    /\[3\] user_message · user · 10:00:01 · agents cursor\n/
+  )
+})
+
+test('agents the user picked with @ hold every dispatch of that batch', async () => {
   const seen = []
   const errors = []
   const { service, router, current, created } = harness([
@@ -274,18 +288,23 @@ test('an agent the user picked with @ holds every dispatch of that batch', async
     routerId: router.id,
     commandId: crypto.randomUUID(),
     text: 'Fix the bug and add a test',
-    agent: 'claude-code'
+    agents: ['claude-code', 'cursor'],
+    mentions: ['w_x']
   })
   await waitFor(() => current().status === 'idle' && errors.length === 1, 'picked agent batch')
-  assert.match(seen[0], /user_message · user · \d\d:\d\d:\d\d · agent claude-code\n/)
+  assert.match(
+    seen[0],
+    /user_message · user · \d\d:\d\d:\d\d · agents claude-code, cursor · mentions w_x\n/
+  )
   assert.deepEqual(
     created.map((c) => c.provider),
     ['claude-code'],
-    'the dispatch without a provider runs on the picked agent'
+    'the dispatch without a provider runs on the first picked agent'
   )
   assert.equal(errors[0].code, 'invalid_request')
-  assert.match(errors[0].message, /picked claude-code/)
-  assert.equal(current().items.find((i) => i.kind === 'user').agent, 'claude-code')
+  assert.match(errors[0].message, /picked claude-code, cursor/)
+  assert.deepEqual(current().items.find((i) => i.kind === 'user').agents, ['claude-code', 'cursor'])
+  assert.deepEqual(current().items.find((i) => i.kind === 'user').mentions, ['w_x'])
   service.close()
 })
 
