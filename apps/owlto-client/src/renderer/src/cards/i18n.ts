@@ -141,8 +141,7 @@ export const cardsEn = {
     'This build of Owlto is missing its iCloud helper. Update Owlto and try again.',
   'notesStorage.unavailable.signed_out':
     'Sign in to iCloud and turn on iCloud Drive in System Settings first.',
-  'notesStorage.unavailable.not_entitled': 'This build of Owlto is not signed for iCloud yet.',
-  'router.mentionCard': 'Note'
+  'notesStorage.unavailable.not_entitled': 'This build of Owlto is not signed for iCloud yet.'
 }
 
 export const cardsZh: Record<keyof typeof cardsEn, string> = {
@@ -272,6 +271,5 @@ export const cardsZh: Record<keyof typeof cardsEn, string> = {
   'notesStorage.unavailable.helper_missing':
     '这个版本的 Owlto 缺少 iCloud 组件，请更新 Owlto 后再试。',
   'notesStorage.unavailable.signed_out': '请先在系统设置里登录 iCloud 并打开 iCloud 云盘。',
-  'notesStorage.unavailable.not_entitled': '这个版本的 Owlto 还没有 iCloud 签名。',
-  'router.mentionCard': '笔记'
+  'notesStorage.unavailable.not_entitled': '这个版本的 Owlto 还没有 iCloud 签名。'
 }

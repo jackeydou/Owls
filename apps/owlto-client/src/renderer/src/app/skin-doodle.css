@@ -773,3 +773,12 @@ html[data-skin="doodle"] .owlto-update-countdown-bar {
   stroke: var(--doodle-amber);
   stroke-width: 3;
 }
+/* Mention menu headings read like the sidebar's section labels. */
+html[data-skin="doodle"] .router-mentions-head {
+  font: italic 800 var(--owl-text-2xs) / 1.4 var(--doodle-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-skin="doodle"] .router-mentions-group + .router-mentions-group {
+  border-top: 1px dashed var(--doodle-line);
+}

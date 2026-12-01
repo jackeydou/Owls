@@ -3,7 +3,7 @@ import { CardsIcon, XIcon } from '@renderer/components/ui/icons'
 import { type Editor, Node } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { type AgentProvider, allowedAgents, providerSchema } from '../../../shared/agents'
@@ -106,7 +106,10 @@ function triggerAt(editor: Editor): Trigger | null {
   const { selection } = editor.state
   if (!selection.empty) return null
   const { $from } = selection
-  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, LEAF)
+  // A line break counts as whitespace, so `@` at the start of a new line opens the menu.
+  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, (node) =>
+    node.type.name === 'hardBreak' ? '\n' : LEAF
+  )
   const match = MENTION.exec(before)
   if (!match) return null
   return { query: match[1], from: $from.pos - match[1].length - 1, to: $from.pos }
@@ -466,6 +469,20 @@ export function DraftInput({
   return <EditorContent editor={editor} className="router-draft" />
 }
 
+/** Runs of options of one kind, in menu order; each gets its own heading. */
+function mentionGroups(options: MentionOption[]) {
+  const groups: {
+    kind: MentionOption['kind']
+    items: { option: MentionOption; index: number }[]
+  }[] = []
+  options.forEach((option, index) => {
+    const last = groups.at(-1)
+    if (last?.kind === option.kind) last.items.push({ option, index })
+    else groups.push({ kind: option.kind, items: [{ option, index }] })
+  })
+  return groups
+}
+
 export function MentionMenu({
   options,
   highlight,
@@ -476,53 +493,63 @@ export function MentionMenu({
   onPick: (option: MentionOption) => void
 }) {
   const { t } = useTranslation()
+  const id = useId()
   if (!options.length) return null
   return (
     <div className="router-mentions" role="listbox" aria-label={t('router.mentions')}>
-      {options.map((option, index) => (
-        <button
-          type="button"
-          role="option"
-          aria-selected={index === highlight}
-          key={optionKey(option)}
-          style={
-            option.kind === 'project'
-              ? ({
-                  '--owl-c': projectHue(option.project.id, option.project.settings.color)
-                } as CSSProperties)
-              : undefined
-          }
-          onPointerDown={(event) => {
-            // Keeps focus and the caret in the editor.
-            event.preventDefault()
-            onPick(option)
-          }}
+      {mentionGroups(options).map((group) => (
+        <div
+          key={group.kind}
+          role="group"
+          className="router-mentions-group"
+          aria-labelledby={`${id}-${group.kind}`}
         >
-          {option.kind === 'worker' ? (
-            <>
-              <WorkerDot worker={option.worker} />
-              <span>{workerTitle(option.worker)}</span>
-            </>
-          ) : option.kind === 'agent' ? (
-            <>
-              <OwlAvatar speaker={option.agent} />
-              <span>{t(`agent.${option.agent}`)}</span>
-              <small>{t('router.mentionAgent')}</small>
-            </>
-          ) : option.kind === 'card' ? (
-            <>
-              <CardsIcon size={15} className="router-mention-card" />
-              <span>{option.card.title}</span>
-              <small>{t('router.mentionCard')}</small>
-            </>
-          ) : (
-            <>
-              <ProjectIcon project={option.project} />
-              <span>{option.project.name}</span>
-              <small>{t('router.mentionProject')}</small>
-            </>
-          )}
-        </button>
+          <div className="router-mentions-head" id={`${id}-${group.kind}`} role="presentation">
+            {t(`router.mentionGroup.${group.kind}`)}
+          </div>
+          {group.items.map(({ option, index }) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={index === highlight}
+              key={optionKey(option)}
+              style={
+                option.kind === 'project'
+                  ? ({
+                      '--owl-c': projectHue(option.project.id, option.project.settings.color)
+                    } as CSSProperties)
+                  : undefined
+              }
+              onPointerDown={(event) => {
+                // Keeps focus and the caret in the editor.
+                event.preventDefault()
+                onPick(option)
+              }}
+            >
+              {option.kind === 'worker' ? (
+                <>
+                  <WorkerDot worker={option.worker} />
+                  <span>{workerTitle(option.worker)}</span>
+                </>
+              ) : option.kind === 'agent' ? (
+                <>
+                  <OwlAvatar speaker={option.agent} />
+                  <span>{t(`agent.${option.agent}`)}</span>
+                </>
+              ) : option.kind === 'card' ? (
+                <>
+                  <CardsIcon size={15} className="router-mention-card" />
+                  <span>{option.card.title}</span>
+                </>
+              ) : (
+                <>
+                  <ProjectIcon project={option.project} />
+                  <span>{option.project.name}</span>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
       ))}
     </div>
   )

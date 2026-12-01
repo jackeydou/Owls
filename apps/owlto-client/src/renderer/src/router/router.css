@@ -1438,10 +1438,22 @@ html[data-theme="dark"] .router-automation-run a {
 .router-mentions button[aria-selected="true"] {
   background: var(--color-sidebar-hover);
 }
-.router-mentions button > small {
-  margin-left: auto;
+/* Each kind of mention under its own heading, groups split by a hairline. */
+.router-mentions-group {
+  display: flex;
+  flex-direction: column;
+}
+.router-mentions-group + .router-mentions-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+.router-mentions-head {
+  padding: 4px 8px 2px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-2xs);
+  font-weight: 500;
+  user-select: none;
 }
 .router-mentions .owlto-project-icon {
   display: grid;
