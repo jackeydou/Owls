@@ -1,0 +1,1 @@
+- Notes: click a table cell to edit just that cell, instead of the table turning back into Markdown. (#264)
