@@ -11,6 +11,21 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.11.3000
+
+### Highlights
+
+- Stable release with everything since 2026.11.1800: Antigravity workers, the in-app Owlto Browser, worker conversations and notes in the right sidebar, worker HTML previews, and the iOS Simulator panel.
+- Notes and the message box edit as live Markdown.
+- Remote Router and the iPhone app stay in beta builds.
+
+### Changes
+
+- Notes: edit notes in place as live Markdown, with no double-click and the file saved exactly as typed. (#261)
+- Router: the message box shows Markdown as you type, and sent messages render as Markdown. (#262)
+
+### Fixes
+
 ## 2026.11.3000-beta.2
 
 ### Highlights
