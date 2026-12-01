@@ -205,5 +205,4 @@
 }
 .note-body-editor .cm-md-table :is(th, td):focus {
   background: var(--color-sidebar-hover);
-  box-shadow: inset 0 -1.5px 0 var(--owl-link);
 }
