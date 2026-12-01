@@ -1,0 +1,104 @@
+/* Live Markdown in the message draft (draft-markdown.ts): the text is what gets sent, styled
+   in place. Syntax marks hide until the caret reaches them. */
+.router-draft-input .md-hide {
+  display: none;
+}
+.router-draft-input .md-syntax {
+  color: var(--color-muted-foreground);
+}
+.router-draft-input .md-h {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.router-draft-input .md-h1 {
+  font-size: 1.35em;
+}
+.router-draft-input .md-h2 {
+  font-size: 1.2em;
+}
+.router-draft-input .md-h3 {
+  font-size: 1.08em;
+}
+.router-draft-input .md-strong {
+  font-weight: 600;
+}
+.router-draft-input .md-em {
+  font-style: italic;
+}
+.router-draft-input .md-strike {
+  color: var(--color-muted-foreground);
+  text-decoration: line-through;
+}
+.router-draft-input .md-code {
+  padding: 0.1em 0.3em;
+  border-radius: var(--owl-radius-xs);
+  background: var(--color-card-muted);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.router-draft-input .md-link {
+  color: var(--owl-link);
+  font-weight: 500;
+}
+.router-draft-input .md-quote {
+  padding-left: 0.85em;
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-muted-foreground);
+}
+.router-draft-input .md-bullet {
+  display: inline-block;
+  width: 1.1ch;
+  color: var(--color-muted-foreground);
+}
+.router-draft-input .md-task {
+  display: inline-block;
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 4px;
+  vertical-align: -2px;
+  cursor: pointer;
+}
+.router-draft-input .md-task:active {
+  scale: 0.9;
+}
+.router-draft-input .md-task[data-checked="true"] {
+  border-color: var(--owl-link);
+  background: var(--owl-link);
+}
+.router-draft-input .md-task[data-checked="true"]::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 4px;
+  height: 8px;
+  border: solid white;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.router-draft-input .md-hr {
+  background: linear-gradient(var(--color-border), var(--color-border)) center / 100% 1px no-repeat;
+}
+.router-draft-input .md-codeblock {
+  padding: 0 10px;
+  background: var(--color-card-muted);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.router-draft-input .md-codeblock-start {
+  padding-top: 4px;
+  border-top-left-radius: var(--owl-radius-sm);
+  border-top-right-radius: var(--owl-radius-sm);
+}
+.router-draft-input .md-codeblock-end {
+  padding-bottom: 4px;
+  border-bottom-left-radius: var(--owl-radius-sm);
+  border-bottom-right-radius: var(--owl-radius-sm);
+}
+.router-draft-input .md-fence {
+  color: var(--color-muted-foreground);
+  font-size: 0.75em;
+}
