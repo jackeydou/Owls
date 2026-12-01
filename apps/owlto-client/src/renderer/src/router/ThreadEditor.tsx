@@ -90,7 +90,12 @@ export function ThreadEditor({
             {attachments.error}
           </p>
         ) : null}
-        <MentionMenu options={draft.options} highlight={draft.highlight} onPick={draft.pick} />
+        <MentionMenu
+          options={draft.options}
+          query={draft.query}
+          highlight={draft.highlight}
+          onPick={draft.pick}
+        />
         <div className="router-editor-foot">
           {!blank ? (
             <Button

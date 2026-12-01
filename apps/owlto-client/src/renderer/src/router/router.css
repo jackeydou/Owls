@@ -1438,6 +1438,45 @@ html[data-theme="dark"] .router-automation-run a {
 .router-mentions button[aria-selected="true"] {
   background: var(--color-sidebar-hover);
 }
+/* The search line on top echoes what follows `@`; the groups scroll under it. */
+.router-mentions-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-sidebar-hover);
+  font-size: var(--owl-text-xs);
+}
+.router-mentions-search > svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+.router-mentions-search > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.router-mentions-search.empty > span {
+  color: var(--color-muted-foreground);
+}
+.router-mentions-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+}
+.router-mentions-list[hidden] {
+  display: none;
+}
+.router-mentions-none {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
 /* Each kind of mention under its own heading, groups split by a hairline. */
 .router-mentions-group {
   display: flex;

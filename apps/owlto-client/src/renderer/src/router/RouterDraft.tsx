@@ -1,5 +1,5 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { CardsIcon, XIcon } from '@renderer/components/ui/icons'
+import { CardsIcon, SearchIcon, XIcon } from '@renderer/components/ui/icons'
 import { type Editor, Node } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -23,11 +23,8 @@ import { useRouterStore } from './store'
 import { WorkerDot } from './WorkerLink'
 
 const MENTION = /(?:^|\s)@([^\s@]*)$/
-const MENU_SIZE = 8
-/** Workers offered before anything is typed after `@`, so the agents still show below them. */
-const RECENT_WORKERS = 4
-/** Cards offered before anything is typed after `@`; typing searches them all. */
-const RECENT_CARDS = 3
+/** Most options each kind shows at once; typing after `@` searches every one of them. */
+const GROUP_SIZE = 4
 /** Stands in for inline nodes when the text before the caret is searched for `@`. */
 const LEAF = '￼'
 
@@ -166,6 +163,7 @@ function useMentions(
       .map((agent) => ({ kind: 'agent', agent }))
     const projectOptions: MentionOption[] = projects
       .filter((p) => p.name.toLocaleLowerCase().includes(needle))
+      .slice(0, GROUP_SIZE)
       .map((project) => ({ kind: 'project', project }))
     const workerOptions: MentionOption[] = router
       ? workers
@@ -176,7 +174,7 @@ function useMentions(
               (workerTitle(w).toLocaleLowerCase().includes(needle) || w.id.includes(needle))
           )
           .sort(byRelevance)
-          .slice(0, needle ? MENU_SIZE : RECENT_WORKERS)
+          .slice(0, GROUP_SIZE)
           .map((worker) => ({ kind: 'worker', worker }))
       : []
     const matching = cards.filter(
@@ -185,15 +183,17 @@ function useMentions(
         (card.title.toLocaleLowerCase().includes(needle) ||
           card.tags.some((tag) => tag.toLocaleLowerCase().includes(needle)))
     )
-    const cardOptions: MentionOption[] = (needle ? matching : matching.slice(0, RECENT_CARDS)).map(
-      (card) => ({ kind: 'card', card })
-    )
+    const cardOptions: MentionOption[] = matching
+      .slice(0, GROUP_SIZE)
+      .map((card) => ({ kind: 'card', card }))
     // In a thread, its workers come first: they are what `@` usually addresses there.
     // The agents follow, for a new task that must run on one of them.
-    return [...workerOptions, ...agentOptions, ...cardOptions, ...projectOptions].slice(
-      0,
-      MENU_SIZE
-    )
+    return [
+      ...workerOptions,
+      ...agentOptions.slice(0, GROUP_SIZE),
+      ...cardOptions,
+      ...projectOptions
+    ]
   }, [workers, projects, cards, attached, router, query, agents, t])
 }
 
@@ -395,11 +395,11 @@ export function useRouterDraft({
         pick(options[Math.min(highlight, options.length - 1)])
         return true
       }
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        setDismissed(true)
-        return true
-      }
+    }
+    if (query !== null && event.key === 'Escape') {
+      event.stopPropagation()
+      setDismissed(true)
+      return true
     }
     if (event.key === 'Backspace' && editor.isEmpty && mention) {
       setMention(null)
@@ -436,6 +436,8 @@ export function useRouterDraft({
     sending,
     addressed,
     options,
+    /** The text after `@` while the menu is open; null while it is closed. */
+    query,
     highlight,
     pick,
     submit,
@@ -485,72 +487,100 @@ function mentionGroups(options: MentionOption[]) {
 
 export function MentionMenu({
   options,
+  query,
   highlight,
   onPick
 }: {
   options: MentionOption[]
+  query: string | null
   highlight: number
   onPick: (option: MentionOption) => void
 }) {
   const { t } = useTranslation()
   const id = useId()
-  if (!options.length) return null
+  const list = useRef<HTMLDivElement>(null)
+  // Arrow keys move the highlight from the editor, so the list follows it.
+  useEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [highlight, query])
+  if (query === null) return null
   return (
-    <div className="router-mentions" role="listbox" aria-label={t('router.mentions')}>
-      {mentionGroups(options).map((group) => (
-        <div
-          key={group.kind}
-          role="group"
-          className="router-mentions-group"
-          aria-labelledby={`${id}-${group.kind}`}
-        >
-          <div className="router-mentions-head" id={`${id}-${group.kind}`} role="presentation">
-            {t(`router.mentionGroup.${group.kind}`)}
+    <div className="router-mentions">
+      {/* Mirrors what follows `@`: the caret stays in the editor, where typing searches. */}
+      <div className={`router-mentions-search${query ? '' : ' empty'}`} aria-hidden="true">
+        <SearchIcon size={14} />
+        <span>{query || t('router.mentionSearch')}</span>
+      </div>
+      {!options.length ? (
+        <p className="router-mentions-none" role="status">
+          {t('router.mentionNone')}
+        </p>
+      ) : null}
+      <div
+        ref={list}
+        className="router-mentions-list"
+        role="listbox"
+        aria-label={t('router.mentions')}
+        hidden={!options.length}
+      >
+        {mentionGroups(options).map((group) => (
+          // biome-ignore lint/a11y/useSemanticElements: an ARIA group of options inside a listbox; a fieldset groups form controls.
+          <div
+            key={group.kind}
+            role="group"
+            className="router-mentions-group"
+            aria-labelledby={`${id}-${group.kind}`}
+          >
+            <div className="router-mentions-head" id={`${id}-${group.kind}`} role="presentation">
+              {t(`router.mentionGroup.${group.kind}`)}
+            </div>
+            {group.items.map(({ option, index }) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === highlight}
+                key={optionKey(option)}
+                style={
+                  option.kind === 'project'
+                    ? ({
+                        '--owl-c': projectHue(option.project.id, option.project.settings.color)
+                      } as CSSProperties)
+                    : undefined
+                }
+                onPointerDown={(event) => {
+                  // Keeps focus and the caret in the editor.
+                  event.preventDefault()
+                  onPick(option)
+                }}
+              >
+                {option.kind === 'worker' ? (
+                  <>
+                    <WorkerDot worker={option.worker} />
+                    <span>{workerTitle(option.worker)}</span>
+                  </>
+                ) : option.kind === 'agent' ? (
+                  <>
+                    <OwlAvatar speaker={option.agent} />
+                    <span>{t(`agent.${option.agent}`)}</span>
+                  </>
+                ) : option.kind === 'card' ? (
+                  <>
+                    <CardsIcon size={15} className="router-mention-card" />
+                    <span>{option.card.title}</span>
+                  </>
+                ) : (
+                  <>
+                    <ProjectIcon project={option.project} />
+                    <span>{option.project.name}</span>
+                  </>
+                )}
+              </button>
+            ))}
           </div>
-          {group.items.map(({ option, index }) => (
-            <button
-              type="button"
-              role="option"
-              aria-selected={index === highlight}
-              key={optionKey(option)}
-              style={
-                option.kind === 'project'
-                  ? ({
-                      '--owl-c': projectHue(option.project.id, option.project.settings.color)
-                    } as CSSProperties)
-                  : undefined
-              }
-              onPointerDown={(event) => {
-                // Keeps focus and the caret in the editor.
-                event.preventDefault()
-                onPick(option)
-              }}
-            >
-              {option.kind === 'worker' ? (
-                <>
-                  <WorkerDot worker={option.worker} />
-                  <span>{workerTitle(option.worker)}</span>
-                </>
-              ) : option.kind === 'agent' ? (
-                <>
-                  <OwlAvatar speaker={option.agent} />
-                  <span>{t(`agent.${option.agent}`)}</span>
-                </>
-              ) : option.kind === 'card' ? (
-                <>
-                  <CardsIcon size={15} className="router-mention-card" />
-                  <span>{option.card.title}</span>
-                </>
-              ) : (
-                <>
-                  <ProjectIcon project={option.project} />
-                  <span>{option.project.name}</span>
-                </>
-              )}
-            </button>
-          ))}
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   )
 }

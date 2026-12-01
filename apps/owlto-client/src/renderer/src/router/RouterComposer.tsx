@@ -55,7 +55,12 @@ export function RouterComposer({
   const label = addressed ? t('router.promptWorker') : (prompt ?? t('router.prompt'))
   return (
     <div className="router-composer">
-      <MentionMenu options={draft.options} highlight={draft.highlight} onPick={draft.pick} />
+      <MentionMenu
+        options={draft.options}
+        query={draft.query}
+        highlight={draft.highlight}
+        onPick={draft.pick}
+      />
       <div className="owlto-composer">
         {addressed ? (
           <DraftTarget
