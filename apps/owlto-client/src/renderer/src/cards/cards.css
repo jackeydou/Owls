@@ -823,7 +823,6 @@
   outline: none;
 }
 .card-editor-title::placeholder,
-.card-editor-body::placeholder,
 .card-editor-tags::placeholder {
   color: var(--color-muted-foreground);
   opacity: 0.6;
@@ -862,30 +861,6 @@
 .card-editor-tags:focus {
   background: var(--color-sidebar-hover);
   color: var(--color-foreground);
-}
-.card-editor-body {
-  field-sizing: content;
-  width: 100%;
-  min-height: 240px;
-  background: transparent;
-  font-size: var(--owl-text-sm);
-  line-height: 1.65;
-  resize: none;
-  outline: none;
-}
-.card-editor-read {
-  position: relative;
-  min-height: 120px;
-}
-.card-editor-read .card-body.owlto-markdown {
-  font-size: var(--owl-text-sm);
-  line-height: 1.65;
-}
-.card-editor-read > button {
-  position: absolute;
-  inset: -6px -10px;
-  border-radius: var(--owl-radius-sm);
-  cursor: text;
 }
 .card-menu-source {
   max-width: 280px;
