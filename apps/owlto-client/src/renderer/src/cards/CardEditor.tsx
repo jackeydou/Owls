@@ -23,8 +23,8 @@ import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from '../router/store'
 import { nextSlot } from './board'
-import { CardBody } from './CardBody'
 import { useSourceLabel } from './CardTile'
+import { NoteBodyEditor, type NoteBodyEditorHandle } from './note-editor/NoteBodyEditor'
 import { NEW_CARD, useCardsStore } from './store'
 import './cards.css'
 
@@ -171,7 +171,7 @@ function CardMenu({ card }: { card: Card }) {
 
 /**
  * The open note, in the right sidebar under its tabs: a second bar to go back, then a title
- * and a body, edited in place and saved as you type. Project and tags sit on one quiet line
+ * and a body, edited in place as live Markdown and saved as you type. Project and tags sit on one quiet line
  * under the title.
  */
 export function CardEditor({ cardId }: { cardId: string }) {
@@ -188,8 +188,7 @@ export function CardEditor({ cardId }: { cardId: string }) {
     card?.tags.join(' ') ?? (creating && filter.tag ? filter.tag : '')
   )
   const [projectId, setProjectId] = useState<string | null>(card?.projectId ?? null)
-  const [editing, setEditing] = useState(creating || !card?.body)
-  const bodyField = useRef<HTMLTextAreaElement>(null)
+  const bodyField = useRef<NoteBodyEditorHandle>(null)
   const now = useMinuteClock()
   const relative = useRelativeTime()
   useAutosave(cardId, { title, body, tags: parseTags(tags), projectId }, (created) => {
@@ -234,8 +233,7 @@ export function CardEditor({ cardId }: { cardId: string }) {
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
-            setEditing(true)
-            requestAnimationFrame(() => bodyField.current?.focus())
+            bodyField.current?.focus()
           }}
         />
         <div className="card-editor-props">
@@ -260,30 +258,14 @@ export function CardEditor({ cardId }: { cardId: string }) {
             onChange={(event) => setTags(event.target.value)}
           />
         </div>
-        {editing ? (
-          <textarea
-            ref={bodyField}
-            className="card-editor-body"
-            value={body}
-            maxLength={CARD_BODY_LIMIT}
-            aria-label={t('cards.bodyLabel')}
-            placeholder={t('cards.bodyPlaceholder')}
-            onChange={(event) => setBody(event.target.value)}
-            onBlur={() => body.trim() && setEditing(false)}
-          />
-        ) : (
-          <div className="card-editor-read">
-            <CardBody body={body} />
-            <button
-              type="button"
-              aria-label={t('cards.editBody')}
-              onClick={() => {
-                setEditing(true)
-                requestAnimationFrame(() => bodyField.current?.focus())
-              }}
-            />
-          </div>
-        )}
+        <NoteBodyEditor
+          ref={bodyField}
+          value={body}
+          maxLength={CARD_BODY_LIMIT}
+          label={t('cards.bodyLabel')}
+          placeholder={t('cards.bodyPlaceholder')}
+          onChange={setBody}
+        />
       </div>
     </section>
   )

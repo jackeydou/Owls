@@ -1,0 +1,194 @@
+/* A note's body as live Markdown: the text is the file, styled in place. Syntax marks hide
+   until the caret reaches them (live-preview.ts). */
+.note-body-editor {
+  flex: 1;
+  min-height: 240px;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
+  line-height: 1.65;
+}
+.note-body-editor .cm-editor {
+  height: 100%;
+  background: transparent;
+}
+.note-body-editor .cm-editor.cm-focused {
+  outline: none;
+}
+.note-body-editor .cm-scroller {
+  overflow: visible;
+  font-family: inherit;
+  line-height: inherit;
+}
+.note-body-editor .cm-content {
+  min-height: 240px;
+  padding: 0 0 80px;
+  caret-color: var(--color-foreground);
+}
+.note-body-editor .cm-line {
+  padding: 0;
+}
+.note-body-editor .cm-cursor {
+  border-left-color: var(--color-foreground);
+}
+.note-body-editor .cm-placeholder {
+  color: var(--color-muted-foreground);
+  opacity: 0.6;
+}
+.note-body-editor .cm-selectionBackground,
+.note-body-editor .cm-focused .cm-selectionBackground {
+  background: color-mix(in srgb, var(--owl-link) 22%, transparent);
+}
+.note-body-editor .cm-content ::selection {
+  background: color-mix(in srgb, var(--owl-link) 22%, transparent);
+}
+
+/* Headings */
+.note-body-editor .cm-md-h {
+  color: var(--color-foreground);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.note-body-editor .cm-md-h1 {
+  padding-top: 0.5em;
+  font-size: 1.5em;
+}
+.note-body-editor .cm-md-h2 {
+  padding-top: 0.45em;
+  font-size: 1.3em;
+}
+.note-body-editor .cm-md-h3 {
+  padding-top: 0.35em;
+  font-size: 1.12em;
+}
+.note-body-editor :is(.cm-md-h4, .cm-md-h5, .cm-md-h6) {
+  padding-top: 0.25em;
+}
+.note-body-editor .cm-md-h:first-child {
+  padding-top: 0;
+}
+
+/* Inline marks */
+.note-body-editor .cm-md-strong {
+  font-weight: 600;
+}
+.note-body-editor .cm-md-em {
+  font-style: italic;
+}
+.note-body-editor .cm-md-strike {
+  text-decoration: line-through;
+  color: var(--color-muted-foreground);
+}
+.note-body-editor .cm-md-code {
+  padding: 0.1em 0.3em;
+  border-radius: var(--owl-radius-xs);
+  background: var(--color-card-muted);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.note-body-editor .cm-md-link {
+  color: var(--owl-link);
+  font-weight: 500;
+}
+.note-body-editor .cm-md-syntax,
+.note-body-editor .cm-md-list-mark {
+  color: var(--color-muted-foreground);
+}
+
+/* Blocks */
+.note-body-editor .cm-md-quote {
+  padding-left: 1em;
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-muted-foreground);
+}
+.note-body-editor .cm-md-bullet {
+  display: inline-block;
+  width: 1ch;
+  color: var(--color-muted-foreground);
+  text-align: center;
+}
+.note-body-editor .cm-md-task {
+  display: inline-block;
+  position: relative;
+  width: 14px;
+  height: 14px;
+  margin-right: 2px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 4px;
+  vertical-align: -2px;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+.note-body-editor .cm-md-task:hover {
+  border-color: var(--owl-link);
+}
+.note-body-editor .cm-md-task:active {
+  scale: 0.9;
+}
+.note-body-editor .cm-md-task[data-checked="true"] {
+  border-color: var(--owl-link);
+  background: var(--owl-link);
+}
+.note-body-editor .cm-md-task[data-checked="true"]::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 0.5px;
+  width: 4px;
+  height: 8px;
+  border: solid white;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.note-body-editor .cm-md-task-done {
+  color: var(--color-muted-foreground);
+  text-decoration: line-through;
+}
+.note-body-editor .cm-md-hr {
+  background: linear-gradient(var(--color-border), var(--color-border)) center / 100% 1px no-repeat;
+}
+.note-body-editor .cm-md-codeblock {
+  padding: 0 12px;
+  background: var(--color-card-muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.note-body-editor .cm-md-codeblock-start {
+  padding-top: 6px;
+  border-top-left-radius: var(--owl-radius-sm);
+  border-top-right-radius: var(--owl-radius-sm);
+}
+.note-body-editor .cm-md-codeblock-end {
+  padding-bottom: 6px;
+  border-bottom-left-radius: var(--owl-radius-sm);
+  border-bottom-right-radius: var(--owl-radius-sm);
+}
+.note-body-editor .cm-md-fence {
+  color: var(--color-muted-foreground);
+  font-size: 0.78em;
+}
+.note-body-editor .cm-md-image {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: var(--owl-radius-sm);
+  vertical-align: bottom;
+}
+.note-body-editor .cm-md-table {
+  margin: 4px 0;
+  overflow-x: auto;
+  cursor: text;
+}
+.note-body-editor .cm-md-table table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+.note-body-editor .cm-md-table :is(th, td) {
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+.note-body-editor .cm-md-table th {
+  font-weight: 600;
+}
