@@ -141,3 +141,14 @@ export function rankAll<T extends string>(
   const known = new Set(saved.map((entry) => entry.id))
   return [...saved, ...available.filter((id) => !known.has(id)).map((id) => ({ id, on: false }))]
 }
+
+/**
+ * The agents a message picked with `@`. Messages from before several could be picked carry
+ * one `agent` instead.
+ */
+export function pickedAgents(message: {
+  agents?: AgentProvider[]
+  agent?: AgentProvider
+}): AgentProvider[] {
+  return message.agents?.length ? message.agents : message.agent ? [message.agent] : []
+}

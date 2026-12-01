@@ -52,7 +52,7 @@ import {
 } from '../cards/tools.js'
 import type { RouterMemory } from '../memory/service.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
-import { pickedAgent, withPickedAgent } from './agent-choice.js'
+import { batchAgents, withPickedAgents } from './agent-choice.js'
 import type { RouterCredentials } from './credentials.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
 import type { EngineFactory } from './engines/factory.js'
@@ -108,8 +108,8 @@ type ActiveBatch = {
   dispatches: Set<string>
   /** The Router's last finished reply in the batch. */
   reply: string | null
-  /** The coding agent the user picked with `@`; every dispatch in the batch must use it. */
-  agent: AgentProvider | null
+  /** The coding agents the user picked with `@`; every dispatch in the batch must use one. */
+  agents: AgentProvider[]
 }
 /** Worker states that still owe a report. */
 const BUSY_WORKER: ReadonlySet<WorkerStatus> = new Set(['queued', 'starting', 'running', 'waiting'])
@@ -312,6 +312,13 @@ export class RouterService implements TurnProfiles {
     if (input.workerId) return this.sendToWorker(router, input, input.workerId, cards)
     // Callers inside main may leave out the schema's default.
     const attachments = input.attachments ?? []
+    // The agents and workers the user named with `@`, kept on the item and the event alike.
+    const agents = input.agents ?? []
+    const mentions = input.mentions ?? []
+    const picks = {
+      ...(agents.length ? { agents } : {}),
+      ...(mentions.length ? { mentions } : {})
+    }
     router.title ??= titleOf(input.text || attachments.map((a) => a.name).join(', '))
     this.put(router, {
       id: input.commandId,
@@ -322,7 +329,7 @@ export class RouterService implements TurnProfiles {
       turnId: null,
       ...cardRefs(cards),
       ...(attachments.length ? { attachments } : {}),
-      ...(input.agent ? { agent: input.agent } : {})
+      ...picks
     })
     const body: InboxEventBody = {
       kind: 'user_message',
@@ -330,15 +337,15 @@ export class RouterService implements TurnProfiles {
       text: input.text,
       ...(cards.length ? { cards } : {}),
       ...(attachments.length ? { attachments } : {}),
-      ...(input.agent ? { agent: input.agent } : {})
+      ...picks
     }
     // A running batch takes the user's message immediately; other events wait.
     // Cards always wait, so they reach the Router marked as reference material,
-    // and so do files, which a steered message cannot carry, and a picked agent,
-    // which holds the dispatches of the batch that reads it.
+    // and so do files, which a steered message cannot carry, and picked agents and
+    // named workers, which the batch that reads the message must see.
     const batch = this.active.get(router.id)
     const engine = this.engines.get(router.id)?.engine
-    const plain = !cards.length && !attachments.length && !input.agent
+    const plain = !cards.length && !attachments.length && !Object.keys(picks).length
     // Checked again after the await: the batch may have ended meanwhile.
     if (plain && batch && engine && (await engine.steer(input.text)) === 'steered') {
       this.store.appendEvent(router.id, input.commandId, body, batch.id)
@@ -1170,7 +1177,7 @@ export class RouterService implements TurnProfiles {
       engine: settings.engine,
       dispatches: new Set(),
       reply: null,
-      agent: pickedAgent(events)
+      agents: batchAgents(events)
     }
     this.store.openBatch(
       {
@@ -1338,7 +1345,7 @@ export class RouterService implements TurnProfiles {
             const result = await this.workers.dispatch({
               routerId: router.id,
               defaultProjectId: router.projectId,
-              input: withPickedAgent(input, this.active.get(router.id)?.agent ?? null),
+              input: withPickedAgents(input, this.active.get(router.id)?.agents ?? []),
               seen: this.dispatched.get(router.id)
             })
             this.active.get(router.id)?.dispatches.add(result.workerId)

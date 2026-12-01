@@ -197,8 +197,12 @@ export const itemSchema = z.object({
   github: z.object({ url: z.string(), label: z.string() }).optional(),
   /** On a `user` item: the files the message carried. */
   attachments: z.array(attachmentSchema).optional(),
-  /** On a `user` item for the Router: the coding agent the user picked for its workers. */
+  /** On a `user` item for the Router: the coding agents the user picked for its workers. */
+  agents: z.array(providerSchema).optional(),
+  /** Written before a message could pick several agents; read as `agents: [agent]`. */
   agent: providerSchema.optional(),
+  /** On a `user` item for the Router: the workers the user named with `@`. */
+  mentions: z.array(z.string()).optional(),
   /**
    * On a worker session's `user` item: `user` when the user wrote it in the worker
    * panel. Without it, the Router sent the message.

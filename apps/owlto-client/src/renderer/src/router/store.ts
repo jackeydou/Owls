@@ -22,8 +22,11 @@ function unwrap<T>(reply: Reply<T>): T {
 export type RouterPanel =
   | { kind: 'worker'; workerId: string }
   | { kind: 'router'; routerId: string }
-/** Where a message goes besides the Router's model: a worker, or an agent its workers must use. */
-export type SendTarget = { workerId: string } | { agent: AgentProvider }
+/** Where a message goes besides the Router's model: one worker, or agents and named workers. */
+export type SendTarget =
+  | { workerId: string }
+  /** For the Router: agents its workers must use, and workers it passes their part. */
+  | { agents: AgentProvider[]; mentions: string[] }
 /** What the forward dialog is sending; `preview` and `projectId` only fill it in. */
 export type Forwarding = {
   source: ForwardMessage['source']
