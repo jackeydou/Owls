@@ -1,6 +1,6 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { CardsIcon, SearchIcon, XIcon } from '@renderer/components/ui/icons'
-import { type Editor, Node } from '@tiptap/core'
+import type { Editor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -9,6 +9,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { type AgentProvider, allowedAgents, providerSchema } from '../../../shared/agents'
 import type { Project, Router } from '../../../shared/app'
 import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '../../../shared/cards'
+import { MENTION_CHIP_LIMIT, type MentionChip } from '../../../shared/mentions'
 import type { RouterWorker } from '../../../shared/router'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
@@ -19,6 +20,7 @@ import type { DraftAttachments } from './DraftAttachments'
 import { DraftMarkdown } from './draft-markdown'
 import './draft-markdown.css'
 import { savedDraft, useDraftStore } from './drafts'
+import { chipsIn, MentionNode } from './MentionChip'
 import { ProjectIcon } from './ProjectIcon'
 import { type DraftQuote, withQuotes } from './quotes'
 import { type SendTarget, useRouterStore } from './store'
@@ -30,61 +32,11 @@ const GROUP_SIZE = 4
 /** Stands in for inline nodes when the text before the caret is searched for `@`. */
 const LEAF = '￼'
 
-type MentionKind = 'project' | 'worker' | 'agent' | 'card'
-const MENTION_KINDS: readonly MentionKind[] = ['project', 'worker', 'agent', 'card']
-/** What the draft names with `@`, read from its chips in the order they appear. */
-type Mentioned = { kind: MentionKind; id: string; label: string }
-
-/**
- * Something named in the draft: a project, a worker, a coding agent, or a note. It stays
- * where it was typed and reads as `@label` in the message. Several of each may be named.
- */
-const Mention = Node.create({
-  name: 'mention',
-  group: 'inline',
-  inline: true,
-  atom: true,
-  selectable: false,
-  addAttributes() {
-    return {
-      kind: { default: 'project', parseHTML: (el) => el.getAttribute('data-kind') },
-      id: { default: null, parseHTML: (el) => el.getAttribute('data-id') },
-      label: { default: '', parseHTML: (el) => el.getAttribute('data-label') ?? '' }
-    }
-  },
-  parseHTML() {
-    return [{ tag: 'span[data-kind][data-id]' }]
-  },
-  renderHTML({ node }) {
-    return [
-      'span',
-      {
-        class: 'router-mention',
-        'data-kind': node.attrs.kind,
-        'data-id': node.attrs.id,
-        'data-label': node.attrs.label
-      },
-      `@${node.attrs.label}`
-    ]
-  },
-  renderText({ node }) {
-    return `@${node.attrs.label}`
-  }
-})
-
-function mentionedIn(editor: Editor): Mentioned[] {
-  const found: Mentioned[] = []
-  editor.state.doc.descendants((node) => {
-    const { kind, id, label } = node.attrs
-    if (
-      node.type.name === 'mention' &&
-      MENTION_KINDS.includes(kind) &&
-      typeof id === 'string' &&
-      !found.some((m) => m.kind === kind && m.id === id)
-    )
-      found.push({ kind, id, label: String(label) })
-  })
-  return found
+/** What the draft names with `@`, each once, in the order first typed. */
+function mentionedIn(editor: Editor): MentionChip[] {
+  return chipsIn(editor).filter(
+    (chip, index, all) => all.findIndex((m) => m.kind === chip.kind && m.id === chip.id) === index
+  )
 }
 
 /**
@@ -271,7 +223,7 @@ export function useRouterDraft({
   const [saved] = useState(() => savedDraft(draftKey))
   const [empty, setEmpty] = useState(true)
   /** What the draft names with `@`, read from its chips after each edit. */
-  const [mentioned, setMentioned] = useState<Mentioned[]>([])
+  const [mentioned, setMentioned] = useState<MentionChip[]>([])
   // Cards sent here from the library join the draft; the store hands them over once.
   const [cards, setCards] = useState<CardRef[]>(() => {
     const pending = useCardsStore.getState().pendingCards
@@ -325,7 +277,7 @@ export function useRouterDraft({
     return true
   }
   const editor = useEditor({
-    extensions: [PlainText, Mention, DraftMarkdown],
+    extensions: [PlainText, MentionNode, DraftMarkdown],
     content: saved?.doc ?? undefined,
     autofocus: 'end',
     editorProps: {
@@ -398,7 +350,8 @@ export function useRouterDraft({
       : namedWorkers.length || namedAgents.length
         ? { agents: namedAgents, mentions: namedWorkers.map((w) => w.id) }
         : undefined
-    if (await send(current.id, message, to, cardIds, files)) {
+    const chips = chipsIn(editor).slice(0, MENTION_CHIP_LIMIT)
+    if (await send(current.id, message, to, cardIds, files, chips)) {
       // The page may have closed while the message went out; the kept draft goes either way.
       attachments?.clear()
       if (draftKey) useDraftStore.getState().clear(draftKey)

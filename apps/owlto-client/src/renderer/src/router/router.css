@@ -1529,11 +1529,60 @@ html[data-theme="dark"] .router-automation-run a {
   color: var(--color-muted-foreground);
   pointer-events: none;
 }
+/* An `@` chip, in the draft and in sent messages alike: its icon, then its name. */
 .router-mention {
-  padding: 1px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 6px 0 3px;
   border-radius: var(--owl-radius-xs);
   background: var(--color-sidebar-hover);
   font-weight: 500;
+  line-height: 1.5;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.router-mention-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.router-mention .owlto-owl-avatar,
+.router-mention .owlto-project-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  /* Markdown styles give images room around them; a chip's owl sits tight. */
+  margin: 0;
+}
+.router-mention .owlto-project-icon {
+  display: grid;
+  place-items: center;
+  border-radius: var(--owl-radius-xs);
+  background: var(--color-sidebar-active);
+  font-size: 10px;
+  font-weight: 600;
+}
+.router-mention .router-mention-card {
+  flex-shrink: 0;
+}
+.router-mention-button {
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--owl-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  vertical-align: bottom;
+  cursor: pointer;
+}
+.router-mention-button:hover .router-mention {
+  background: var(--color-sidebar-active);
+}
+.router-mention-button:active .router-mention {
+  transform: scale(0.97);
 }
 
 /* Detail panel */

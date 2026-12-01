@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { providerSchema } from './agents.js'
 import { ATTACHMENT_LIMIT, attachmentSchema } from './attachments.js'
 import { ATTACHED_CARD_LIMIT, cardIdSchema, messageQuoteSchema } from './cards.js'
+import { MENTION_CHIP_LIMIT, mentionChipSchema } from './mentions.js'
 import { ROUTER_INSTRUCTIONS_LIMIT } from './router-instructions.js'
 
 const permissionValues = ['read-only', 'workspace-write', 'full-access'] as const
@@ -271,6 +272,8 @@ export const sendRouterSchema = z
       .default([]),
     /** Workers the user named with `@` in a message for the Router, which passes them their part. */
     mentions: z.array(z.string().min(1).max(64)).max(MENTIONED_WORKER_LIMIT).default([]),
+    /** Every `@` chip in the text, in order, so the thread can show each one where it was typed. */
+    chips: z.array(mentionChipSchema).max(MENTION_CHIP_LIMIT).default([]),
     /** Cards the message carries as reference material; main freezes their text when it sends. */
     cardIds: z.array(cardIdSchema).max(ATTACHED_CARD_LIMIT).default([]),
     /** Files staged with `stageAttachment`, for the Router's model or the addressed worker. */

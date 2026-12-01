@@ -17,7 +17,14 @@ const local: Backend = {
   threadItems: (input) => window.owlto.threadItems(input),
   createThread: (input) => window.owlto.createThread(input),
   sendRouter: (input) =>
-    window.owlto.sendRouter({ cardIds: [], attachments: [], agents: [], mentions: [], ...input }),
+    window.owlto.sendRouter({
+      cardIds: [],
+      attachments: [],
+      agents: [],
+      mentions: [],
+      chips: [],
+      ...input
+    }),
   stageAttachment: ({ name, mimeType, data }) =>
     window.owlto.stageAttachment({
       name,

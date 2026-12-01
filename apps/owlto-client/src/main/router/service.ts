@@ -329,7 +329,8 @@ export class RouterService implements TurnProfiles {
       turnId: null,
       ...cardRefs(cards),
       ...(attachments.length ? { attachments } : {}),
-      ...picks
+      ...picks,
+      ...(input.chips?.length ? { chips: input.chips } : {})
     })
     const body: InboxEventBody = {
       kind: 'user_message',
@@ -390,7 +391,8 @@ export class RouterService implements TurnProfiles {
       turnId: null,
       workerId,
       ...cardRefs(cards),
-      ...(attachments.length ? { attachments } : {})
+      ...(attachments.length ? { attachments } : {}),
+      ...(input.chips?.length ? { chips: input.chips } : {})
     })
     const body: InboxEventBody = {
       kind: 'user_message',

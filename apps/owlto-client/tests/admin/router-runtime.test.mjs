@@ -287,9 +287,10 @@ test('agents the user picked with @ hold every dispatch of that batch', async ()
   service.send({
     routerId: router.id,
     commandId: crypto.randomUUID(),
-    text: 'Fix the bug and add a test',
+    text: 'Fix the bug and add a test with @Claude Code',
     agents: ['claude-code', 'cursor'],
-    mentions: ['w_x']
+    mentions: ['w_x'],
+    chips: [{ kind: 'agent', id: 'claude-code', label: 'Claude Code' }]
   })
   await waitFor(() => current().status === 'idle' && errors.length === 1, 'picked agent batch')
   assert.match(
@@ -305,6 +306,11 @@ test('agents the user picked with @ hold every dispatch of that batch', async ()
   assert.match(errors[0].message, /picked claude-code, cursor/)
   assert.deepEqual(current().items.find((i) => i.kind === 'user').agents, ['claude-code', 'cursor'])
   assert.deepEqual(current().items.find((i) => i.kind === 'user').mentions, ['w_x'])
+  assert.deepEqual(
+    current().items.find((i) => i.kind === 'user').chips,
+    [{ kind: 'agent', id: 'claude-code', label: 'Claude Code' }],
+    'the thread keeps the chips so it can show them where they were typed'
+  )
   service.close()
 })
 

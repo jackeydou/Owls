@@ -20,7 +20,7 @@ export function titleFrom(text: string): string {
 }
 
 /** Opens a note in the right sidebar, leaving the main view where it is. */
-function useOpenCard(): (cardId: string) => void {
+export function useOpenCard(): (cardId: string) => void {
   return useCardsStore((s) => s.openCard)
 }
 
