@@ -102,16 +102,32 @@ export type AscVersionState =
   | 'waiting_for_review'
   | 'in_review'
   | 'rejected'
+  /** Approved and waiting for the developer to release it. */
+  | 'awaiting_release'
   | 'pending_release'
   | 'live'
   | 'removed'
   | 'other'
+export const ASC_PLATFORMS = ['IOS', 'MAC_OS', 'TV_OS', 'VISION_OS'] as const
+export type AscPlatform = (typeof ASC_PLATFORMS)[number]
+export type AscReleaseType = 'manual' | 'after_approval' | 'scheduled'
+export type AscPhasedState = 'inactive' | 'active' | 'paused' | 'complete'
+export type AscPhasedRelease = { id: string; state: AscPhasedState; day: number }
 export type AscVersion = {
   id: string
   versionString: string
+  platform: AscPlatform
   state: AscVersionState
   createdAt: string
+  releaseType: AscReleaseType
+  /** The build chosen for this version, by its build number. */
+  build: { id: string; buildNumber: string } | null
+  /** The 7-day phased release, when the version has one. */
+  phased: AscPhasedRelease | null
 }
+/** States in which Apple lets the version's build and text be changed. */
+export const ascVersionEditable = (state: AscVersionState) =>
+  state === 'preparing' || state === 'rejected'
 
 export type AscReview = {
   id: string
@@ -160,6 +176,121 @@ export type AscReply = z.infer<typeof ascReplySchema>
 
 export const ascAppsSchema = z.object({ accountId: ascAccountIdSchema })
 
+/** Longest texts Apple accepts on an App Store version localization. */
+export const ASC_TEXT_LIMITS = {
+  description: 4000,
+  keywords: 100,
+  whatsNew: 4000,
+  promotionalText: 170,
+  supportUrl: 255,
+  marketingUrl: 255
+} as const
+export type AscLocalizedField = keyof typeof ASC_TEXT_LIMITS
+export const ASC_LOCALIZED_FIELDS = Object.keys(ASC_TEXT_LIMITS) as AscLocalizedField[]
+
+export type AscVersionLocalization = { id: string; locale: string } & Record<
+  AscLocalizedField,
+  string
+>
+/** One version with what the editor changes: its text in each language. */
+export type AscVersionDetail = {
+  version: AscVersion
+  copyright: string
+  localizations: AscVersionLocalization[]
+}
+
+const ascId = z.string().min(1).max(64)
+
+export const ascCreateVersionSchema = ascProjectSchema.extend({
+  platform: z.enum(ASC_PLATFORMS),
+  versionString: z
+    .string()
+    .trim()
+    .regex(/^\d+(\.\d+){0,2}$/)
+})
+export type AscCreateVersion = z.infer<typeof ascCreateVersionSchema>
+
+export const ascVersionSchema = ascProjectSchema.extend({ versionId: ascId })
+export type AscVersionRef = z.infer<typeof ascVersionSchema>
+
+const localizedText = z.object(
+  Object.fromEntries(
+    ASC_LOCALIZED_FIELDS.map((field) => [field, z.string().max(ASC_TEXT_LIMITS[field]).optional()])
+  ) as Record<AscLocalizedField, z.ZodOptional<z.ZodString>>
+)
+/** Only the fields the user changed; a missing field stays as it is. */
+export const ascSaveVersionSchema = ascVersionSchema.extend({
+  buildId: ascId.optional(),
+  releaseType: z.enum(['manual', 'after_approval']).optional(),
+  phased: z.boolean().optional(),
+  copyright: z.string().max(200).optional(),
+  localizations: z.array(localizedText.extend({ id: ascId })).max(50)
+})
+export type AscSaveVersion = z.infer<typeof ascSaveVersionSchema>
+
+export const ASC_VERSION_ACTIONS = [
+  'submit',
+  'cancel_review',
+  'release',
+  'pause_phased',
+  'resume_phased',
+  'complete_phased'
+] as const
+export type AscVersionAction = (typeof ASC_VERSION_ACTIONS)[number]
+export const ascVersionActionSchema = ascVersionSchema.extend({
+  action: z.enum(ASC_VERSION_ACTIONS)
+})
+export type AscVersionActionInput = z.infer<typeof ascVersionActionSchema>
+
+/** Screenshot sizes the editor offers for a new set, by platform. Existing sets show any type. */
+export const ASC_SCREENSHOT_TYPES: Record<AscPlatform, string[]> = {
+  IOS: [
+    'APP_IPHONE_67',
+    'APP_IPHONE_65',
+    'APP_IPHONE_61',
+    'APP_IPHONE_55',
+    'APP_IPAD_PRO_3GEN_129',
+    'APP_IPAD_PRO_129'
+  ],
+  MAC_OS: ['APP_DESKTOP'],
+  TV_OS: ['APP_APPLE_TV'],
+  VISION_OS: ['APP_APPLE_VISION_PRO']
+}
+/** Most screenshots Apple keeps in one set. */
+export const ASC_SCREENSHOT_LIMIT = 10
+export const ASC_SCREENSHOT_MAX_BYTES = 30 * 1024 * 1024
+
+export type AscScreenshotState = 'uploading' | 'processing' | 'ready' | 'failed'
+export type AscScreenshot = {
+  id: string
+  fileName: string
+  /** A small rendition from Apple's image server, once Apple has processed the file. */
+  thumbnailUrl: string | null
+  state: AscScreenshotState
+}
+export type AscScreenshotSet = { id: string; displayType: string; screenshots: AscScreenshot[] }
+
+const displayType = z.string().regex(/^APP_[A-Z0-9_]{2,40}$/)
+export const ascScreenshotsSchema = ascProjectSchema.extend({ localizationId: ascId })
+export const ascUploadScreenshotSchema = ascScreenshotsSchema.extend({
+  displayType,
+  fileName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .regex(/\.(png|jpe?g)$/i),
+  data: z
+    .instanceof(Uint8Array)
+    .refine(
+      (data) => data.byteLength > 0 && data.byteLength <= ASC_SCREENSHOT_MAX_BYTES,
+      'The file is too large.'
+    )
+})
+export type AscUploadScreenshot = z.infer<typeof ascUploadScreenshotSchema>
+export const ascDeleteScreenshotSchema = ascProjectSchema.extend({ screenshotId: ascId })
+export type AscDeleteScreenshot = z.infer<typeof ascDeleteScreenshotSchema>
+
 /** `window.owlto.appStore`. */
 export interface AppStoreAPI {
   accounts(): Promise<Reply<AscAccount[]>>
@@ -170,4 +301,11 @@ export interface AppStoreAPI {
   distribute(input: AscDistribute): Promise<Reply<AscDistributed>>
   invite(input: AscInvite): Promise<Reply<null>>
   reply(input: AscReply): Promise<Reply<null>>
+  createVersion(input: AscCreateVersion): Promise<Reply<AscVersion>>
+  version(input: AscVersionRef): Promise<Reply<AscVersionDetail>>
+  saveVersion(input: AscSaveVersion): Promise<Reply<AscVersionDetail>>
+  versionAction(input: AscVersionActionInput): Promise<Reply<null>>
+  screenshots(projectId: string, localizationId: string): Promise<Reply<AscScreenshotSet[]>>
+  uploadScreenshot(input: AscUploadScreenshot): Promise<Reply<AscScreenshotSet[]>>
+  deleteScreenshot(input: AscDeleteScreenshot): Promise<Reply<null>>
 }

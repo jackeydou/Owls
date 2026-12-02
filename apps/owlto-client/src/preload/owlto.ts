@@ -236,7 +236,15 @@ const api: OwltoAPI = {
     overview: (projectId) => ipcRenderer.invoke('owlto:asc-overview', { projectId }),
     distribute: (input) => ipcRenderer.invoke('owlto:asc-distribute', input),
     invite: (input) => ipcRenderer.invoke('owlto:asc-invite', input),
-    reply: (input) => ipcRenderer.invoke('owlto:asc-reply', input)
+    reply: (input) => ipcRenderer.invoke('owlto:asc-reply', input),
+    createVersion: (input) => ipcRenderer.invoke('owlto:asc-create-version', input),
+    version: (input) => ipcRenderer.invoke('owlto:asc-version', input),
+    saveVersion: (input) => ipcRenderer.invoke('owlto:asc-save-version', input),
+    versionAction: (input) => ipcRenderer.invoke('owlto:asc-version-action', input),
+    screenshots: (projectId, localizationId) =>
+      ipcRenderer.invoke('owlto:asc-screenshots', { projectId, localizationId }),
+    uploadScreenshot: (input) => ipcRenderer.invoke('owlto:asc-upload-screenshot', input),
+    deleteScreenshot: (input) => ipcRenderer.invoke('owlto:asc-delete-screenshot', input)
   }
 }
 // A stream port cannot cross the context bridge, so it goes to the page as a window message.

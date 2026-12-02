@@ -4,11 +4,20 @@ import type {
   AscAccount,
   AscAddAccount,
   AscApp,
+  AscCreateVersion,
+  AscDeleteScreenshot,
   AscDistribute,
   AscDistributed,
   AscInvite,
   AscOverview,
   AscReply,
+  AscSaveVersion,
+  AscScreenshotSet,
+  AscUploadScreenshot,
+  AscVersion,
+  AscVersionActionInput,
+  AscVersionDetail,
+  AscVersionRef,
   ProjectAppStore
 } from '../../shared/app-store.js'
 import { OwltoError } from '../app/errors.js'
@@ -21,11 +30,22 @@ import {
   listBuilds,
   listGroups,
   listReviews,
-  listVersions,
   replyToReview,
   setWhatToTest,
   submitForBetaReview
 } from './api.js'
+import { deleteScreenshot, listScreenshotSets, uploadScreenshot } from './api-screenshots.js'
+import {
+  cancelReview,
+  createVersion,
+  getVersion,
+  listVersions,
+  releaseVersion,
+  saveVersion,
+  setPhasedState,
+  submitForReview,
+  versionDetail
+} from './api-versions.js'
 import { AscClient, type AscHttp } from './client.js'
 import { ascPrivateKey } from './jwt.js'
 import type { AscAccountRow, AscAccountStore } from './store.js'
@@ -154,6 +174,74 @@ export class AppStoreService {
   async reply(input: AscReply): Promise<null> {
     const link = this.link(input.projectId)
     await replyToReview(await this.client(link.accountId), input.reviewId, input.body)
+    return null
+  }
+
+  async createVersion(input: AscCreateVersion): Promise<AscVersion> {
+    const link = this.link(input.projectId)
+    return createVersion(await this.client(link.accountId), link.appId, input)
+  }
+
+  async version(input: AscVersionRef): Promise<AscVersionDetail> {
+    const link = this.link(input.projectId)
+    return versionDetail(await this.client(link.accountId), input.versionId)
+  }
+
+  async saveVersion(input: AscSaveVersion): Promise<AscVersionDetail> {
+    const link = this.link(input.projectId)
+    const client = await this.client(link.accountId)
+    await saveVersion(client, input)
+    return versionDetail(client, input.versionId)
+  }
+
+  /** One review or release step; each is confirmed in the panel before it gets here. */
+  async versionAction(input: AscVersionActionInput): Promise<null> {
+    const link = this.link(input.projectId)
+    const client = await this.client(link.accountId)
+    const { version } = await getVersion(client, input.versionId)
+    const phasedId = () => {
+      if (!version.phased) throw new OwltoError('invalid_request', 'No phased release.')
+      return version.phased.id
+    }
+    switch (input.action) {
+      case 'submit':
+        if (!version.build) throw new OwltoError('invalid_request', 'Choose a build first.')
+        await submitForReview(client, link.appId, version)
+        break
+      case 'cancel_review':
+        await cancelReview(client, link.appId, version)
+        break
+      case 'release':
+        await releaseVersion(client, version.id)
+        break
+      case 'pause_phased':
+        await setPhasedState(client, phasedId(), 'PAUSED')
+        break
+      case 'resume_phased':
+        await setPhasedState(client, phasedId(), 'ACTIVE')
+        break
+      case 'complete_phased':
+        await setPhasedState(client, phasedId(), 'COMPLETE')
+        break
+    }
+    return null
+  }
+
+  async screenshots(projectId: string, localizationId: string): Promise<AscScreenshotSet[]> {
+    const link = this.link(projectId)
+    return listScreenshotSets(await this.client(link.accountId), localizationId)
+  }
+
+  async uploadScreenshot(input: AscUploadScreenshot): Promise<AscScreenshotSet[]> {
+    const link = this.link(input.projectId)
+    const client = await this.client(link.accountId)
+    await uploadScreenshot(client, input)
+    return listScreenshotSets(client, input.localizationId)
+  }
+
+  async deleteScreenshot(input: AscDeleteScreenshot): Promise<null> {
+    const link = this.link(input.projectId)
+    await deleteScreenshot(await this.client(link.accountId), input.screenshotId)
     return null
   }
 

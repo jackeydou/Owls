@@ -3,6 +3,7 @@ import { ASC_TOKEN_SECONDS, type AscCredentials, ascToken } from './jwt.js'
 
 export const ASC_API = 'https://api.appstoreconnect.apple.com'
 const REQUEST_TIMEOUT_MS = 30_000
+const UPLOAD_TIMEOUT_MS = 120_000
 /** A token is replaced this long before it expires, so a slow request never carries a stale one. */
 const TOKEN_MARGIN_SECONDS = 60
 
@@ -23,6 +24,15 @@ export type AscDocument = {
   data: AscResource | AscResource[]
   included?: AscResource[]
   meta?: { paging?: { total?: number } }
+}
+
+/** One part of a file upload, as Apple describes it when it reserves the file. */
+export type AscUploadOperation = {
+  method: string
+  url: string
+  offset: number
+  length: number
+  headers: { name: string; value: string }[]
 }
 
 /** Apple's first error, as one short line; never the request or the token. */
@@ -59,6 +69,29 @@ export class AscClient {
   }
   async send(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<AscDocument | null> {
     return this.request(method, path, {}, body)
+  }
+  async delete(path: string): Promise<void> {
+    await this.request('DELETE', path, {})
+  }
+
+  /**
+   * Sends one part of a file to the upload URL Apple handed out. Those URLs carry their own
+   * signature, so the request goes without the App Store Connect token.
+   */
+  async upload(operation: AscUploadOperation, data: Uint8Array): Promise<void> {
+    const part = data.slice(operation.offset, operation.offset + operation.length)
+    let response: Response
+    try {
+      response = await this.http(operation.url, {
+        method: operation.method,
+        headers: Object.fromEntries(operation.headers.map((header) => [header.name, header.value])),
+        body: part,
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
+      })
+    } catch {
+      throw new OwltoError('asc_unavailable', '')
+    }
+    if (!response.ok) throw new OwltoError('asc_request_failed', `Upload HTTP ${response.status}`)
   }
 
   private async request(

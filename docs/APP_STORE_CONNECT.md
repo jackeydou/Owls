@@ -25,21 +25,40 @@ app. Agents and the Router have no App Store tools; this is a user surface only.
 
 ## What the panel does
 
-| Section | Reads | Writes (each behind a confirmation) |
+| Section | Reads | Writes (each irreversible one behind a confirmation) |
 | --- | --- | --- |
 | Builds | last 10 builds, processing and beta states | distribute to groups, What to Test, external Beta App Review |
 | TestFlight | beta groups with tester counts | invite a tester to a group |
-| App Store review | last 5 versions and their state | none |
+| App Store review | last 6 versions, chosen build, phased release | new version, submit for review, remove from review, release, pause / resume / finish a phased release |
 | Customer reviews | last 20 reviews with replies | reply, or replace a reply |
 
-Uploading binaries, submitting versions for App Store review, and releasing are
-out of scope.
+**Version editor.** Edit or Details on a version opens a wide dialog over the
+app (the sidebar is too narrow for it): build, release after approval
+(automatic or manual), phased release, copyright, and per language the
+promotional text, description, What's New, keywords, and support and marketing
+URLs, plus screenshots by display size. Apple only allows changes while a
+version is preparing or rejected; promotional text can change any time. Save
+sends only the changed fields.
+
+**Review submissions** use the `reviewSubmissions` API: submit reuses the app's
+draft submission for the platform, adds the version as an item if needed, then
+sets `submitted`; remove from review sets `canceled` on the open submission
+that holds the version.
+
+**Screenshots** upload in Apple's three steps: reserve (`POST appScreenshots`
+with name and size), send each part to the upload URLs Apple returns, then
+commit with the file's MD5. A failed upload deletes its reservation.
+Thumbnails come from the asset's `templateUrl` on Apple's image server.
+
+Uploading binaries, sales and analytics reports, and status notifications are
+not built yet (phase 3 covers reports and notifications).
 
 ## Code
 
 - Main: `apps/owlto-client/src/main/app-store/` (`jwt.ts` ES256 token,
-  `client.ts` HTTP and error mapping, `api.ts` endpoints, `service.ts`,
-  `ipc.ts`, `store.ts`).
+  `client.ts` HTTP and error mapping, `api.ts` builds, TestFlight, and
+  reviews, `api-versions.ts` versions and review submissions,
+  `api-screenshots.ts`, `service.ts`, `ipc.ts`, `store.ts`).
 - Shared types and IPC schemas: `apps/owlto-client/src/shared/app-store.ts`.
 - Renderer: `apps/owlto-client/src/renderer/src/app-store/`.
 - Tests: `apps/owlto-client/tests/admin/app-store.test.mjs`.

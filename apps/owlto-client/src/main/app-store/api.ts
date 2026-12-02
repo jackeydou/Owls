@@ -7,7 +7,6 @@ import {
   type AscBuildBeta,
   type AscBuildProcessing,
   type AscReview,
-  type AscVersion,
   type AscVersionState
 } from '../../shared/app-store.js'
 import { type AscClient, type AscResource, relatedIds, resources, text } from './client.js'
@@ -143,8 +142,9 @@ export function versionState(state: string): AscVersionState {
     case 'METADATA_REJECTED':
     case 'INVALID_BINARY':
       return 'rejected'
-    case 'ACCEPTED':
     case 'PENDING_DEVELOPER_RELEASE':
+      return 'awaiting_release'
+    case 'ACCEPTED':
     case 'PENDING_APPLE_RELEASE':
     case 'PROCESSING_FOR_DISTRIBUTION':
       return 'pending_release'
@@ -158,21 +158,6 @@ export function versionState(state: string): AscVersionState {
     default:
       return 'other'
   }
-}
-
-export async function listVersions(client: AscClient, appId: string): Promise<AscVersion[]> {
-  const document = await client.get(`/v1/apps/${encodeURIComponent(appId)}/appStoreVersions`, {
-    'fields[appStoreVersions]': 'versionString,appStoreState,appVersionState,createdDate',
-    limit: 5
-  })
-  return resources(document)
-    .map((version) => ({
-      id: version.id,
-      versionString: text(version, 'versionString'),
-      state: versionState(text(version, 'appVersionState') || text(version, 'appStoreState')),
-      createdAt: text(version, 'createdDate')
-    }))
-    .sort(byNewest((version) => version.createdAt))
 }
 
 export async function listReviews(client: AscClient, appId: string): Promise<AscReview[]> {

@@ -35,7 +35,10 @@ export const betaTone = (state: AscBuildBeta): Tone =>
 export const versionTone = (state: AscVersionState): Tone =>
   state === 'live'
     ? 'good'
-    : state === 'waiting_for_review' || state === 'in_review' || state === 'pending_release'
+    : state === 'waiting_for_review' ||
+        state === 'in_review' ||
+        state === 'pending_release' ||
+        state === 'awaiting_release'
       ? 'warn'
       : state === 'rejected'
         ? 'bad'

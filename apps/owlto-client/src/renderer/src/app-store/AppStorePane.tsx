@@ -24,7 +24,8 @@ import {
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { Reviews } from './AppStoreReviews'
-import { betaTone, ErrorLine, Section, Status, versionTone } from './parts'
+import { Versions } from './AppStoreVersions'
+import { betaTone, ErrorLine, Section, Status } from './parts'
 import { useAscAccounts } from './SettingsAppStore'
 import { appStoreActions, appStoreFailure, useAppStoreStore } from './store'
 import './app-store.css'
@@ -395,35 +396,6 @@ function TestFlight({
   )
 }
 
-function Versions({ overview }: { overview: AscOverview }) {
-  const { t } = useTranslation()
-  const now = useMinuteClock()
-  const relative = useRelativeTime()
-  return (
-    <Section title={t('appStore.review')}>
-      {overview.versions.length ? (
-        <ul className="asc-rows">
-          {overview.versions.map((version) => (
-            <li key={version.id}>
-              <div className="asc-row">
-                <span className="asc-row-text">
-                  <strong>{version.versionString}</strong>
-                  <small>{t('appStore.created', { time: relative(version.createdAt, now) })}</small>
-                </span>
-                <Status tone={versionTone(version.state)}>
-                  {t(`appStore.version.${version.state}`)}
-                </Status>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="asc-empty">{t('appStore.noVersions')}</p>
-      )}
-    </Section>
-  )
-}
-
 /** The projects whose App Store panel can show, sorted by name. */
 function useLinkedProjects(): Project[] {
   const projects = useAppStore((s) => s.projects)
@@ -558,7 +530,7 @@ export function AppStorePane() {
         <div className="asc-scroll">
           <Builds overview={data} onNotice={setNotice} />
           <TestFlight overview={data} onNotice={setNotice} />
-          <Versions overview={data} />
+          <Versions overview={data} onNotice={setNotice} />
           <Reviews overview={data} onNotice={setNotice} />
         </div>
       ) : state?.status !== 'failed' ? (

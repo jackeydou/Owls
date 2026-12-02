@@ -3,11 +3,17 @@ import type { Failure, Reply } from '../../../shared/app'
 import type {
   AscAccount,
   AscAddAccount,
+  AscCreateVersion,
+  AscDeleteScreenshot,
   AscDistribute,
   AscDistributed,
   AscInvite,
   AscOverview,
-  AscReply
+  AscReply,
+  AscSaveVersion,
+  AscUploadScreenshot,
+  AscVersionActionInput,
+  AscVersionRef
 } from '../../../shared/app-store'
 import { UIError } from '../app/failures'
 
@@ -89,7 +95,26 @@ export const appStoreActions = {
   async reply(input: AscReply): Promise<void> {
     await call(() => api().reply(input))
     void appStoreActions.refresh(input.projectId)
-  }
+  },
+  async createVersion(input: AscCreateVersion) {
+    const version = await call(() => api().createVersion(input))
+    void appStoreActions.refresh(input.projectId)
+    return version
+  },
+  version: (input: AscVersionRef) => call(() => api().version(input)),
+  async saveVersion(input: AscSaveVersion) {
+    const detail = await call(() => api().saveVersion(input))
+    void appStoreActions.refresh(input.projectId)
+    return detail
+  },
+  async versionAction(input: AscVersionActionInput): Promise<void> {
+    await call(() => api().versionAction(input))
+    void appStoreActions.refresh(input.projectId)
+  },
+  screenshots: (projectId: string, localizationId: string) =>
+    call(() => api().screenshots(projectId, localizationId)),
+  uploadScreenshot: (input: AscUploadScreenshot) => call(() => api().uploadScreenshot(input)),
+  deleteScreenshot: (input: AscDeleteScreenshot) => call(() => api().deleteScreenshot(input))
 }
 
 export { failureOf as appStoreFailure }

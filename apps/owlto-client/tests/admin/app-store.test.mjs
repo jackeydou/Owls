@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto'
+import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { cipher } from '../fixtures/router-store.mjs'
@@ -32,7 +32,11 @@ function fakeHttp(routes) {
   const http = async (url, init = {}) => {
     const { pathname } = new URL(url)
     const method = init.method ?? 'GET'
-    calls.push({ method, url, body: init.body ? JSON.parse(init.body) : null })
+    calls.push({
+      method,
+      url,
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : (init.body ?? null)
+    })
     const route = routes[`${method} ${pathname}`]
     assert.ok(route, `unexpected request ${method} ${pathname}`)
     return typeof route === 'function' ? route(url) : json(route)
@@ -391,5 +395,338 @@ test('overview reads builds, groups, versions, and reviews in the panel shapes',
     ]
   )
   assert.equal(overview.versions[0].state, 'in_review')
+  assert.equal(overview.versions[0].platform, 'IOS')
+  assert.equal(overview.versions[0].build, null)
   assert.deepEqual(overview.reviews[0].response, { body: 'Thanks!', pending: true })
+})
+
+const created = (type, id) => () => json({ data: { type, id } }, 201)
+const empty = () => new Response(null, { status: 204 })
+const versionDoc = (attributes, relationships = {}, included = []) => ({
+  data: {
+    type: 'appStoreVersions',
+    id: 'v1',
+    attributes: {
+      platform: 'IOS',
+      versionString: '1.3.0',
+      appVersionState: 'PREPARE_FOR_SUBMISSION',
+      createdDate: '2026-12-01T00:00:00Z',
+      releaseType: 'AFTER_APPROVAL',
+      copyright: '2026 Demo',
+      ...attributes
+    },
+    relationships
+  },
+  included
+})
+const withBuild = versionDoc({}, { build: { data: { type: 'builds', id: 'b1' } } }, [
+  { type: 'builds', id: 'b1', attributes: { version: '42' } }
+])
+const writes = (calls) =>
+  calls
+    .filter((call) => call.method !== 'GET')
+    .map((call) => `${call.method} ${new URL(call.url).pathname}`)
+
+test('submitting a version creates a submission, adds the version, and submits it', async () => {
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersions/v1': withBuild,
+    'GET /v1/reviewSubmissions': { data: [] },
+    'POST /v1/reviewSubmissions': created('reviewSubmissions', 'rs1'),
+    'POST /v1/reviewSubmissionItems': created('reviewSubmissionItems', 'i1'),
+    'PATCH /v1/reviewSubmissions/rs1': empty
+  })
+  await appStore.versionAction({ projectId: 'p1', versionId: 'v1', action: 'submit' })
+  assert.deepEqual(writes(calls), [
+    'POST /v1/reviewSubmissions',
+    'POST /v1/reviewSubmissionItems',
+    'PATCH /v1/reviewSubmissions/rs1'
+  ])
+  const query = new URL(calls.find((call) => call.url.includes('/v1/reviewSubmissions?')).url)
+  assert.equal(query.searchParams.get('filter[app]'), 'app1')
+  assert.equal(query.searchParams.get('filter[state]'), 'READY_FOR_REVIEW')
+  assert.deepEqual(calls.at(-1).body.data.attributes, { submitted: true })
+})
+
+test('submitting reuses the draft submission that already holds the version', async () => {
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersions/v1': withBuild,
+    'GET /v1/reviewSubmissions': { data: [{ type: 'reviewSubmissions', id: 'rs9' }] },
+    'GET /v1/reviewSubmissions/rs9/items': {
+      data: [
+        {
+          type: 'reviewSubmissionItems',
+          id: 'i9',
+          relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: 'v1' } } }
+        }
+      ]
+    },
+    'PATCH /v1/reviewSubmissions/rs9': empty
+  })
+  await appStore.versionAction({ projectId: 'p1', versionId: 'v1', action: 'submit' })
+  assert.deepEqual(writes(calls), ['PATCH /v1/reviewSubmissions/rs9'])
+})
+
+test('a version without a build is not submitted', async () => {
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersions/v1': versionDoc({})
+  })
+  await assert.rejects(
+    appStore.versionAction({ projectId: 'p1', versionId: 'v1', action: 'submit' }),
+    { code: 'invalid_request' }
+  )
+  assert.deepEqual(writes(calls), [])
+})
+
+test('removing from review cancels only the submission that holds the version', async () => {
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersions/v1': versionDoc({ appVersionState: 'WAITING_FOR_REVIEW' }),
+    'GET /v1/reviewSubmissions': {
+      data: [
+        { type: 'reviewSubmissions', id: 'other' },
+        { type: 'reviewSubmissions', id: 'mine' }
+      ]
+    },
+    'GET /v1/reviewSubmissions/other/items': { data: [] },
+    'GET /v1/reviewSubmissions/mine/items': {
+      data: [
+        {
+          type: 'reviewSubmissionItems',
+          id: 'i1',
+          relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: 'v1' } } }
+        }
+      ]
+    },
+    'PATCH /v1/reviewSubmissions/mine': empty
+  })
+  await appStore.versionAction({ projectId: 'p1', versionId: 'v1', action: 'cancel_review' })
+  assert.deepEqual(writes(calls), ['PATCH /v1/reviewSubmissions/mine'])
+  assert.deepEqual(calls.at(-1).body.data.attributes, { canceled: true })
+})
+
+test('phased release steps need a phased release and set its state', async () => {
+  const live = versionDoc(
+    { appVersionState: 'READY_FOR_DISTRIBUTION' },
+    {
+      appStoreVersionPhasedRelease: { data: { type: 'appStoreVersionPhasedReleases', id: 'ph1' } }
+    },
+    [
+      {
+        type: 'appStoreVersionPhasedReleases',
+        id: 'ph1',
+        attributes: { phasedReleaseState: 'ACTIVE', currentDayNumber: 3 }
+      }
+    ]
+  )
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersions/v1': live,
+    'PATCH /v1/appStoreVersionPhasedReleases/ph1': empty
+  })
+  await appStore.versionAction({ projectId: 'p1', versionId: 'v1', action: 'pause_phased' })
+  assert.deepEqual(calls.at(-1).body.data.attributes, { phasedReleaseState: 'PAUSED' })
+  const prepared = await withAccount({ 'GET /v1/appStoreVersions/v1': versionDoc({}) })
+  await assert.rejects(
+    prepared.appStore.versionAction({ projectId: 'p1', versionId: 'v1', action: 'resume_phased' }),
+    { code: 'invalid_request' }
+  )
+})
+
+test('saving a version patches only what changed and clears an empty URL with null', async () => {
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersions/v1': versionDoc({}),
+    'PATCH /v1/appStoreVersions/v1': empty,
+    'POST /v1/appStoreVersionPhasedReleases': created('appStoreVersionPhasedReleases', 'ph1'),
+    'PATCH /v1/appStoreVersionLocalizations/l1': empty,
+    'GET /v1/appStoreVersions/v1/appStoreVersionLocalizations': {
+      data: [
+        { type: 'appStoreVersionLocalizations', id: 'l2', attributes: { locale: 'zh-Hans' } },
+        { type: 'appStoreVersionLocalizations', id: 'l1', attributes: { locale: 'en-US' } }
+      ]
+    }
+  })
+  const detail = await appStore.saveVersion({
+    projectId: 'p1',
+    versionId: 'v1',
+    buildId: 'b2',
+    releaseType: 'manual',
+    phased: true,
+    localizations: [{ id: 'l1', whatsNew: '  Faster search.  ', marketingUrl: '' }, { id: 'l2' }]
+  })
+  assert.deepEqual(writes(calls), [
+    'PATCH /v1/appStoreVersions/v1',
+    'POST /v1/appStoreVersionPhasedReleases',
+    'PATCH /v1/appStoreVersionLocalizations/l1'
+  ])
+  const [version, phased, localization] = calls.filter((call) => call.method !== 'GET')
+  assert.deepEqual(version.body.data.attributes, { releaseType: 'MANUAL' })
+  assert.deepEqual(version.body.data.relationships.build.data, { type: 'builds', id: 'b2' })
+  assert.equal(phased.body.data.attributes.phasedReleaseState, 'INACTIVE')
+  assert.deepEqual(localization.body.data.attributes, {
+    whatsNew: 'Faster search.',
+    marketingUrl: null
+  })
+  assert.deepEqual(
+    detail.localizations.map((item) => item.locale),
+    ['en-US', 'zh-Hans']
+  )
+})
+
+test('a screenshot uploads in parts, commits with its checksum, and lands in a new set', async () => {
+  const data = new Uint8Array(10).map((_, index) => index)
+  const parts = []
+  const reservation = {
+    data: {
+      type: 'appScreenshots',
+      id: 'shot1',
+      attributes: {
+        uploadOperations: [
+          {
+            method: 'PUT',
+            url: 'https://upload.example/part1',
+            offset: 0,
+            length: 6,
+            requestHeaders: [{ name: 'Content-Type', value: 'image/png' }]
+          },
+          { method: 'PUT', url: 'https://upload.example/part2', offset: 6, length: 4 }
+        ]
+      }
+    }
+  }
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersionLocalizations/l1/appScreenshotSets': { data: [] },
+    'POST /v1/appScreenshotSets': created('appScreenshotSets', 'set1'),
+    'POST /v1/appScreenshots': () => json(reservation, 201),
+    'PUT /part1': (url) => {
+      parts.push(url)
+      return empty()
+    },
+    'PUT /part2': (url) => {
+      parts.push(url)
+      return empty()
+    },
+    'PATCH /v1/appScreenshots/shot1': empty
+  })
+  await appStore.uploadScreenshot({
+    projectId: 'p1',
+    localizationId: 'l1',
+    displayType: 'APP_IPHONE_67',
+    fileName: 'home.png',
+    data
+  })
+  assert.deepEqual(writes(calls), [
+    'POST /v1/appScreenshotSets',
+    'POST /v1/appScreenshots',
+    'PUT /part1',
+    'PUT /part2',
+    'PATCH /v1/appScreenshots/shot1'
+  ])
+  const uploads = calls.filter((call) => call.method === 'PUT')
+  assert.deepEqual([...uploads[0].body], [0, 1, 2, 3, 4, 5])
+  assert.deepEqual([...uploads[1].body], [6, 7, 8, 9])
+  assert.deepEqual(calls.findLast((call) => call.method === 'PATCH').body.data.attributes, {
+    uploaded: true,
+    sourceFileChecksum: createHash('md5').update(data).digest('hex')
+  })
+  assert.equal(parts.length, 2)
+})
+
+test('a failed screenshot upload deletes its reservation', async () => {
+  const { appStore, calls } = await withAccount({
+    'GET /v1/appStoreVersionLocalizations/l1/appScreenshotSets': {
+      data: [
+        {
+          type: 'appScreenshotSets',
+          id: 'set1',
+          attributes: { screenshotDisplayType: 'APP_IPHONE_67' }
+        }
+      ]
+    },
+    'POST /v1/appScreenshots': () =>
+      json(
+        {
+          data: {
+            type: 'appScreenshots',
+            id: 'shot1',
+            attributes: {
+              uploadOperations: [
+                { method: 'PUT', url: 'https://upload.example/part1', offset: 0, length: 3 }
+              ]
+            }
+          }
+        },
+        201
+      ),
+    'PUT /part1': () => new Response('nope', { status: 500 }),
+    'DELETE /v1/appScreenshots/shot1': empty
+  })
+  await assert.rejects(
+    appStore.uploadScreenshot({
+      projectId: 'p1',
+      localizationId: 'l1',
+      displayType: 'APP_IPHONE_67',
+      fileName: 'home.png',
+      data: new Uint8Array([1, 2, 3])
+    }),
+    { code: 'asc_request_failed' }
+  )
+  assert.deepEqual(writes(calls), [
+    'POST /v1/appScreenshots',
+    'PUT /part1',
+    'DELETE /v1/appScreenshots/shot1'
+  ])
+})
+
+test('screenshot sets keep Apple’s order and build thumbnails from the template', async () => {
+  const { appStore } = await withAccount({
+    'GET /v1/appStoreVersionLocalizations/l1/appScreenshotSets': {
+      data: [
+        {
+          type: 'appScreenshotSets',
+          id: 'set1',
+          attributes: { screenshotDisplayType: 'APP_IPHONE_67' },
+          relationships: {
+            appScreenshots: {
+              data: [
+                { type: 'appScreenshots', id: 's2' },
+                { type: 'appScreenshots', id: 's1' }
+              ]
+            }
+          }
+        }
+      ],
+      included: [
+        {
+          type: 'appScreenshots',
+          id: 's1',
+          attributes: {
+            fileName: 'b.png',
+            assetDeliveryState: { state: 'UPLOAD_COMPLETE' },
+            imageAsset: null
+          }
+        },
+        {
+          type: 'appScreenshots',
+          id: 's2',
+          attributes: {
+            fileName: 'a.png',
+            assetDeliveryState: { state: 'COMPLETE' },
+            imageAsset: {
+              templateUrl: 'https://is1-ssl.mzstatic.com/x/{w}x{h}bb.{f}',
+              width: 1290,
+              height: 2796
+            }
+          }
+        }
+      ]
+    }
+  })
+  const [set] = await appStore.screenshots('p1', 'l1')
+  assert.deepEqual(set.screenshots, [
+    {
+      id: 's2',
+      fileName: 'a.png',
+      thumbnailUrl: 'https://is1-ssl.mzstatic.com/x/240x520bb.png',
+      state: 'ready'
+    },
+    { id: 's1', fileName: 'b.png', thumbnailUrl: null, state: 'processing' }
+  ])
 })
