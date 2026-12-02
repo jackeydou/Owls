@@ -11,6 +11,16 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.200-beta.1
+
+### Highlights
+
+- App Store Connect: release your iOS app from Owlto.
+
+### Changes
+
+- App Store Connect: add an App Store Connect key in Settings, link a project to its app, and open a new App Store tab in the right sidebar to see builds, TestFlight groups, and App Store versions. Send builds to TestFlight groups with What to Test, invite testers, create versions and edit their build, release options, text, and screenshots, submit them for review, and release them, with a confirmation before each step that can't be undone. Owlto can notify you when a build finishes processing or a review status changes. (#271, #272)
+
 ## 2026.12.100-beta.2
 
 ### Highlights
