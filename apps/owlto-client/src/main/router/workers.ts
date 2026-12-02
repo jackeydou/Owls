@@ -350,12 +350,11 @@ export class WorkerPool implements TurnProfiles {
       }
     )
     const max = settings.router.maxPermission
-    const above = PERMISSION_RANK[configured] > PERMISSION_RANK[max]
-    // An access level another device's command asked for must fit the cap. One that comes
-    // from the agent's own setting (Cursor defaults to full access) is lowered to the cap.
-    if (above && request.permission)
+    // The cap limits only an access level the Router or another device's command asked for.
+    // The permission the user chose in the agent's own settings is kept as it is.
+    if (request.permission && PERMISSION_RANK[configured] > PERMISSION_RANK[max])
       throw new RouterToolError('permission_not_allowed', `The Router may grant at most ${max}.`)
-    const permission = above ? max : configured
+    const permission = configured
     const key = createHash('sha256')
       .update(project?.id ?? '')
       .update('\0')

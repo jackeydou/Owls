@@ -93,6 +93,6 @@ Open **Settings → Router & Workers → Workers** to set, for each agent, the d
 | Workspace access | Edit files in its task folder. Anything beyond that asks you first. This is the default. |
 | Full access | Act on its own where the agent allows it. Exact behavior depends on the agent; Owlto shows a short description under each choice. |
 
-**Highest worker permission** on the **Router** tab caps what the Router can grant any worker. The default is Workspace access.
+**Highest worker permission**, under **All workers** on the same tab, caps the permission the Router may ask for. A worker that uses its agent's own permission keeps it, so an agent set to Full access gets Full access. The default cap is Workspace access.
 
 To choose which agents a project uses, open the project's settings and go to **Coding agents**. Checked agents take tasks, top first. With none checked, any connected agent can. See [Run tasks across projects in parallel](/docs/parallel-tasks/).

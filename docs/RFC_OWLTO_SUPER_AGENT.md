@@ -525,7 +525,7 @@ type TurnOutcome = {
 | `router.owlto` | `null` | `{ provider, model, thinking, baseUrl }`；`baseUrl` 只用于 `custom`，限 `http`/`https` |
 | `router.claudeModel` | `null`（CLI 默认模型） | Claude Code 引擎使用的模型（M2） |
 | `router.codexModel` | `null`（`model/list` 的默认模型） | Codex 引擎使用的模型（M3） |
-| `router.maxPermission` | `'workspace-write'` | Worker 的最高权限；智能体设置更高时降到这一级 |
+| `router.maxPermission` | `'workspace-write'` | 协调者能申请的最高权限；智能体自己设置的权限不受限制 |
 | `router.worktrees` | `true` | 可写的 Worker 在独立的 git worktree 中运行（11.1 节） |
 
 - 设置页新增「协调者」分组：引擎单选（Owlto 内置（推荐）、Claude Code、Codex），每个选项下方
