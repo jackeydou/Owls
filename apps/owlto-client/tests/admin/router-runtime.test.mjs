@@ -205,6 +205,23 @@ test('invalid tool arguments, including a permission the Router may not choose, 
   service.close()
 })
 
+test("the permission cap does not lower the permission set in an agent's settings", async () => {
+  const { service, router, current, created, settings } = harness([
+    () =>
+      fauxAssistantMessage([fauxToolCall('dispatch_task', { goal: 'Refactor' })], {
+        stopReason: 'toolUse'
+      }),
+    () => fauxAssistantMessage(fauxText('Refactoring.'))
+  ])
+  settings.agents.codex.permission = 'full-access'
+  settings.agents['claude-code'].permission = 'full-access'
+  assert.equal(settings.router.maxPermission, 'workspace-write')
+  service.send({ routerId: router.id, commandId: crypto.randomUUID(), text: 'Refactor it' })
+  await waitFor(() => current().status === 'idle' && created.length === 1, 'dispatch')
+  assert.equal(created[0].permission, 'full-access')
+  service.close()
+})
+
 test('a repeated dispatch in one batch reuses the worker', async () => {
   const { service, router, current, created } = harness([
     () =>

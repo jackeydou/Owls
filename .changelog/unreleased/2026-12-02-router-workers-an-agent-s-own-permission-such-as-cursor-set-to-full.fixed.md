@@ -1,0 +1,1 @@
+- Workers: an agent's own permission, such as Cursor set to Full access, is no longer lowered to Highest worker permission; the cap now limits only what the Router asks for.

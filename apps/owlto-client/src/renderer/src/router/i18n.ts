@@ -299,7 +299,7 @@ export const routerEn = {
   'routerSettings.instructionsCancel': 'Cancel',
   'routerSettings.maxPermission': 'Highest worker permission',
   'routerSettings.maxPermissionHelp':
-    "Workers use their agent's permission. One set higher is lowered to this.",
+    "The most the Router may ask for. Workers that use their agent's own permission keep it.",
   'routerSettings.worktrees': 'Run code-editing workers side by side',
   'routerSettings.worktreesHelp':
     'Side by side gives each worker its own branch. You choose what to merge.',
@@ -649,7 +649,8 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'routerSettings.instructionsRestoreConfirm': '恢复',
   'routerSettings.instructionsCancel': '取消',
   'routerSettings.maxPermission': 'Worker 最高权限',
-  'routerSettings.maxPermissionHelp': 'Worker 使用所选智能体的权限，超出这里的会降到这一级。',
+  'routerSettings.maxPermissionHelp':
+    '协调者最多能申请到这一级。Worker 使用智能体自己的权限时不受影响。',
   'routerSettings.worktrees': '改代码的 Worker 并行运行',
   'routerSettings.worktreesHelp': '并行时每个 Worker 使用独立分支，由你决定合并哪些。',
   'errors.worktree_failed': 'Owlto 无法准备这个 Worker 的 git worktree，请检查仓库和磁盘空间。',
