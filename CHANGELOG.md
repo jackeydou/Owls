@@ -11,6 +11,18 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.100-beta.2
+
+### Highlights
+
+- Fixes for Router quotes, sent @ mention chips, and agent permissions.
+
+### Fixes
+
+- Router: Backspace in an empty message box no longer removes a quoted passage; remove a quote with its X. (#267)
+- Router: sent messages show every @ mention as a chip where it was typed, with its own icon (agent and worker owls, note icon, project icon); the draft shows the same chips. (#268)
+- Workers: an agent's own permission, such as Cursor set to Full access, is no longer lowered to Highest worker permission; the cap now limits only what the Router asks for. (#269)
+
 ## 2026.12.100-beta.1
 
 ### Highlights
