@@ -3,6 +3,7 @@ import type { AgentProvider, Failure, Reply, Router, ThreadItem } from '../../..
 import type { Attachment } from '../../../shared/attachments'
 import type { OpenFileIn } from '../../../shared/file-preview'
 import type { WorkerGitHubStatus } from '../../../shared/github'
+import type { MentionChip } from '../../../shared/mentions'
 import type { OpenInApp, OpenWorkerIn } from '../../../shared/open-in'
 import type {
   ForwardMessage,
@@ -86,7 +87,9 @@ type State = {
     text: string,
     to?: SendTarget,
     cardIds?: string[],
-    attachments?: Attachment[]
+    attachments?: Attachment[],
+    /** The `@` chips in `text`, in order, so the thread shows them where they were typed. */
+    chips?: MentionChip[]
   ): Promise<boolean>
   interrupt(routerId: string): Promise<void>
   /** Resolves true once the thread is archived or back in the sidebar. */
@@ -269,7 +272,7 @@ export const useRouterStore = create<State>((set, get) => {
       set({ forwarding: null })
       return router
     },
-    send: async (routerId, text, to, cardIds = [], attachments = []) => {
+    send: async (routerId, text, to, cardIds = [], attachments = [], chips = []) => {
       if (get().sending) return false
       set({ sending: true, error: null, queued: false })
       try {
@@ -280,6 +283,7 @@ export const useRouterStore = create<State>((set, get) => {
             text,
             cardIds,
             attachments,
+            chips,
             ...to
           })
         )

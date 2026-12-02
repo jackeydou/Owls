@@ -1,0 +1,1 @@
+- Router: sent messages show every @ mention as a chip where it was typed, with its own icon (agent and worker owls, note icon, project icon); the draft shows the same chips.

@@ -12,6 +12,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useTranslation } from 'react-i18next'
 import { pickedAgents } from '../../../shared/agents'
 import type { Router, SessionItem } from '../../../shared/app'
+import type { CardRef } from '../../../shared/cards'
 import type { FileBase } from '../../../shared/file-preview'
 import { ConversationItem } from '../app/Conversation'
 import { failureMessage } from '../app/failures'
@@ -170,11 +171,14 @@ function DirectedMessage({ item }: { item: SessionItem }) {
       {item.attachments?.length ? (
         <MessageAttachments attachments={item.attachments} size="preview" />
       ) : null}
-      {item.text ? <UserText text={item.text} /> : null}
+      {item.text ? <UserText text={item.text} chips={item.chips} /> : null}
     </>
   )
 }
-/** A message whose workers must run on an agent the user picked: those agents above the message. */
+/**
+ * A message from before chips were kept, whose workers must run on an agent the user picked:
+ * those agents above the message. Newer messages show each agent as a chip where it was typed.
+ */
 function PickedAgentMessage({ item }: { item: SessionItem }) {
   const { t } = useTranslation()
   const agents = pickedAgents(item)
@@ -195,12 +199,17 @@ function PickedAgentMessage({ item }: { item: SessionItem }) {
     </>
   )
 }
+/** The notes a message carried that its text does not already show as chips. */
+function attachedCards(item: SessionItem): CardRef[] {
+  const inline = new Set(item.chips?.flatMap((chip) => (chip.kind === 'card' ? [chip.id] : [])))
+  return (item.cards ?? []).filter((card) => !inline.has(card.id))
+}
 /** A message to the Router with files: the files above the text, as in the editor. */
 function UserMessage({ item }: { item: SessionItem }) {
   return (
     <>
       <MessageAttachments attachments={item.attachments ?? []} size="preview" />
-      {item.text ? <UserText text={item.text} /> : null}
+      {item.text ? <UserText text={item.text} chips={item.chips} /> : null}
     </>
   )
 }
@@ -391,12 +400,14 @@ export function RouterTimeline({
                         <GitHubActivity item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.workerId ? (
                         <DirectedMessage item={entry.item} />
-                      ) : entry.item.kind === 'user' && pickedAgents(entry.item).length ? (
+                      ) : entry.item.kind === 'user' &&
+                        !entry.item.chips?.length &&
+                        pickedAgents(entry.item).length ? (
                         <PickedAgentMessage item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.attachments?.length ? (
                         <UserMessage item={entry.item} />
                       ) : entry.item.kind === 'user' ? (
-                        <UserText text={entry.item.text} />
+                        <UserText text={entry.item.text} chips={entry.item.chips} />
                       ) : (
                         <ConversationItem
                           item={entry.item}
@@ -406,8 +417,8 @@ export function RouterTimeline({
                           actions={forward}
                         />
                       )}
-                      {'item' in entry && entry.item.cards?.length ? (
-                        <MessageCards cards={entry.item.cards} />
+                      {'item' in entry && attachedCards(entry.item).length ? (
+                        <MessageCards cards={attachedCards(entry.item)} />
                       ) : null}
                       {/* A reply has its own action row (Copy); everything else gets one here. */}
                       {forward && 'item' in entry && entry.item.kind !== 'assistant' ? (

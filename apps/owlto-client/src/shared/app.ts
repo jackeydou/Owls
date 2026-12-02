@@ -45,6 +45,7 @@ import {
   type MemoryView,
   memorySettingsSchema
 } from './memory.js'
+import { mentionChipSchema } from './mentions.js'
 import type { MenuCommand } from './menu.js'
 import { type OpenInApp, type OpenWorkerIn, openInAppIdSchema } from './open-in.js'
 import { peerItemSchema } from './peers.js'
@@ -203,6 +204,8 @@ export const itemSchema = z.object({
   agent: providerSchema.optional(),
   /** On a `user` item for the Router: the workers the user named with `@`. */
   mentions: z.array(z.string()).optional(),
+  /** On a `user` item: the `@` chips in its text, in order; older items have none. */
+  chips: z.array(mentionChipSchema).optional(),
   /**
    * On a worker session's `user` item: `user` when the user wrote it in the worker
    * panel. Without it, the Router sent the message.

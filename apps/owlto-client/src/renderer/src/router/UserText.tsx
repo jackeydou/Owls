@@ -1,26 +1,49 @@
 import { code } from '@streamdown/code'
-import { memo } from 'react'
+import { type ComponentProps, memo, useMemo } from 'react'
 import { Streamdown } from 'streamdown'
-import { markdownLinkComponents } from '../app/MarkdownLink'
+import type { MentionChip } from '../../../shared/mentions'
+import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
+import { SentMentionChip } from './MentionChip'
 import { remarkLineBreaks } from './remark-line-breaks'
+import { mentionHrefIndex, remarkMentions } from './remark-mentions'
 import './quotes.css'
 
 const plugins = { code }
 const remarkPlugins = [...markdownRemarkPlugins, remarkLineBreaks]
+const NO_CHIPS: MentionChip[] = []
 
 /**
  * A user's message in the thread, rendered as the Markdown it was typed in, the way the draft
- * showed it. Single line breaks stay line breaks, and quoted passages read as quotes.
+ * showed it. Single line breaks stay line breaks, quoted passages read as quotes, and each
+ * `@` chip shows where it was typed, with its own icon.
  */
-export const UserText = memo(function UserText({ text }: { text: string }) {
+export const UserText = memo(function UserText({
+  text,
+  chips = NO_CHIPS
+}: {
+  text: string
+  chips?: MentionChip[]
+}) {
+  const { withChips, components } = useMemo(() => {
+    if (!chips.length) return { withChips: remarkPlugins, components: markdownLinkComponents }
+    function Link(props: ComponentProps<'a'>) {
+      const index = mentionHrefIndex(props.href ?? '')
+      const chip = index === null ? undefined : chips[index]
+      return chip ? <SentMentionChip chip={chip} /> : <MarkdownLink {...props} />
+    }
+    return {
+      withChips: [...remarkPlugins, remarkMentions(chips)],
+      components: { ...markdownLinkComponents, a: Link }
+    }
+  }, [chips])
   return (
     <div className="owlto-user-message owlto-markdown markdown-body">
       <Streamdown
         plugins={plugins}
         controls={false}
-        components={markdownLinkComponents}
-        remarkPlugins={remarkPlugins}
+        components={components}
+        remarkPlugins={withChips}
       >
         {text}
       </Streamdown>
