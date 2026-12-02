@@ -237,7 +237,6 @@ const api: OwltoAPI = {
     overview: (projectId) => ipcRenderer.invoke('owlto:asc-overview', { projectId }),
     distribute: (input) => ipcRenderer.invoke('owlto:asc-distribute', input),
     invite: (input) => ipcRenderer.invoke('owlto:asc-invite', input),
-    reply: (input) => ipcRenderer.invoke('owlto:asc-reply', input),
     createVersion: (input) => ipcRenderer.invoke('owlto:asc-create-version', input),
     version: (input) => ipcRenderer.invoke('owlto:asc-version', input),
     saveVersion: (input) => ipcRenderer.invoke('owlto:asc-save-version', input),
@@ -246,8 +245,6 @@ const api: OwltoAPI = {
       ipcRenderer.invoke('owlto:asc-screenshots', { projectId, localizationId }),
     uploadScreenshot: (input) => ipcRenderer.invoke('owlto:asc-upload-screenshot', input),
     deleteScreenshot: (input) => ipcRenderer.invoke('owlto:asc-delete-screenshot', input),
-    setVendorNumber: (input) => ipcRenderer.invoke('owlto:asc-set-vendor', input),
-    sales: (projectId) => ipcRenderer.invoke('owlto:asc-sales', { projectId }),
     onChanged: (listener) => {
       const handler = (_: Electron.IpcRendererEvent, payload: AscChanged) => listener(payload)
       ipcRenderer.on('owlto:asc-changed', handler)

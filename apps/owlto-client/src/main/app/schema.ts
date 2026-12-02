@@ -372,7 +372,5 @@ export const ascAccountsTable = sqliteTable('asc_accounts', {
   keyId: text('key_id').notNull(),
   privateKey: text('private_key').notNull(),
   appCount: integer('app_count').notNull(),
-  /** The team's vendor number, which sales reports need; set by the user, null until then. */
-  vendorNumber: text('vendor_number'),
   createdAt: text('created_at').notNull()
 })

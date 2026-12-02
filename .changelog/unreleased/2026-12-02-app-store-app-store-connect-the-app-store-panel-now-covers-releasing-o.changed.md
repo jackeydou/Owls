@@ -1,0 +1,1 @@
+- App Store Connect: the App Store panel now covers releasing only. The Sales and Customer reviews sections, the account vendor number, and low-rating notifications are removed.

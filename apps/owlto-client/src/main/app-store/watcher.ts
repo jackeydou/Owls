@@ -7,28 +7,23 @@ import {
 } from '../../shared/app-store.js'
 import type { AscStatus } from './service.js'
 
-/** Reviews at or below this rating are worth a notification. */
-const LOW_RATING = 2
 const BODY_LIMIT = 160
 
 /** What a poll remembers about one app. */
 export type AscSeen = {
   builds: Map<string, AscBuildProcessing>
   versions: Map<string, AscVersionState>
-  reviews: Set<string>
 }
 
 export type AscChange =
   | { kind: 'build_ready'; build: string }
   | { kind: 'build_failed'; build: string }
   | { kind: 'version_state'; version: string; state: AscVersionState }
-  | { kind: 'low_review'; rating: number; title: string }
 
 export function seenOfStatus(status: AscStatus): AscSeen {
   return {
     builds: new Map(status.builds.map((build) => [build.id, build.processing])),
-    versions: new Map(status.versions.map((version) => [version.id, version.state])),
-    reviews: new Set(status.reviews.map((review) => review.id))
+    versions: new Map(status.versions.map((version) => [version.id, version.state]))
   }
 }
 
@@ -52,10 +47,6 @@ export function appStoreChanges(previous: AscSeen | undefined, next: AscStatus):
     const before = previous.versions.get(version.id)
     if (before !== undefined && before !== version.state)
       changes.push({ kind: 'version_state', version: version.versionString, state: version.state })
-  }
-  for (const review of next.reviews) {
-    if (previous.reviews.has(review.id) || review.rating > LOW_RATING) continue
-    changes.push({ kind: 'low_review', rating: review.rating, title: review.title || review.body })
   }
   return changes
 }
@@ -90,14 +81,12 @@ const COPY = {
     buildReady: (build: string) => `Build ${build} is ready`,
     buildFailed: (build: string) => `Build ${build} failed processing`,
     version: (version: string, state: string) => `Version ${version} ${state}`,
-    review: (rating: number) => `New ${rating}-star review`,
     more: (count: number) => ` (+${count} more)`
   },
   'zh-CN': {
     buildReady: (build: string) => `构建 ${build} 已处理完成`,
     buildFailed: (build: string) => `构建 ${build} 处理失败`,
     version: (version: string, state: string) => `版本 ${version} ${state}`,
-    review: (rating: number) => `收到一条 ${rating} 星评价`,
     more: (count: number) => `（还有 ${count} 条）`
   }
 } as const
@@ -114,12 +103,7 @@ export function changeNotice(
   let body: string
   if (first.kind === 'build_ready') body = copy.buildReady(first.build)
   else if (first.kind === 'build_failed') body = copy.buildFailed(first.build)
-  else if (first.kind === 'version_state')
-    body = copy.version(first.version, (STATE_COPY[language] ?? STATE_COPY.en)[first.state])
-  else {
-    const title = first.title.replace(/\s+/g, ' ').trim()
-    body = `${copy.review(first.rating)}${title ? `: ${title}` : ''}`
-  }
+  else body = copy.version(first.version, (STATE_COPY[language] ?? STATE_COPY.en)[first.state])
   if (body.length > BODY_LIMIT) body = `${body.slice(0, BODY_LIMIT - 1)}…`
   if (changes.length > 1) body += copy.more(changes.length - 1)
   return { title: appName, body }
@@ -137,7 +121,7 @@ export type AppStoreWatcherDeps = {
 
 /**
  * Reads each watched app's status every few minutes and notifies about builds that finish
- * processing, review state changes, and new low ratings. Failures are skipped quietly; the
+ * processing and review state changes. Failures are skipped quietly; the
  * panel shows them when the user looks.
  */
 export class AppStoreWatcher {
