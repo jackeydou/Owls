@@ -44,8 +44,21 @@ export type AscAccount = {
   issuerId: string
   keyId: string
   appCount: number
+  /** Needed for sales reports; the user finds it in App Store Connect under Payments and Financial Reports. */
+  vendorNumber: string | null
   addedAt: string
 }
+
+export const ascVendorNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^(\d{6,12})?$/)
+export const ascSetVendorSchema = z.object({
+  accountId: ascAccountIdSchema,
+  /** Empty clears it. */
+  vendorNumber: ascVendorNumberSchema
+})
+export type AscSetVendor = z.infer<typeof ascSetVendorSchema>
 
 export type AscApp = { id: string; name: string; bundleId: string }
 
@@ -55,7 +68,9 @@ export const projectAppStoreSchema = z.object({
   accountId: ascAccountIdSchema,
   appId: z.string().min(1).max(32),
   appName: z.string().max(200),
-  bundleId: z.string().max(200)
+  bundleId: z.string().max(200),
+  /** System notifications when a build finishes processing, review moves, or a low rating arrives. */
+  notify: z.boolean().default(true)
 })
 export type ProjectAppStore = z.infer<typeof projectAppStoreSchema>
 
@@ -291,6 +306,35 @@ export type AscUploadScreenshot = z.infer<typeof ascUploadScreenshotSchema>
 export const ascDeleteScreenshotSchema = ascProjectSchema.extend({ screenshotId: ascId })
 export type AscDeleteScreenshot = z.infer<typeof ascDeleteScreenshotSchema>
 
+/** How often the app's status is read for notifications, per linked project. */
+export const ASC_POLL_MS = 5 * 60_000
+/** Days of daily sales reports the panel sums. */
+export const ASC_SALES_DAYS = 7
+
+export type AscSalesDay = {
+  /** The report date, YYYY-MM-DD, in Apple's Pacific-time reporting day. */
+  date: string
+  /** False when Apple has no report for the day yet. */
+  available: boolean
+  /** First-time downloads, net of refunds. */
+  downloads: number
+  updates: number
+  redownloads: number
+  /** In-app purchases and subscriptions, in units. */
+  purchases: number
+}
+export type AscSales = {
+  projectId: string
+  /** Oldest first. */
+  days: AscSalesDay[]
+  /** Developer proceeds over the days, one entry per currency, largest first. */
+  proceeds: { currency: string; amount: number }[]
+  fetchedAt: string
+}
+
+/** What a status poll found new, sent to the window so the App Store tab can show a dot. */
+export type AscChanged = { projectId: string }
+
 /** `window.owlto.appStore`. */
 export interface AppStoreAPI {
   accounts(): Promise<Reply<AscAccount[]>>
@@ -308,4 +352,10 @@ export interface AppStoreAPI {
   screenshots(projectId: string, localizationId: string): Promise<Reply<AscScreenshotSet[]>>
   uploadScreenshot(input: AscUploadScreenshot): Promise<Reply<AscScreenshotSet[]>>
   deleteScreenshot(input: AscDeleteScreenshot): Promise<Reply<null>>
+  setVendorNumber(input: AscSetVendor): Promise<Reply<AscAccount[]>>
+  sales(projectId: string): Promise<Reply<AscSales>>
+  /** A status poll found something new for a project. */
+  onChanged(listener: (event: AscChanged) => void): () => void
+  /** The user clicked a status notification for a project. */
+  onOpen(listener: (event: AscChanged) => void): () => void
 }

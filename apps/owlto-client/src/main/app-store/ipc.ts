@@ -10,6 +10,7 @@ import {
   ascReplySchema,
   ascSaveVersionSchema,
   ascScreenshotsSchema,
+  ascSetVendorSchema,
   ascUploadScreenshotSchema,
   ascVersionActionSchema,
   ascVersionSchema
@@ -42,6 +43,8 @@ export function registerAppStoreIpc(handle: IpcHandle, service: AppStoreService)
   handle('asc-upload-screenshot', (input) =>
     service.uploadScreenshot(ascUploadScreenshotSchema.parse(input))
   )
+  handle('asc-set-vendor', (input) => service.setVendorNumber(ascSetVendorSchema.parse(input)))
+  handle('asc-sales', (input) => service.sales(ascProjectSchema.parse(input).projectId))
   handle('asc-delete-screenshot', (input) =>
     service.deleteScreenshot(ascDeleteScreenshotSchema.parse(input))
   )

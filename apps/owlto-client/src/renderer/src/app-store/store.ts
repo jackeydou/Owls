@@ -10,12 +10,15 @@ import type {
   AscInvite,
   AscOverview,
   AscReply,
+  AscSales,
   AscSaveVersion,
+  AscSetVendor,
   AscUploadScreenshot,
   AscVersionActionInput,
   AscVersionRef
 } from '../../../shared/app-store'
 import { UIError } from '../app/failures'
+import { useAppStore } from '../app/store'
 
 /** One project's App Store data as the panel last loaded it. */
 export type OverviewState =
@@ -23,18 +26,28 @@ export type OverviewState =
   | { status: 'ready'; data: AscOverview }
   | { status: 'failed'; data: AscOverview | null; failure: Failure }
 
+export type SalesState =
+  | { status: 'loading'; data: AscSales | null }
+  | { status: 'ready'; data: AscSales }
+  | { status: 'failed'; data: AscSales | null; failure: Failure }
+
 type AppStoreState = {
   /** Null until loaded. */
   accounts: AscAccount[] | null
   overviews: Record<string, OverviewState>
   /** The project the panel shows, when the user picked one. */
   pickedProjectId: string | null
+  sales: Record<string, SalesState>
+  /** Projects with news from a status poll the user hasn't looked at yet. */
+  unseen: Record<string, true>
 }
 
 export const useAppStoreStore = create<AppStoreState>(() => ({
   accounts: null,
   overviews: {},
-  pickedProjectId: null
+  pickedProjectId: null,
+  sales: {},
+  unseen: {}
 }))
 
 const api = () => window.owlto.appStore
@@ -114,7 +127,55 @@ export const appStoreActions = {
   screenshots: (projectId: string, localizationId: string) =>
     call(() => api().screenshots(projectId, localizationId)),
   uploadScreenshot: (input: AscUploadScreenshot) => call(() => api().uploadScreenshot(input)),
-  deleteScreenshot: (input: AscDeleteScreenshot) => call(() => api().deleteScreenshot(input))
+  deleteScreenshot: (input: AscDeleteScreenshot) => call(() => api().deleteScreenshot(input)),
+  async setVendorNumber(input: AscSetVendor): Promise<void> {
+    useAppStoreStore.setState({ accounts: await call(() => api().setVendorNumber(input)) })
+    // A sales report that failed for want of the number can load now.
+    useAppStoreStore.setState((state) => ({
+      sales: Object.fromEntries(
+        Object.entries(state.sales).filter(([, value]) => value.status !== 'failed')
+      )
+    }))
+  },
+  /** Reads the last week of sales; earlier numbers stay on screen while it loads. */
+  async loadSales(projectId: string): Promise<void> {
+    const before = useAppStoreStore.getState().sales[projectId]
+    const set = (next: SalesState) =>
+      useAppStoreStore.setState((state) => ({ sales: { ...state.sales, [projectId]: next } }))
+    set({ status: 'loading', data: before?.data ?? null })
+    try {
+      set({ status: 'ready', data: await call(() => api().sales(projectId)) })
+    } catch (error) {
+      set({ status: 'failed', data: before?.data ?? null, failure: failureOf(error) })
+    }
+  },
+  markSeen(projectId: string): void {
+    if (!useAppStoreStore.getState().unseen[projectId]) return
+    useAppStoreStore.setState((state) => {
+      const { [projectId]: _, ...unseen } = state.unseen
+      return { unseen }
+    })
+  }
+}
+
+/**
+ * Follows status polls from the main process while the app runs: news marks the App Store tab
+ * and refreshes a panel already loaded; a notification click opens the project's panel.
+ * Returns the cleanup.
+ */
+export function watchAppStore(): () => void {
+  const offChanged = api().onChanged(({ projectId }) => {
+    useAppStoreStore.setState((state) => ({ unseen: { ...state.unseen, [projectId]: true } }))
+    if (useAppStoreStore.getState().overviews[projectId]) void appStoreActions.refresh(projectId)
+  })
+  const offOpen = api().onOpen(({ projectId }) => {
+    appStoreActions.pickProject(projectId)
+    useAppStore.getState().showRightPanel('appStore')
+  })
+  return () => {
+    offChanged()
+    offOpen()
+  }
 }
 
 export { failureOf as appStoreFailure }

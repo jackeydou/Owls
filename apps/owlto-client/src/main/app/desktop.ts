@@ -23,9 +23,11 @@ import { loadIdentity, saveIdentity } from '../analytics/identity.js'
 import { posthogSink } from '../analytics/posthog.js'
 import { Analytics } from '../analytics/service.js'
 import { antigravityAgent } from '../antigravity/agent.js'
+import { electronAppStoreNotices } from '../app-store/electron.js'
 import { registerAppStoreIpc } from '../app-store/ipc.js'
 import { AppStoreService } from '../app-store/service.js'
 import { AscAccountStore } from '../app-store/store.js'
+import { AppStoreWatcher } from '../app-store/watcher.js'
 import { PullRequestWatcher } from '../automations/pull-request-events.js'
 import { AutomationService } from '../automations/service.js'
 import { AutomationStore } from '../automations/store.js'
@@ -150,6 +152,7 @@ let browserTabs: BrowserManager | null = null
 let browserGate: CdpGate | null = null
 /** The iOS Simulator panel's devices, and the utility process that captures them. */
 let simulator: SimulatorService | null = null
+let appStoreWatcher: AppStoreWatcher | null = null
 let simulatorHost: SimulatorHostClient | null = null
 let remote: RemoteService | null = null
 let peers: PeerService | null = null
@@ -719,14 +722,18 @@ void app
       },
       downloadsRoot: browserDownloads
     })
-    registerAppStoreIpc(
-      handle,
-      new AppStoreService({
-        store: new AscAccountStore(store.db),
-        cipher: safeStorageCipher,
-        projects: () => store.projects()
-      })
-    )
+    const appStore = new AppStoreService({
+      store: new AscAccountStore(store.db),
+      cipher: safeStorageCipher,
+      projects: () => store.projects()
+    })
+    registerAppStoreIpc(handle, appStore)
+    appStoreWatcher = new AppStoreWatcher({
+      watched: () => appStore.watchedProjects(),
+      status: (projectId) => appStore.status(projectId),
+      language: () => store.settings().language,
+      ...electronAppStoreNotices(() => window)
+    })
     registerSimulatorIpc(handle, sim.service, sim.host, {
       contents: () => (window && !window.isDestroyed() ? window.webContents : null),
       settings: () => service?.snapshot().settings ?? settings(),
@@ -752,6 +759,7 @@ void app
     void router.recovered.then(() => {
       automations.start()
       watcher.start()
+      appStoreWatcher?.start()
     })
     app.on('activate', () => {
       if (!window) createWindow()
@@ -798,6 +806,8 @@ app.on('will-quit', (event) => {
   browserGate = null
   simulator?.close()
   simulator = null
+  appStoreWatcher?.close()
+  appStoreWatcher = null
   simulatorHost?.close()
   simulatorHost = null
   peers?.close()

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1800312f-e40d-4f81-9559-38d0841af262",
+  "id": "0722b4fa-4b1b-4715-9917-5a3df75470f5",
   "prevId": "12ef41ba-af1e-4055-a0a3-cf804e5193f9",
   "tables": {
     "asc_accounts": {
@@ -47,6 +47,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "vendor_number": {
+          "name": "vendor_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "created_at": {

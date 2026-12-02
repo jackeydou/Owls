@@ -20,13 +20,15 @@ import {
   ASC_KEYS_URL,
   type AscAccount,
   type AscApp,
-  ascAddAccountSchema
+  ascAddAccountSchema,
+  ascVendorNumberSchema
 } from '../../../shared/app-store'
 import { failureMessage } from '../app/failures'
 import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'
 import { appStoreActions, appStoreFailure, useAppStoreStore } from './store'
 import './app-store.css'
+import './reports.css'
 
 /** Loads the accounts once for whatever page needs them. */
 export function useAscAccounts(): AscAccount[] | null {
@@ -35,6 +37,69 @@ export function useAscAccounts(): AscAccount[] | null {
     if (accounts === null) void appStoreActions.loadAccounts()
   }, [accounts])
   return accounts
+}
+
+/** The vendor number sales reports need, shown on the account and edited in place. */
+function VendorNumber({ account }: { account: AscAccount }) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  if (draft === null)
+    return (
+      <span className="asc-vendor">
+        {account.vendorNumber
+          ? t('appStore.vendor.value', { number: account.vendorNumber })
+          : t('appStore.vendor.none')}
+        <Button
+          size="custom"
+          variant="link"
+          className="asc-vendor-edit"
+          onClick={() => setDraft(account.vendorNumber ?? '')}
+        >
+          {t(account.vendorNumber ? 'appStore.vendor.edit' : 'appStore.vendor.add')}
+        </Button>
+      </span>
+    )
+  const valid = ascVendorNumberSchema.safeParse(draft).success
+  async function save() {
+    setFailure(null)
+    try {
+      await appStoreActions.setVendorNumber({ accountId: account.id, vendorNumber: draft ?? '' })
+    } catch (error) {
+      setFailure(appStoreFailure(error))
+      throw error
+    }
+    setDraft(null)
+  }
+  return (
+    <span className="asc-vendor-form">
+      <label htmlFor={id} className="sr-only">
+        {t('appStore.vendor.label')}
+      </label>
+      <input
+        id={id}
+        className="router-input asc-mono"
+        value={draft}
+        inputMode="numeric"
+        maxLength={12}
+        placeholder={t('appStore.vendor.placeholder')}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <Button size="sm" variant="outline" onClick={() => setDraft(null)}>
+        {t('appStore.cancel')}
+      </Button>
+      <ActionButton size="sm" disabled={!valid} onAction={save}>
+        {t('appStore.vendor.save')}
+      </ActionButton>
+      <small>{t('appStore.vendor.help')}</small>
+      {failure ? (
+        <p className="asc-error" role="alert">
+          {failureMessage(failure)}
+        </p>
+      ) : null}
+    </span>
+  )
 }
 
 function AccountRow({ account }: { account: AscAccount }) {
@@ -49,6 +114,7 @@ function AccountRow({ account }: { account: AscAccount }) {
       <div className="asc-account-text">
         <strong>{account.name}</strong>
         <span>{t('appStore.accountMeta', { keyId: account.keyId, count: account.appCount })}</span>
+        <VendorNumber account={account} />
       </div>
       <span className="asc-ok">
         <CheckIcon size={14} />
@@ -330,7 +396,8 @@ export function ProjectAppStorePage({
       accountId: account.id,
       appId: app.id,
       appName: app.name,
-      bundleId: app.bundleId
+      bundleId: app.bundleId,
+      notify: link?.notify ?? true
     })
   }
   const selectedApp = link && link.accountId === accountId ? link.appId : ''
@@ -408,6 +475,19 @@ export function ProjectAppStorePage({
             </option>
           ))}
         </Select>
+      </SettingRow>
+      <SettingRow
+        label={t('appStore.project.notify')}
+        description={t('appStore.project.notifyHelp')}
+      >
+        <Switch
+          checked={Boolean(link?.notify)}
+          disabled={!link}
+          aria-label={t('appStore.project.notify')}
+          onCheckedChange={(notify) => {
+            if (link) void save({ ...link, notify })
+          }}
+        />
       </SettingRow>
       {missing ? (
         <div className="asc-callout" role="status">

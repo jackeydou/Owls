@@ -94,22 +94,45 @@ export class AscClient {
     if (!response.ok) throw new OwltoError('asc_request_failed', `Upload HTTP ${response.status}`)
   }
 
+  /**
+   * Downloads a report file, such as a gzip sales report. Apple answers 404 when there is no
+   * report for the date, which comes back as null.
+   */
+  async report(path: string, query: AscQuery): Promise<Uint8Array | null> {
+    const response = await this.call('GET', path, query, undefined, 'application/a-gzip')
+    if (response.status === 404) return null
+    if (!response.ok) throw await failure(response)
+    return new Uint8Array(await response.arrayBuffer())
+  }
+
   private async request(
     method: string,
     path: string,
     query: AscQuery,
     body?: unknown
   ): Promise<AscDocument | null> {
+    const response = await this.call(method, path, query, body, 'application/json')
+    if (response.status === 204) return null
+    if (!response.ok) throw await failure(response)
+    return (await response.json().catch(() => null)) as AscDocument | null
+  }
+
+  private async call(
+    method: string,
+    path: string,
+    query: AscQuery,
+    body: unknown,
+    accept: string
+  ): Promise<Response> {
     const url = new URL(path, ASC_API)
     for (const [key, value] of Object.entries(query).sort(([a], [b]) => a.localeCompare(b)))
       url.searchParams.set(key, String(value))
-    let response: Response
     try {
-      response = await this.http(url.toString(), {
+      return await this.http(url.toString(), {
         method,
         headers: {
           authorization: `Bearer ${this.bearer()}`,
-          accept: 'application/json',
+          accept,
           ...(body === undefined ? {} : { 'content-type': 'application/json' })
         },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -119,15 +142,15 @@ export class AscClient {
       if (error instanceof OwltoError) throw error
       throw new OwltoError('asc_unavailable', '')
     }
-    if (response.status === 204) return null
-    const parsed: unknown = await response.json().catch(() => null)
-    if (response.ok) return parsed as AscDocument
-    const detail = appleDetail(parsed)
-    if (response.status === 401) throw new OwltoError('asc_auth_failed', detail)
-    if (response.status === 403) throw new OwltoError('asc_forbidden', detail)
-    if (response.status === 429) throw new OwltoError('asc_rate_limited', detail)
-    throw new OwltoError('asc_request_failed', detail || `HTTP ${response.status}`)
   }
+}
+
+async function failure(response: Response): Promise<OwltoError> {
+  const detail = appleDetail(await response.json().catch(() => null))
+  if (response.status === 401) return new OwltoError('asc_auth_failed', detail)
+  if (response.status === 403) return new OwltoError('asc_forbidden', detail)
+  if (response.status === 429) return new OwltoError('asc_rate_limited', detail)
+  return new OwltoError('asc_request_failed', detail || `HTTP ${response.status}`)
 }
 
 export const resources = (document: AscDocument): AscResource[] =>

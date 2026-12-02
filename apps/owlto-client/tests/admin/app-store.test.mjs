@@ -2,10 +2,17 @@ import assert from 'node:assert/strict'
 import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { gzipSync } from 'node:zlib'
 import { cipher } from '../fixtures/router-store.mjs'
 
 const require = createRequire(import.meta.url)
 const {
+  AppStoreWatcher,
+  appStoreChanges,
+  changeNotice,
+  parseSalesReport,
+  productKind,
+  reportDates,
   AppStoreService,
   AscClient,
   ascAccountId,
@@ -180,6 +187,7 @@ test('adding an account checks the key with Apple and stores it encrypted', asyn
       issuerId: credentials.issuerId,
       keyId: 'ABC123DEFG',
       appCount: 1,
+      vendorNumber: null,
       addedAt: '2026-12-02T00:00:00.000Z'
     }
   ])
@@ -729,4 +737,170 @@ test('screenshot sets keep Apple’s order and build thumbnails from the templat
     },
     { id: 's1', fileName: 'b.png', thumbnailUrl: null, state: 'processing' }
   ])
+})
+
+const SALES_HEADER = [
+  'Provider',
+  'SKU',
+  'Title',
+  'Product Type Identifier',
+  'Units',
+  'Developer Proceeds',
+  'Begin Date',
+  'Currency of Proceeds',
+  'Apple Identifier',
+  'Parent Identifier'
+].join('\t')
+const salesLine = (sku, type, units, proceeds, currency, appleId, parent = '') =>
+  ['APPLE', sku, 'Demo', type, units, proceeds, '11/30/2026', currency, appleId, parent].join('\t')
+
+test('sales reports parse by header and sort product types', () => {
+  const rows = parseSalesReport(
+    `${SALES_HEADER}\n${salesLine('demo', '1F', '3', '0.7', 'USD', 'app1')}\n\n`
+  )
+  assert.deepEqual(rows, [
+    { appleId: 'app1', parentId: '', productType: '1F', units: 3, proceeds: 0.7, currency: 'USD' }
+  ])
+  assert.deepEqual(parseSalesReport('not a report'), [])
+  assert.equal(productKind('1'), 'download')
+  assert.equal(productKind('F1-B'), 'download')
+  assert.equal(productKind('7T'), 'update')
+  assert.equal(productKind('3F'), 'redownload')
+  assert.equal(productKind('IAY'), 'purchase')
+  assert.equal(productKind('XX'), 'other')
+})
+
+test('report dates are the last days before today in Pacific time', () => {
+  // 07:00 UTC on Dec 2 is still Dec 1 in California.
+  assert.deepEqual(reportDates(new Date('2026-12-02T07:00:00Z'), 3), [
+    '2026-11-28',
+    '2026-11-29',
+    '2026-11-30'
+  ])
+})
+
+test('sales sum the app and its in-app purchases, skip other apps, and need a vendor number', async () => {
+  const report = gzipSync(
+    [
+      SALES_HEADER,
+      salesLine('demo', '1F', '5', '0.70', 'USD', 'app1'),
+      salesLine('demo', '1F', '-1', '0.70', 'USD', 'app1'),
+      salesLine('demo', '7F', '9', '0', 'USD', 'app1'),
+      salesLine('demo.pro', 'IAY', '2', '2.10', 'EUR', 'iap9', 'demo'),
+      salesLine('other', '1F', '50', '1.00', 'USD', 'app2')
+    ].join('\n')
+  )
+  let reportCalls = 0
+  const { appStore, accountId } = await withAccount({
+    'GET /v1/apps/app1': { data: { type: 'apps', id: 'app1', attributes: { sku: 'demo' } } },
+    'GET /v1/salesReports': (url) => {
+      reportCalls++
+      const date = new URL(url).searchParams.get('filter[reportDate]')
+      return date === '2026-11-30'
+        ? new Response(null, { status: 404 })
+        : new Response(report, { headers: { 'content-type': 'application/a-gzip' } })
+    }
+  })
+  await assert.rejects(appStore.sales('p1'), { code: 'asc_vendor_missing' })
+  appStore.setVendorNumber({ accountId, vendorNumber: '85000000' })
+  const sales = await appStore.sales('p1')
+  assert.equal(sales.days.length, 7)
+  assert.equal(sales.days[0].date, '2026-11-24')
+  assert.deepEqual(sales.days.at(-1), {
+    date: '2026-11-30',
+    available: false,
+    downloads: 0,
+    updates: 0,
+    redownloads: 0,
+    purchases: 0
+  })
+  assert.deepEqual(sales.days[0], {
+    date: '2026-11-24',
+    available: true,
+    downloads: 4,
+    updates: 9,
+    redownloads: 0,
+    purchases: 2
+  })
+  assert.deepEqual(sales.proceeds, [
+    { currency: 'EUR', amount: 25.2 },
+    { currency: 'USD', amount: 16.8 }
+  ])
+  // Reports Apple has published are read once; the missing day is asked again.
+  await appStore.sales('p1')
+  assert.equal(reportCalls, 8)
+})
+
+const status = (overrides = {}) => ({
+  app: { appName: 'Demo' },
+  builds: [],
+  versions: [],
+  reviews: [],
+  ...overrides
+})
+const build = (processing) => ({
+  id: 'b1',
+  version: '1.2.0',
+  buildNumber: '42',
+  processing
+})
+const version = (state) => ({ id: 'v1', versionString: '1.2.0', state })
+const review = (id, rating) => ({ id, rating, title: `Review ${id}`, body: '' })
+
+test('status changes: first poll is a baseline, then builds, review state, and low ratings', () => {
+  assert.deepEqual(appStoreChanges(undefined, status({ builds: [build('valid')] })), [])
+  const before = {
+    builds: new Map([['b1', 'processing']]),
+    versions: new Map([['v1', 'waiting_for_review']]),
+    reviews: new Set(['r1'])
+  }
+  const changes = appStoreChanges(
+    before,
+    status({
+      builds: [build('valid')],
+      versions: [version('in_review')],
+      reviews: [review('r1', 1), review('r2', 2), review('r3', 5)]
+    })
+  )
+  assert.deepEqual(changes, [
+    { kind: 'build_ready', build: '1.2.0 (42)' },
+    { kind: 'version_state', version: '1.2.0', state: 'in_review' },
+    { kind: 'low_review', rating: 2, title: 'Review r2' }
+  ])
+  assert.deepEqual(changeNotice('Demo', changes, 'en'), {
+    title: 'Demo',
+    body: 'Build 1.2.0 (42) is ready (+2 more)'
+  })
+  assert.deepEqual(changeNotice('Demo', [changes[1]], 'zh-CN'), {
+    title: 'Demo',
+    body: '版本 1.2.0 正在审核'
+  })
+  assert.equal(changeNotice('Demo', [], 'en'), null)
+})
+
+test('the watcher notifies after the baseline and starts over for a project turned off', async () => {
+  let next = status({ builds: [build('processing')] })
+  let watched = [{ id: 'p1' }]
+  const notices = []
+  const changed = []
+  const watcher = new AppStoreWatcher({
+    watched: () => watched,
+    status: async () => next,
+    language: () => 'en',
+    notify: (projectId, notice) => notices.push([projectId, notice.body]),
+    changed: (projectId) => changed.push(projectId)
+  })
+  await watcher.tick()
+  assert.deepEqual(notices, [])
+  next = status({ builds: [build('failed')] })
+  await watcher.tick()
+  assert.deepEqual(notices, [['p1', 'Build 1.2.0 (42) failed processing']])
+  assert.deepEqual(changed, ['p1'])
+  watched = []
+  await watcher.tick()
+  watched = [{ id: 'p1' }]
+  next = status({ builds: [build('valid')] })
+  await watcher.tick()
+  assert.equal(notices.length, 1, 'a fresh baseline after being turned off')
+  watcher.close()
 })

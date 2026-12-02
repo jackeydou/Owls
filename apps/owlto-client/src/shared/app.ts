@@ -167,7 +167,8 @@ export const failureSchema = z.object({
     /** The project's Apple account was not added on this Mac. */
     'asc_account_missing',
     /** The project has App Store Connect turned off or not set up. */
-    'asc_not_enabled'
+    'asc_not_enabled',
+    'asc_vendor_missing'
   ]),
   message: z.string()
 })

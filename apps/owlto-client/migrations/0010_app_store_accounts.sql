@@ -5,5 +5,6 @@ CREATE TABLE `asc_accounts` (
 	`key_id` text NOT NULL,
 	`private_key` text NOT NULL,
 	`app_count` integer NOT NULL,
+	`vendor_number` text,
 	`created_at` text NOT NULL
 );

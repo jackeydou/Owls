@@ -24,11 +24,13 @@ import {
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { Reviews } from './AppStoreReviews'
+import { Sales } from './AppStoreSales'
 import { Versions } from './AppStoreVersions'
 import { betaTone, ErrorLine, Section, Status } from './parts'
 import { useAscAccounts } from './SettingsAppStore'
 import { appStoreActions, appStoreFailure, useAppStoreStore } from './store'
 import './app-store.css'
+import './reports.css'
 
 function buildLabel(build: AscBuild) {
   return `${build.version} (${build.buildNumber})`
@@ -403,6 +405,24 @@ function useLinkedProjects(): Project[] {
 }
 
 /** Whether the right sidebar offers the App Store tab: some project has it on. */
+/** The App Store tab's icon, with a dot while a status poll has news the user hasn't seen. */
+export function AppStoreTabIcon() {
+  const { t } = useTranslation()
+  const linked = useLinkedProjects()
+  const news = useAppStoreStore((s) => linked.some((project) => s.unseen[project.id]))
+  return (
+    <span className="asc-tab-icon">
+      <AppStoreIcon size={18} />
+      {news ? (
+        <>
+          <i className="asc-tab-dot" aria-hidden />
+          <span className="sr-only">{t('appStore.tabNews')}</span>
+        </>
+      ) : null}
+    </span>
+  )
+}
+
 export function useAppStoreTabVisible(): boolean {
   return useLinkedProjects().length > 0
 }
@@ -430,6 +450,9 @@ export function AppStorePane() {
   useEffect(() => {
     if (project && !state) void appStoreActions.refresh(project.id)
   }, [project, state])
+  useEffect(() => {
+    if (project) appStoreActions.markSeen(project.id)
+  }, [project])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(null), 5000)
@@ -491,7 +514,14 @@ export function AppStorePane() {
           tooltip={t('appStore.pane.refresh')}
           tooltipSide="left"
           icon={<RefreshIcon size={16} />}
-          onAction={() => appStoreActions.refresh(project.id)}
+          onAction={() =>
+            Promise.all([
+              appStoreActions.refresh(project.id),
+              useAppStoreStore.getState().sales[project.id]
+                ? appStoreActions.loadSales(project.id)
+                : null
+            ])
+          }
         />
       </header>
       {notice ? (
@@ -531,6 +561,7 @@ export function AppStorePane() {
           <Builds overview={data} onNotice={setNotice} />
           <TestFlight overview={data} onNotice={setNotice} />
           <Versions overview={data} onNotice={setNotice} />
+          <Sales projectId={project.id} />
           <Reviews overview={data} onNotice={setNotice} />
         </div>
       ) : state?.status !== 'failed' ? (

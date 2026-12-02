@@ -4,6 +4,7 @@ import type {
   AscAccount,
   AscAddAccount,
   AscApp,
+  AscBuild,
   AscCreateVersion,
   AscDeleteScreenshot,
   AscDistribute,
@@ -11,8 +12,11 @@ import type {
   AscInvite,
   AscOverview,
   AscReply,
+  AscReview,
+  AscSales,
   AscSaveVersion,
   AscScreenshotSet,
+  AscSetVendor,
   AscUploadScreenshot,
   AscVersion,
   AscVersionActionInput,
@@ -20,6 +24,7 @@ import type {
   AscVersionRef,
   ProjectAppStore
 } from '../../shared/app-store.js'
+import { ASC_SALES_DAYS } from '../../shared/app-store.js'
 import { OwltoError } from '../app/errors.js'
 import type { SecretCipher } from '../router/credentials.js'
 import {
@@ -34,6 +39,13 @@ import {
   setWhatToTest,
   submitForBetaReview
 } from './api.js'
+import {
+  type AscSalesRow,
+  appSku,
+  dailySalesReport,
+  reportDates,
+  sumSalesDay
+} from './api-sales.js'
 import { deleteScreenshot, listScreenshotSets, uploadScreenshot } from './api-screenshots.js'
 import {
   cancelReview,
@@ -50,6 +62,13 @@ import { AscClient, type AscHttp } from './client.js'
 import { ascPrivateKey } from './jwt.js'
 import type { AscAccountRow, AscAccountStore } from './store.js'
 
+export type AscStatus = {
+  app: ProjectAppStore
+  builds: AscBuild[]
+  versions: AscVersion[]
+  reviews: AscReview[]
+}
+
 /** The same issuer and key give the same id on every Mac, so synced projects find it. */
 export const ascAccountId = (issuerId: string, keyId: string) =>
   createHash('sha256').update(`${issuerId.toLowerCase()}:${keyId}`).digest('hex').slice(0, 16)
@@ -60,6 +79,7 @@ const toAccount = (row: AscAccountRow): AscAccount => ({
   issuerId: row.issuerId,
   keyId: row.keyId,
   appCount: row.appCount,
+  vendorNumber: row.vendorNumber,
   addedAt: row.createdAt
 })
 
@@ -68,6 +88,10 @@ const toAccount = (row: AscAccountRow): AscAccount => ({
  * length of one call, and never leave the main process.
  */
 export class AppStoreService {
+  /** Daily reports never change once Apple has them, so each is read once per run. */
+  private readonly reports = new Map<string, AscSalesRow[]>()
+  private readonly skus = new Map<string, string>()
+
   constructor(
     private readonly deps: {
       store: AscAccountStore
@@ -103,6 +127,7 @@ export class AppStoreService {
       keyId: input.keyId,
       privateKey: await this.deps.cipher.encrypt(input.privateKey),
       appCount: apps.length,
+      vendorNumber: existing?.vendorNumber ?? null,
       createdAt: existing?.createdAt ?? this.now().toISOString()
     })
     return this.accounts()
@@ -243,6 +268,69 @@ export class AppStoreService {
     const link = this.link(input.projectId)
     await deleteScreenshot(await this.client(link.accountId), input.screenshotId)
     return null
+  }
+
+  setVendorNumber(input: AscSetVendor): AscAccount[] {
+    const row = this.deps.store.get(input.accountId)
+    if (!row) throw new OwltoError('asc_account_missing')
+    this.deps.store.save({ ...row, vendorNumber: input.vendorNumber || null })
+    return this.accounts()
+  }
+
+  /** The last week of daily sales for the project's app, from the account's sales reports. */
+  async sales(projectId: string): Promise<AscSales> {
+    const link = this.link(projectId)
+    const row = this.deps.store.get(link.accountId)
+    if (!row) throw new OwltoError('asc_account_missing')
+    if (!row.vendorNumber) throw new OwltoError('asc_vendor_missing')
+    const vendor = row.vendorNumber
+    const client = await this.client(link.accountId)
+    const skuKey = `${link.accountId}:${link.appId}`
+    const sku = this.skus.get(skuKey) ?? (await appSku(client, link.appId))
+    this.skus.set(skuKey, sku)
+    const dates = reportDates(this.now(), ASC_SALES_DAYS)
+    const reports = await Promise.all(
+      dates.map(async (date) => {
+        const key = `${vendor}:${date}`
+        const cached = this.reports.get(key)
+        if (cached) return cached
+        const rows = await dailySalesReport(client, vendor, date)
+        if (rows) this.reports.set(key, rows)
+        return rows
+      })
+    )
+    const proceeds = new Map<string, number>()
+    const days = dates.map((date, index) =>
+      sumSalesDay(date, reports[index] ?? null, { id: link.appId, sku }, proceeds)
+    )
+    return {
+      projectId,
+      days,
+      proceeds: [...proceeds]
+        .map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }))
+        .filter((item) => item.amount !== 0)
+        .sort((a, b) => b.amount - a.amount || a.currency.localeCompare(b.currency)),
+      fetchedAt: this.now().toISOString()
+    }
+  }
+
+  /** The projects a status poll reads: linked, on, and asking for notifications. */
+  watchedProjects(): Project[] {
+    return this.deps
+      .projects()
+      .filter((project) => project.settings.appStore?.enabled && project.settings.appStore.notify)
+  }
+
+  /** What a status poll compares: builds, versions, and reviews, without the tester counts. */
+  async status(projectId: string): Promise<AscStatus> {
+    const link = this.link(projectId)
+    const client = await this.client(link.accountId)
+    const [builds, versions, reviews] = await Promise.all([
+      listBuilds(client, link.appId),
+      listVersions(client, link.appId),
+      listReviews(client, link.appId)
+    ])
+    return { app: link, builds, versions, reviews }
   }
 
   private now(): Date {

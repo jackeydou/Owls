@@ -1,6 +1,5 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
-  AppStoreIcon,
   CardsIcon,
   FileCodeIcon,
   FolderIcon,
@@ -17,7 +16,7 @@ import type { RightPanel } from '../../../shared/app'
 import type { Card } from '../../../shared/cards'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
-import { AppStorePane, useAppStoreTabVisible } from '../app-store/AppStorePane'
+import { AppStorePane, AppStoreTabIcon, useAppStoreTabVisible } from '../app-store/AppStorePane'
 import { BrowserPane } from '../browser/BrowserPane'
 import { CardEditor, NEW_CARD } from '../cards/CardEditor'
 import { plainExcerpt } from '../cards/list-groups'
@@ -160,7 +159,7 @@ export function RightSidebar() {
           <PanelTab panel="browser" current={panel} icon={<GlobeIcon size={18} />} />
           <PanelTab panel="simulator" current={panel} icon={<SmartphoneIcon size={18} />} />
           {appStoreTab ? (
-            <PanelTab panel="appStore" current={panel} icon={<AppStoreIcon size={18} />} />
+            <PanelTab panel="appStore" current={panel} icon={<AppStoreTabIcon />} />
           ) : null}
         </nav>
       </header>
