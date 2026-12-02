@@ -94,17 +94,6 @@ export class AscClient {
     if (!response.ok) throw new OwltoError('asc_request_failed', `Upload HTTP ${response.status}`)
   }
 
-  /**
-   * Downloads a report file, such as a gzip sales report. Apple answers 404 when there is no
-   * report for the date, which comes back as null.
-   */
-  async report(path: string, query: AscQuery): Promise<Uint8Array | null> {
-    const response = await this.call('GET', path, query, undefined, 'application/a-gzip')
-    if (response.status === 404) return null
-    if (!response.ok) throw await failure(response)
-    return new Uint8Array(await response.arrayBuffer())
-  }
-
   private async request(
     method: string,
     path: string,

@@ -78,6 +78,13 @@
       "when": 1796195348615,
       "tag": "0010_app_store_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796233469226,
+      "tag": "0011_drop_asc_vendor_number",
+      "breakpoints": true
     }
   ]
 }

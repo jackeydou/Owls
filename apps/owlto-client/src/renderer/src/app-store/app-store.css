@@ -52,16 +52,6 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
-.asc-quote {
-  max-height: 160px;
-  overflow-y: auto;
-  padding: 8px 12px;
-  border-left: 2px solid var(--color-border-strong);
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-sm);
-  line-height: var(--owl-leading-normal);
-  white-space: pre-wrap;
-}
 .asc-form {
   display: flex;
   flex-direction: column;
@@ -462,12 +452,6 @@ button.asc-row:disabled {
   flex-wrap: wrap;
   gap: 6px;
 }
-.asc-filters {
-  min-width: 0;
-  margin: 0;
-  border: 0;
-  padding: 0 4px 6px;
-}
 .asc-chip {
   display: inline-flex;
   align-items: center;
@@ -511,8 +495,7 @@ button.asc-row:disabled {
   border-color: var(--owl-field-focus-border);
   box-shadow: var(--owl-field-focus-shadow);
 }
-.asc-distribute > footer,
-.asc-reply > footer {
+.asc-distribute > footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -524,79 +507,4 @@ button.asc-row:disabled {
 .asc-note {
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
-}
-.asc-reviews {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.asc-review {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border-radius: var(--owl-radius-xs);
-}
-.asc-review-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-.asc-review-head strong {
-  flex: 1;
-  overflow: hidden;
-  font-size: var(--owl-text-sm);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.asc-review-head small {
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-  white-space: nowrap;
-}
-.asc-review > p {
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-sm);
-  line-height: var(--owl-leading-normal);
-  white-space: pre-wrap;
-}
-.asc-review blockquote {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 2px;
-  padding: 4px 10px;
-  border-left: 2px solid var(--color-border-strong);
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-sm);
-  line-height: var(--owl-leading-normal);
-  white-space: pre-wrap;
-}
-.asc-review blockquote span {
-  color: var(--color-foreground);
-  font-size: var(--owl-text-xs);
-  font-weight: 500;
-}
-.asc-stars {
-  flex-shrink: 0;
-  color: #e8a317;
-  font-size: 12px;
-  letter-spacing: 1px;
-}
-.asc-stars span {
-  color: var(--color-border-strong);
-}
-.asc-reply-button {
-  align-self: flex-start;
-  height: 24px;
-  padding: 0 6px;
-  color: var(--color-muted-foreground);
-}
-.asc-reply {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
 }

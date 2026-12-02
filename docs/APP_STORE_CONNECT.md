@@ -1,8 +1,10 @@
 # App Store Connect
 
 Owlto shows a project's App Store Connect app in the right sidebar, so the user
-can check builds, send TestFlight builds, and answer reviews without leaving the
-app. Agents and the Router have no App Store tools; this is a user surface only.
+can check builds, send TestFlight builds, and take a version through App Review
+to release without leaving the app. It covers releasing only: post-release data
+(sales, analytics, customer reviews) is out of scope. Agents and the Router have
+no App Store tools; this is a user surface only.
 
 ## Setup
 
@@ -30,8 +32,6 @@ app. Agents and the Router have no App Store tools; this is a user surface only.
 | Builds | last 10 builds, processing and beta states | distribute to groups, What to Test, external Beta App Review |
 | TestFlight | beta groups with tester counts | invite a tester to a group |
 | App Store review | last 6 versions, chosen build, phased release | new version, submit for review, remove from review, release, pause / resume / finish a phased release |
-| Sales | last 7 days of daily Sales and Trends summary reports: downloads, updates, redownloads, in-app purchases, proceeds by currency | none |
-| Customer reviews | last 20 reviews with replies | reply, or replace a reply |
 
 **Version editor.** Edit or Details on a version opens a wide dialog over the
 app (the sidebar is too narrow for it): build, release after approval
@@ -51,33 +51,21 @@ with name and size), send each part to the upload URLs Apple returns, then
 commit with the file's MD5. A failed upload deletes its reservation.
 Thumbnails come from the asset's `templateUrl` on Apple's image server.
 
-**Sales** need the account's vendor number (`asc_accounts.vendor_number`, set
-on the account in Settings) and a key with the Sales, Finance, or Admin role.
-Each day is `GET /v1/salesReports` (DAILY, SALES, SUMMARY, version `1_1`), a
-gzip TSV read by its header. Lines count for the app when their Apple
-Identifier is the app's id, or their Parent Identifier is the app's SKU
-(in-app purchases). Dates are the 7 days before today in Pacific time; a 404
-means Apple has no report for that day yet. Published reports are cached in
-memory for the run.
-
-**Status notifications.** `AppStoreWatcher` reads builds, versions, and reviews
-for each project that has App Store Connect and "Notify me about changes" on
+**Status notifications.** `AppStoreWatcher` reads builds and versions for
+each project that has App Store Connect and "Notify me about changes" on
 (`ProjectSettings.appStore.notify`, default on) every 5 minutes. The first poll
-is a baseline. It notifies when a build leaves processing, a version's state
-changes, or a new 1–2 star review arrives, only while no Owlto window has
-focus; a click opens that project's App Store panel. Either way the App Store
+is a baseline. It notifies when a build leaves processing or a version's state
+changes, only while no Owlto window has focus; a click opens that project's App Store panel. Either way the App Store
 tab shows a dot until the panel is seen.
 
-Not built: uploading binaries and App Analytics reports (retention,
-impressions), which need a report request and a day or two of Apple-side
-preparation before any data exists.
+Not built: uploading binaries. Left out on purpose: Sales and Trends reports,
+App Analytics, and customer reviews.
 
 ## Code
 
 - Main: `apps/owlto-client/src/main/app-store/` (`jwt.ts` ES256 token,
-  `client.ts` HTTP and error mapping, `api.ts` builds, TestFlight, and
-  reviews, `api-versions.ts` versions and review submissions,
-  `api-screenshots.ts`, `api-sales.ts`, `service.ts`, `watcher.ts` status
+  `client.ts` HTTP and error mapping, `api.ts` builds and TestFlight, `api-versions.ts` versions and review submissions,
+  `api-screenshots.ts`, `service.ts`, `watcher.ts` status
   polls, `electron.ts` notifications, `ipc.ts`, `store.ts`).
 - Shared types and IPC schemas: `apps/owlto-client/src/shared/app-store.ts`.
 - Renderer: `apps/owlto-client/src/renderer/src/app-store/`.

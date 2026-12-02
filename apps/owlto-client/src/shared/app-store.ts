@@ -11,12 +11,8 @@ import type { Reply } from './app.js'
 export const ASC_KEYS_URL = 'https://appstoreconnect.apple.com/access/integrations/api'
 /** Most builds the panel lists. */
 export const ASC_BUILD_LIMIT = 10
-/** Most customer reviews the panel lists at once. */
-export const ASC_REVIEW_LIMIT = 20
 /** Longest What to Test text Apple accepts. */
 export const ASC_WHAT_TO_TEST_LIMIT = 4000
-/** Longest public reply to a customer review Apple accepts. */
-export const ASC_REPLY_LIMIT = 5970
 
 export const ascAccountIdSchema = z.string().regex(/^[a-f0-9]{16}$/)
 
@@ -44,21 +40,8 @@ export type AscAccount = {
   issuerId: string
   keyId: string
   appCount: number
-  /** Needed for sales reports; the user finds it in App Store Connect under Payments and Financial Reports. */
-  vendorNumber: string | null
   addedAt: string
 }
-
-export const ascVendorNumberSchema = z
-  .string()
-  .trim()
-  .regex(/^(\d{6,12})?$/)
-export const ascSetVendorSchema = z.object({
-  accountId: ascAccountIdSchema,
-  /** Empty clears it. */
-  vendorNumber: ascVendorNumberSchema
-})
-export type AscSetVendor = z.infer<typeof ascSetVendorSchema>
 
 export type AscApp = { id: string; name: string; bundleId: string }
 
@@ -69,7 +52,7 @@ export const projectAppStoreSchema = z.object({
   appId: z.string().min(1).max(32),
   appName: z.string().max(200),
   bundleId: z.string().max(200),
-  /** System notifications when a build finishes processing, review moves, or a low rating arrives. */
+  /** System notifications when a build finishes processing or a version's review status changes. */
   notify: z.boolean().default(true)
 })
 export type ProjectAppStore = z.infer<typeof projectAppStoreSchema>
@@ -144,17 +127,6 @@ export type AscVersion = {
 export const ascVersionEditable = (state: AscVersionState) =>
   state === 'preparing' || state === 'rejected'
 
-export type AscReview = {
-  id: string
-  rating: number
-  title: string
-  body: string
-  reviewer: string
-  territory: string
-  createdAt: string
-  response: { body: string; pending: boolean } | null
-}
-
 /** What the right sidebar shows for one project's app, read in one go. */
 export type AscOverview = {
   projectId: string
@@ -162,7 +134,6 @@ export type AscOverview = {
   builds: AscBuild[]
   groups: AscBetaGroup[]
   versions: AscVersion[]
-  reviews: AscReview[]
   fetchedAt: string
 }
 
@@ -182,12 +153,6 @@ export const ascInviteSchema = ascProjectSchema.extend({
   lastName: z.string().trim().max(100)
 })
 export type AscInvite = z.infer<typeof ascInviteSchema>
-
-export const ascReplySchema = ascProjectSchema.extend({
-  reviewId: z.string().min(1).max(64),
-  body: z.string().trim().min(1).max(ASC_REPLY_LIMIT)
-})
-export type AscReply = z.infer<typeof ascReplySchema>
 
 export const ascAppsSchema = z.object({ accountId: ascAccountIdSchema })
 
@@ -308,30 +273,6 @@ export type AscDeleteScreenshot = z.infer<typeof ascDeleteScreenshotSchema>
 
 /** How often the app's status is read for notifications, per linked project. */
 export const ASC_POLL_MS = 5 * 60_000
-/** Days of daily sales reports the panel sums. */
-export const ASC_SALES_DAYS = 7
-
-export type AscSalesDay = {
-  /** The report date, YYYY-MM-DD, in Apple's Pacific-time reporting day. */
-  date: string
-  /** False when Apple has no report for the day yet. */
-  available: boolean
-  /** First-time downloads, net of refunds. */
-  downloads: number
-  updates: number
-  redownloads: number
-  /** In-app purchases and subscriptions, in units. */
-  purchases: number
-}
-export type AscSales = {
-  projectId: string
-  /** Oldest first. */
-  days: AscSalesDay[]
-  /** Developer proceeds over the days, one entry per currency, largest first. */
-  proceeds: { currency: string; amount: number }[]
-  fetchedAt: string
-}
-
 /** What a status poll found new, sent to the window so the App Store tab can show a dot. */
 export type AscChanged = { projectId: string }
 
@@ -344,7 +285,6 @@ export interface AppStoreAPI {
   overview(projectId: string): Promise<Reply<AscOverview>>
   distribute(input: AscDistribute): Promise<Reply<AscDistributed>>
   invite(input: AscInvite): Promise<Reply<null>>
-  reply(input: AscReply): Promise<Reply<null>>
   createVersion(input: AscCreateVersion): Promise<Reply<AscVersion>>
   version(input: AscVersionRef): Promise<Reply<AscVersionDetail>>
   saveVersion(input: AscSaveVersion): Promise<Reply<AscVersionDetail>>
@@ -352,8 +292,6 @@ export interface AppStoreAPI {
   screenshots(projectId: string, localizationId: string): Promise<Reply<AscScreenshotSet[]>>
   uploadScreenshot(input: AscUploadScreenshot): Promise<Reply<AscScreenshotSet[]>>
   deleteScreenshot(input: AscDeleteScreenshot): Promise<Reply<null>>
-  setVendorNumber(input: AscSetVendor): Promise<Reply<AscAccount[]>>
-  sales(projectId: string): Promise<Reply<AscSales>>
   /** A status poll found something new for a project. */
   onChanged(listener: (event: AscChanged) => void): () => void
   /** The user clicked a status notification for a project. */

@@ -1,0 +1,1 @@
+ALTER TABLE `asc_accounts` DROP COLUMN `vendor_number`;

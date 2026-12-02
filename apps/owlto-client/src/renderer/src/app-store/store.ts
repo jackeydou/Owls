@@ -9,10 +9,7 @@ import type {
   AscDistributed,
   AscInvite,
   AscOverview,
-  AscReply,
-  AscSales,
   AscSaveVersion,
-  AscSetVendor,
   AscUploadScreenshot,
   AscVersionActionInput,
   AscVersionRef
@@ -26,18 +23,12 @@ export type OverviewState =
   | { status: 'ready'; data: AscOverview }
   | { status: 'failed'; data: AscOverview | null; failure: Failure }
 
-export type SalesState =
-  | { status: 'loading'; data: AscSales | null }
-  | { status: 'ready'; data: AscSales }
-  | { status: 'failed'; data: AscSales | null; failure: Failure }
-
 type AppStoreState = {
   /** Null until loaded. */
   accounts: AscAccount[] | null
   overviews: Record<string, OverviewState>
   /** The project the panel shows, when the user picked one. */
   pickedProjectId: string | null
-  sales: Record<string, SalesState>
   /** Projects with news from a status poll the user hasn't looked at yet. */
   unseen: Record<string, true>
 }
@@ -46,7 +37,6 @@ export const useAppStoreStore = create<AppStoreState>(() => ({
   accounts: null,
   overviews: {},
   pickedProjectId: null,
-  sales: {},
   unseen: {}
 }))
 
@@ -105,10 +95,6 @@ export const appStoreActions = {
     await call(() => api().invite(input))
     void appStoreActions.refresh(input.projectId)
   },
-  async reply(input: AscReply): Promise<void> {
-    await call(() => api().reply(input))
-    void appStoreActions.refresh(input.projectId)
-  },
   async createVersion(input: AscCreateVersion) {
     const version = await call(() => api().createVersion(input))
     void appStoreActions.refresh(input.projectId)
@@ -128,27 +114,6 @@ export const appStoreActions = {
     call(() => api().screenshots(projectId, localizationId)),
   uploadScreenshot: (input: AscUploadScreenshot) => call(() => api().uploadScreenshot(input)),
   deleteScreenshot: (input: AscDeleteScreenshot) => call(() => api().deleteScreenshot(input)),
-  async setVendorNumber(input: AscSetVendor): Promise<void> {
-    useAppStoreStore.setState({ accounts: await call(() => api().setVendorNumber(input)) })
-    // A sales report that failed for want of the number can load now.
-    useAppStoreStore.setState((state) => ({
-      sales: Object.fromEntries(
-        Object.entries(state.sales).filter(([, value]) => value.status !== 'failed')
-      )
-    }))
-  },
-  /** Reads the last week of sales; earlier numbers stay on screen while it loads. */
-  async loadSales(projectId: string): Promise<void> {
-    const before = useAppStoreStore.getState().sales[projectId]
-    const set = (next: SalesState) =>
-      useAppStoreStore.setState((state) => ({ sales: { ...state.sales, [projectId]: next } }))
-    set({ status: 'loading', data: before?.data ?? null })
-    try {
-      set({ status: 'ready', data: await call(() => api().sales(projectId)) })
-    } catch (error) {
-      set({ status: 'failed', data: before?.data ?? null, failure: failureOf(error) })
-    }
-  },
   markSeen(projectId: string): void {
     if (!useAppStoreStore.getState().unseen[projectId]) return
     useAppStoreStore.setState((state) => {

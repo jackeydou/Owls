@@ -1,0 +1,16 @@
+/* The App Store tab's news dot. */
+
+.asc-tab-icon {
+  position: relative;
+  display: inline-flex;
+}
+.asc-tab-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--color-sidebar, var(--color-card));
+  border-radius: 999px;
+  background: var(--color-accent);
+}

@@ -1,22 +1,15 @@
 import {
   ASC_BUILD_LIMIT,
-  ASC_REVIEW_LIMIT,
   type AscApp,
   type AscBetaGroup,
   type AscBuild,
   type AscBuildBeta,
   type AscBuildProcessing,
-  type AscReview,
   type AscVersionState
 } from '../../shared/app-store.js'
 import { type AscClient, type AscResource, relatedIds, resources, text } from './client.js'
 
 /** The App Store Connect calls the panel needs, mapped to Owlto's own shapes. */
-
-const byNewest =
-  <T>(at: (item: T) => string) =>
-  (a: T, b: T) =>
-    at(b).localeCompare(at(a))
 
 export async function listApps(client: AscClient): Promise<AscApp[]> {
   const document = await client.get('/v1/apps', {
@@ -160,42 +153,6 @@ export function versionState(state: string): AscVersionState {
   }
 }
 
-export async function listReviews(client: AscClient, appId: string): Promise<AscReview[]> {
-  const document = await client.get(`/v1/apps/${encodeURIComponent(appId)}/customerReviews`, {
-    sort: '-createdDate',
-    limit: ASC_REVIEW_LIMIT,
-    include: 'response',
-    'fields[customerReviews]': 'rating,title,body,reviewerNickname,createdDate,territory,response',
-    'fields[customerReviewResponses]': 'responseBody,state'
-  })
-  const responses = new Map(
-    (document.included ?? [])
-      .filter((item) => item.type === 'customerReviewResponses')
-      .map((item) => [item.id, item])
-  )
-  return resources(document)
-    .map((review) => {
-      const response = responses.get(relatedIds(review, 'response')[0] ?? '')
-      const rating = review.attributes?.rating
-      return {
-        id: review.id,
-        rating: typeof rating === 'number' ? Math.min(5, Math.max(1, Math.round(rating))) : 0,
-        title: text(review, 'title'),
-        body: text(review, 'body'),
-        reviewer: text(review, 'reviewerNickname'),
-        territory: text(review, 'territory'),
-        createdAt: text(review, 'createdDate'),
-        response: response
-          ? {
-              body: text(response, 'responseBody'),
-              pending: text(response, 'state') === 'PENDING_PUBLISH'
-            }
-          : null
-      }
-    })
-    .sort(byNewest((review) => review.createdAt))
-}
-
 /** The build's raw external state, which says whether Beta App Review must be asked for. */
 export async function externalBuildState(client: AscClient, buildId: string): Promise<string> {
   const document = await client.get(`/v1/builds/${encodeURIComponent(buildId)}/buildBetaDetail`, {
@@ -268,21 +225,6 @@ export async function inviteTester(
         ...(input.lastName ? { lastName: input.lastName } : {})
       },
       relationships: { betaGroups: { data: [{ type: 'betaGroups', id: input.groupId }] } }
-    }
-  })
-}
-
-/** Posts a public reply; Apple replaces the review's earlier reply, if any. */
-export async function replyToReview(
-  client: AscClient,
-  reviewId: string,
-  body: string
-): Promise<void> {
-  await client.send('POST', '/v1/customerReviewResponses', {
-    data: {
-      type: 'customerReviewResponses',
-      attributes: { responseBody: body },
-      relationships: { review: { data: { type: 'customerReviews', id: reviewId } } }
     }
   })
 }

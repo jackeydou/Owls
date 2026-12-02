@@ -23,14 +23,12 @@ import {
 } from '../../../shared/app-store'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
-import { Reviews } from './AppStoreReviews'
-import { Sales } from './AppStoreSales'
 import { Versions } from './AppStoreVersions'
 import { betaTone, ErrorLine, Section, Status } from './parts'
 import { useAscAccounts } from './SettingsAppStore'
 import { appStoreActions, appStoreFailure, useAppStoreStore } from './store'
 import './app-store.css'
-import './reports.css'
+import './notices.css'
 
 function buildLabel(build: AscBuild) {
   return `${build.version} (${build.buildNumber})`
@@ -514,14 +512,7 @@ export function AppStorePane() {
           tooltip={t('appStore.pane.refresh')}
           tooltipSide="left"
           icon={<RefreshIcon size={16} />}
-          onAction={() =>
-            Promise.all([
-              appStoreActions.refresh(project.id),
-              useAppStoreStore.getState().sales[project.id]
-                ? appStoreActions.loadSales(project.id)
-                : null
-            ])
-          }
+          onAction={() => appStoreActions.refresh(project.id)}
         />
       </header>
       {notice ? (
@@ -561,8 +552,6 @@ export function AppStorePane() {
           <Builds overview={data} onNotice={setNotice} />
           <TestFlight overview={data} onNotice={setNotice} />
           <Versions overview={data} onNotice={setNotice} />
-          <Sales projectId={project.id} />
-          <Reviews overview={data} onNotice={setNotice} />
         </div>
       ) : state?.status !== 'failed' ? (
         <p className="asc-loading" role="status">
