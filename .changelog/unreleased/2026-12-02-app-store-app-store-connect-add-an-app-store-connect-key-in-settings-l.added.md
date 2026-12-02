@@ -1,0 +1,1 @@
+- App Store Connect: add an App Store Connect key in Settings, link a project to its app, and see builds, TestFlight groups, review status, and customer reviews in a new App Store tab in the right sidebar. Send builds to TestFlight groups with What to Test, invite testers, and reply to reviews, each after a confirmation.

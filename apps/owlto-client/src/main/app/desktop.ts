@@ -23,6 +23,9 @@ import { loadIdentity, saveIdentity } from '../analytics/identity.js'
 import { posthogSink } from '../analytics/posthog.js'
 import { Analytics } from '../analytics/service.js'
 import { antigravityAgent } from '../antigravity/agent.js'
+import { registerAppStoreIpc } from '../app-store/ipc.js'
+import { AppStoreService } from '../app-store/service.js'
+import { AscAccountStore } from '../app-store/store.js'
 import { PullRequestWatcher } from '../automations/pull-request-events.js'
 import { AutomationService } from '../automations/service.js'
 import { AutomationStore } from '../automations/store.js'
@@ -716,6 +719,14 @@ void app
       },
       downloadsRoot: browserDownloads
     })
+    registerAppStoreIpc(
+      handle,
+      new AppStoreService({
+        store: new AscAccountStore(store.db),
+        cipher: safeStorageCipher,
+        projects: () => store.projects()
+      })
+    )
     registerSimulatorIpc(handle, sim.service, sim.host, {
       contents: () => (window && !window.isDestroyed() ? window.webContents : null),
       settings: () => service?.snapshot().settings ?? settings(),

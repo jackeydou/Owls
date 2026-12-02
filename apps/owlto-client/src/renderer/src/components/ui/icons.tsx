@@ -56,6 +56,16 @@ export const AlertCircleIcon = createIcon(
     <circle cx="8" cy="11.15" r="0.825" fill="currentColor" stroke="none" />
   </g>
 )
+export const AppStoreIcon = createIcon(
+  'AppStore',
+  'outline',
+  <g>
+    <rect x="2" y="2" width="12" height="12" rx="3.5" />
+    <path d="M6.1 11.25 L9.25 4.75" />
+    <path d="M9.9 11.25 L8.9 9.2" />
+    <path d="M5 9 H11" />
+  </g>
+)
 export const ArchiveIcon = createIcon(
   'Archive',
   'outline',

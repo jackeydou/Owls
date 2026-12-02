@@ -360,3 +360,17 @@ export const peerSeenTable = sqliteTable('peer_seen', {
   deviceId: text('device_id').notNull(),
   at: text('at').notNull()
 })
+/**
+ * App Store Connect accounts (team API keys) added on this Mac. The .p8 key is encrypted with
+ * safeStorage; the table is never synced, so each Mac adds its accounts itself.
+ */
+export const ascAccountsTable = sqliteTable('asc_accounts', {
+  /** Derived from the issuer and key ids, so the same key added on two Macs gets the same id. */
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  issuerId: text('issuer_id').notNull(),
+  keyId: text('key_id').notNull(),
+  privateKey: text('private_key').notNull(),
+  appCount: integer('app_count').notNull(),
+  createdAt: text('created_at').notNull()
+})

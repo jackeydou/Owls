@@ -227,6 +227,16 @@ const api: OwltoAPI = {
       ipcRenderer.on('owlto:simulator-changed', handler)
       return () => ipcRenderer.removeListener('owlto:simulator-changed', handler)
     }
+  },
+  appStore: {
+    accounts: () => ipcRenderer.invoke('owlto:asc-accounts'),
+    addAccount: (input) => ipcRenderer.invoke('owlto:asc-add-account', input),
+    removeAccount: (accountId) => ipcRenderer.invoke('owlto:asc-remove-account', accountId),
+    apps: (accountId) => ipcRenderer.invoke('owlto:asc-apps', { accountId }),
+    overview: (projectId) => ipcRenderer.invoke('owlto:asc-overview', { projectId }),
+    distribute: (input) => ipcRenderer.invoke('owlto:asc-distribute', input),
+    invite: (input) => ipcRenderer.invoke('owlto:asc-invite', input),
+    reply: (input) => ipcRenderer.invoke('owlto:asc-reply', input)
   }
 }
 // A stream port cannot cross the context bridge, so it goes to the page as a window message.

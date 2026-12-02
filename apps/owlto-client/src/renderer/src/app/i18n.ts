@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { appStoreEn, appStoreZh } from '../app-store/i18n'
 import { automationsEn, automationsZh } from '../automations/i18n'
 import { browserEn, browserZh } from '../browser/i18n'
 import { cardsEn, cardsZh } from '../cards/i18n'
@@ -437,6 +438,7 @@ void i18next.use(initReactI18next).init({
         ...filesEn,
         ...browserEn,
         ...simulatorEn,
+        ...appStoreEn,
         ...remoteEn
       }
     },
@@ -464,6 +466,7 @@ void i18next.use(initReactI18next).init({
         ...filesZh,
         ...browserZh,
         ...simulatorZh,
+        ...appStoreZh,
         ...remoteZh
       }
     }

@@ -93,6 +93,8 @@ export type SettingsTab =
   /** Switches for experimental features. */
   | 'experiments'
   | 'github'
+  /** App Store Connect: the Apple accounts added on this Mac. */
+  | 'appStore'
   /** The user's name and avatar. */
   | 'profile'
   | 'appearance'
@@ -106,7 +108,13 @@ export type SettingsTab =
   /** Remote Router: paired devices and remote access. */
   | 'devices'
 export type RouterSettingsTab = 'router' | 'workers'
-export const projectSettingsPages = ['general', 'agents', 'git', 'instructions'] as const
+export const projectSettingsPages = [
+  'general',
+  'agents',
+  'git',
+  'instructions',
+  'appStore'
+] as const
 export type ProjectSettingsPage = (typeof projectSettingsPages)[number]
 
 type State = {

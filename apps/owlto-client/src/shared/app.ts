@@ -10,6 +10,7 @@ import {
   providerSchema
 } from './agents.js'
 import type { FeatureFlagKey, FeatureFlagValue } from './analytics.js'
+import type { AppStoreAPI } from './app-store.js'
 import {
   type Attachment,
   type AttachmentPreview,
@@ -151,7 +152,22 @@ export const failureSchema = z.object({
     /** This action only works on the device itself. */
     'remote_unsupported',
     /** The relay needs this Mac to sign in, or its sign-in ended. */
-    'remote_relay_login'
+    'remote_relay_login',
+    /** App Store Connect refused the key (401). */
+    'asc_auth_failed',
+    /** The key's role may not do this (403). */
+    'asc_forbidden',
+    'asc_rate_limited',
+    /** Apple answered with another error; the message carries Apple's reason. */
+    'asc_request_failed',
+    /** App Store Connect could not be reached. */
+    'asc_unavailable',
+    /** The file is not an App Store Connect .p8 key. */
+    'asc_invalid_key',
+    /** The project's Apple account was not added on this Mac. */
+    'asc_account_missing',
+    /** The project has App Store Connect turned off or not set up. */
+    'asc_not_enabled'
   ]),
   message: z.string()
 })
@@ -284,7 +300,14 @@ const paneWidthSchema = z.number().int().positive().nullable()
 /** How the Notes page lays out its notes: tiles in a grid, or one row each. */
 export const notesViewSchema = z.enum(['cards', 'list'])
 export type NotesView = z.infer<typeof notesViewSchema>
-export const rightPanelSchema = z.enum(['projects', 'cards', 'files', 'browser', 'simulator'])
+export const rightPanelSchema = z.enum([
+  'projects',
+  'cards',
+  'files',
+  'browser',
+  'simulator',
+  'appStore'
+])
 export type RightPanel = z.infer<typeof rightPanelSchema>
 export const layoutSettingsSchema = z.object({
   sidebarWidth: paneWidthSchema,
@@ -740,6 +763,7 @@ export interface OwltoAPI {
   remote: RemoteAPI
   browser: BrowserAPI
   simulator: SimulatorAPI
+  appStore: AppStoreAPI
 }
 /** `window.owlto.automations`: tasks that wake the Router or a worker on a schedule. */
 export interface AutomationsAPI {

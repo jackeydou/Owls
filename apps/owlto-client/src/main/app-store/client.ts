@@ -1,0 +1,110 @@
+import { OwltoError } from '../app/errors.js'
+import { ASC_TOKEN_SECONDS, type AscCredentials, ascToken } from './jwt.js'
+
+export const ASC_API = 'https://api.appstoreconnect.apple.com'
+const REQUEST_TIMEOUT_MS = 30_000
+/** A token is replaced this long before it expires, so a slow request never carries a stale one. */
+const TOKEN_MARGIN_SECONDS = 60
+
+export type AscHttp = typeof fetch
+export type AscQuery = Record<string, string | number>
+
+/** One JSON:API resource as App Store Connect sends it. */
+export type AscResource = {
+  type: string
+  id: string
+  attributes?: Record<string, unknown>
+  relationships?: Record<
+    string,
+    { data?: { type: string; id: string }[] | { type: string; id: string } | null }
+  >
+}
+export type AscDocument = {
+  data: AscResource | AscResource[]
+  included?: AscResource[]
+  meta?: { paging?: { total?: number } }
+}
+
+/** Apple's first error, as one short line; never the request or the token. */
+function appleDetail(body: unknown): string {
+  if (!body || typeof body !== 'object' || !('errors' in body)) return ''
+  const errors = (body as { errors?: unknown }).errors
+  if (!Array.isArray(errors) || !errors[0] || typeof errors[0] !== 'object') return ''
+  const first = errors[0] as { title?: unknown; detail?: unknown }
+  const text = typeof first.detail === 'string' ? first.detail : first.title
+  return typeof text === 'string' ? text.slice(0, 300) : ''
+}
+
+/**
+ * Calls the App Store Connect API for one account. The key is decrypted by the caller and
+ * kept only in this object, which lives no longer than one service call.
+ */
+export class AscClient {
+  private token: { value: string; expires: number } | null = null
+  constructor(
+    private readonly credentials: AscCredentials,
+    private readonly http: AscHttp = fetch,
+    private readonly now: () => number = () => Math.floor(Date.now() / 1000)
+  ) {}
+
+  private bearer(): string {
+    const now = this.now()
+    if (!this.token || this.token.expires - TOKEN_MARGIN_SECONDS <= now)
+      this.token = { value: ascToken(this.credentials, now), expires: now + ASC_TOKEN_SECONDS }
+    return this.token.value
+  }
+
+  get(path: string, query: AscQuery = {}): Promise<AscDocument> {
+    return this.request('GET', path, query) as Promise<AscDocument>
+  }
+  async send(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<AscDocument | null> {
+    return this.request(method, path, {}, body)
+  }
+
+  private async request(
+    method: string,
+    path: string,
+    query: AscQuery,
+    body?: unknown
+  ): Promise<AscDocument | null> {
+    const url = new URL(path, ASC_API)
+    for (const [key, value] of Object.entries(query).sort(([a], [b]) => a.localeCompare(b)))
+      url.searchParams.set(key, String(value))
+    let response: Response
+    try {
+      response = await this.http(url.toString(), {
+        method,
+        headers: {
+          authorization: `Bearer ${this.bearer()}`,
+          accept: 'application/json',
+          ...(body === undefined ? {} : { 'content-type': 'application/json' })
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      })
+    } catch (error) {
+      if (error instanceof OwltoError) throw error
+      throw new OwltoError('asc_unavailable', '')
+    }
+    if (response.status === 204) return null
+    const parsed: unknown = await response.json().catch(() => null)
+    if (response.ok) return parsed as AscDocument
+    const detail = appleDetail(parsed)
+    if (response.status === 401) throw new OwltoError('asc_auth_failed', detail)
+    if (response.status === 403) throw new OwltoError('asc_forbidden', detail)
+    if (response.status === 429) throw new OwltoError('asc_rate_limited', detail)
+    throw new OwltoError('asc_request_failed', detail || `HTTP ${response.status}`)
+  }
+}
+
+export const resources = (document: AscDocument): AscResource[] =>
+  Array.isArray(document.data) ? document.data : [document.data]
+export const relatedIds = (resource: AscResource, name: string): string[] => {
+  const data = resource.relationships?.[name]?.data
+  if (!data) return []
+  return (Array.isArray(data) ? data : [data]).map((item) => item.id)
+}
+export const text = (resource: AscResource | undefined, name: string): string => {
+  const value = resource?.attributes?.[name]
+  return typeof value === 'string' ? value : ''
+}

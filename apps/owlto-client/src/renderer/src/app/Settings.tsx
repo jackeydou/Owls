@@ -1,5 +1,6 @@
 import { Button } from '@renderer/components/ui/button'
 import {
+  AppStoreIcon,
   ArchiveIcon,
   ArrowLeftIcon,
   BrainIcon,
@@ -25,6 +26,7 @@ import { Select } from '@renderer/components/ui/select'
 import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { settingsSchema, skinSchema } from '../../../shared/app'
+import { AppStoreSettingsPane } from '../app-store/SettingsAppStore'
 import { SettingsMemoryPane } from '../memory/SettingsMemory'
 import { REMOTE_ROUTER_ENABLED } from '../remote/enabled'
 import { DevicesSettingsPane } from '../remote/SettingsDevices'
@@ -70,6 +72,7 @@ const TAB_GROUPS: TabEntry[][] = [
   ],
   [
     { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
+    { id: 'appStore', label: 'appStore.title', icon: AppStoreIcon },
     ...(REMOTE_ROUTER_ENABLED
       ? [{ id: 'devices', label: 'remote.title', icon: LaptopIcon } satisfies TabEntry]
       : []),
@@ -84,7 +87,8 @@ const PROJECT_PAGE_ICONS: Record<ProjectSettingsPage, IconComponent> = {
   general: InfoIcon,
   agents: TerminalIcon,
   git: GitBranchIcon,
-  instructions: ScrollTextIcon
+  instructions: ScrollTextIcon,
+  appStore: AppStoreIcon
 }
 
 /** The Workspace's pages: its folders, and the agents its tasks use, like a project's. */
@@ -328,6 +332,7 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   browser: BrowserSettingsPane,
   experiments: ExperimentsSettingsPane,
   github: GitHubSettingsPane,
+  appStore: AppStoreSettingsPane,
   profile: ProfileSettingsPane,
   appearance: AppearancePane,
   updates: SettingsUpdatesPane,

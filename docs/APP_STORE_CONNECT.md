@@ -1,0 +1,45 @@
+# App Store Connect
+
+Owlto shows a project's App Store Connect app in the right sidebar, so the user
+can check builds, send TestFlight builds, and answer reviews without leaving the
+app. Agents and the Router have no App Store tools; this is a user surface only.
+
+## Setup
+
+1. Settings → App Store Connect: add an account with the Issuer ID, Key ID, and
+   the `.p8` key file from App Store Connect → Users and Access → Integrations.
+   The key is checked against Apple before it is saved.
+2. Project settings → App Store Connect: turn it on, pick the account and app.
+3. The App Store tab appears in the right sidebar once any project has it on.
+
+## Storage
+
+- Accounts live in the `asc_accounts` table of `owlto.db`. The private key is
+  encrypted with the same `safeStorage` cipher as other credentials, and is only
+  decrypted in the main process for the length of one call. Accounts are not
+  synced between Macs.
+- An account id is the first 16 hex digits of `sha256(issuerId:keyId)`, so a
+  project synced from another Mac finds the same key once it is added there.
+- The project link is `ProjectSettings.appStore`
+  (`enabled`, `accountId`, `appId`, `appName`, `bundleId`).
+
+## What the panel does
+
+| Section | Reads | Writes (each behind a confirmation) |
+| --- | --- | --- |
+| Builds | last 10 builds, processing and beta states | distribute to groups, What to Test, external Beta App Review |
+| TestFlight | beta groups with tester counts | invite a tester to a group |
+| App Store review | last 5 versions and their state | none |
+| Customer reviews | last 20 reviews with replies | reply, or replace a reply |
+
+Uploading binaries, submitting versions for App Store review, and releasing are
+out of scope.
+
+## Code
+
+- Main: `apps/owlto-client/src/main/app-store/` (`jwt.ts` ES256 token,
+  `client.ts` HTTP and error mapping, `api.ts` endpoints, `service.ts`,
+  `ipc.ts`, `store.ts`).
+- Shared types and IPC schemas: `apps/owlto-client/src/shared/app-store.ts`.
+- Renderer: `apps/owlto-client/src/renderer/src/app-store/`.
+- Tests: `apps/owlto-client/tests/admin/app-store.test.mjs`.

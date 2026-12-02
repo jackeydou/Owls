@@ -71,6 +71,13 @@
       "when": 1796016505587,
       "tag": "0009_peer_links",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796182348482,
+      "tag": "0010_app_store_accounts",
+      "breakpoints": true
     }
   ]
 }
