@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppEvent, OpenWorkerTarget, OwltoAPI } from '../shared/app.js'
+import type { AscChanged } from '../shared/app-store.js'
 import type { BrowserSnapshot } from '../shared/browser-panel.js'
 import type { MenuCommand } from '../shared/menu.js'
 import type { RemoteEventEnvelope, RemoteOverview } from '../shared/remote.js'
@@ -226,6 +227,36 @@ const api: OwltoAPI = {
         listener(snapshot)
       ipcRenderer.on('owlto:simulator-changed', handler)
       return () => ipcRenderer.removeListener('owlto:simulator-changed', handler)
+    }
+  },
+  appStore: {
+    accounts: () => ipcRenderer.invoke('owlto:asc-accounts'),
+    addAccount: (input) => ipcRenderer.invoke('owlto:asc-add-account', input),
+    removeAccount: (accountId) => ipcRenderer.invoke('owlto:asc-remove-account', accountId),
+    apps: (accountId) => ipcRenderer.invoke('owlto:asc-apps', { accountId }),
+    overview: (projectId) => ipcRenderer.invoke('owlto:asc-overview', { projectId }),
+    distribute: (input) => ipcRenderer.invoke('owlto:asc-distribute', input),
+    invite: (input) => ipcRenderer.invoke('owlto:asc-invite', input),
+    reply: (input) => ipcRenderer.invoke('owlto:asc-reply', input),
+    createVersion: (input) => ipcRenderer.invoke('owlto:asc-create-version', input),
+    version: (input) => ipcRenderer.invoke('owlto:asc-version', input),
+    saveVersion: (input) => ipcRenderer.invoke('owlto:asc-save-version', input),
+    versionAction: (input) => ipcRenderer.invoke('owlto:asc-version-action', input),
+    screenshots: (projectId, localizationId) =>
+      ipcRenderer.invoke('owlto:asc-screenshots', { projectId, localizationId }),
+    uploadScreenshot: (input) => ipcRenderer.invoke('owlto:asc-upload-screenshot', input),
+    deleteScreenshot: (input) => ipcRenderer.invoke('owlto:asc-delete-screenshot', input),
+    setVendorNumber: (input) => ipcRenderer.invoke('owlto:asc-set-vendor', input),
+    sales: (projectId) => ipcRenderer.invoke('owlto:asc-sales', { projectId }),
+    onChanged: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, payload: AscChanged) => listener(payload)
+      ipcRenderer.on('owlto:asc-changed', handler)
+      return () => ipcRenderer.removeListener('owlto:asc-changed', handler)
+    },
+    onOpen: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, payload: AscChanged) => listener(payload)
+      ipcRenderer.on('owlto:asc-open', handler)
+      return () => ipcRenderer.removeListener('owlto:asc-open', handler)
     }
   }
 }

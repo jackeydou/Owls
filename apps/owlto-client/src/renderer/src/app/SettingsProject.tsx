@@ -14,6 +14,7 @@ import {
   type ProjectSettings
 } from '../../../shared/projects'
 import { isWithin, normalizePath } from '../../../shared/workspace'
+import { ProjectAppStorePage } from '../app-store/SettingsAppStore'
 import { DraftText } from './DraftText'
 import { ProjectIconSetting } from './ProjectIconSetting'
 import { SettingRow } from './SettingRow'
@@ -297,11 +298,19 @@ function InstructionsPage({ project }: { project: Project }) {
   )
 }
 
+function AppStorePage({ project }: { project: Project }) {
+  const save = useProjectSaver(project)
+  return (
+    <ProjectAppStorePage project={project} save={(appStore) => save({ settings: { appStore } })} />
+  )
+}
+
 const PAGES = {
   general: GeneralPage,
   agents: ProjectAgentsPage,
   git: GitPage,
-  instructions: InstructionsPage
+  instructions: InstructionsPage,
+  appStore: AppStorePage
 }
 
 /** The page of one project's settings that the Settings navigation selected. */

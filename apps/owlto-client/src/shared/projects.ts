@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defaultProjectAgents, projectAgentsSchema } from './agents.js'
+import { projectAppStoreSchema } from './app-store.js'
 
 /** A GitHub repository named by the user, and the URL to clone it from. */
 export type GitHubRepoRef = { owner: string; repo: string; cloneUrl: string }
@@ -131,7 +132,9 @@ export const projectSettingsSchema = z.object({
   git: projectGitSettingsSchema,
   instructions: projectInstructionsSchema,
   /** The coding agents and models this project's workers use; added later, so older rows get none. */
-  agents: projectAgentsSchema.default(defaultProjectAgents)
+  agents: projectAgentsSchema.default(defaultProjectAgents),
+  /** The App Store Connect app this project links to; added later, so older rows have none. */
+  appStore: projectAppStoreSchema.nullable().default(null)
 })
 export type ProjectGitSettings = z.infer<typeof projectGitSettingsSchema>
 export type ProjectInstructions = z.infer<typeof projectInstructionsSchema>
@@ -142,7 +145,8 @@ export const defaultProjectSettings: ProjectSettings = {
   color: null,
   git: { baseBranch: null, remote: null, deletePushedBranches: false },
   instructions: { general: '', codeReview: '', pullRequest: '' },
-  agents: defaultProjectAgents
+  agents: defaultProjectAgents,
+  appStore: null
 }
 /** The remote workers use when the project names none. */
 export const DEFAULT_REMOTE = 'origin'

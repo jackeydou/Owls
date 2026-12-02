@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { failureMessage } from '../app/failures'
 import { SettingsPage } from '../app/Settings'
 import { useAppStore } from '../app/store'
+import { watchAppStore } from '../app-store/store'
 import { AutomationsView } from '../automations/AutomationsView'
 import { watchBrowser } from '../browser/store'
 import { CaptureDialog, SendCardsDialog } from '../cards/CardDialogs'
@@ -144,6 +145,7 @@ export function RouterShell() {
   useEffect(() => watchDreaming(), [])
   useEffect(() => watchBrowser(), [])
   useEffect(() => watchSimulator(), [])
+  useEffect(() => watchAppStore(), [])
   // A worker's conversation and an open note live in the right sidebar, one at a time, so
   // opening either from anywhere opens the sidebar and closes the other.
   useEffect(() => {

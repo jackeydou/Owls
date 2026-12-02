@@ -1,0 +1,243 @@
+/* App Store versions: review rows, the version editor, and screenshots. */
+
+/* App Store review: version rows and their next steps */
+.asc-version-note {
+  padding: 0 8px 4px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.asc-version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+/* Version editor: a wide dialog over the app */
+.asc-editor {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+}
+.asc-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 12px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.asc-editor .asc-editor-head h2 {
+  margin: 0;
+}
+.asc-editor-close {
+  margin-left: auto;
+}
+.asc-editor-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 20px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+}
+.asc-editor-body {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+.asc-editor-side {
+  margin: 0;
+  padding: 16px 16px 16px 20px;
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+}
+.asc-editor-side small,
+.asc-editor-main label > small {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.asc-editor-note {
+  padding: 8px 10px;
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card-muted);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  line-height: var(--owl-leading-normal);
+}
+.asc-editor-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--owl-text-xs);
+  color: var(--color-muted-foreground);
+}
+.asc-editor-switch > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.asc-editor-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+.asc-editor-main .asc-form {
+  margin: 0;
+}
+.asc-editor-locale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--owl-text-xs);
+  color: var(--color-muted-foreground);
+}
+.asc-field-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.asc-field-head small {
+  font-variant-numeric: tabular-nums;
+}
+.asc-field-head small[data-over] {
+  color: var(--color-destructive);
+}
+.asc-editor input:read-only,
+.asc-editor textarea:read-only {
+  background: var(--color-card-muted);
+  color: var(--color-muted-foreground);
+}
+.asc-editor > .asc-error {
+  margin: 0;
+  padding: 10px 20px 0;
+}
+.asc-editor > footer {
+  align-items: center;
+  margin: 0;
+  padding: 12px 16px 14px 20px;
+  border-top: 1px solid var(--color-border);
+}
+.asc-editor-dirty {
+  margin-right: auto;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+
+/* Screenshots in the version editor */
+.asc-shots {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.asc-shots > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.asc-shots h4 {
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.asc-shots .asc-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+.asc-shot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+.asc-shot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card-muted);
+}
+.asc-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.asc-shot[data-state="failed"] {
+  border-color: var(--color-destructive);
+}
+.asc-shot-placeholder {
+  padding: 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  text-align: center;
+}
+.asc-shot-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 55%);
+  color: white;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.asc-shot:hover .asc-shot-remove,
+.asc-shot-remove:focus-visible {
+  opacity: 1;
+}
+.asc-shot-remove:hover {
+  background: rgb(0 0 0 / 75%);
+}
+.asc-shot-add {
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+}
+.asc-shot-add[data-dragging] {
+  border-color: var(--owl-field-focus-border);
+  background: var(--color-card);
+}
+.asc-shot-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  text-align: center;
+}
+.asc-shot-drop small {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+
+@media (max-width: 720px) {
+  .asc-editor-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .asc-editor-side {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+    overflow: visible;
+  }
+  .asc-editor-main {
+    overflow: visible;
+  }
+}

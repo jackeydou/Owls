@@ -16,6 +16,7 @@ import type { RightPanel } from '../../../shared/app'
 import type { Card } from '../../../shared/cards'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
+import { AppStorePane, AppStoreTabIcon, useAppStoreTabVisible } from '../app-store/AppStorePane'
 import { BrowserPane } from '../browser/BrowserPane'
 import { CardEditor, NEW_CARD } from '../cards/CardEditor'
 import { plainExcerpt } from '../cards/list-groups'
@@ -141,6 +142,7 @@ export function RightSidebar() {
   const panel = worker ? null : openCardId ? 'cards' : tab
   // One width for every tab and an open worker, so switching never resizes the sidebar.
   const { width, handle } = usePaneWidth('right', 'left')
+  const appStoreTab = useAppStoreTabVisible() || panel === 'appStore'
   return (
     <aside className="router-projects" style={{ width }} aria-label={t('router.rightSidebar')}>
       <header className="router-projects-head">
@@ -156,12 +158,17 @@ export function RightSidebar() {
           <PanelTab panel="files" current={panel} icon={<FileCodeIcon size={18} />} />
           <PanelTab panel="browser" current={panel} icon={<GlobeIcon size={18} />} />
           <PanelTab panel="simulator" current={panel} icon={<SmartphoneIcon size={18} />} />
+          {appStoreTab ? (
+            <PanelTab panel="appStore" current={panel} icon={<AppStoreTabIcon />} />
+          ) : null}
         </nav>
       </header>
       {worker ? (
         <WorkerDetail key={worker.id} worker={worker} />
       ) : openCardId ? (
         <CardEditor key={editorSession} cardId={openCardId} />
+      ) : panel === 'appStore' ? (
+        <AppStorePane />
       ) : panel === 'simulator' ? (
         <SimulatorPane />
       ) : panel === 'browser' ? (
