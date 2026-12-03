@@ -11,6 +11,16 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.200-beta.2
+
+### Highlights
+
+- Notes: show your own HTML pages inside a note.
+
+### Changes
+
+- Notes: an ::html{src="page.html"} line shows an HTML page kept in the note's own files folder, sandboxed, with web access over https but never to this machine or the local network; agents write those files with save_note and edit_note, and they move to the Trash and into iCloud with the note. (#274)
+
 ## 2026.12.200-beta.1
 
 ### Highlights
