@@ -7,14 +7,21 @@ import type {
   WorkerArtifact,
   WorkerReport
 } from '../../shared/router.js'
-import { openContained, readOpened, insideResolved as within } from '../app/contained-file.js'
+import { insideResolved as within } from '../app/contained-file.js'
 import { IMAGE_PREVIEW_BYTES } from '../app/file-preview.js'
+import {
+  PREVIEW_SCHEME,
+  sandboxedCsp,
+  sandboxedNotFound,
+  sandboxedRequest,
+  serveSandboxedFile
+} from '../app/sandboxed-files.js'
 
 /**
- * The scheme the renderer loads task previews from: `owlto-preview://<workerId>/<path>`.
- * Each worker is its own host, so a preview's relative links stay inside its folder.
+ * Task previews load from `owlto-preview://<workerId>/<path>`. Each worker is its own host,
+ * so a preview's relative links stay inside its folder.
  */
-export const PREVIEW_SCHEME = 'owlto-preview'
+export { PREVIEW_SCHEME }
 
 /** Worker IDs that can name a folder and a URL host; others get no artifacts folder. */
 const WORKER_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
@@ -23,33 +30,6 @@ const WORKER_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 export const PREVIEW_EXTENSIONS: Record<PreviewFormat, readonly string[]> = {
   html: ['.htm', '.html'],
   image: ['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']
-}
-
-/** What the preview protocol serves, by extension; anything else is refused. */
-const CONTENT_TYPES: Record<string, string> = {
-  '.avif': 'image/avif',
-  '.css': 'text/css; charset=utf-8',
-  '.gif': 'image/gif',
-  '.htm': 'text/html; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.ico': 'image/x-icon',
-  '.jpeg': 'image/jpeg',
-  '.jpg': 'image/jpeg',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.mp3': 'audio/mpeg',
-  '.mp4': 'video/mp4',
-  '.otf': 'font/otf',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.ttf': 'font/ttf',
-  '.txt': 'text/plain; charset=utf-8',
-  '.wav': 'audio/wav',
-  '.webm': 'video/webm',
-  '.webp': 'image/webp',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2'
 }
 
 /** Largest file the preview protocol reads into memory. */
@@ -68,33 +48,8 @@ export const PREVIEW_ENTRY_BYTES: Record<PreviewFormat, number> = {
 const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`
 const FORMAT_NAMES: Record<PreviewFormat, string> = { html: 'an HTML', image: 'an image' }
 
-/**
- * The policy every preview response carries. It loads only the preview's own files,
- * inline code, and data/blob URLs; it cannot fetch, submit forms, frame other pages,
- * or run with the page's origin (the `sandbox` directive, matching the iframe's).
- *
- * `'self'` is the worker's own `owlto-preview://<workerId>` origin, which Chromium keeps
- * for a sandboxed document. A host source naming that URL does not work: Chromium 156
- * (Electron 45) matches no host source on a custom scheme, so every subresource failed.
- */
-export function previewCsp(): string {
-  const self = "'self'"
-  return [
-    "default-src 'none'",
-    `script-src ${self} 'unsafe-inline'`,
-    `style-src ${self} 'unsafe-inline'`,
-    `img-src ${self} data: blob:`,
-    `font-src ${self} data:`,
-    `media-src ${self} data: blob:`,
-    "connect-src 'none'",
-    "frame-src 'none'",
-    "worker-src 'none'",
-    "object-src 'none'",
-    "form-action 'none'",
-    "base-uri 'none'",
-    'sandbox allow-scripts'
-  ].join('; ')
-}
+/** The policy every preview response carries; see `sandboxedCsp`. */
+export const previewCsp = sandboxedCsp
 
 export type PreviewCheck =
   | { ok: true; path: string }
@@ -307,53 +262,13 @@ export class TaskArtifacts {
     request: { url: string; method: string },
     known: (workerId: string) => boolean
   ): Promise<Response> {
-    const notFound = () => new Response('Not found', { status: 404, headers: COMMON_HEADERS })
-    if (request.method !== 'GET' && request.method !== 'HEAD') return notFound()
-    let url: URL
-    try {
-      url = new URL(request.url)
-    } catch {
-      return notFound()
-    }
-    const workerId = url.hostname
-    if (url.protocol !== `${PREVIEW_SCHEME}:` || !known(workerId)) return notFound()
-    let parts: string[]
-    try {
-      parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
-    } catch {
-      return notFound()
-    }
-    if (!parts.length || parts.some((p) => p === '.' || p === '..' || /[\\/\0]/.test(p)))
-      return notFound()
-    const type = CONTENT_TYPES[extname(parts.at(-1) ?? '').toLowerCase()]
-    if (!type) return notFound()
-    const base = await this.trustedFolderAsync(workerId)
-    if (!base) return notFound()
-    const opened = await openContained(join(base, ...parts), base)
-    if (!opened.ok) return notFound()
-    const file = opened.value
-    let body: Buffer
-    try {
-      // The same limits as the report tool and the viewer: an image past its limit is never shown.
-      if (file.size > servedLimit(parts.at(-1) ?? '')) return notFound()
-      const read = await readOpened(file, file.size)
-      // Only a whole file is served; one that shrank mid-read is not passed off as complete.
-      if (!read.complete) return notFound()
-      body = read.data
-    } catch {
-      return notFound()
-    } finally {
-      await file.handle.close().catch(() => {})
-    }
-    const headers = {
-      ...COMMON_HEADERS,
-      'Content-Type': type,
-      'Content-Security-Policy': previewCsp(),
-      // Module scripts load with CORS from the sandboxed (opaque) origin.
-      'Access-Control-Allow-Origin': '*'
-    }
-    if (request.method === 'HEAD') return new Response(null, { status: 200, headers })
-    return new Response(new Uint8Array(body), { status: 200, headers })
+    const parsed = sandboxedRequest(request, PREVIEW_SCHEME)
+    if (!parsed || !known(parsed.host)) return sandboxedNotFound()
+    const base = await this.trustedFolderAsync(parsed.host)
+    if (!base) return sandboxedNotFound()
+    // The same limits as the report tool and the viewer: an image past its limit is never shown.
+    const limit = servedLimit(parsed.parts.at(-1) ?? '')
+    return serveSandboxedFile({ base, ...parsed, method: request.method, limit })
   }
 
   /**
@@ -377,36 +292,3 @@ const servedLimit = (name: string) =>
   PREVIEW_EXTENSIONS.image.includes(extname(name).toLowerCase())
     ? PREVIEW_ENTRY_BYTES.image
     : PREVIEW_FILE_BYTES
-
-const COMMON_HEADERS = {
-  'Cache-Control': 'no-store',
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer'
-}
-
-const previewHost = (url: string): string | null => {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === `${PREVIEW_SCHEME}:` ? parsed.hostname : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Whether a subframe may go from `current` to `target`. Frames that never show a preview
- * are left alone. The app's own page may point a frame at any preview; a preview may
- * only move within its own worker's files, never to the web, `file:`, or another preview.
- */
-export function previewNavigationAllowed(input: {
-  current: string
-  target: string
-  fromApp: boolean
-}): boolean {
-  const from = previewHost(input.current)
-  const to = previewHost(input.target)
-  if (from === null && to === null) return true
-  if (to === null) return false
-  if (input.fromApp) return true
-  return from === to
-}

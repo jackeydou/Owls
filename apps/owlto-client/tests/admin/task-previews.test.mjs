@@ -30,7 +30,7 @@ const {
   parseToolReport,
   previewCsp,
   previewFileRef,
-  previewNavigationAllowed,
+  sandboxedNavigationAllowed,
   OwltoStore,
   renderBatch,
   TaskArtifacts,
@@ -204,7 +204,7 @@ test('preview URLs stay on their worker host and cannot navigate away', (t) => {
   assert.equal(artifacts.url('w_0000aaaa', join(folder, '..', 'secret.html')), null)
 
   const allowed = (current, target, fromApp = false) =>
-    previewNavigationAllowed({ current, target, fromApp })
+    sandboxedNavigationAllowed({ current, target, fromApp })
   const a = 'owlto-preview://w_0000aaaa/index.html'
   assert.equal(allowed('about:blank', a, true), true, 'the app opens a preview')
   assert.equal(

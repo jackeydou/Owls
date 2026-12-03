@@ -1,8 +1,9 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { type Ref, useEffect, useImperativeHandle, useRef } from 'react'
+import { noteDirectiveNote, noteDirectivePreview } from './directive-widget'
 import { toggleInlineMark } from './format-commands'
 import { markdownLivePreview } from './live-preview'
 import './note-editor.css'
@@ -15,6 +16,8 @@ type Props = {
   label: string
   placeholder: string
   onChange: (value: string) => void
+  /** The note being edited, null until a new note is first saved; directives load its files. */
+  noteId: string | null
   ref?: Ref<NoteBodyEditorHandle>
 }
 
@@ -29,13 +32,15 @@ export function NoteBodyEditor({
   label,
   placeholder: hint,
   onChange,
+  noteId,
   ref
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const changed = useRef(onChange)
   changed.current = onChange
-  const seed = useRef({ value, maxLength, label, hint })
+  const seed = useRef({ value, maxLength, label, hint, noteId })
+  const noteSlot = useRef(new Compartment())
 
   useImperativeHandle(ref, () => ({
     focus: () => {
@@ -58,6 +63,8 @@ export function NoteBodyEditor({
           history(),
           markdown({ base: markdownLanguage }),
           markdownLivePreview,
+          noteSlot.current.of(noteDirectiveNote.of(initial.noteId)),
+          noteDirectivePreview,
           EditorView.lineWrapping,
           placeholder(initial.hint),
           EditorView.contentAttributes.of({ 'aria-label': initial.label, spellcheck: 'false' }),
@@ -85,6 +92,12 @@ export function NoteBodyEditor({
       view.current = null
     }
   }, [])
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: noteSlot.current.reconfigure(noteDirectiveNote.of(noteId))
+    })
+  }, [noteId])
 
   return <div ref={host} className="note-body-editor" />
 }

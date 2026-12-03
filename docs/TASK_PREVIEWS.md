@@ -146,6 +146,9 @@ project, so they never mix with the project's own HTML files.
 
 ## Isolation
 
+The serving, policy, and navigation helpers are shared with note pages
+(`src/main/app/sandboxed-files.ts`, see `docs/NOTE_DIRECTIVES.md`).
+
 - `owlto-preview` is registered as a privileged `standard`, `secure`,
   `corsEnabled` scheme, and served by `protocol.handle` on the app's session
   (`TaskArtifacts.respond`). It answers only GET/HEAD for a worker the app

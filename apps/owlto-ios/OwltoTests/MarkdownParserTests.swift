@@ -94,4 +94,22 @@ final class MarkdownParserTests: XCTestCase {
     let links = attributed.runs.compactMap(\.link).map(\.absoluteString)
     XCTAssertEqual(links, ["https://owlto.dev", "https://example.com"])
   }
+
+  func testNoteDirectiveLinesBecomeBlocksOnlyAtTopLevel() {
+    let blocks = MarkdownParser.parse("Intro\n\n::html{src=\"chart.html\" height=400 title='Q3 plan'}\n\n> ::html{src=\"a.html\"}\n\n::video{src=\"a.mp4\"}\n\n::html{src=\"a.html\" \"loose\"}")
+    XCTAssertEqual(blocks, [
+      .paragraph("Intro"),
+      .directive(NoteDirective(name: "html", attributes: ["src": "chart.html", "height": "400", "title": "Q3 plan"])),
+      .quote([.paragraph("::html{src=\"a.html\"}")]),
+      .paragraph("::video{src=\"a.mp4\"}"),
+      .paragraph("::html{src=\"a.html\" \"loose\"}"),
+    ])
+  }
+
+  func testDirectiveSharingAParagraphStaysText() {
+    XCTAssertEqual(
+      MarkdownParser.parse("::html{src=\"a.html\"}\nmore text"),
+      [.paragraph("::html{src=\"a.html\"}\nmore text")]
+    )
+  }
 }

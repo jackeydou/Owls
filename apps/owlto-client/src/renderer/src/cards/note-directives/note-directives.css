@@ -1,0 +1,60 @@
+/* A note directive block, such as an `::html` page in a sandboxed frame. It sits in the
+   note like a Mermaid diagram: a muted panel with a small header. */
+.note-directive {
+  margin: 0.5em 0 0.65em;
+  border-radius: var(--owl-radius-md);
+  background-color: rgb(247 247 247);
+  padding: 0.35rem 0.5rem 0.5rem;
+}
+
+html[data-theme="dark"] .note-directive {
+  background-color: var(--color-card-muted);
+}
+
+.note-directive-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 1.5rem;
+  color: color-mix(in srgb, var(--color-foreground) 46%, transparent);
+  font-size: var(--owl-text-xs);
+  letter-spacing: 0.01em;
+}
+
+.note-directive-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.note-directive-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-directive-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+/* The page keeps its own colors, as it would in a browser; a white page reads as a card. */
+.note-directive-frame {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  background-color: white;
+  transition: height 120ms ease-out;
+}
+
+.note-directive-note {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
