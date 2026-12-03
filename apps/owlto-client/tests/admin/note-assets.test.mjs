@@ -22,13 +22,15 @@ const {
   CardService,
   CardStore,
   checkNoteAssetFiles,
+  noteAssetCsp,
   noteAssetSegments,
   noteAssetUrl,
   noteFrameHeight,
+  noteRequestAllowed,
   OwltoStore,
   parseNoteDirective,
   pendingNotes,
-  sandboxedCsp,
+  privateAddress,
   sandboxedNavigationAllowed,
   transferNotes
 } = require('../../out/main/app/runtime.js')
@@ -136,7 +138,7 @@ test("agent files land in the note's assets folder and are served sandboxed, own
 
   const page = await get(service, `owlto-note-asset://${card.id}/chart.html`)
   assert.equal(page.status, 200)
-  assert.equal(page.headers.get('content-security-policy'), sandboxedCsp())
+  assert.equal(page.headers.get('content-security-policy'), noteAssetCsp())
   assert.match(page.headers.get('content-type'), /^text\/html/)
   const html = await page.text()
   assert.ok(html.startsWith('<!doctype html><link'), 'the page is served as written')
@@ -236,6 +238,65 @@ test('deleting a note moves its assets folder to the Trash with it', async (t) =
     ['Chart.md', card.id, 'Chart 2.md']
   )
   assert.equal((await get(service, `owlto-note-asset://${card.id}/chart.html`)).status, 404)
+})
+
+test('note pages may load and fetch https, but cannot submit forms, frame pages, or start workers', () => {
+  const csp = noteAssetCsp()
+  assert.match(csp, /script-src 'self' 'unsafe-inline' https:/)
+  assert.match(csp, /connect-src https: wss:/)
+  assert.match(csp, /img-src 'self' data: blob: https:/)
+  for (const directive of ['form-action', 'frame-src', 'worker-src', 'object-src', 'base-uri'])
+    assert.match(csp, new RegExp(`${directive} 'none'`), directive)
+  assert.match(csp, /sandbox allow-scripts(;|$)/)
+  assert.doesNotMatch(csp, /http:|ws:|\*/)
+})
+
+test('note page requests reach public https hosts only, never this machine or the LAN', async () => {
+  const dns = {
+    'example.com': ['93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946'],
+    'localtest.me': ['127.0.0.1'],
+    'split.example': ['93.184.216.34', '192.168.1.10'],
+    'v6local.example': ['fd00::1']
+  }
+  const resolve = async (host) => {
+    const found = dns[host]
+    if (!found) throw new Error('ENOTFOUND')
+    return found
+  }
+  const allowed = async (url) => noteRequestAllowed(url, resolve)
+  assert.equal(await allowed('https://example.com/data.json'), true)
+  assert.equal(await allowed('wss://example.com/live'), true)
+  assert.equal(await allowed('https://93.184.216.34/'), true)
+  for (const url of [
+    'http://example.com/', // plain http
+    'ws://example.com/',
+    'https://localhost:5173/',
+    'https://api.localhost/',
+    'https://printer.local/',
+    'https://router/', // a single-label LAN name
+    'https://127.0.0.1/',
+    'https://2130706433/', // 127.0.0.1 as a number
+    'https://10.0.0.8/',
+    'https://172.20.1.1/',
+    'https://192.168.1.1/',
+    'https://169.254.169.254/latest/meta-data',
+    'https://100.100.1.1/',
+    'https://0.0.0.0/',
+    'https://[::1]/',
+    'https://[::ffff:127.0.0.1]/',
+    'https://[fe80::1]/',
+    'https://[fd12:3456::1]/',
+    'https://localtest.me/', // a public name that points at this machine
+    'https://split.example/', // any private address refuses the name
+    'https://v6local.example/',
+    'https://unknown.example/', // does not resolve
+    'not a url'
+  ])
+    assert.equal(await allowed(url), false, url)
+  assert.equal(privateAddress('8.8.8.8'), false)
+  assert.equal(privateAddress('172.32.0.1'), false)
+  assert.equal(privateAddress('2001:4860:4860::8888'), false)
+  assert.equal(privateAddress('::ffff:8.8.8.8'), false)
 })
 
 test('sandboxed frames stay on their own scheme and host', () => {

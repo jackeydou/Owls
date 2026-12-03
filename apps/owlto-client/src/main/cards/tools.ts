@@ -28,7 +28,7 @@ const noteFiles = z
   .max(NOTE_ASSET_WRITE_FILES)
   .optional()
   .describe(
-    `Files saved next to the note, replacing files of the same path (${NOTE_ASSET_WRITE_EXTENSIONS.join(', ')}). To show an interactive HTML page in the note, write it here and put a line such as ::html{src="chart.html" height=400} on its own in the body; src is relative to these files. The page runs sandboxed: scripts and its own files only, no network, so inline or bundle any library it needs.`
+    `Files saved next to the note, replacing files of the same path (${NOTE_ASSET_WRITE_EXTENSIONS.join(', ')}). To show an interactive HTML page in the note, write it here and put a line such as ::html{src="chart.html" height=400} on its own in the body; src is relative to these files. The page runs sandboxed: it may load scripts, styles, and images from https URLs (such as a CDN) and fetch https/wss APIs, but not plain http, this machine, or the local network; prefer bundling libraries so the page also works offline.`
   )
 
 export const saveNoteInput = z

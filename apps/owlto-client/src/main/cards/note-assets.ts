@@ -17,7 +17,12 @@ import {
 } from '../../shared/note-directives.js'
 import { insideResolved } from '../app/contained-file.js'
 import { OwltoError } from '../app/errors.js'
-import { sandboxedNotFound, sandboxedRequest, serveSandboxedFile } from '../app/sandboxed-files.js'
+import {
+  sandboxedCsp,
+  sandboxedNotFound,
+  sandboxedRequest,
+  serveSandboxedFile
+} from '../app/sandboxed-files.js'
 
 /** Largest note asset the protocol serves. */
 export const NOTE_ASSET_SERVE_BYTES = 32 * 1024 * 1024
@@ -39,6 +44,9 @@ export const NOTE_ASSET_FILE_CHARS = 1_000_000
 export const NOTE_ASSET_TOTAL_CHARS = 4_000_000
 
 export type NoteAssetFile = { path: string; content: string }
+
+/** The policy note pages carry: sandboxed, but they may load and fetch https/wss URLs. */
+export const noteAssetCsp = (): string => sandboxedCsp({ network: true })
 
 const invalid = (message: string) => new OwltoError('invalid_request', message)
 
@@ -140,7 +148,8 @@ export class NoteAssets {
       ...parsed,
       method: request.method,
       limit: NOTE_ASSET_SERVE_BYTES,
-      page: withHeightScript
+      page: withHeightScript,
+      csp: noteAssetCsp()
     })
   }
 

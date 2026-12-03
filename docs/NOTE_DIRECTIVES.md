@@ -67,10 +67,22 @@ runs like a task preview (see `docs/TASK_PREVIEWS.md`), through the shared helpe
   up to 32 MB. A symlinked `assets` or note folder counts as missing. Everything else is a
   404 that names nothing on disk.
 - Each note is its own origin, so one note's page cannot load another note's files.
-- The iframe has `sandbox="allow-scripts"`, and every response carries the preview CSP:
-  the page's own files plus inline code and `data:`/`blob:` URLs, with `connect-src`,
-  `frame-src`, `worker-src`, `object-src`, and `form-action` `'none'`. No network, no
-  `window.owlto`, no Node.
+- The iframe has `sandbox="allow-scripts"`, and every response carries `noteAssetCsp()`
+  (`sandboxedCsp({ network: true })`): the page's own files, inline code, `data:`/`blob:`
+  URLs, and `https:` for scripts, styles, images, fonts, and media; `connect-src https:
+  wss:` for `fetch` and WebSockets; `frame-src`, `worker-src`, `object-src`, `form-action`,
+  and `base-uri` `'none'`. No plain http, no `window.owlto`, no Node. Task previews keep the
+  offline policy.
+- Note pages may reach the web, never this machine or the local network:
+  `guardNoteNetwork` (`src/main/app/sandboxed-network.ts`) checks every web request a note
+  frame makes on the app window's session and allows only https/wss to a public host.
+  It refuses `localhost`, `*.localhost`, `*.local`, `*.internal`, single-label names, and
+  any loopback, private, link-local, carrier-grade NAT, or multicast address, including
+  names that resolve to one (such as `localtest.me`). Chromium resolves names again on its
+  own, so DNS rebinding between the two lookups is not covered. The guard is the session's
+  only `onBeforeRequest` listener; the in-app browser uses its own session.
+- Known gaps the CSP cannot close: WebRTC (Chromium has no `webrtc-src`) and DNS
+  prefetch.
 - `will-frame-navigate` (`sandboxedNavigationAllowed`) keeps a page on its own note's files.
 - HTML responses get a short script appended that posts the page's height to the app; the
   frame accepts the message only from its own `contentWindow` and keeps it in range.

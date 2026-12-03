@@ -49,7 +49,7 @@ const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`
 const FORMAT_NAMES: Record<PreviewFormat, string> = { html: 'an HTML', image: 'an image' }
 
 /** The policy every preview response carries; see `sandboxedCsp`. */
-export const previewCsp = sandboxedCsp
+export const previewCsp = (): string => sandboxedCsp()
 
 export type PreviewCheck =
   | { ok: true; path: string }

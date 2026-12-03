@@ -46,24 +46,28 @@ const COMMON_HEADERS = {
 }
 
 /**
- * The policy every sandboxed response carries. It loads only the page's own files,
- * inline code, and data/blob URLs; it cannot fetch, submit forms, frame other pages,
- * or run with the page's origin (the `sandbox` directive, matching the iframe's).
+ * The policy a sandboxed response carries. Offline (task previews) it loads only the page's
+ * own files, inline code, and data/blob URLs. With `network` (note pages) it may also load
+ * and fetch https/wss URLs; the main process still refuses this machine and the local
+ * network (`sandboxed-network.ts`). Either way it cannot submit forms, frame other pages,
+ * start workers, or run with the page's origin (the `sandbox` directive, matching the
+ * iframe's).
  *
  * `'self'` is the page's own `<scheme>://<host>` origin, which Chromium keeps for a
  * sandboxed document. A host source naming that URL does not work: Chromium 156
  * (Electron 45) matches no host source on a custom scheme, so every subresource failed.
  */
-export function sandboxedCsp(): string {
+export function sandboxedCsp(options: { network?: boolean } = {}): string {
   const self = "'self'"
+  const web = options.network ? ' https:' : ''
   return [
     "default-src 'none'",
-    `script-src ${self} 'unsafe-inline'`,
-    `style-src ${self} 'unsafe-inline'`,
-    `img-src ${self} data: blob:`,
-    `font-src ${self} data:`,
-    `media-src ${self} data: blob:`,
-    "connect-src 'none'",
+    `script-src ${self} 'unsafe-inline'${web}`,
+    `style-src ${self} 'unsafe-inline'${web}`,
+    `img-src ${self} data: blob:${web}`,
+    `font-src ${self} data:${web}`,
+    `media-src ${self} data: blob:${web}`,
+    options.network ? 'connect-src https: wss:' : "connect-src 'none'",
     "frame-src 'none'",
     "worker-src 'none'",
     "object-src 'none'",
@@ -103,7 +107,8 @@ export function sandboxedRequest(
 
 /**
  * Answers with one file inside `base`, read whole through `openContained`, or 404. `limit`
- * caps the bytes read; `page` may change an HTML page's bytes before they are served.
+ * caps the bytes read; `page` may change an HTML page's bytes before they are served;
+ * `csp` is the policy it carries (offline `sandboxedCsp()` by default).
  */
 export async function serveSandboxedFile(input: {
   base: string
@@ -112,6 +117,7 @@ export async function serveSandboxedFile(input: {
   method: string
   limit: number
   page?: (html: Buffer) => Buffer
+  csp?: string
 }): Promise<Response> {
   const opened = await openContained(join(input.base, ...input.parts), input.base)
   if (!opened.ok) return sandboxedNotFound()
@@ -132,7 +138,7 @@ export async function serveSandboxedFile(input: {
   const headers = {
     ...COMMON_HEADERS,
     'Content-Type': input.type,
-    'Content-Security-Policy': sandboxedCsp(),
+    'Content-Security-Policy': input.csp ?? sandboxedCsp(),
     // Module scripts load with CORS from the sandboxed (opaque) origin.
     'Access-Control-Allow-Origin': '*'
   }

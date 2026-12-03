@@ -11,6 +11,7 @@ import {
   powerSaveBlocker,
   protocol,
   safeStorage,
+  session,
   shell
 } from 'electron'
 import type { AppEvent, ClaudeConnection } from '../../shared/app.js'
@@ -111,6 +112,7 @@ import { registerIpc } from './ipc.js'
 import { applyAppMenu, type MenuDeps } from './menu.js'
 import { UserProfile } from './profile.js'
 import { SANDBOXED_SCHEMES, sandboxedNavigationAllowed } from './sandboxed-files.js'
+import { guardNoteNetwork } from './sandboxed-network.js'
 import { adoptLoginShellPath } from './shell-path.js'
 import { OwltoStore } from './store.js'
 import { safeText } from './values.js'
@@ -540,6 +542,8 @@ void app
     service.attachCards(cards)
     router.attachNotes(cards)
     protocol.handle(NOTE_ASSET_SCHEME, (request) => cards.serveAsset(request))
+    // Note pages may reach the web, never this machine or the local network.
+    guardNoteNetwork(session.defaultSession)
     cards.watch()
     void notesStorage.start(cards).catch((error: Error) => {
       console.warn('[notes] could not check iCloud:', error.message)
