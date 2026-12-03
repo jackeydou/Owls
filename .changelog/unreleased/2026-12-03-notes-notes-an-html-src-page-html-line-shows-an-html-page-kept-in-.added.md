@@ -1,1 +1,1 @@
-- Notes: an ::html{src="page.html"} line shows an HTML page kept in the note's own files folder, sandboxed with no network; agents write those files with save_note and edit_note, and they move to the Trash and into iCloud with the note.
+- Notes: an ::html{src="page.html"} line shows an HTML page kept in the note's own files folder, sandboxed with no network; agents write those files with save_note and edit_note, and they move to the Trash and into iCloud with the note. (#274)
