@@ -88,3 +88,44 @@ runs like a task preview (see `docs/TASK_PREVIEWS.md`), through the shared helpe
   frame accepts the message only from its own `contentWindow` and keeps it in range.
 - Files are served with `Cache-Control: no-store`; the reload button, or reopening the
   note, shows their latest text.
+
+## Not built yet
+
+Planned, in no fixed order. Each one updates this doc when it lands.
+
+### Network control
+
+- **Allowlist in Settings.** A global list of hosts note pages may reach, starting with a
+  few CDNs (cdnjs, jsdelivr, unpkg). Each page's CSP is built from it, so the browser
+  enforces it and a page's own `<meta>` CSP can only narrow it. CSP has no blocklist form;
+  extra blocks (trackers, more private ranges) go in `guardNoteNetwork`.
+- **Per-note grants.** Hosts beyond the global list are granted by the user on the Mac,
+  stored on this device and never in the note, so a synced note cannot grant itself access.
+  A directive may name the hosts it needs (for example `network="api.example.com"`), but
+  only as a request the user approves.
+- **Request log.** Show which hosts a note page asked for, from `guardNoteNetwork`.
+- **WebRTC.** CSP does not govern WebRTC (Chromium has no `webrtc-src`) and `webRequest`
+  does not see it, so a page could still reach a STUN/TURN server. Candidates:
+  `webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')` on the app window, or
+  removing `RTCPeerConnection` before the page's scripts run. Task previews have the same gap.
+- **DNS prefetch and rebinding.** Prefetch can leak a host name lookup. Rebinding (a name
+  that resolves to a public address for the guard and a private one for Chromium) needs
+  pinning the resolved address or checking it again once the connection is made.
+
+### Rendering
+
+- **iOS pages.** WKWebView with a `WKURLSchemeHandler` for `owlto-note-asset`, a
+  non-persistent data store, the same CSP, and a content rule list that keeps it off
+  localhost and the LAN; download iCloud placeholders before showing the page. Today iOS
+  shows a stand-in card.
+- **Directives in messages.** Router and worker replies keep directive lines as text; a
+  message has no files folder of its own yet.
+- **Click to run.** Pages run as soon as the note opens. A setting could hold synced or
+  agent-written pages until the user clicks.
+
+### More directives
+
+- **`::nsh`.** An nsh (nsh.dev) app shown through its web player. It may start with the
+  in-browser compiler and add a precompile step through the CLI later.
+- **Container directives.** `:::name` blocks with a Markdown body, such as callouts or
+  columns, drawn natively on the Mac and on iOS.
