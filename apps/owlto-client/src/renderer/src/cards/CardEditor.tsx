@@ -265,6 +265,7 @@ export function CardEditor({ cardId }: { cardId: string }) {
           label={t('cards.bodyLabel')}
           placeholder={t('cards.bodyPlaceholder')}
           onChange={setBody}
+          noteId={card?.id ?? null}
         />
       </div>
     </section>

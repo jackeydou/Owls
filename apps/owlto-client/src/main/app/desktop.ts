@@ -11,9 +11,11 @@ import {
   powerSaveBlocker,
   protocol,
   safeStorage,
+  session,
   shell
 } from 'electron'
 import type { AppEvent, ClaudeConnection } from '../../shared/app.js'
+import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
 import type { UpdateSnapshot } from '../../shared/updates.js'
 import type { UsageEntry } from '../../shared/usage-stats.js'
@@ -91,11 +93,7 @@ import {
 import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
-import {
-  PREVIEW_SCHEME,
-  previewNavigationAllowed,
-  TaskArtifacts
-} from '../router/task-artifacts.js'
+import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
 import { WorkerGitHub } from '../router/worker-github.js'
 import { activeWorker } from '../router/workers.js'
 import { GitWorkspaces } from '../router/worktrees.js'
@@ -113,6 +111,8 @@ import { OwltoHost } from './host.js'
 import { registerIpc } from './ipc.js'
 import { applyAppMenu, type MenuDeps } from './menu.js'
 import { UserProfile } from './profile.js'
+import { SANDBOXED_SCHEMES, sandboxedNavigationAllowed } from './sandboxed-files.js'
+import { guardNoteNetwork } from './sandboxed-network.js'
 import { adoptLoginShellPath } from './shell-path.js'
 import { OwltoStore } from './store.js'
 import { safeText } from './values.js'
@@ -139,9 +139,12 @@ let service: OwltoHost | null = null
 let router: RouterService | null = null
 // Task previews load in a sandboxed iframe from their own scheme. `standard` resolves their
 // relative links per worker host; `secure` and `corsEnabled` let module scripts load.
-protocol.registerSchemesAsPrivileged([
-  { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true, corsEnabled: true } }
-])
+protocol.registerSchemesAsPrivileged(
+  SANDBOXED_SCHEMES.map((scheme) => ({
+    scheme,
+    privileges: { standard: true, secure: true, corsEnabled: true }
+  }))
+)
 let triggers: DreamingTriggers | null = null
 let updater: AppUpdater | null = null
 /** Notifies the user when a worker waits on them while Owlto is in the background. */
@@ -286,11 +289,11 @@ function createWindow(): void {
     if (is.dev && event.url === window?.webContents.getURL()) return
     event.preventDefault()
   })
-  // A task preview's iframe stays on its own worker's files: no web pages, no `file:`.
+  // A task preview's or note page's iframe stays on its own files: no web pages, no `file:`.
   window.webContents.on('will-frame-navigate', (event) => {
     if (event.isMainFrame) return
     const main = window?.webContents.mainFrame
-    const allowed = previewNavigationAllowed({
+    const allowed = sandboxedNavigationAllowed({
       current: event.frame?.url ?? '',
       target: event.url,
       fromApp: Boolean(
@@ -538,6 +541,9 @@ void app
     })
     service.attachCards(cards)
     router.attachNotes(cards)
+    protocol.handle(NOTE_ASSET_SCHEME, (request) => cards.serveAsset(request))
+    // Note pages may reach the web, never this machine or the local network.
+    guardNoteNetwork(session.defaultSession)
     cards.watch()
     void notesStorage.start(cards).catch((error: Error) => {
       console.warn('[notes] could not check iCloud:', error.message)

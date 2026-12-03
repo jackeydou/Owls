@@ -12,6 +12,13 @@ export {
   looksLikeFilePath,
   parseFileRef
 } from '../../shared/file-preview.js'
+export {
+  NOTE_ASSET_SCHEME,
+  noteAssetSegments,
+  noteAssetUrl,
+  noteFrameHeight,
+  parseNoteDirective
+} from '../../shared/note-directives.js'
 export { parseGitHubRepo, saveProjectSchema } from '../../shared/projects.js'
 export {
   countPullRequests,
@@ -60,9 +67,11 @@ export { runRestrictedBrowserCode } from '../browser/sandbox.js'
 export { SitePolicy } from '../browser/site-policy.js'
 export { BROWSER_TOOL_NAME, browserTool } from '../browser/tool.js'
 export { createICloudAccess, NOTES_ICLOUD_CONTAINER } from '../cards/icloud.js'
+export { checkNoteAssetFiles, NoteAssets, noteAssetCsp } from '../cards/note-assets.js'
 export { CardService } from '../cards/service.js'
 export { NotesStorageService } from '../cards/storage.js'
 export { CardStore } from '../cards/store.js'
+export { pendingNotes, transferNotes } from '../cards/transfer.js'
 export { discoverClaudeExecutable } from '../claude/discovery.js'
 export * as claudeNormalize from '../claude/normalize.js'
 export { ClaudeService } from '../claude/service.js'
@@ -144,12 +153,7 @@ export {
 export { WorkerReportServer } from '../router/report-server.js'
 export { RouterService } from '../router/service.js'
 export { RouterStore } from '../router/store.js'
-export {
-  PREVIEW_SCHEME,
-  previewCsp,
-  previewNavigationAllowed,
-  TaskArtifacts
-} from '../router/task-artifacts.js'
+export { PREVIEW_SCHEME, previewCsp, TaskArtifacts } from '../router/task-artifacts.js'
 export { routerTools } from '../router/tools.js'
 export { WorkerGitHub } from '../router/worker-github.js'
 export { LocalWorkers } from '../router/worker-target.js'
@@ -179,6 +183,8 @@ export {
   TOKEN_VARIABLE,
   tokenCredentialConfig
 } from './project-sources.js'
+export { SANDBOXED_SCHEMES, sandboxedCsp, sandboxedNavigationAllowed } from './sandboxed-files.js'
+export { guardNoteNetwork, noteRequestAllowed, privateAddress } from './sandboxed-network.js'
 export { mergePaths, parseShellPath, readLoginShellPath } from './shell-path.js'
 export { OwltoStore } from './store.js'
 export { safeText } from './values.js'

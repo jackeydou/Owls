@@ -729,6 +729,16 @@
         }
       }
     },
+    "HTML page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTML 页面"
+          }
+        }
+      }
+    },
     "Has a question": {
       "localizations": {
         "zh-Hans": {
@@ -1176,6 +1186,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开对话 ›"
+          }
+        }
+      }
+    },
+    "Open this note on your Mac to see the page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上打开这条笔记查看页面。"
           }
         }
       }

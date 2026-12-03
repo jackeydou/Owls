@@ -126,6 +126,10 @@ const noMemory: RouterMemory = {
 }
 
 /** How a user item names the cards its message carried. */
+/** The note files an agent wrote, as its note's directives name them; nothing when none. */
+const savedFiles = (files: { path: string }[] | undefined) =>
+  files?.length ? { files: files.map((file) => file.path) } : {}
+
 const cardRefs = (cards: AttachedCard[]) =>
   cards.length ? { cards: cards.map(({ id, title }) => ({ id, title })) } : {}
 
@@ -859,6 +863,7 @@ export class RouterService implements TurnProfiles {
         title: input.title,
         body: input.body,
         tags: input.tags ?? [],
+        ...(input.files ? { files: input.files } : {}),
         projectId: origin.projectId,
         source: {
           kind: origin.workerId ? 'worker' : 'message',
@@ -872,7 +877,9 @@ export class RouterService implements TurnProfiles {
       // File system errors carry local paths, which stay out of the model's view.
       throw new Error(error instanceof OwltoError ? error.message : 'The note could not be saved.')
     }
-    return { saved: { noteId: note.id, title: note.title, tags: note.tags } }
+    return {
+      saved: { noteId: note.id, title: note.title, tags: note.tags, ...savedFiles(input.files) }
+    }
   }
 
   /** Changes a note an agent asked to edit. */
@@ -886,13 +893,16 @@ export class RouterService implements TurnProfiles {
         title: input.title,
         body: input.body,
         edits: input.edits,
-        tags: input.tags
+        tags: input.tags,
+        ...(input.files ? { files: input.files } : {})
       })
     } catch (error) {
       // File system errors carry local paths, which stay out of the model's view.
       throw new Error(error instanceof OwltoError ? error.message : 'The note could not be edited.')
     }
-    return { edited: { noteId: note.id, title: note.title, tags: note.tags } }
+    return {
+      edited: { noteId: note.id, title: note.title, tags: note.tags, ...savedFiles(input.files) }
+    }
   }
 
   /**

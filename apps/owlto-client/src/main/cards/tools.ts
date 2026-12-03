@@ -2,6 +2,34 @@ import { z } from 'zod'
 import { CARD_BODY_LIMIT, CARD_TAG_LIMIT, CARD_TITLE_LIMIT } from '../../shared/cards.js'
 import { defineTool, type RouterTool } from '../router/tools.js'
 import { type WorkerTool, workerTool } from '../router/worker-tools.js'
+import {
+  NOTE_ASSET_FILE_CHARS,
+  NOTE_ASSET_WRITE_EXTENSIONS,
+  NOTE_ASSET_WRITE_FILES
+} from './note-assets.js'
+
+const noteFiles = z
+  .array(
+    z
+      .object({
+        path: z
+          .string()
+          .trim()
+          .min(1)
+          .max(512)
+          .describe(
+            'Path inside the note\'s own files folder, such as "chart.html" or "lib/app.js".'
+          ),
+        content: z.string().max(NOTE_ASSET_FILE_CHARS).describe('The whole file text.')
+      })
+      .strict()
+  )
+  .min(1)
+  .max(NOTE_ASSET_WRITE_FILES)
+  .optional()
+  .describe(
+    `Files saved next to the note, replacing files of the same path (${NOTE_ASSET_WRITE_EXTENSIONS.join(', ')}). To show an interactive HTML page in the note, write it here and put a line such as ::html{src="chart.html" height=400} on its own in the body; src is relative to these files. The page runs sandboxed: it may load scripts, styles, and images from https URLs (such as a CDN) and fetch https/wss APIs, but not plain http, this machine, or the local network; prefer bundling libraries so the page also works offline.`
+  )
 
 export const saveNoteInput = z
   .object({
@@ -23,7 +51,8 @@ export const saveNoteInput = z
       .array(z.string().trim().min(1).max(32))
       .max(CARD_TAG_LIMIT)
       .optional()
-      .describe('A few short tags to file the note under. Leave out when none fit.')
+      .describe('A few short tags to file the note under. Leave out when none fit.'),
+    files: noteFiles
   })
   .strict()
 export type SaveNoteInput = z.infer<typeof saveNoteInput>
@@ -91,7 +120,8 @@ export const editNoteInput = z
       .array(z.string().trim().min(1).max(32))
       .max(CARD_TAG_LIMIT)
       .optional()
-      .describe('The full new tag list, replacing the current tags. Leave out to keep them.')
+      .describe('The full new tag list, replacing the current tags. Leave out to keep them.'),
+    files: noteFiles
   })
   .strict()
 export type EditNoteInput = z.infer<typeof editNoteInput>
@@ -100,7 +130,7 @@ const SAVE_DESCRIPTION =
   "Save text as a new note in the user's Notes, a Markdown file they can read, edit, and attach to later messages. Save one only when the user asks to save, keep, or note something down, and tell them its title. Each call adds a new note; to change an existing note use edit_note."
 
 const EDIT_DESCRIPTION =
-  "Change an existing note in the user's Notes: its title, its tags, or its Markdown body, either rewritten whole or with find-and-replace edits. Edit a note only when the user asks to update, fix, or add to it, and tell them what changed. Give only the fields to change; the note keeps where it came from and its project."
+  "Change an existing note in the user's Notes: its title, its tags, or its Markdown body, either rewritten whole or with find-and-replace edits. Edit a note only when the user asks to update, fix, or add to it, and tell them what changed. Give only the fields to change; the note keeps where it came from and its project. Files replace the note's files of the same path."
 
 /** The Router's note tools. */
 export function routerNoteTools(handlers: {

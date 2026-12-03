@@ -8,7 +8,7 @@ const { join } = require('node:path')
 const { app, BrowserWindow, protocol } = require('electron')
 const {
   PREVIEW_SCHEME,
-  previewNavigationAllowed,
+  sandboxedNavigationAllowed,
   TaskArtifacts
 } = require('../../out/main/app/runtime.js')
 
@@ -63,7 +63,7 @@ app
       window.webContents.on('will-frame-navigate', (event) => {
         if (event.isMainFrame) return
         const main = window.webContents.mainFrame
-        const allowed = previewNavigationAllowed({
+        const allowed = sandboxedNavigationAllowed({
           current: event.frame?.url ?? '',
           target: event.url,
           fromApp: event.initiator?.routingId === main.routingId

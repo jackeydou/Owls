@@ -197,7 +197,7 @@ function BoardCard({
       onDoubleClick={onOpen}
     >
       <h4>{card.title}</h4>
-      {card.body ? <CardBody body={card.body} /> : null}
+      {card.body ? <CardBody body={card.body} noteId={card.id} /> : null}
       <div className="board-card-actions">
         <IconButton
           size="sm"

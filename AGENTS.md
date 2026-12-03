@@ -270,6 +270,8 @@ Release MR flow:
   `apps/owlto-ios/AGENTS.md`.
 - Worker preview artifacts (task artifacts folder, `owlto-preview://`, isolated
   rendering): `docs/TASK_PREVIEWS.md`.
+- Note directives (`::html{src=…}`, note assets folder, `owlto-note-asset://`):
+  `docs/NOTE_DIRECTIVES.md`.
 - Agent app debugging: `apps/owlto-client/scripts/debug-app.mjs` and
   `.agents/skills/owlto-app-debug/SKILL.md`.
 

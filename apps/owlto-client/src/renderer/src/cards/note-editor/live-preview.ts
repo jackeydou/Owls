@@ -28,7 +28,7 @@ import { TableWidget } from './table-widget'
 const WEB_URL = /^https?:\/\//i
 
 // Whether the editor has focus. Unfocused, every mark hides and the note reads as rendered.
-const setFocused = StateEffect.define<boolean>()
+export const setFocused = StateEffect.define<boolean>()
 const focusedField = StateField.define<boolean>({
   create: () => false,
   update: (value, tr) => {
@@ -42,12 +42,15 @@ const focusTracking = [
 ]
 
 /** Selection ranges that reveal syntax, or none when the editor is not focused. */
-function activeRanges(state: EditorState): readonly { from: number; to: number }[] {
+export function activeRanges(state: EditorState): readonly { from: number; to: number }[] {
   return state.field(focusedField, false) ? state.selection.ranges : []
 }
 
-const touches = (ranges: readonly { from: number; to: number }[], from: number, to: number) =>
-  ranges.some((range) => range.from <= to && range.to >= from)
+export const touches = (
+  ranges: readonly { from: number; to: number }[],
+  from: number,
+  to: number
+) => ranges.some((range) => range.from <= to && range.to >= from)
 
 /** Line numbers the selection touches. Block marks (`#`, `>`, `-`) show on these lines. */
 function activeLines(state: EditorState): Set<number> {

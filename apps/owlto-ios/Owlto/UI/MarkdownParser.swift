@@ -14,6 +14,8 @@ indirect enum MarkdownBlock: Equatable {
   case quote([MarkdownBlock])
   case table(MarkdownTable)
   case rule
+  /// A note directive line such as `::html{src="chart.html"}`, which the Mac draws as a block.
+  case directive(NoteDirective)
 }
 
 struct MarkdownList: Equatable {
@@ -35,6 +37,52 @@ struct MarkdownTable: Equatable {
   var alignments: [Alignment]
   /// Every row has exactly as many cells as the header.
   var rows: [[String]]
+}
+
+/// A note directive: one top-level line `::name{key="value" …}` naming a block Owlto draws,
+/// the same subset the Mac app reads (`shared/note-directives.ts`). Only known names count;
+/// anything else stays an ordinary paragraph.
+struct NoteDirective: Equatable {
+  static let names: Set<String> = ["html"]
+
+  let name: String
+  let attributes: [String: String]
+
+  private static let line = try! NSRegularExpression(pattern: #"^::([a-z][a-z0-9-]*)\{(.*)\}[ \t]*$"#)
+  private static let attribute = try! NSRegularExpression(
+    pattern: #"\s*([A-Za-z_][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"'=}]+)))?"#
+  )
+
+  /// Reads one line as a directive; nil when it is not one Owlto draws.
+  static func parse(_ text: String) -> NoteDirective? {
+    let whole = NSRange(text.startIndex..., in: text)
+    guard let match = line.firstMatch(in: text, range: whole),
+          let nameRange = Range(match.range(at: 1), in: text),
+          let bodyRange = Range(match.range(at: 2), in: text) else { return nil }
+    let name = String(text[nameRange])
+    guard names.contains(name) else { return nil }
+    let body = String(text[bodyRange])
+    let ns = body as NSString
+    var attributes: [String: String] = [:]
+    var location = 0
+    while location < ns.length {
+      let rest = NSRange(location: location, length: ns.length - location)
+      guard let found = attribute.firstMatch(in: body, options: .anchored, range: rest), found.range.length > 0 else {
+        // Only trailing spaces may be left over.
+        guard ns.substring(from: location).trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        break
+      }
+      let key = ns.substring(with: found.range(at: 1))
+      var value = ""
+      for group in 2...4 where found.range(at: group).location != NSNotFound {
+        value = ns.substring(with: found.range(at: group))
+        break
+      }
+      attributes[key] = value
+      location = found.range.location + found.range.length
+    }
+    return NoteDirective(name: name, attributes: attributes)
+  }
 }
 
 enum MarkdownParser {
@@ -61,18 +109,24 @@ enum MarkdownParser {
   static func parse(_ text: String) -> [MarkdownBlock] {
     let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     let lines = normalized.split(separator: "\n", omittingEmptySubsequences: false).map { expandTabs(String($0)) }
-    return parseBlocks(lines)
+    return parseBlocks(lines, topLevel: true)
   }
 
   // MARK: - Blocks
 
-  private static func parseBlocks(_ lines: [String]) -> [MarkdownBlock] {
+  /// `topLevel` is true for the document itself; a directive inside a quote or a list stays text.
+  private static func parseBlocks(_ lines: [String], topLevel: Bool = false) -> [MarkdownBlock] {
     var blocks: [MarkdownBlock] = []
     var index = 0
     var paragraph: [String] = []
 
     func flushParagraph() {
       guard !paragraph.isEmpty else { return }
+      if topLevel, paragraph.count == 1, let directive = NoteDirective.parse(paragraph[0]) {
+        blocks.append(.directive(directive))
+        paragraph = []
+        return
+      }
       let text = paragraph.map { $0.trimmingLeadingSpaces() }.joined(separator: "\n").trimmingTrailingWhitespace()
       if !text.isEmpty { blocks.append(.paragraph(text)) }
       paragraph = []

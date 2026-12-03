@@ -16,6 +16,7 @@ import {
   type cardSaveSchema
 } from '../../shared/cards.js'
 import { OwltoError } from '../app/errors.js'
+import { checkNoteAssetFiles, type NoteAssetFile, NoteAssets } from './note-assets.js'
 import type { CardStore, DeleteTarget } from './store.js'
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
@@ -30,6 +31,8 @@ export type AgentNoteInput = {
   tags: string[]
   projectId: string | null
   source: CardSource
+  /** Files for the note's assets folder, such as a page a `::html` line shows. */
+  files?: NoteAssetFile[]
 }
 
 /** An agent's change to an existing note; fields left out stay as they are. */
@@ -41,6 +44,8 @@ export type AgentNoteEdit = {
   /** Find-and-replace changes to the body, applied in order. */
   edits?: { oldText: string; newText: string; replaceAll?: boolean }[]
   tags?: string[]
+  /** Files to write into the note's assets folder, replacing ones of the same path. */
+  files?: NoteAssetFile[]
 }
 
 /** A refusal names one kind of problem; the first kind found here is the one reported. */
@@ -99,7 +104,11 @@ export class CardService {
       trash: (path: string) => Promise<void>
       now?: () => Date
     }
-  ) {}
+  ) {
+    this.assets = new NoteAssets(() => this.deps.store.folder)
+  }
+  /** Each note's files besides its Markdown, served to sandboxed frames. */
+  private readonly assets: NoteAssets
   private stopWatching: (() => void) | null = null
   private now(): string {
     return (this.deps.now?.() ?? new Date()).toISOString()
@@ -153,6 +162,10 @@ export class CardService {
     }))
     return { cards, boards }
   }
+  /** Answers the note asset protocol: a live note's own files. */
+  serveAsset(request: { url: string; method: string }): Promise<Response> {
+    return this.assets.respond(request, (id) => this.deps.store.card(id)?.status === 'active')
+  }
   /** Where a live note's Markdown file is, to show it in Finder. */
   filePath(id: string): string {
     this.liveCard(id)
@@ -205,6 +218,8 @@ export class CardService {
       input.projectId && this.deps.projects().some((project) => project.id === input.projectId)
         ? input.projectId
         : null
+    const files = input.files ?? []
+    checkNoteAssetFiles(files)
     const now = this.now()
     const card = this.deps.store.putCard({
       id: newId('c'),
@@ -217,7 +232,11 @@ export class CardService {
       createdAt: now,
       updatedAt: now
     })
-    this.deps.changed()
+    try {
+      this.assets.write(card.id, files)
+    } finally {
+      this.deps.changed()
+    }
     return card
   }
   /**
@@ -231,10 +250,13 @@ export class CardService {
       input.title === undefined &&
       input.body === undefined &&
       !input.edits &&
-      input.tags === undefined
+      input.tags === undefined &&
+      !input.files?.length
     )
-      throw invalidEdit('Give at least one of title, body, edits, or tags to change.')
+      throw invalidEdit('Give at least one of title, body, edits, tags, or files to change.')
     const card = this.liveCard(input.id)
+    const files = input.files ?? []
+    checkNoteAssetFiles(files)
     const body = input.edits ? applyNoteEdits(card.body, input.edits) : (input.body ?? card.body)
     if (body.length > CARD_BODY_LIMIT)
       throw invalidEdit(`The edited note would be longer than ${CARD_BODY_LIMIT} characters.`)
@@ -245,7 +267,11 @@ export class CardService {
       tags: input.tags ? [...new Set(input.tags)].sort((a, b) => a.localeCompare(b)) : card.tags,
       updatedAt: this.now()
     })
-    this.deps.changed()
+    try {
+      this.assets.write(updated.id, files)
+    } finally {
+      this.deps.changed()
+    }
     return updated
   }
   /**
@@ -307,6 +333,10 @@ export class CardService {
         if (reason) return { trashed, stopped: { reason, cardIds: [target.id] }, untried }
         trashed.push(target.id)
         changed = true
+        // The note's files go with it; a folder that cannot move stays as an orphan.
+        await this.assets.trash(target.id, this.deps.trash).catch((error: unknown) => {
+          console.warn("[notes] could not trash a note's files:", errnoCode(error) ?? 'trash')
+        })
         try {
           if (store.folder !== root) throw new Error('The notes folder moved.')
           store.markDeleted(target.id, this.boardsWithout(target.id))
