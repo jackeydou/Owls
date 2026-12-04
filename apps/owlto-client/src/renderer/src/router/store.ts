@@ -12,6 +12,7 @@ import type {
   RouterProviderInfo,
   RouterWorker
 } from '../../../shared/router'
+import { dayKey } from '../../../shared/worker-map'
 import { UIError, uiFailure } from '../app/failures'
 import { backend } from '../remote/backend'
 
@@ -59,6 +60,8 @@ type State = {
   panel: RouterPanel | null
   /** Projects whose finished workers are open on the map. */
   openDone: ReadonlySet<string>
+  /** Finished-work days flipped from their default fold on the map, keyed by `dayKey`. */
+  flippedDays: ReadonlySet<string>
   /** Workers whose children are folded on the map. */
   collapsed: ReadonlySet<string>
   /** Projects whose workers are folded away in the sidebar. */
@@ -116,6 +119,7 @@ type State = {
   discardWorktree(routerId: string, workerId: string): Promise<void>
   showPanel(panel: RouterPanel | null): void
   toggleDone(projectId: string): void
+  toggleDay(projectId: string, day: string): void
   toggleCollapsed(workerId: string): void
   toggleProjectFold(projectId: string): void
   loadProviders(): Promise<void>
@@ -180,6 +184,7 @@ export const useRouterStore = create<State>((set, get) => {
     error: null,
     panel: null,
     openDone: new Set(),
+    flippedDays: new Set(),
     collapsed: new Set(),
     foldedProjects: new Set(),
     hydrate: (routers, workers) =>
@@ -380,6 +385,8 @@ export const useRouterStore = create<State>((set, get) => {
     },
     showPanel: (panel) => set({ panel }),
     toggleDone: (projectId) => set((state) => ({ openDone: toggled(state.openDone, projectId) })),
+    toggleDay: (projectId, day) =>
+      set((state) => ({ flippedDays: toggled(state.flippedDays, dayKey(projectId, day)) })),
     toggleCollapsed: (workerId) =>
       set((state) => ({ collapsed: toggled(state.collapsed, workerId) })),
     toggleProjectFold: (projectId) =>

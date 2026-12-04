@@ -10,6 +10,7 @@ import { isWaitingOnUser, isWorking, openRequests, projectHue } from '../activit
 import { threadHome } from '../homes'
 import { RouterComposer } from '../RouterComposer'
 import { useRouterStore } from '../store'
+import { localDay } from './days'
 import { MapEdges } from './MapEdges'
 import { MapNodeView } from './MapNode'
 import { useWorkerProjects } from './projects'
@@ -61,7 +62,8 @@ export function MapView() {
   const panel = useRouterStore((s) => s.panel)
   const openDone = useRouterStore((s) => s.openDone)
   const collapsed = useRouterStore((s) => s.collapsed)
-  const { showPanel, toggleDone } = useRouterStore()
+  const flippedDays = useRouterStore((s) => s.flippedDays)
+  const { showPanel, toggleDone, toggleDay } = useRouterStore()
   const selectedWorker = panel?.kind === 'worker' ? panel.workerId : null
   const [hover, setHover] = useState<string | null>(null)
   // A joined string, so streaming never rebuilds the map; only a new or settled request does.
@@ -80,9 +82,11 @@ export function MapView() {
       ),
       openDone,
       collapsed,
+      flippedDays,
+      dayOf: localDay,
       sides: rememberedSides
     })
-  }, [projects, approvalSessions, openDone, collapsed])
+  }, [projects, approvalSessions, openDone, collapsed, flippedDays])
   useEffect(() => {
     for (const [id, side] of map.sides) rememberedSides.set(id, side)
     camera.update({
@@ -126,6 +130,7 @@ export function MapView() {
         showPanel(null)
         camera.reset()
       } else if (node.kind === 'done') toggleDone(node.projectId)
+      else if (node.kind === 'day') toggleDay(node.projectId, node.day)
       else if (node.kind === 'project') {
         focusProject(node.projectId)
         showPanel(null)
@@ -139,7 +144,7 @@ export function MapView() {
         camera.reveal(boxOf(node), 0)
       }
     },
-    [camera, focusProject, showPanel, toggleDone]
+    [camera, focusProject, showPanel, toggleDay, toggleDone]
   )
   const nextWaiting = useCallback(() => {
     const waiting = map.nodes.filter((n) => n.kind === 'worker' && isWaitingOnUser(n.worker))

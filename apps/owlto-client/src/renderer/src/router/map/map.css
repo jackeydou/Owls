@@ -446,6 +446,7 @@
   left: -22px;
 }
 .map-node.done,
+.map-node.day,
 .map-node.kept {
   display: flex;
   align-items: center;
@@ -461,7 +462,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.map-node.day .map-day-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-node.day .map-day-count {
+  font-variant-numeric: tabular-nums;
+}
 .map-node.done:hover,
+.map-node.day:hover,
 .map-node.kept:hover {
   background: var(--color-sidebar-hover);
   color: var(--color-foreground);

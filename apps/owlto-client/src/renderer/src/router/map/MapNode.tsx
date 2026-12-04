@@ -23,10 +23,33 @@ import { ProjectIcon } from '../ProjectIcon'
 import { useRouterStore } from '../store'
 import { WorkerAvatar } from '../WorkerLink'
 import { WorkspaceIcon } from '../WorkspaceIcon'
+import { dayLabel } from './days'
 import type { WorkerProject } from './projects'
 
 type WorkerNode = Extract<MapNode, { kind: 'worker' }>
 type ProjectNode = Extract<MapNode, { kind: 'project' }>
+type DayNode = Extract<MapNode, { kind: 'day' }>
+
+function DayBody({ node, now }: { node: DayNode; now: number }) {
+  const { t, i18n } = useTranslation()
+  const label = dayLabel(node.day, now)
+  const text =
+    label.kind === 'date'
+      ? new Intl.DateTimeFormat(i18n.language === 'zh-CN' ? 'zh-CN' : 'en', {
+          month: 'short',
+          day: 'numeric',
+          weekday: 'short',
+          ...(label.sameYear ? {} : { year: 'numeric' })
+        }).format(label.date)
+      : t(`map.day.${label.kind}`)
+  return (
+    <>
+      {node.open ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
+      <span className="map-day-label">{text}</span>
+      <span className="map-day-count">{node.count}</span>
+    </>
+  )
+}
 
 function routerLine(project: WorkerProject | undefined): string | null {
   const preview = project?.router?.preview
@@ -234,6 +257,8 @@ export const MapNodeView = memo(function MapNodeView({
         <ProjectBody node={node} project={project} />
       ) : node.kind === 'worker' ? (
         <WorkerBody node={node} now={now} />
+      ) : node.kind === 'day' ? (
+        <DayBody node={node} now={now} />
       ) : node.kind === 'done' ? (
         <>
           {node.open ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
