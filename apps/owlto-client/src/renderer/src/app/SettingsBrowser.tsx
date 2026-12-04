@@ -169,15 +169,14 @@ function DownloadsRow() {
   )
 }
 
-/** Whether workers get the iOS Simulator tools, and the devices the user let them use. */
-function SimulatorSettings() {
+/** Settings → Developer Tools → iOS Simulator: whether workers get the simulator tools. */
+export function SimulatorSettings() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
   const allowed = settings.simulator.allowedDevices.length
   return (
     <>
-      <h3 className="owlto-settings-subhead">{t('simulatorSettings.title')}</h3>
       <SettingRow
         label={t('simulatorSettings.enabled')}
         htmlFor="simulator-enabled"
@@ -220,15 +219,14 @@ function SimulatorSettings() {
   )
 }
 
-/** Settings → Browser: what workers may do in Owlto's browser, its sign-ins and downloads. */
-export function BrowserSettingsPane() {
+/** Settings → Developer Tools → Browser: what workers may do in Owlto's browser. */
+export function BrowserSettings() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
   return (
-    <section className="owlto-settings-section">
-      <h2>{t('browserSettings.title')}</h2>
-      <p>{t('browserSettings.body')}</p>
+    <>
+      <p className="owlto-settings-tab-body">{t('browserSettings.body')}</p>
       <SiteRules />
       <SettingRow
         label={t('browserSettings.askBeforeSubmit')}
@@ -257,7 +255,6 @@ export function BrowserSettingsPane() {
           {t('browserSettings.clearSignIns')}
         </ActionButton>
       </SettingRow>
-      <SimulatorSettings />
-    </section>
+    </>
   )
 }

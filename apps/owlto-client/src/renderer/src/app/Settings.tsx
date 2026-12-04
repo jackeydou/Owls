@@ -7,10 +7,10 @@ import {
   ChartIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  FileCodeIcon,
   FlaskIcon,
   GitBranchIcon,
   GitPullRequestIcon,
-  GlobeIcon,
   type IconComponent,
   InfoIcon,
   LaptopIcon,
@@ -26,7 +26,6 @@ import { Select } from '@renderer/components/ui/select'
 import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { settingsSchema, skinSchema } from '../../../shared/app'
-import { AppStoreSettingsPane } from '../app-store/SettingsAppStore'
 import { SettingsMemoryPane } from '../memory/SettingsMemory'
 import { REMOTE_ROUTER_ENABLED } from '../remote/enabled'
 import { DevicesSettingsPane } from '../remote/SettingsDevices'
@@ -40,7 +39,7 @@ import { AppLogoSetting } from './AppLogoSetting'
 import { SettingRow } from './SettingRow'
 import { AgentsSettingsPane } from './SettingsAgents'
 import { ArchivesSettingsPane } from './SettingsArchives'
-import { BrowserSettingsPane } from './SettingsBrowser'
+import { DevToolsSettingsPane } from './SettingsDevTools'
 import { ExperimentsSettingsPane } from './SettingsExperiments'
 import { GitHubSettingsPane } from './SettingsGitHub'
 import { ProfileSettingsPane } from './SettingsProfile'
@@ -67,12 +66,11 @@ const TAB_GROUPS: TabEntry[][] = [
     { id: 'router', label: 'routerWorkers.title', icon: RouteIcon },
     { id: 'memory', label: 'memory.title', icon: BrainIcon },
     { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
-    { id: 'browser', label: 'browserSettings.title', icon: GlobeIcon },
+    { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
     { id: 'archives', label: 'archives.title', icon: ArchiveIcon }
   ],
   [
     { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
-    { id: 'appStore', label: 'appStore.title', icon: AppStoreIcon },
     ...(REMOTE_ROUTER_ENABLED
       ? [{ id: 'devices', label: 'remote.title', icon: LaptopIcon } satisfies TabEntry]
       : []),
@@ -329,10 +327,9 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   memory: SettingsMemoryPane,
   usage: UsageStatsPane,
   archives: ArchivesSettingsPane,
-  browser: BrowserSettingsPane,
+  devTools: DevToolsSettingsPane,
   experiments: ExperimentsSettingsPane,
   github: GitHubSettingsPane,
-  appStore: AppStoreSettingsPane,
   profile: ProfileSettingsPane,
   appearance: AppearancePane,
   updates: SettingsUpdatesPane,

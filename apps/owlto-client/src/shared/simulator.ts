@@ -76,7 +76,7 @@ export const simulatorAnswerSchema = z.object({
 })
 export type SimulatorAnswer = z.infer<typeof simulatorAnswerSchema>
 
-/** Settings → Browser & Simulator. Added later, so older rows get the defaults. */
+/** Settings → Developer Tools → iOS Simulator. Added later, so older rows get the defaults. */
 export const simulatorSettingsSchema = z.object({
   /** Whether workers get the `simulator_*` tools. */
   enabled: z.boolean().catch(true).default(true),

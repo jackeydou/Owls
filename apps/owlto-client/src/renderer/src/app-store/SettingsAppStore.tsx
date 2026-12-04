@@ -247,16 +247,15 @@ function AddAccountForm({ onClose }: { onClose: (() => void) | null }) {
   )
 }
 
-/** Settings → App Store Connect: the Apple accounts added on this Mac. */
-export function AppStoreSettingsPane() {
+/** Settings → Developer Tools → App Store Connect: the Apple accounts added on this Mac. */
+export function AppStoreAccountSettings() {
   const { t } = useTranslation()
   const accounts = useAscAccounts()
   const [adding, setAdding] = useState(false)
   const empty = accounts !== null && accounts.length === 0
   return (
-    <section className="owlto-settings-section asc-settings">
-      <h2>{t('appStore.title')}</h2>
-      <p>{t('appStore.help')}</p>
+    <>
+      <p className="owlto-settings-tab-body">{t('appStore.help')}</p>
       {accounts?.length ? (
         <ul className="asc-accounts" aria-label={t('appStore.accounts')}>
           {accounts.map((account) => (
@@ -277,7 +276,7 @@ export function AppStoreSettingsPane() {
           {t('appStore.addAccount')}
         </Button>
       ) : null}
-    </section>
+    </>
   )
 }
 
@@ -291,7 +290,7 @@ export function ProjectAppStorePage({
 }) {
   const { t } = useTranslation()
   const accounts = useAscAccounts()
-  const showSettings = useAppStore((s) => s.showSettings)
+  const showDevToolsSettings = useAppStore((s) => s.showDevToolsSettings)
   const link = project.settings.appStore
   const [accountId, setAccountId] = useState(link?.accountId ?? '')
   const [apps, setApps] = useState<AscApp[] | null>(null)
@@ -358,7 +357,7 @@ export function ProjectAppStorePage({
         description={t('appStore.project.accountHelp')}
       >
         {accounts && accounts.length === 0 && !missing ? (
-          <Button size="sm" variant="outline" onClick={() => showSettings('appStore')}>
+          <Button size="sm" variant="outline" onClick={() => showDevToolsSettings('appStore')}>
             <PlusIcon size={15} />
             {t('appStore.project.noAccounts')}
           </Button>
@@ -427,7 +426,7 @@ export function ProjectAppStorePage({
         <div className="asc-callout" role="status">
           <AlertCircleIcon size={16} />
           <p>{t('appStore.project.missing')}</p>
-          <Button size="sm" variant="outline" onClick={() => showSettings('appStore')}>
+          <Button size="sm" variant="outline" onClick={() => showDevToolsSettings('appStore')}>
             {t('appStore.project.addHere')}
           </Button>
         </div>

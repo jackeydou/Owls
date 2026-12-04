@@ -1,0 +1,1 @@
+- Settings: Browser, iOS Simulator and App Store Connect now share one Developer Tools page with a tab each, and buttons are flat with no shadow.

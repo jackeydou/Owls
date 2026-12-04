@@ -442,7 +442,7 @@ export const settingsSchema = z.object({
    * devices can still reach it. Added later, so older rows have it off.
    */
   remoteKeepAwake: z.boolean().catch(false).default(false),
-  /** Settings → Browser: site rules and form asks. Added later, so older rows get the defaults. */
+  /** Settings → Developer Tools → Browser: site rules and form asks. Added later, so older rows get the defaults. */
   browser: browserSettingsSchema.catch(defaultBrowserSettings).default(defaultBrowserSettings),
   /**
    * Where notes live: `local` is the notes folder on this Mac, `icloud` the Notes folder in

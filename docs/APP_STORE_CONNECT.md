@@ -8,7 +8,7 @@ no App Store tools; this is a user surface only.
 
 ## Setup
 
-1. Settings → App Store Connect: add an account with the Issuer ID, Key ID, and
+1. Settings → Developer Tools → App Store Connect: add an account with the Issuer ID, Key ID, and
    the `.p8` key file from App Store Connect → Users and Access → Integrations.
    The key is checked against Apple before it is saved.
 2. Project settings → App Store Connect: turn it on, pick the account and app.
