@@ -159,6 +159,16 @@
         }
       }
     },
+    "Add src=\"page.html\" naming a file in this note's files folder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加上 src=\"page.html\"，指向这条笔记文件夹里的文件。"
+          }
+        }
+      }
+    },
     "Agent": {
       "localizations": {
         "zh-Hans": {
@@ -1434,6 +1444,16 @@
         }
       }
     },
+    "Reload page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新加载页面"
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "zh-Hans": {
@@ -2074,6 +2094,16 @@
         }
       }
     },
+    "This note has no id yet, so it has no files folder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条笔记还没有 id，所以没有文件夹。"
+          }
+        }
+      }
+    },
     "This note is no longer in iCloud": {
       "localizations": {
         "zh-Hans": {
@@ -2100,6 +2130,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个操作只能在 Mac 上进行。"
+          }
+        }
+      }
+    },
+    "This page could not be loaded. It may still be downloading from iCloud.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面没能加载，可能还在从 iCloud 下载。"
           }
         }
       }
@@ -2390,6 +2430,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud 没有打开"
+          }
+        }
+      }
+    },
+    "src must name a file in this note's files folder, such as \"page.html\".": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "src 必须是这条笔记文件夹里的文件，例如 \"page.html\"。"
           }
         }
       }

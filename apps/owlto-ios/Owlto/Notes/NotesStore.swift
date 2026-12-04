@@ -68,7 +68,8 @@ final class NotesStore {
   /// Newest first.
   private(set) var notes: [NoteItem] = []
 
-  @ObservationIgnored private var folder: URL?
+  /// The `Notes` folder, once found; note pages load their files from `assets/` in it.
+  @ObservationIgnored private(set) var folder: URL?
   @ObservationIgnored private var query: NSMetadataQuery?
   @ObservationIgnored private var observers: [NSObjectProtocol] = []
   @ObservationIgnored private var requested: Set<URL> = []

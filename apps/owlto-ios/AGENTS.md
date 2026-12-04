@@ -36,7 +36,9 @@ Owlto's iCloud container, the same ones the Mac uses when iCloud sync is on
   an `unknown`/`other` case so a newer Mac still decodes.
 - `Owlto/Notes/` — notes in iCloud: `NoteFile.swift` reads and writes note files the way
   `apps/owlto-client/src/main/cards/note-file.ts` does; `NotesStore.swift` watches the
-  container's `Documents/Notes`. `Owlto-Info.plist` (merged into the generated Info.plist)
+  container's `Documents/Notes`. `NoteAssets.swift` reads a note's files in
+  `Notes/assets/<noteId>/` for `::html` pages, which `UI/NoteHTMLView.swift` shows in a
+  locked-down WKWebView (`docs/NOTE_DIRECTIVES.md`). `Owlto-Info.plist` (merged into the generated Info.plist)
   holds the `NSUbiquitousContainers` keys that show the "Owlto" folder in Files.
 - `Owlto/UI/` — SwiftUI screens. Colors come from `Theme.swift`, which mirrors the
   desktop tokens in `assets/main.css` and, for the Doodle skin, `skin-doodle.css`,

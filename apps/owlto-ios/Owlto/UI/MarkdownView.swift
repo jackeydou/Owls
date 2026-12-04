@@ -99,7 +99,7 @@ private struct MarkdownBlockView: View {
         .frame(height: 1)
         .padding(.vertical, 4)
     case .directive(let directive):
-      NoteDirectiveCard(directive: directive)
+      NoteDirectiveBlock(directive: directive)
     }
   }
 
@@ -111,33 +111,6 @@ private struct MarkdownBlockView: View {
     case 3: return .headline
     default: return .body.weight(.semibold)
     }
-  }
-}
-
-/// A note directive's stand-in: the Mac draws `::html` as the note's own page in a sandboxed
-/// frame; here it names the page, so the line never reads as stray syntax.
-private struct NoteDirectiveCard: View {
-  let directive: NoteDirective
-
-  var body: some View {
-    let source = directive.attributes["src"] ?? ""
-    let title = directive.attributes["title"].flatMap { $0.isEmpty ? nil : $0 } ?? source
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Image(systemName: "doc.richtext")
-        .foregroundStyle(Theme.secondary)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title.isEmpty ? String(localized: "HTML page") : title)
-          .font(.subheadline.weight(.medium))
-          .foregroundStyle(Theme.foreground)
-        Text("Open this note on your Mac to see the page.")
-          .font(.footnote)
-          .foregroundStyle(Theme.secondary)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(10)
-    .background(Theme.code, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    .accessibilityElement(children: .combine)
   }
 }
 
