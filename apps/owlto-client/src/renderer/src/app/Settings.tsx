@@ -53,23 +53,19 @@ type TabEntry = {
   icon: IconComponent
 }
 
-const TAB_GROUPS: TabEntry[][] = [
-  [
-    { id: 'general', label: 'general.title', icon: SlidersIcon },
-    { id: 'agents', label: 'agents.title', icon: TerminalIcon },
-    { id: 'router', label: 'routerWorkers.title', icon: RouteIcon },
-    { id: 'memory', label: 'memory.title', icon: BrainIcon },
-    { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
-    { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
-    { id: 'archives', label: 'archives.title', icon: ArchiveIcon }
-  ],
-  [
-    { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
-    ...(REMOTE_ROUTER_ENABLED
-      ? [{ id: 'devices', label: 'remote.title', icon: LaptopIcon } satisfies TabEntry]
-      : []),
-    { id: 'experiments', label: 'experiments.title', icon: FlaskIcon }
-  ]
+const TABS: TabEntry[] = [
+  { id: 'general', label: 'general.title', icon: SlidersIcon },
+  { id: 'agents', label: 'agents.title', icon: TerminalIcon },
+  { id: 'router', label: 'routerWorkers.title', icon: RouteIcon },
+  { id: 'memory', label: 'memory.title', icon: BrainIcon },
+  { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
+  { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
+  { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
+  { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
+  ...(REMOTE_ROUTER_ENABLED
+    ? [{ id: 'devices', label: 'remote.title', icon: LaptopIcon } satisfies TabEntry]
+    : []),
+  { id: 'experiments', label: 'experiments.title', icon: FlaskIcon }
 ]
 
 const PROJECT_PAGE_ICONS: Record<ProjectSettingsPage, IconComponent> = {
@@ -226,22 +222,17 @@ function SettingsNav() {
         </Button>
       </div>
       <h1>{t('settingsTitle')}</h1>
-      {TAB_GROUPS.map((group, index) => (
-        <Fragment key={group[0].id}>
-          {index ? <hr /> : null}
-          {group.map((tab) => (
-            <button
-              type="button"
-              key={tab.id}
-              className="router-sidebar-item"
-              aria-current={tab.id === current || undefined}
-              onClick={() => showSettings(tab.id)}
-            >
-              <tab.icon size={17} />
-              <span>{t(tab.label)}</span>
-            </button>
-          ))}
-        </Fragment>
+      {TABS.map((tab) => (
+        <button
+          type="button"
+          key={tab.id}
+          className="router-sidebar-item"
+          aria-current={tab.id === current || undefined}
+          onClick={() => showSettings(tab.id)}
+        >
+          <tab.icon size={17} />
+          <span>{t(tab.label)}</span>
+        </button>
       ))}
       <ProjectsNav />
       <ResizeHandle {...handle} />
