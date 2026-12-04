@@ -92,13 +92,13 @@ function AvatarSetting() {
   )
 }
 
-export function ProfileSettingsPane() {
+/** Settings → General, Profile section: the user's name and avatar. */
+export function ProfileSettings() {
   const { t } = useTranslation()
   const name = useAppStore((s) => s.settings.profile.name)
   const saveProfile = useAppStore((s) => s.saveProfile)
   return (
-    <section className="owlto-settings-section">
-      <h2>{t('profile.title')}</h2>
+    <>
       <SettingRow
         label={t('profile.name')}
         htmlFor="owlto-profile-name"
@@ -115,6 +115,6 @@ export function ProfileSettingsPane() {
         />
       </SettingRow>
       <AvatarSetting />
-    </section>
+    </>
   )
 }

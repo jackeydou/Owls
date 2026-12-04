@@ -7,14 +7,14 @@ import { z } from 'zod'
  */
 
 export const updateChannelSchema = z.enum(['stable', 'beta'])
-/** The channels a user picks between in Settings → Updates. */
+/** The channels a user picks between in Settings → General → Updates. */
 export type UpdateChannel = z.infer<typeof updateChannelSchema>
 /**
  * Every published feed. `debug` serves only debug packages ("Owlto Debug", internal testing),
  * which always follow it and never the user-facing channels.
  */
 export type FeedChannel = UpdateChannel | 'debug'
-/** Every install updates from stable until the user picks beta in Settings → Updates. */
+/** Every install updates from stable until the user picks beta in Settings → General → Updates. */
 export const DEFAULT_UPDATE_CHANNEL: UpdateChannel = 'stable'
 
 /** Where the release workflow publishes the update feeds: assets of one fixed release. */

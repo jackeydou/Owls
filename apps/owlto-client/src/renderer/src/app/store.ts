@@ -79,6 +79,8 @@ function unwrap<T>(reply: Reply<T>): T {
   return reply.value
 }
 export type SettingsTab =
+  /** The user's profile, appearance, and updates, on one page. */
+  | 'general'
   /** Every coding agent on one page; `settingsAgent` says which agent's tab is open. */
   | 'agents'
   /** The Router and the defaults it gives new workers. */
@@ -88,17 +90,14 @@ export type SettingsTab =
   | 'usage'
   /** Threads the user archived out of the sidebar. */
   | 'archives'
-  /** Owlto's browser: site rules, sign-ins, and downloads. */
-  | 'browser'
+  /**
+   * Tools workers use while building apps (Owlto's browser, the iOS Simulator, App Store
+   * Connect), one tab each; `settingsDevToolsTab` says which tab is open.
+   */
+  | 'devTools'
   /** Switches for experimental features. */
   | 'experiments'
   | 'github'
-  /** App Store Connect: the Apple accounts added on this Mac. */
-  | 'appStore'
-  /** The user's name and avatar. */
-  | 'profile'
-  | 'appearance'
-  | 'updates'
   /** One project's settings; `settingsProject` says which project and page. */
   | 'project'
   /** The workspace folder and its top-level folders. */
@@ -108,6 +107,7 @@ export type SettingsTab =
   /** Remote Router: paired devices and remote access. */
   | 'devices'
 export type RouterSettingsTab = 'router' | 'workers'
+export type DevToolsSettingsTab = 'browser' | 'simulator' | 'appStore'
 export const projectSettingsPages = [
   'general',
   'agents',
@@ -135,6 +135,8 @@ type State = {
   settingsAgent: AgentProvider
   /** The tab open on the Router & Workers page. */
   settingsRouterTab: RouterSettingsTab
+  /** The tab open on the Developer Tools page. */
+  settingsDevToolsTab: DevToolsSettingsTab
   /** The project and page shown while `settingsTab` is `project`. */
   settingsProject: { projectId: string; page: ProjectSettingsPage } | null
   github: GitHubAccount
@@ -159,6 +161,8 @@ type State = {
   showAgentSettings(provider: AgentProvider): void
   /** Opens Settings on one tab of the Router & Workers page. */
   showRouterSettings(tab: RouterSettingsTab): void
+  /** Opens Settings on one tab of the Developer Tools page. */
+  showDevToolsSettings(tab: DevToolsSettingsTab): void
   /** Opens Settings on one project's page, its general page by default. */
   showProjectSettings(projectId: string, page?: ProjectSettingsPage): void
   gitHubSignIn(): Promise<void>
@@ -297,9 +301,10 @@ export const useAppStore = create<State>((set, get) => {
     error: null,
     view: 'chat',
     lastView: 'chat',
-    settingsTab: 'agents',
+    settingsTab: 'general',
     settingsAgent: 'claude-code',
     settingsRouterTab: 'router',
+    settingsDevToolsTab: 'browser',
     settingsProject: null,
     threadId: null,
     github: { status: 'signed-out', failure: null },
@@ -534,6 +539,16 @@ export const useAppStore = create<State>((set, get) => {
         lastView: state.view === 'settings' ? state.lastView : state.view,
         settingsTab: 'router',
         settingsRouterTab: tab,
+        error: null
+      }))
+    },
+    showDevToolsSettings: (tab) => {
+      onThisMac()
+      set((state) => ({
+        view: 'settings',
+        lastView: state.view === 'settings' ? state.lastView : state.view,
+        settingsTab: 'devTools',
+        settingsDevToolsTab: tab,
         error: null
       }))
     },

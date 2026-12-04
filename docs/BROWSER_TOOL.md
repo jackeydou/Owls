@@ -61,7 +61,7 @@ the user's passwords.
 
 ## Site rules
 
-Settings → Browser (`settings.browser`) holds a site list, each host set to
+Settings → Developer Tools → Browser (`settings.browser`) holds a site list, each host set to
 Allow, Ask, or Block (a rule covers subdomains; the most specific wins), and
 "Ask before submitting forms on signed-in sites" (on by default).
 `main/browser/site-policy.ts` checks main-frame requests of tabs a worker is

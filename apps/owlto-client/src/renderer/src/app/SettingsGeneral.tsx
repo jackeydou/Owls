@@ -1,0 +1,88 @@
+import { Select } from '@renderer/components/ui/select'
+import { useTranslation } from 'react-i18next'
+import { settingsSchema, skinSchema } from '../../../shared/app'
+import { UpdatesSettings } from '../updates/SettingsUpdates'
+import { AppLogoSetting } from './AppLogoSetting'
+import { SettingRow } from './SettingRow'
+import { ProfileSettings } from './SettingsProfile'
+import { useAppStore } from './store'
+
+/** Settings → General, Appearance section: theme, style, language, and the app logo. */
+function AppearanceSettings() {
+  const { t } = useTranslation()
+  const settings = useAppStore((s) => s.settings)
+  const saveSettings = useAppStore((s) => s.saveSettings)
+  return (
+    <>
+      <SettingRow label={t('theme')} htmlFor="owlto-theme">
+        <Select
+          id="owlto-theme"
+          value={settings.theme}
+          onChange={(event) =>
+            void saveSettings({
+              ...settings,
+              theme: settingsSchema.shape.theme.parse(event.target.value)
+            })
+          }
+        >
+          {settingsSchema.shape.theme.options.map((theme) => (
+            <option value={theme} key={theme}>
+              {t(`theme.${theme}`)}
+            </option>
+          ))}
+        </Select>
+      </SettingRow>
+      <SettingRow label={t('skin')} htmlFor="owlto-skin" description={t('skinHelp')}>
+        <Select
+          id="owlto-skin"
+          value={settings.skin}
+          onChange={(event) =>
+            void saveSettings({
+              ...settings,
+              skin: skinSchema.parse(event.target.value)
+            })
+          }
+        >
+          {skinSchema.options.map((skin) => (
+            <option value={skin} key={skin}>
+              {t(`skin.${skin}`)}
+            </option>
+          ))}
+        </Select>
+      </SettingRow>
+      <SettingRow label={t('language')} htmlFor="owlto-language">
+        <Select
+          id="owlto-language"
+          value={settings.language}
+          onChange={(event) =>
+            void saveSettings({
+              ...settings,
+              language: settingsSchema.shape.language.parse(event.target.value)
+            })
+          }
+        >
+          <option value="en">English</option>
+          <option value="zh-CN">简体中文</option>
+        </Select>
+      </SettingRow>
+      <AppLogoSetting />
+    </>
+  )
+}
+
+/** The user's profile, how the app looks, and its updates, one after another. */
+export function GeneralSettingsPane() {
+  const { t } = useTranslation()
+  return (
+    // Fills the page, so the Updates device id sits at the very bottom.
+    <section className="owlto-settings-section owlto-updates-section">
+      <h2>{t('general.title')}</h2>
+      <h3 className="owlto-settings-heading">{t('profile.title')}</h3>
+      <ProfileSettings />
+      <h3 className="owlto-settings-heading">{t('appearance')}</h3>
+      <AppearanceSettings />
+      <h3 className="owlto-settings-heading">{t('updates.title')}</h3>
+      <UpdatesSettings />
+    </section>
+  )
+}

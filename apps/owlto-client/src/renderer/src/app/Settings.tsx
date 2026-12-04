@@ -7,26 +7,21 @@ import {
   ChartIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  FileCodeIcon,
   FlaskIcon,
   GitBranchIcon,
   GitPullRequestIcon,
-  GlobeIcon,
   type IconComponent,
   InfoIcon,
   LaptopIcon,
-  PaletteIcon,
-  RefreshIcon,
   RouteIcon,
   ScrollTextIcon,
-  TerminalIcon,
-  UserIcon
+  SlidersIcon,
+  TerminalIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
-import { Select } from '@renderer/components/ui/select'
 import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { settingsSchema, skinSchema } from '../../../shared/app'
-import { AppStoreSettingsPane } from '../app-store/SettingsAppStore'
 import { SettingsMemoryPane } from '../memory/SettingsMemory'
 import { REMOTE_ROUTER_ENABLED } from '../remote/enabled'
 import { DevicesSettingsPane } from '../remote/SettingsDevices'
@@ -34,16 +29,13 @@ import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
 import { usePaneWidth } from '../router/pane-width'
 import { WorkspaceIcon } from '../router/WorkspaceIcon'
-import { SettingsUpdatesPane } from '../updates/SettingsUpdates'
 import { UsageStatsPane } from '../usage/UsageStatsPane'
-import { AppLogoSetting } from './AppLogoSetting'
-import { SettingRow } from './SettingRow'
 import { AgentsSettingsPane } from './SettingsAgents'
 import { ArchivesSettingsPane } from './SettingsArchives'
-import { BrowserSettingsPane } from './SettingsBrowser'
+import { DevToolsSettingsPane } from './SettingsDevTools'
 import { ExperimentsSettingsPane } from './SettingsExperiments'
+import { GeneralSettingsPane } from './SettingsGeneral'
 import { GitHubSettingsPane } from './SettingsGitHub'
-import { ProfileSettingsPane } from './SettingsProfile'
 import { ProjectSettingsPane } from './SettingsProject'
 import { WorkspaceAgentsPane } from './SettingsProjectAgents'
 import { RouterWorkersSettingsPane } from './SettingsRouterWorkers'
@@ -61,26 +53,19 @@ type TabEntry = {
   icon: IconComponent
 }
 
-const TAB_GROUPS: TabEntry[][] = [
-  [
-    { id: 'agents', label: 'agents.title', icon: TerminalIcon },
-    { id: 'router', label: 'routerWorkers.title', icon: RouteIcon },
-    { id: 'memory', label: 'memory.title', icon: BrainIcon },
-    { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
-    { id: 'browser', label: 'browserSettings.title', icon: GlobeIcon },
-    { id: 'archives', label: 'archives.title', icon: ArchiveIcon }
-  ],
-  [
-    { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
-    { id: 'appStore', label: 'appStore.title', icon: AppStoreIcon },
-    ...(REMOTE_ROUTER_ENABLED
-      ? [{ id: 'devices', label: 'remote.title', icon: LaptopIcon } satisfies TabEntry]
-      : []),
-    { id: 'profile', label: 'profile.title', icon: UserIcon },
-    { id: 'appearance', label: 'appearance', icon: PaletteIcon },
-    { id: 'updates', label: 'updates.title', icon: RefreshIcon },
-    { id: 'experiments', label: 'experiments.title', icon: FlaskIcon }
-  ]
+const TABS: TabEntry[] = [
+  { id: 'general', label: 'general.title', icon: SlidersIcon },
+  { id: 'agents', label: 'agents.title', icon: TerminalIcon },
+  { id: 'router', label: 'routerWorkers.title', icon: RouteIcon },
+  { id: 'memory', label: 'memory.title', icon: BrainIcon },
+  { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
+  { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
+  { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
+  { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
+  ...(REMOTE_ROUTER_ENABLED
+    ? [{ id: 'devices', label: 'remote.title', icon: LaptopIcon } satisfies TabEntry]
+    : []),
+  { id: 'experiments', label: 'experiments.title', icon: FlaskIcon }
 ]
 
 const PROJECT_PAGE_ICONS: Record<ProjectSettingsPage, IconComponent> = {
@@ -237,22 +222,17 @@ function SettingsNav() {
         </Button>
       </div>
       <h1>{t('settingsTitle')}</h1>
-      {TAB_GROUPS.map((group, index) => (
-        <Fragment key={group[0].id}>
-          {index ? <hr /> : null}
-          {group.map((tab) => (
-            <button
-              type="button"
-              key={tab.id}
-              className="router-sidebar-item"
-              aria-current={tab.id === current || undefined}
-              onClick={() => showSettings(tab.id)}
-            >
-              <tab.icon size={17} />
-              <span>{t(tab.label)}</span>
-            </button>
-          ))}
-        </Fragment>
+      {TABS.map((tab) => (
+        <button
+          type="button"
+          key={tab.id}
+          className="router-sidebar-item"
+          aria-current={tab.id === current || undefined}
+          onClick={() => showSettings(tab.id)}
+        >
+          <tab.icon size={17} />
+          <span>{t(tab.label)}</span>
+        </button>
       ))}
       <ProjectsNav />
       <ResizeHandle {...handle} />
@@ -260,82 +240,16 @@ function SettingsNav() {
   )
 }
 
-function AppearancePane() {
-  const { t } = useTranslation()
-  const settings = useAppStore((s) => s.settings)
-  const saveSettings = useAppStore((s) => s.saveSettings)
-  return (
-    <section className="owlto-settings-section">
-      <h2>{t('appearance')}</h2>
-      <SettingRow label={t('theme')} htmlFor="owlto-theme">
-        <Select
-          id="owlto-theme"
-          value={settings.theme}
-          onChange={(event) =>
-            void saveSettings({
-              ...settings,
-              theme: settingsSchema.shape.theme.parse(event.target.value)
-            })
-          }
-        >
-          {settingsSchema.shape.theme.options.map((theme) => (
-            <option value={theme} key={theme}>
-              {t(`theme.${theme}`)}
-            </option>
-          ))}
-        </Select>
-      </SettingRow>
-      <SettingRow label={t('skin')} htmlFor="owlto-skin" description={t('skinHelp')}>
-        <Select
-          id="owlto-skin"
-          value={settings.skin}
-          onChange={(event) =>
-            void saveSettings({
-              ...settings,
-              skin: skinSchema.parse(event.target.value)
-            })
-          }
-        >
-          {skinSchema.options.map((skin) => (
-            <option value={skin} key={skin}>
-              {t(`skin.${skin}`)}
-            </option>
-          ))}
-        </Select>
-      </SettingRow>
-      <SettingRow label={t('language')} htmlFor="owlto-language">
-        <Select
-          id="owlto-language"
-          value={settings.language}
-          onChange={(event) =>
-            void saveSettings({
-              ...settings,
-              language: settingsSchema.shape.language.parse(event.target.value)
-            })
-          }
-        >
-          <option value="en">English</option>
-          <option value="zh-CN">简体中文</option>
-        </Select>
-      </SettingRow>
-      <AppLogoSetting />
-    </section>
-  )
-}
-
 const PANES: Record<SettingsTab, () => React.JSX.Element> = {
+  general: GeneralSettingsPane,
   agents: AgentsSettingsPane,
   router: RouterWorkersSettingsPane,
   memory: SettingsMemoryPane,
   usage: UsageStatsPane,
   archives: ArchivesSettingsPane,
-  browser: BrowserSettingsPane,
+  devTools: DevToolsSettingsPane,
   experiments: ExperimentsSettingsPane,
   github: GitHubSettingsPane,
-  appStore: AppStoreSettingsPane,
-  profile: ProfileSettingsPane,
-  appearance: AppearancePane,
-  updates: SettingsUpdatesPane,
   project: ProjectSettingsPane,
   workspace: WorkspaceSettingsPane,
   workspaceAgents: WorkspaceAgentsPane,

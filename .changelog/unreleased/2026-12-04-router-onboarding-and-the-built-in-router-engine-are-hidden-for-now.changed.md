@@ -1,0 +1,1 @@
+- Onboarding and the built-in Router engine are hidden for now; new installs start the Router on Claude Code.

@@ -52,8 +52,13 @@ export const routerSettingsSchema = z.object({
     .nullable()
     .default(null)
 })
+/**
+ * The built-in Router engine (Owlto's own model and API key) is hidden for now: Settings and
+ * onboarding don't offer it and new installs start on Claude Code. A user already on it keeps it.
+ */
+export const BUILTIN_ROUTER_ENABLED = false
 export const defaultRouterSettings: RouterSettings = {
-  engine: 'owlto',
+  engine: BUILTIN_ROUTER_ENABLED ? 'owlto' : 'claude-code',
   owlto: null,
   claudeModel: null,
   codexModel: null,

@@ -1,6 +1,7 @@
 import { Button } from '@renderer/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
+import { ONBOARDING_ENABLED } from './enabled'
 import { OwlFlock } from './OwlFlock'
 import { useAnythingConfigured, useStartupSettled } from './state'
 import { useOnboardingStore } from './store'
@@ -11,7 +12,7 @@ export function useSetupCardVisible(): boolean {
   const skipped = useAppStore((s) => s.settings.onboarding === 'skipped')
   const settled = useStartupSettled()
   const configured = useAnythingConfigured()
-  return skipped && settled && !configured
+  return ONBOARDING_ENABLED && skipped && settled && !configured
 }
 
 /** After a skip: the owls ask to finish setting up, and reopen onboarding. */

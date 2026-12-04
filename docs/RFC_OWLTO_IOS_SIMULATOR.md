@@ -85,7 +85,7 @@ line: a device menu, Home and Lock buttons, Detach and Shut down, a line
 saying which worker drives the device, and the ask strip. The panel does not
 open when a worker attaches; it opens only when an ask needs the user.
 
-Settings → Browser & Simulator has the enable switch and a button that forgets
+Settings → Developer Tools → iOS Simulator has the enable switch and a button that forgets
 the allowed devices.
 
 ### Xcode 27 and Device Hub

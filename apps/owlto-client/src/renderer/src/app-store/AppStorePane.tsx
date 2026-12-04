@@ -431,7 +431,7 @@ export function AppStorePane() {
   const linked = useLinkedProjects()
   const accounts = useAscAccounts()
   const routerProjectId = useAppStore((s) => s.routerProjectId)
-  const showSettings = useAppStore((s) => s.showSettings)
+  const showDevToolsSettings = useAppStore((s) => s.showDevToolsSettings)
   const showProjectSettings = useAppStore((s) => s.showProjectSettings)
   const picked = useAppStoreStore((s) => s.pickedProjectId)
   const project =
@@ -466,7 +466,7 @@ export function AppStorePane() {
         <AppStoreIcon size={28} />
         <p>{t('appStore.pane.none')}</p>
         <span>{t('appStore.pane.noneHelp')}</span>
-        <Button size="sm" variant="outline" onClick={() => showSettings('appStore')}>
+        <Button size="sm" variant="outline" onClick={() => showDevToolsSettings('appStore')}>
           {t('appStore.pane.openSettings')}
         </Button>
       </section>
@@ -525,7 +525,7 @@ export function AppStorePane() {
         <div className="asc-pane-failure">
           <ErrorLine failure={state.failure} />
           {state.failure.code === 'asc_account_missing' ? (
-            <Button size="sm" variant="outline" onClick={() => showSettings('appStore')}>
+            <Button size="sm" variant="outline" onClick={() => showDevToolsSettings('appStore')}>
               {t('appStore.project.addHere')}
             </Button>
           ) : state.failure.code === 'asc_not_enabled' ? (

@@ -105,7 +105,8 @@ function DeviceIdFooter({ onReveal }: { onReveal: () => void }) {
   )
 }
 
-export function SettingsUpdatesPane() {
+/** Settings → General, Updates section: the version, update checks, and the device id. */
+export function UpdatesSettings() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
@@ -115,9 +116,8 @@ export function SettingsUpdatesPane() {
   // A debug package always follows the debug feed, so it has no channel to pick.
   const channelVisible = snapshot?.channel !== 'debug' && (revealed || snapshot?.channel === 'beta')
   return (
-    <section className="owlto-settings-section owlto-updates-section">
-      <h2>{t('updates.title')}</h2>
-      <p>{t('updates.body')}</p>
+    <>
+      <p className="owlto-settings-heading-body">{t('updates.body')}</p>
       {snapshot === undefined ? null : snapshot === null ? (
         <p role="alert">{t('updates.loadFailed')}</p>
       ) : (
@@ -186,6 +186,6 @@ export function SettingsUpdatesPane() {
         </SettingRow>
       ) : null}
       <DeviceIdFooter onReveal={() => setRevealed(true)} />
-    </section>
+    </>
   )
 }

@@ -5,7 +5,7 @@ import { ArrowLeftIcon, CheckIcon, SettingsIcon } from '@renderer/components/ui/
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type AgentProvider, providerSchema } from '../../../shared/app'
-import type { RouterEngineId } from '../../../shared/router'
+import { BUILTIN_ROUTER_ENABLED, type RouterEngineId } from '../../../shared/router'
 import { useAgentDetectionStore, useAgentPresence, useDetectAgents } from '../app/agent-detection'
 import { failureMessage } from '../app/failures'
 import { type AgentSpeaker, OwlAvatar } from '../app/OwlAvatar'
@@ -21,7 +21,9 @@ type Step = 'agents' | 'router' | 'done'
 type EngineAgent = Exclude<RouterEngineId, 'owlto'>
 /** Agents that can also run the Router. Cursor and Antigravity run workers only. */
 const ENGINE_AGENTS: EngineAgent[] = ['claude-code', 'codex']
-const ENGINES: RouterEngineId[] = [...ENGINE_AGENTS, 'owlto']
+const ENGINES: RouterEngineId[] = BUILTIN_ROUTER_ENABLED
+  ? [...ENGINE_AGENTS, 'owlto']
+  : ENGINE_AGENTS
 const isAgent = (engine: RouterEngineId): engine is EngineAgent => engine !== 'owlto'
 
 function useAgentReady(provider: AgentProvider) {

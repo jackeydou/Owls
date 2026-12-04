@@ -83,7 +83,7 @@ export const browserHostSchema = z
   .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)*(:\d+)?$/)
 export const browserSiteSchema = z.object({ host: browserHostSchema, rule: browserSiteRuleSchema })
 export type BrowserSite = z.infer<typeof browserSiteSchema>
-/** Settings → Browser. Added later, so older rows get the defaults. */
+/** Settings → Developer Tools → Browser. Added later, so older rows get the defaults. */
 export const browserSettingsSchema = z.object({
   sites: z.array(browserSiteSchema).max(500).catch([]).default([]),
   /** Ask before a worker posts a form on a site the user is signed in to. */

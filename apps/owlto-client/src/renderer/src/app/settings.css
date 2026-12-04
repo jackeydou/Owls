@@ -869,6 +869,28 @@ button.owlto-workspace-folder-name:hover {
   font-size: var(--owl-text-sm);
   font-weight: 600;
 }
+/* Section headings on a page without tabs (General): one page, read top to bottom. */
+.owlto-settings-heading {
+  margin-top: 36px;
+  padding-bottom: 4px;
+  font-size: var(--owl-text-lg);
+  font-weight: 500;
+  line-height: var(--owl-leading-tight);
+}
+.owlto-settings-section h2 + .owlto-settings-heading {
+  margin-top: 24px;
+}
+.owlto-settings-heading + .owlto-setting-row {
+  border-top: 0;
+}
+.owlto-settings-heading-body {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+  line-height: var(--owl-leading-normal);
+}
+.owlto-settings-heading-body + .owlto-setting-row {
+  border-top: 0;
+}
 .owlto-settings-tab-body + .owlto-settings-subhead {
   margin-top: 20px;
 }
