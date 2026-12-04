@@ -52,8 +52,11 @@ Q3 pricing at a glance:
 - Board tiles (`CardBody`): `remarkNoteDirectives` turns the line into a code block of a
   private language that a Streamdown custom renderer draws, as a compact stand-in.
 - Messages are not notes: a directive line in a Router or worker reply stays text.
-- iOS: a stand-in card naming the page, wherever its Markdown view meets the line (notes and
-  messages). Showing the page itself (WKWebView) is a later step.
+- iOS: a note shows the page in a WKWebView (`Owlto/UI/NoteHTMLView.swift`), with a reload
+  button; see "iOS" under Isolation. The phone reads the files from the same iCloud folder as
+  the note (`Notes/assets/<noteId>/`), downloading a file iCloud holds only in the cloud before
+  serving it, so pages show only once the Mac's notes sync through iCloud. Messages keep a
+  stand-in card naming the page.
 
 ## Isolation
 
@@ -89,6 +92,31 @@ runs like a task preview (see `docs/TASK_PREVIEWS.md`), through the shared helpe
 - Files are served with `Cache-Control: no-store`; the reload button, or reopening the
   note, shows their latest text.
 
+### iOS
+
+The phone follows the same rules as far as WebKit lets it (`NoteAssets.swift`,
+`NoteHTMLView.swift`):
+
+- Each page gets its own `WKWebView` with a non-persistent data store and a
+  `WKURLSchemeHandler` for `owlto-note-asset` bound to that one note: GET only, the same
+  path rules and content types, up to 32 MB, files that resolve inside the note's folder
+  while `assets` and the note's folder are real directories. Everything else is a 404.
+- Every response carries the Mac's policy with two changes: the note's own files are also
+  named by scheme (`owlto-note-asset:`), since WebKit may not match `'self'` on a custom
+  scheme, and there is no `sandbox` directive, since the page is the whole web view with
+  nothing of the app's to reach and an opaque origin would cost it its own files.
+- A `WKContentRuleList` stands in for `guardNoteNetwork`: only the note's scheme, `data:`,
+  `blob:`, and https/wss load, and https/wss to `localhost`, `*.localhost`, `*.local`,
+  `*.internal`, single-label names, and loopback, private, link-local, CGNAT, benchmark,
+  multicast, or local IPv6 literals are blocked. Rules match the URL only, so a public name
+  that resolves to a private address is not caught there.
+- The `RTCPeerConnection` family is removed before the page's scripts run, which closes the
+  WebRTC gap the Mac still has.
+- Navigation stays on the note's own files; a link the user taps to an https page opens in
+  the browser. `window.open` gets nothing.
+- The height comes back through a script message handler in a content world of its own,
+  clamped to the same range.
+
 ## Not built yet
 
 Planned, in no fixed order. Each one updates this doc when it lands.
@@ -114,10 +142,9 @@ Planned, in no fixed order. Each one updates this doc when it lands.
 
 ### Rendering
 
-- **iOS pages.** WKWebView with a `WKURLSchemeHandler` for `owlto-note-asset`, a
-  non-persistent data store, the same CSP, and a content rule list that keeps it off
-  localhost and the LAN; download iCloud placeholders before showing the page. Today iOS
-  shows a stand-in card.
+- **iOS name resolution.** The phone's rule list cannot see where a name resolves, so a
+  public name pointing at a private address gets through there. Closing it needs a proxy
+  or a resolver check WebKit does not offer to apps.
 - **Directives in messages.** Router and worker replies keep directive lines as text; a
   message has no files folder of its own yet.
 - **Click to run.** Pages run as soon as the note opens. A setting could hold synced or

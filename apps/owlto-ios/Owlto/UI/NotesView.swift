@@ -192,7 +192,9 @@ struct NoteDetailView: View {
                 }
               }
             }
-            MarkdownText(text: file.body).textSelection(.enabled)
+            MarkdownText(text: file.body)
+              .textSelection(.enabled)
+              .environment(\.noteAssets, store.folder.map { NoteAssetsScope(noteId: file.id, notesFolder: $0) })
           }
           .padding(20)
           .frame(maxWidth: .infinity, alignment: .leading)
