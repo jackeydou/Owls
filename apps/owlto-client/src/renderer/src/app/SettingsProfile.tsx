@@ -92,7 +92,7 @@ function AvatarSetting() {
   )
 }
 
-/** Settings → General → Profile: the user's name and avatar. */
+/** Settings → General, Profile section: the user's name and avatar. */
 export function ProfileSettings() {
   const { t } = useTranslation()
   const name = useAppStore((s) => s.settings.profile.name)

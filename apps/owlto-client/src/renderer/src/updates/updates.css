@@ -206,21 +206,16 @@
   }
 }
 
-/* The Updates tab fills the scroll area, so the device id sits at its very bottom. */
+/* The General page fills the scroll area, so the device id sits at its very bottom. */
 .owlto-settings-content:has(> .owlto-updates-section) {
   display: flex;
   flex-direction: column;
   min-height: 100%;
 }
-.owlto-updates-section,
-.owlto-updates-section > .owlto-settings-tabpanel {
+.owlto-updates-section {
   display: flex;
   flex: 1;
   flex-direction: column;
-}
-/* Flex margins don't collapse, so the tabs keep the 20px gap other pages get under the title. */
-.owlto-updates-section > .owlto-settings-tabs {
-  margin-top: 16px;
 }
 .owlto-device-id {
   display: flex;

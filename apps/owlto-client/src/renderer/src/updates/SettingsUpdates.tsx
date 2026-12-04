@@ -105,7 +105,7 @@ function DeviceIdFooter({ onReveal }: { onReveal: () => void }) {
   )
 }
 
-/** Settings → General → Updates: the version, update checks, and the device id. */
+/** Settings → General, Updates section: the version, update checks, and the device id. */
 export function UpdatesSettings() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
@@ -117,7 +117,7 @@ export function UpdatesSettings() {
   const channelVisible = snapshot?.channel !== 'debug' && (revealed || snapshot?.channel === 'beta')
   return (
     <>
-      <p className="owlto-settings-tab-body">{t('updates.body')}</p>
+      <p className="owlto-settings-heading-body">{t('updates.body')}</p>
       {snapshot === undefined ? null : snapshot === null ? (
         <p role="alert">{t('updates.loadFailed')}</p>
       ) : (
