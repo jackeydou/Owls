@@ -7,6 +7,7 @@ import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  BUILTIN_ROUTER_ENABLED,
   type OwltoModelSettings,
   owltoModelSchema,
   owltoProviderSchema,
@@ -55,11 +56,16 @@ export function RouterEngineRows() {
             })
           }
         >
-          {routerEngineSchema.options.map((engine) => (
-            <option value={engine} key={engine}>
-              {t(`routerSettings.engine.${engine}`)}
-            </option>
-          ))}
+          {routerEngineSchema.options
+            .filter(
+              (engine) =>
+                engine !== 'owlto' || BUILTIN_ROUTER_ENABLED || settings.router.engine === 'owlto'
+            )
+            .map((engine) => (
+              <option value={engine} key={engine}>
+                {t(`routerSettings.engine.${engine}`)}
+              </option>
+            ))}
         </Select>
       </SettingRow>
       {settings.router.engine === 'claude-code' ? (
