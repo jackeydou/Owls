@@ -11,6 +11,17 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.300-beta.1
+
+### Highlights
+
+- Settings are reorganized: one General page and one Developer Tools page.
+
+### Changes
+
+- Settings: a new General page at the top holds Profile, Appearance and Updates as sections of one page; Browser, iOS Simulator and App Store Connect share one Developer Tools page with a tab each; buttons are flat with no shadow; redrawn App Store Connect icon. (#276)
+- Router: onboarding and the built-in Router engine are hidden for now; new installs start the Router on Claude Code. (#276)
+
 ## 2026.12.200-beta.2
 
 ### Highlights
