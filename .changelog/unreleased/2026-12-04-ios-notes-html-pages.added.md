@@ -1,0 +1,1 @@
+- iOS: notes show `::html` pages in a sandboxed web view instead of a stand-in card. (#280)
