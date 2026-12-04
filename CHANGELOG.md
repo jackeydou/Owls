@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.300
+
+### Highlights
+
+- Stable release with everything since 2026.11.3000: App Store Connect releasing, HTML pages inside notes, inline @ mention chips, and reorganized Settings.
+- Overview groups finished workers by day.
+- Remote Router and the iPhone app stay in beta builds.
+
+### Changes
+
+- Overview: finished workers open into date groups (Today, Yesterday, earlier dates), newest day open. (#278)
+
+### Fixes
+
 ## 2026.12.300-beta.1
 
 ### Highlights
