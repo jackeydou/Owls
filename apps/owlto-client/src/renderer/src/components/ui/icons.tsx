@@ -61,9 +61,11 @@ export const AppStoreIcon = createIcon(
   'outline',
   <g>
     <rect x="2" y="2" width="12" height="12" rx="3.5" />
-    <path d="M6.1 11.25 L9.25 4.75" />
-    <path d="M9.9 11.25 L8.9 9.2" />
-    <path d="M5 9 H11" />
+    {/* The App Store "A": two strokes crossing at the top, a bar, and a split-off left foot. */}
+    <path d="M8.95 4.6 L6.3 9.2" />
+    <path d="M5.55 10.5 L5 11.45" />
+    <path d="M7.05 4.6 L10.95 11.4" />
+    <path d="M4.6 9.2 H11.4" />
   </g>
 )
 export const ArchiveIcon = createIcon(

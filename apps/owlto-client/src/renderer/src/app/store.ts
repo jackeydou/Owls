@@ -79,6 +79,8 @@ function unwrap<T>(reply: Reply<T>): T {
   return reply.value
 }
 export type SettingsTab =
+  /** The user's profile, appearance, and updates; `settingsGeneralTab` says which tab is open. */
+  | 'general'
   /** Every coding agent on one page; `settingsAgent` says which agent's tab is open. */
   | 'agents'
   /** The Router and the defaults it gives new workers. */
@@ -96,10 +98,6 @@ export type SettingsTab =
   /** Switches for experimental features. */
   | 'experiments'
   | 'github'
-  /** The user's name and avatar. */
-  | 'profile'
-  | 'appearance'
-  | 'updates'
   /** One project's settings; `settingsProject` says which project and page. */
   | 'project'
   /** The workspace folder and its top-level folders. */
@@ -109,6 +107,7 @@ export type SettingsTab =
   /** Remote Router: paired devices and remote access. */
   | 'devices'
 export type RouterSettingsTab = 'router' | 'workers'
+export type GeneralSettingsTab = 'profile' | 'appearance' | 'updates'
 export type DevToolsSettingsTab = 'browser' | 'simulator' | 'appStore'
 export const projectSettingsPages = [
   'general',
@@ -137,6 +136,8 @@ type State = {
   settingsAgent: AgentProvider
   /** The tab open on the Router & Workers page. */
   settingsRouterTab: RouterSettingsTab
+  /** The tab open on the General page. */
+  settingsGeneralTab: GeneralSettingsTab
   /** The tab open on the Developer Tools page. */
   settingsDevToolsTab: DevToolsSettingsTab
   /** The project and page shown while `settingsTab` is `project`. */
@@ -163,6 +164,8 @@ type State = {
   showAgentSettings(provider: AgentProvider): void
   /** Opens Settings on one tab of the Router & Workers page. */
   showRouterSettings(tab: RouterSettingsTab): void
+  /** Opens Settings on one tab of the General page. */
+  showGeneralSettings(tab: GeneralSettingsTab): void
   /** Opens Settings on one tab of the Developer Tools page. */
   showDevToolsSettings(tab: DevToolsSettingsTab): void
   /** Opens Settings on one project's page, its general page by default. */
@@ -303,9 +306,10 @@ export const useAppStore = create<State>((set, get) => {
     error: null,
     view: 'chat',
     lastView: 'chat',
-    settingsTab: 'agents',
+    settingsTab: 'general',
     settingsAgent: 'claude-code',
     settingsRouterTab: 'router',
+    settingsGeneralTab: 'profile',
     settingsDevToolsTab: 'browser',
     settingsProject: null,
     threadId: null,
@@ -541,6 +545,16 @@ export const useAppStore = create<State>((set, get) => {
         lastView: state.view === 'settings' ? state.lastView : state.view,
         settingsTab: 'router',
         settingsRouterTab: tab,
+        error: null
+      }))
+    },
+    showGeneralSettings: (tab) => {
+      onThisMac()
+      set((state) => ({
+        view: 'settings',
+        lastView: state.view === 'settings' ? state.lastView : state.view,
+        settingsTab: 'general',
+        settingsGeneralTab: tab,
         error: null
       }))
     },

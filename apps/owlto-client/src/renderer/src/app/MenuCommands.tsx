@@ -20,7 +20,7 @@ function run(command: MenuCommand, openProjectForm: (source: NewProjectSource) =
     case 'settings':
       return app.showSettings()
     case 'updates':
-      // A small notice follows the check in place; Settings → Updates keeps the full page.
+      // A small notice follows the check in place; Settings → General → Updates keeps the full page.
       return void useUpdateNoticeStore.getState().check()
     case 'toggle-sidebar':
       return inSettings ? undefined : app.toggleSidebar()

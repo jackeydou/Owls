@@ -1,1 +1,1 @@
-- Settings: Browser, iOS Simulator and App Store Connect now share one Developer Tools page with a tab each, and buttons are flat with no shadow.
+- Settings: a new General page at the top holds Profile, Appearance and Updates as tabs; Browser, iOS Simulator and App Store Connect share one Developer Tools page with a tab each; buttons are flat with no shadow; redrawn App Store Connect icon.

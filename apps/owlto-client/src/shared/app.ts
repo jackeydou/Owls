@@ -747,7 +747,7 @@ export interface OwltoAPI {
   agentUsage(refresh: boolean): Promise<Reply<UsageOverview>>
   /** Token usage recorded on this device over a range, for one agent or all, summed for the usage page. */
   usageStats(request: UsageStatsRequest): Promise<Reply<UsageStats>>
-  /** This device's id (`dv_…`), shown in Settings → Updates for support. */
+  /** This device's id (`dv_…`), shown in Settings → General → Updates for support. */
   deviceId(): Promise<Reply<string>>
   /** A PostHog feature flag for A/B tests; null in builds without analytics or with usage data off. */
   featureFlag(key: FeatureFlagKey): Promise<Reply<FeatureFlagValue>>

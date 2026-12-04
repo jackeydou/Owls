@@ -309,7 +309,7 @@ PostHog; no other build does.
   background work such as automation workers does not trigger it. Chart DAU as
   unique users of `app_active` per day; a relaunch on the same day may send it
   again.
-- **Opt-out.** Settings → Updates shows "Share anonymous usage data" only in
+- **Opt-out.** Settings → General → Updates shows "Share anonymous usage data" only in
   builds with analytics. Turning it off opts the SDK out, so no new events or
   flag reads are sent.
 - **A/B tests.** Create a multivariate feature flag or experiment in PostHog,
