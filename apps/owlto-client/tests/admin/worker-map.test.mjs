@@ -42,6 +42,8 @@ const map = (projects, options = {}) =>
     approvals: new Set(),
     openDone: new Set(),
     collapsed: new Set(),
+    flippedDays: new Set(),
+    dayOf: (iso) => iso.slice(0, 10),
     sides: new Map(),
     ...options
   })
@@ -186,7 +188,42 @@ test('a per-project toggle shows finished work', () => {
   const workers = [worker('finished', { status: 'idle', report: done })]
   assert.ok(!ids(map([project('p', workers)])).includes('finished'))
   const open = map([project('p', workers)], { openDone: new Set(['p']) })
-  assert.equal(parentOf(open, 'finished'), 'done:p')
+  assert.equal(parentOf(open, 'finished'), 'day:p:2026-11-04')
+  assert.equal(parentOf(open, 'day:p:2026-11-04'), 'done:p')
+})
+
+test('finished work opens into days, newest day open and older days folded', () => {
+  const on = (day, hour) => new Date(Date.UTC(2026, 10, day, hour)).toISOString()
+  const finished = (id, at) =>
+    worker(id, { status: 'idle', report: done, createdAt: at, updatedAt: at })
+  const workers = [
+    finished('old', on(1, 9)),
+    finished('morning', on(3, 8)),
+    finished('evening', on(3, 20)),
+    finished('middle', on(2, 12))
+  ]
+  const open = map([project('p', workers)], { openDone: new Set(['p']) })
+  const days = open.nodes.filter((n) => n.kind === 'day')
+  assert.deepEqual(
+    days.map((n) => [n.day, n.count, n.open]),
+    [
+      ['2026-11-03', 2, true],
+      ['2026-11-02', 1, false],
+      ['2026-11-01', 1, false]
+    ]
+  )
+  const shown = open.nodes.filter((n) => n.kind === 'worker').map((n) => n.id)
+  assert.deepEqual(shown, ['evening', 'morning'], 'newest worker first inside a day')
+  assert.deepEqual(overlaps(open), [])
+
+  const flipped = map([project('p', workers)], {
+    openDone: new Set(['p']),
+    flippedDays: new Set(['p:2026-11-03', 'p:2026-11-01'])
+  })
+  assert.deepEqual(
+    flipped.nodes.filter((n) => n.kind === 'worker').map((n) => n.id),
+    ['old']
+  )
 })
 
 test('a collapsed worker hides its children and still counts them', () => {

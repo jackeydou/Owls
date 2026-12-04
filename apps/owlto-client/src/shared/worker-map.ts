@@ -17,6 +17,13 @@ export type WorkerMapInput = {
   openDone: ReadonlySet<string>
   /** Workers whose children are hidden. */
   collapsed: ReadonlySet<string>
+  /**
+   * Finished-work days the user flipped, keyed by `dayKey`. The newest day of a
+   * project starts open and every older day starts folded; a key here flips it.
+   */
+  flippedDays: ReadonlySet<string>
+  /** The local calendar day of an ISO time, as a sortable `YYYY-MM-DD` key. */
+  dayOf(iso: string): string
   /** Sides from the previous layout, so live changes never swap a project's side. */
   sides: ReadonlyMap<string, MapSide>
 }
@@ -33,6 +40,7 @@ export type MapNode =
       collapsed: boolean
     })
   | (Box & { kind: 'done'; projectId: string; count: number; open: boolean })
+  | (Box & { kind: 'day'; projectId: string; day: string; count: number; open: boolean })
   | (Box & { kind: 'kept'; projectId: string; worker: RouterWorker })
 export type MapEdge = { id: string; from: string; to: string }
 export type WorkerMap = { nodes: MapNode[]; edges: MapEdge[]; sides: Map<string, MapSide> }
@@ -45,6 +53,7 @@ const QUIET_PROJECT = { width: 150, height: 42 }
 const WORKER_WIDTH = 216
 const HEIGHT = { approval: 118, twoLines: 52, oneLine: 34 }
 const DONE = { width: 104, height: 30 }
+const DAY = { width: 132, height: 30 }
 const KEPT = { width: 132, height: 30 }
 const GAP_X = 54
 const GAP_Y = 12
@@ -63,7 +72,7 @@ export const isInPlay = (w: RouterWorker) =>
 
 type Tree = {
   id: string
-  kind: 'project' | 'worker' | 'done' | 'kept'
+  kind: 'project' | 'worker' | 'done' | 'day' | 'kept'
   width: number
   height: number
   children: Tree[]
@@ -71,6 +80,8 @@ type Tree = {
 }
 const byAge = (a: RouterWorker, b: RouterWorker) =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+/** The key of one project's finished-work day in `flippedDays`. */
+export const dayKey = (projectId: string, day: string) => `${projectId}:${day}`
 
 /** Children by parent, skipping removed workers so their children move up a level. */
 function childrenByParent(workers: RouterWorker[]): Map<string | null, RouterWorker[]> {
@@ -131,11 +142,37 @@ function projectTree(project: MapProject, input: WorkerMapInput): Tree {
   const trees = inPlay.map(workerTree)
   if (done.length) {
     const open = input.openDone.has(project.id)
+    // Finished work piles up fast, so it opens into days, newest first, each newest worker first.
+    const days = new Map<string, RouterWorker[]>()
+    for (const worker of [...done].reverse()) {
+      const day = input.dayOf(worker.createdAt)
+      days.set(day, [...(days.get(day) ?? []), worker])
+    }
+    const dayTrees = [...days.keys()]
+      .sort((a, b) => b.localeCompare(a))
+      .map((day, index): Tree => {
+        const workers = days.get(day) ?? []
+        const shown = (index === 0) !== input.flippedDays.has(dayKey(project.id, day))
+        return {
+          id: `day:${project.id}:${day}`,
+          kind: 'day',
+          ...DAY,
+          children: shown ? workers.map(workerTree) : [],
+          build: (box) => ({
+            ...box,
+            kind: 'day',
+            projectId: project.id,
+            day,
+            count: workers.length,
+            open: shown
+          })
+        }
+      })
     trees.push({
       id: `done:${project.id}`,
       kind: 'done',
       ...DONE,
-      children: open ? done.map(workerTree) : [],
+      children: open ? dayTrees : [],
       build: (box) => ({ ...box, kind: 'done', projectId: project.id, count: done.length, open })
     })
   }

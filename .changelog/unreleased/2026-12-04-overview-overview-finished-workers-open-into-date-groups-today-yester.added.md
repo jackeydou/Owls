@@ -1,0 +1,1 @@
+- Overview: finished workers open into date groups (Today, Yesterday, earlier dates), newest day open. (#278)
