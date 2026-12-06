@@ -1,0 +1,1 @@
+- iOS: wide Markdown tables scroll sideways and stay put, and cells show their full text. (#285)
