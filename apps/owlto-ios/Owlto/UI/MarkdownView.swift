@@ -213,59 +213,77 @@ private struct MarkdownCodeBlock: View {
 
 private struct MarkdownTableView: View {
   let table: MarkdownTable
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  /// A column wraps once its longest cell would pass this width.
+  private static let maxColumnWidth: CGFloat = 240
+  private static let minColumnWidth: CGFloat = 44
+  private static let cellPadding = EdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 10)
 
   var body: some View {
-    let wide: [Bool] = (0..<table.header.count).map { column in
-      ([table.header] + table.rows).contains { Self.displayWidth($0[column]) > 40 }
-    }
-    ScrollView(.horizontal, showsIndicators: false) {
-      Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-        GridRow {
-          ForEach(Array(table.header.enumerated()), id: \.offset) { column, text in
-            cell(text, column: column, wide: wide[column])
-              .font(.subheadline.weight(.semibold))
-              .background(Theme.fill)
-              .gridColumnAlignment(alignment(column))
-          }
-        }
-        ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
+    // Every column gets an explicit width, measured from its text, so the table's width is known
+    // before layout. A Grid in a horizontal scroll view could report a narrower size than it
+    // draws, which cut cells off and made the scroll view spring back before the overflow.
+    let widths = columnWidths()
+    let total = widths.reduce(0, +)
+    ScrollView(.horizontal, showsIndicators: true) {
+      VStack(alignment: .leading, spacing: 0) {
+        row(table.header, widths: widths, header: true)
+          .background(Theme.fill)
+        ForEach(Array(table.rows.enumerated()), id: \.offset) { _, cells in
           Rectangle()
             .fill(Theme.border)
-            .frame(height: 1)
-            .gridCellUnsizedAxes(.horizontal)
-          GridRow {
-            ForEach(Array(row.enumerated()), id: \.offset) { column, text in
-              cell(text, column: column, wide: wide[column])
-                .font(.subheadline)
-            }
-          }
+            .frame(width: total, height: 1)
+          row(cells, widths: widths, header: false)
         }
       }
+      .frame(width: total, alignment: .leading)
       .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       .owlCard(Theme.background, radius: 8, stroke: Theme.border, shadow: 0)
       .padding(1)
     }
+    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
   }
 
-  @ViewBuilder
-  private func cell(_ text: String, column: Int, wide: Bool) -> some View {
-    let content = Text(MarkdownText.attributed(text))
-      .tint(Theme.link)
-      .multilineTextAlignment(textAlignment(column))
-      .padding(.horizontal, 10)
-      .padding(.vertical, 7)
-    // A horizontal scroll view offers unlimited width, so long columns get a fixed width to wrap in.
-    let fill = Alignment(horizontal: alignment(column), vertical: .center)
-    // Each cell then fills its column, so the header tint has no gaps.
-    if wide {
-      content
-        .frame(width: 240, alignment: fill)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: fill)
-    } else {
-      content
-        .fixedSize()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: fill)
+  /// One row: cells side by side, all as tall as the tallest, so the header tint has no gaps.
+  private func row(_ cells: [String], widths: [CGFloat], header: Bool) -> some View {
+    HStack(alignment: .top, spacing: 0) {
+      ForEach(Array(cells.enumerated()), id: \.offset) { column, text in
+        Text(MarkdownText.attributed(text))
+          .font(header ? .subheadline.weight(.semibold) : .subheadline)
+          .tint(Theme.link)
+          .multilineTextAlignment(textAlignment(column))
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(Self.cellPadding)
+          .frame(width: widths[column], alignment: Alignment(horizontal: alignment(column), vertical: .top))
+          .frame(maxHeight: .infinity, alignment: .top)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// Each column's width: its widest cell on one line, capped so long text wraps instead.
+  private func columnWidths() -> [CGFloat] {
+    let category = UIContentSizeCategory(dynamicTypeSize)
+    let traits = UITraitCollection(preferredContentSizeCategory: category)
+    let base = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+    // Measure every cell in semibold: bold runs and the header are never wider than that.
+    let font = UIFont.systemFont(ofSize: base.pointSize, weight: .semibold)
+    let padding = Self.cellPadding.leading + Self.cellPadding.trailing
+    return (0..<table.header.count).map { column in
+      let widest = ([table.header] + table.rows).reduce(CGFloat(0)) { widest, cells in
+        max(widest, Self.lineWidth(cells[column], font: font))
+      }
+      let width = (widest + padding + 2).rounded(.up)
+      return min(max(width, Self.minColumnWidth), Self.maxColumnWidth)
+    }
+  }
+
+  /// The width of a cell's text on one line, with its Markdown syntax removed.
+  private static func lineWidth(_ text: String, font: UIFont) -> CGFloat {
+    let plain = String(MarkdownText.attributed(text).characters)
+    return plain.split(separator: "\n", omittingEmptySubsequences: false).reduce(CGFloat(0)) { widest, line in
+      max(widest, (String(line) as NSString).size(withAttributes: [.font: font]).width)
     }
   }
 
@@ -283,10 +301,5 @@ private struct MarkdownTableView: View {
     case .center: return .center
     case .trailing: return .trailing
     }
-  }
-
-  /// Rough width in Latin characters: CJK and other wide characters count double.
-  private static func displayWidth(_ text: String) -> Int {
-    text.unicodeScalars.reduce(0) { $0 + ($1.value >= 0x1100 ? 2 : 1) }
   }
 }
