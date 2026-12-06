@@ -59,8 +59,8 @@ struct PairView: View {
             .foregroundStyle(Theme.secondary)
         }
         VStack(alignment: .leading, spacing: 12) {
-          step(1, "On the Mac, open Owlto → Settings → Devices and turn on “Let paired devices use this Mac”.")
-          step(2, "Click Show code. The code works for 5 minutes.")
+          step(1, "On the Mac, open Owlto → Settings → Devices and click Add device.")
+          step(2, "Choose iPhone, then “Already have it? Show the code”. The code works for 5 minutes.")
           step(3, "Scan the QR code, or type the long code. On the same network, the address and short code work too.")
         }
         .padding(16)
