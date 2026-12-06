@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.500-beta.1
+
+### Highlights
+
+- Beta-channel Macs keep Remote Router, Devices, and cross-device collaboration on stable builds.
+
+### Changes
+
+- iOS: notes show `::html` pages in a sandboxed web view instead of a stand-in card. (#280)
+
+### Fixes
+
+- Remote Router: Macs on the beta update channel keep Devices, the relay, and cross-device collaboration after updating to a stable release. (#281)
+
 ## 2026.12.300
 
 ### Highlights
