@@ -17,7 +17,8 @@ function resolveBuildMode(command: string): 'debug' | 'release' {
  * Remote Router (Settings → Devices, the device picker, the LAN listener and the relay) ships in
  * debug builds, `pnpm dev` and beta releases; stable releases leave it off until it graduates.
  * The channel comes from the version the release PR sets in package.json (`-beta.N` = beta), so
- * a build decides this once at build time and never reads it at runtime.
+ * a build decides this once at build time. Stable builds still run it for Macs on the beta
+ * channel (`remoteRouterAvailable` in src/shared/updates.ts).
  */
 function resolveRemoteRouter(buildMode: 'debug' | 'release'): boolean {
   if (buildMode === 'debug') return true

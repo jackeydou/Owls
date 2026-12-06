@@ -1,6 +1,13 @@
+import { remoteRouterAvailable } from '../../../shared/updates'
+import { useAppStore } from '../app/store'
+
 /**
- * Remote Router is still being tried out: only debug packages ("Owlto Debug"), `pnpm dev` and
- * beta releases show it. Stable releases hide Settings → Devices and the device picker, and
- * never listen (electron.vite.config.ts decides at build time).
+ * Remote Router is still being tried out: debug packages ("Owlto Debug"), `pnpm dev` and beta
+ * releases ship it (electron.vite.config.ts), and stable builds show it on the beta channel.
+ * Elsewhere Settings → Devices, the device picker and the cross-device experiment are hidden.
  */
-export const REMOTE_ROUTER_ENABLED = __OWLTO_REMOTE_ROUTER__
+export function useRemoteRouterEnabled(): boolean {
+  return useAppStore((s) =>
+    remoteRouterAvailable(__OWLTO_REMOTE_ROUTER__, s.settings.updateChannel)
+  )
+}

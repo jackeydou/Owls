@@ -1,0 +1,1 @@
+- Remote Router: Macs on the beta update channel keep Devices, the relay, and cross-device collaboration after updating to a stable release. (#281)

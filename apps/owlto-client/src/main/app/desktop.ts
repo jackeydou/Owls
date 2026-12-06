@@ -17,7 +17,11 @@ import {
 import type { AppEvent, ClaudeConnection } from '../../shared/app.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
-import type { UpdateSnapshot } from '../../shared/updates.js'
+import {
+  remoteRouterAvailable,
+  type UpdateChannel,
+  type UpdateSnapshot
+} from '../../shared/updates.js'
 import type { UsageEntry } from '../../shared/usage-stats.js'
 import { AcpAgentService } from '../acp/service.js'
 import { analyticsBuildConfig } from '../analytics/build-config.js'
@@ -37,12 +41,7 @@ import { CdpGate } from '../browser/cdp-gate.js'
 import { registerBrowserIpc } from '../browser/ipc.js'
 import { BrowserManager } from '../browser/manager.js'
 import { BrowserHost } from '../browser/runner.js'
-import {
-  DEBUG_APP_NAME,
-  isDebugPackage,
-  RELAY_URL,
-  REMOTE_ROUTER_ENABLED
-} from '../build-flavor.js'
+import { DEBUG_APP_NAME, isDebugPackage, RELAY_URL, REMOTE_ROUTER_BUILT } from '../build-flavor.js'
 import { createICloudAccess } from '../cards/icloud.js'
 import { CardService } from '../cards/service.js'
 import { NotesStorageService } from '../cards/storage.js'
@@ -159,6 +158,22 @@ let appStoreWatcher: AppStoreWatcher | null = null
 let simulatorHost: SimulatorHostClient | null = null
 let remote: RemoteService | null = null
 let peers: PeerService | null = null
+let remoteStarted = false
+
+/**
+ * Starts Remote Router once it is available: at launch, or when the user moves to the beta
+ * channel. Moving back to stable keeps it running until the next launch.
+ */
+function startRemote(channel: UpdateChannel | null): void {
+  if (remoteStarted || !remote || !remoteRouterAvailable(REMOTE_ROUTER_BUILT, channel)) return
+  remoteStarted = true
+  remote.start()
+  peers?.settingsChanged()
+  // Sleep drops every connection; reconnect at once on wake instead of after the backoff.
+  powerMonitor.on('resume', () => remote?.wake())
+  powerMonitor.on('on-ac', () => remote?.powerChanged())
+  powerMonitor.on('on-battery', () => remote?.powerChanged())
+}
 /** Anonymous usage analytics; null in every build but a release build with a PostHog key. */
 let analytics: Analytics | null = null
 /** Quitting waits once for queued analytics events, then quits for real. */
@@ -678,7 +693,8 @@ void app
     peers = new PeerService({
       store: new PeerStore(store.db),
       transport: remoteService.peerTransport(),
-      enabled: () => store.settings().experiments.crossDevice,
+      // Peers ride on Remote Router connections, so the experiment needs it running.
+      enabled: () => remoteStarted && store.settings().experiments.crossDevice,
       changed: () => remoteChanged(remoteService.overview()),
       notify: ({ title, body }) => {
         if (window?.isFocused() || !Notification.isSupported()) return
@@ -709,6 +725,7 @@ void app
           attention?.settingsChanged()
         if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
           peers?.settingsChanged()
+        if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
         if (
           saved.language !== previous.language ||
@@ -750,13 +767,7 @@ void app
     })
     applyAppMenu(store.settings(), menu)
     createWindow()
-    if (REMOTE_ROUTER_ENABLED) {
-      remote.start()
-      // Sleep drops every connection; reconnect at once on wake instead of after the backoff.
-      powerMonitor.on('resume', () => remote?.wake())
-      powerMonitor.on('on-ac', () => remote?.powerChanged())
-      powerMonitor.on('on-battery', () => remote?.powerChanged())
-    }
+    startRemote(store.settings().updateChannel)
     analytics?.start()
     updater.start()
     // Agent CLIs and the commands they run inherit PATH, so they start after the shell's is in.
