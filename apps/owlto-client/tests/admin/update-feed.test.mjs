@@ -10,6 +10,7 @@ import {
   isNewerRelease,
   parseReleaseVersion,
   releaseChannel,
+  remoteRouterAvailable,
   updateFeedEntrySchema,
   updateFeedUrl
 } from '../../src/shared/updates.ts'
@@ -168,4 +169,12 @@ test('a debug package moves only the debug feed, with its files on the debug-bui
     'https://github.com/jackeydou/Owls/releases/download/debug-builds/Owlto-2026.11.1800-debug.58-arm64-mac.zip'
   )
   assert.equal(updateFeedEntrySchema.safeParse(value).success, true)
+})
+
+test('remoteRouterAvailable keeps Remote Router for beta-channel Macs on stable builds', () => {
+  // The beta feed moves beta users onto a newer stable build, which compiles it off.
+  assert.equal(remoteRouterAvailable(false, 'beta'), true)
+  assert.equal(remoteRouterAvailable(false, 'stable'), false)
+  assert.equal(remoteRouterAvailable(false, null), false)
+  assert.equal(remoteRouterAvailable(true, null), true)
 })

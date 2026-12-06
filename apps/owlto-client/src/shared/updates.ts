@@ -125,3 +125,13 @@ export type UpdateSnapshot = {
   channel: FeedChannel
   state: UpdateState
 }
+
+/**
+ * Whether Remote Router (Settings → Devices, the device picker, the listener, the relay and
+ * cross-device collaboration) runs. Debug builds, `pnpm dev` and beta releases ship it
+ * (`built`). A Mac that follows the beta channel keeps it on stable builds too: the beta feed
+ * moves beta users onto each newer stable release, which would otherwise take it away.
+ */
+export function remoteRouterAvailable(built: boolean, channel: UpdateChannel | null): boolean {
+  return built || channel === 'beta'
+}

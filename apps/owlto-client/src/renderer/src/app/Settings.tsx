@@ -23,7 +23,7 @@ import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingsMemoryPane } from '../memory/SettingsMemory'
-import { REMOTE_ROUTER_ENABLED } from '../remote/enabled'
+import { useRemoteRouterEnabled } from '../remote/enabled'
 import { DevicesSettingsPane } from '../remote/SettingsDevices'
 import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
@@ -62,9 +62,7 @@ const TABS: TabEntry[] = [
   { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
   { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
   { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
-  ...(REMOTE_ROUTER_ENABLED
-    ? [{ id: 'devices', label: 'remote.title', icon: LaptopIcon } satisfies TabEntry]
-    : []),
+  { id: 'devices', label: 'remote.title', icon: LaptopIcon },
   { id: 'experiments', label: 'experiments.title', icon: FlaskIcon }
 ]
 
@@ -204,6 +202,8 @@ function SettingsNav() {
   const leaveSettings = useAppStore((s) => s.leaveSettings)
   // Shares the main sidebar's width, so switching to Settings keeps the same edge.
   const { width, handle } = usePaneWidth('sidebar', 'right')
+  const remoteRouter = useRemoteRouterEnabled()
+  const tabs = remoteRouter ? TABS : TABS.filter((tab) => tab.id !== 'devices')
   return (
     <nav
       className="router-sidebar owlto-settings-nav"
@@ -222,7 +222,7 @@ function SettingsNav() {
         </Button>
       </div>
       <h1>{t('settingsTitle')}</h1>
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <button
           type="button"
           key={tab.id}
