@@ -300,7 +300,8 @@ export class RemoteService {
         name: peer.name,
         pairedAt: peer.pairedAt,
         lastSeenAt: peer.lastSeenAt,
-        connected: this.server.connected(peer.deviceId)
+        connected: this.server.connected(peer.deviceId),
+        notifications: peer.pushToken !== null
       })),
       devices: this.links.devices(),
       peers: this.deps.peerLinks?.() ?? [],

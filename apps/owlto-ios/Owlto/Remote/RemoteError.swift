@@ -97,7 +97,7 @@ extension RemoteError: LocalizedError {
     case .unreachable(let detail) where detail?.hasPrefix("relay_") == true:
       return String(localized: "Could not reach the Mac through the Owlto relay. Check that it is on, awake, and allows connections over the internet in Settings → Devices.")
     case .unreachable:
-      return String(localized: "Nothing answered at that address. Check the address, that access is on in Owlto's Settings → Devices on the Mac, and that Owlto may use the local network.")
+      return String(localized: "Nothing answered at that address. Check the address, that Remote access is on in Owlto's Settings → Devices on the Mac, and that Owlto may use the local network.")
     case .pairingFailed:
       return String(localized: "The code did not work. Check it, or show a new code on the Mac.")
     case .identityChanged:

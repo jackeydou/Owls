@@ -27,6 +27,16 @@ type RemoteState = {
   /** Resolves to the paired device with its safety code, or the failure for the form to show. */
   pair(input: RemotePair): Promise<{ paired: RemotePaired } | { failure: Failure }>
   removeDevice(deviceId: string): Promise<void>
+  /**
+   * Ends every relation with a device: its link, this Mac's pairing with it, and its access
+   * here. Stops at the first failure, which shows in `error`.
+   */
+  forgetDevice(device: {
+    deviceId: string
+    linked: boolean
+    used: boolean
+    uses: boolean
+  }): Promise<void>
   relaySignIn(provider: RemoteRelayProvider): Promise<void>
   relayCancelSignIn(): Promise<void>
   relayRetry(): Promise<void>
@@ -80,6 +90,18 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     removeDevice: async (deviceId) => {
       if (viewingDevice() === deviceId) await useAppStore.getState().viewDevice(null)
       await update(() => window.owlto.remote.removeDevice(deviceId))
+    },
+    forgetDevice: async ({ deviceId, linked, used, uses }) => {
+      const steps = [
+        linked ? () => get().unlinkPeer(deviceId) : null,
+        used ? () => get().removeDevice(deviceId) : null,
+        uses ? () => get().revokeClient(deviceId) : null
+      ]
+      for (const step of steps) {
+        if (!step) continue
+        await step()
+        if (get().error) return
+      }
     },
     relaySignIn: (provider) => update(() => window.owlto.remote.relaySignIn(provider)),
     relayCancelSignIn: () => update(() => window.owlto.remote.relayCancelSignIn()),

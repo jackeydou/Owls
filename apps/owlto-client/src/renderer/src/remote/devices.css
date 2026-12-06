@@ -1,0 +1,427 @@
+/* Settings → Devices: features first, then this Mac, then every device once. */
+.remote-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.remote-page-head > button {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.remote-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.remote-settings .remote-intro {
+  margin: 6px 0 0;
+}
+.remote-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.remote-feature {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-lg);
+  background: var(--color-card);
+  text-align: left;
+  transition:
+    border-color 120ms,
+    background 120ms,
+    transform 80ms;
+}
+.remote-feature:hover {
+  background: var(--color-card-elevated-hover);
+}
+.remote-feature:active {
+  transform: scale(0.99);
+}
+.remote-feature[aria-pressed="true"] {
+  border-color: var(--color-foreground);
+  box-shadow: inset 0 0 0 1px var(--color-foreground);
+}
+.remote-feature-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-size: var(--owl-text-sm);
+}
+.remote-feature-top strong {
+  font-weight: 600;
+}
+.remote-feature-badge {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--owl-run) 14%, transparent);
+  color: var(--owl-run);
+  font-size: var(--owl-text-2xs);
+  font-weight: 600;
+}
+.remote-feature-badge[data-tone="off"] {
+  background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  color: var(--color-muted-foreground);
+}
+.remote-feature-badge[data-tone="beta"] {
+  background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  color: var(--color-foreground);
+}
+.remote-feature-help {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  line-height: var(--owl-leading-normal);
+}
+.remote-feature-stat {
+  margin-top: 6px;
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+
+.remote-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-lg);
+  background: var(--color-card);
+}
+.remote-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+}
+.remote-card-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.remote-card-head h3 {
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.remote-card-head p,
+.remote-card-head label {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.remote-card-note {
+  margin: 0;
+  padding: 0 18px 14px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+}
+.remote-settings .remote-card .owlto-setting-row {
+  min-height: 0;
+  padding: 14px 18px;
+}
+.remote-pair-phone {
+  display: flex;
+  gap: 16px;
+  padding: 18px;
+}
+.remote-pair-phone > svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+.remote-pair-phone h3 {
+  font-size: var(--owl-text-base);
+  font-weight: 600;
+}
+.remote-pair-phone p {
+  margin: 2px 0 10px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+  line-height: var(--owl-leading-normal);
+}
+.remote-pair-phone ol {
+  display: flex;
+  list-style: decimal;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: var(--owl-text-xs);
+}
+.remote-pair-phone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.remote-requests {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--owl-wait) 35%, transparent);
+  border-radius: var(--owl-radius-lg);
+  background: color-mix(in srgb, var(--owl-wait) 6%, var(--color-card));
+}
+.remote-requests > h3 {
+  font-size: var(--owl-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.remote-requests ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.remote-requests .remote-just-paired {
+  margin: 0;
+  background: var(--color-card);
+}
+.remote-request {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: var(--owl-text-sm);
+}
+.remote-request > span {
+  flex: 1;
+  min-width: 0;
+}
+.remote-request strong {
+  font-weight: 600;
+}
+
+.remote-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.remote-section-head h3 {
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.remote-section-meta,
+.remote-empty {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.remote-empty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--owl-radius-lg);
+  text-align: center;
+}
+.remote-entries {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-lg);
+  background: var(--color-card);
+  list-style: none;
+}
+.remote-entry + .remote-entry {
+  border-top: 1px solid var(--color-border);
+}
+.remote-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+  transition: background 120ms;
+}
+.remote-entry-head:hover,
+.remote-entry-open .remote-entry-head {
+  background: var(--color-card-elevated-hover);
+}
+.remote-device-icon {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--owl-radius-md);
+  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+}
+.remote-device-icon > .remote-status {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-card);
+}
+.remote-entry-name {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  min-width: 0;
+}
+.remote-entry-name strong {
+  overflow: hidden;
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.remote-entry-name small {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.remote-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.remote-chip {
+  padding: 2px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--owl-text-2xs);
+  white-space: nowrap;
+}
+.remote-chip[data-tone="muted"] {
+  border-style: dashed;
+  color: var(--color-muted-foreground);
+}
+.remote-chip[data-tone="ask"] {
+  border-color: color-mix(in srgb, var(--owl-wait) 45%, transparent);
+  background: color-mix(in srgb, var(--owl-wait) 12%, transparent);
+}
+.remote-entry-chevron {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+  transition: transform 120ms;
+}
+.remote-entry-open .remote-entry-chevron {
+  transform: rotate(180deg);
+}
+.remote-device-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 16px 14px 62px;
+}
+.remote-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.remote-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-md);
+}
+.remote-panel h4 {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.remote-panel p,
+.remote-account-mac p {
+  margin: 0;
+  font-size: var(--owl-text-sm);
+  line-height: var(--owl-leading-normal);
+}
+.remote-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.remote-account-mac {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--owl-radius-md);
+}
+.remote-account-mac p {
+  flex: 1 1 240px;
+}
+.remote-device-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.remote-device-foot > span {
+  flex: 1 1 200px;
+}
+
+/* Add device: a dialog for an iPhone or another Mac. */
+.remote-add-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.remote-add-head h2 {
+  font-size: var(--owl-text-lg);
+  font-weight: 600;
+}
+.remote-add-head > button {
+  margin-left: auto;
+}
+.remote-mac-pairing {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  margin-top: 20px;
+}
+.remote-mac-pairing-help {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+  line-height: var(--owl-leading-normal);
+}
+.remote-mac-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.remote-mac-invite-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.remote-mac-invite-code > code {
+  padding: 6px 10px;
+  border-radius: var(--owl-radius-md);
+  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  font-size: var(--owl-text-base);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+.remote-mac-invite-code > .remote-step-qr-meta {
+  flex-direction: row;
+  gap: 4px;
+}
+.remote-mac-invite .remote-qr-empty {
+  width: 100%;
+  height: auto;
+  min-height: 64px;
+}

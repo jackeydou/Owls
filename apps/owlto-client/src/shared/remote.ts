@@ -183,6 +183,8 @@ export type RemoteClient = {
   pairedAt: string
   lastSeenAt: string | null
   connected: boolean
+  /** Registered for push notifications, which only the phone app does: Settings shows it as a phone. */
+  notifications: boolean
 }
 export type RemotePairing = {
   code: string

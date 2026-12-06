@@ -1,0 +1,1 @@
+- Devices: Settings → Devices shows each phone or Mac once, with everything it does with this Mac, under cards for each feature; one Add device dialog pairs an iPhone in three steps or another Mac either way, and the iPhone app's pairing steps match it. (#283)
