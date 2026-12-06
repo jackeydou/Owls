@@ -271,31 +271,23 @@ struct ThreadView: View {
     }
   }
 
-  @ViewBuilder
+  /// The Router's turn in progress, as the desktop draws it: the typing Router owl, a bubble of
+  /// bouncing dots, and a Stop pill. The words stay for VoiceOver only.
   private var workingRow: some View {
-    let stop = AsyncButton(action: interrupt, onError: { error = describe($0) }) {
-      RoundIcon(systemName: "stop.fill")
-        .frame(width: 44, height: 44)
-        .contentShape(Rectangle())
-    }
-    .accessibilityLabel(Text("Stop the Router"))
-    if skin == .night {
-      // One pill: the Router is busy, and the way to stop it.
-      HStack(spacing: 10) {
-        Circle().fill(Theme.moon).frame(width: 8, height: 8)
-        Text("Router is working…").font(.subheadline.weight(.medium)).foregroundStyle(Theme.foreground)
-        stop
+    HStack(spacing: 10) {
+      OwlAvatar(speaker: .router, working: true, size: 28)
+      WorkingDots(speaker: .router)
+      AsyncButton(action: interrupt, onError: { error = describe($0) }) {
+        StopPill()
+          .padding(.vertical, 8)
+          .contentShape(Rectangle())
       }
-      .padding(.leading, 14)
-      .background(Theme.card, in: Capsule())
-    } else {
-      HStack(spacing: 10) {
-        OwlAvatar(speaker: .router, working: true, size: 28)
-        Text("Router is working…").font(.subheadline).foregroundStyle(Theme.secondary)
-        Spacer()
-        stop
-      }
+      .buttonStyle(PressStyle())
+      .accessibilityLabel(Text("Stop the Router"))
+      Spacer(minLength: 0)
     }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(Text("Router is working…"))
   }
 
   @ViewBuilder
@@ -583,5 +575,24 @@ struct TimelineEntry: Identifiable {
     }
     flush()
     return entries
+  }
+}
+
+/// The outlined Stop pill after the Router's working dots, the desktop's `router-working-stop`.
+/// Doodle inks its outline and bolds the label.
+private struct StopPill: View {
+  @Environment(\.skin) private var skin
+
+  var body: some View {
+    let doodle = skin == .doodle
+    HStack(spacing: 5) {
+      Image(systemName: "stop.fill").font(.system(size: 8, weight: .bold))
+      Text("Stop").font(.caption.weight(doodle ? .bold : .medium))
+    }
+    .foregroundStyle(doodle ? Theme.foreground : Theme.secondary)
+    .frame(height: 24)
+    .padding(.horizontal, 9)
+    .background(doodle ? Theme.elevated : .clear, in: Capsule())
+    .overlay(Capsule().strokeBorder(Theme.border, lineWidth: doodle ? 1.5 : 1))
   }
 }
