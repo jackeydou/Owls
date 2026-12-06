@@ -35,66 +35,38 @@
   font-size: var(--owl-text-sm);
   line-height: var(--owl-leading-normal);
 }
-.remote-group {
-  margin-top: 20px;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
 .remote-error {
   margin: 8px 0;
   color: var(--owl-bad);
   font-size: var(--owl-text-sm);
 }
-.remote-device-list {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--owl-radius-md);
-}
-.remote-device-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-}
-.remote-device-row + .remote-device-row {
-  border-top: 1px solid var(--color-border);
-}
-.remote-device-row > div {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.remote-device-row strong {
-  font-size: var(--owl-text-sm);
-  font-weight: 500;
-}
-.remote-device-row small {
-  overflow: hidden;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .remote-add {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--owl-text-sm);
+}
+.remote-add > label:first-child {
+  color: var(--color-muted-foreground);
+  line-height: var(--owl-leading-normal);
+}
+.remote-add-field {
+  display: flex;
+  gap: 8px;
+}
+.remote-add-field .router-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--owl-radius-sm);
+}
+.remote-add-link {
+  display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-}
-.remote-add .router-input {
-  flex: 1;
-  min-width: 180px;
-  height: 32px;
 }
 .remote-add .remote-error {
-  flex-basis: 100%;
   margin: 0;
 }
 .remote-relay-card {
@@ -192,47 +164,61 @@
   align-items: center;
   gap: 8px;
 }
-.remote-relay-macs-label {
-  margin: 4px 0 0;
-  font-size: var(--owl-text-xs);
-}
-.remote-relay-account .remote-device-list {
-  align-self: stretch;
-}
 .remote-relay-providers {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-/* Settings → Devices: pairing a phone, in two steps, beside a phone showing the app. */
+/* Add device → iPhone: three steps beside a phone showing the app. */
 .remote-wizard {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 40px;
-  margin: 12px 0;
+  gap: 32px;
+  margin-top: 20px;
 }
-.remote-wizard-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--owl-radius-lg);
-  background: var(--color-card);
-  box-shadow: 0 16px 40px -28px rgb(0 0 0 / 0.35);
+.remote-wizard-steps {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  padding: 22px 24px 18px;
 }
-.remote-step-head span {
+.remote-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
+}
+.remote-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.remote-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-foreground) 8%, transparent);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+}
+.remote-steps li[data-state="current"] {
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+.remote-steps li:not([data-state="next"]) > span {
+  background: var(--color-foreground);
+  color: var(--color-background);
 }
 .remote-step-head h3 {
-  margin: 6px 0 4px;
+  margin: 0 0 4px;
   font-size: var(--owl-text-xl, 20px);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -283,10 +269,6 @@
   gap: 6px;
   flex-shrink: 0;
 }
-.remote-step-qr .remote-just-paired {
-  width: 220px;
-  margin: 0;
-}
 .remote-step-qr-meta {
   display: flex;
   flex-direction: column;
@@ -321,9 +303,6 @@
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-sm);
   line-height: var(--owl-leading-normal);
-}
-.remote-step-actions .remote-relay-account {
-  margin-top: 4px;
 }
 .remote-routes {
   display: flex;
@@ -432,11 +411,6 @@
   flex-shrink: 0;
   margin-left: auto;
 }
-.remote-other-mac {
-  margin-top: -8px;
-  background: transparent;
-  padding-top: 0;
-}
 .remote-cant-scan code {
   flex-shrink: 0;
   color: var(--color-foreground);
@@ -451,35 +425,11 @@
   margin-top: auto;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 900px) {
   .remote-wizard {
     grid-template-columns: minmax(0, 1fr);
   }
   .remote-wizard .ph-stage {
     display: none;
   }
-}
-
-/* The Devices page is wider than other settings, to fit the steps beside the phone. */
-.owlto-settings-content:has(.remote-wizard) {
-  max-width: 1080px;
-}
-.remote-peer-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-}
-.remote-peer-empty {
-  margin: 0;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-sm);
-}
-
-.remote-peer-accepted {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  margin-bottom: 12px;
 }

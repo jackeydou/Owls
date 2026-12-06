@@ -1,410 +1,243 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { LoaderIcon } from '@renderer/components/ui/icons'
-import { Switch } from '@renderer/components/ui/switch'
-import { type FormEvent, useEffect, useState } from 'react'
+import { PlusIcon, SmartphoneIcon } from '@renderer/components/ui/icons'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Failure } from '../../../shared/app'
-import {
-  parseRelayCode,
-  parseRemoteInvite,
-  REMOTE_RELAY_PROVIDERS,
-  type RemoteClient,
-  type RemoteDevice,
-  type RemotePair,
-  type RemotePaired,
-  type RemoteRelayAccount,
-  type RemoteRelayMac,
-  remotePairSchema
-} from '../../../shared/remote'
+import type { RemoteOverview } from '../../../shared/remote'
 import { failureMessage } from '../app/failures'
-import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'
-import { PairWizard, SafetyCode } from './PairWizard'
-import { PeerLinks } from './PeerLinks'
-import { RelayStatusCard } from './RelayStatusCard'
+import { AddDeviceDialog, type AddDeviceStart } from './AddDeviceDialog'
+import { DeviceList } from './DeviceList'
+import { DeviceRequests } from './DeviceRequests'
+import { type DeviceEntry, type DeviceFeature, deviceEntries, hasFeature } from './devices'
 import { useRemoteStore, watchRemote } from './store'
+import { ThisMacCard } from './ThisMacCard'
 import './remote.css'
+import './devices.css'
 
-function LastSeen({ at }: { at: string | null }) {
-  const { t } = useTranslation()
-  if (!at) return t('remote.neverSeen')
-  return t('remote.lastSeen', {
-    time: new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-  })
-}
-
-/**
- * The relay account: a host signs in once, with one of the identity providers, so the relay
- * knows the Mac is the user's. Turning the relay on asks for it. Shows the device code while signing in, and the account's Macs after.
- */
-function RelayAccountPanel({
-  account,
-  waiting
+/** A feature with its state; clicking it shows only the devices that use it. */
+function FeatureCard({
+  feature,
+  filter,
+  onFilter,
+  badge,
+  stat
 }: {
-  account: RemoteRelayAccount
-  /** The switch was turned on while signed out; the relay starts after the sign-in. */
-  waiting: boolean
+  feature: DeviceFeature
+  filter: DeviceFeature | null
+  onFilter: (feature: DeviceFeature | null) => void
+  badge: { label: string; tone: 'on' | 'off' | 'beta' } | null
+  stat: string
 }) {
   const { t } = useTranslation()
-  const signIn = useRemoteStore((s) => s.relaySignIn)
-  const cancel = useRemoteStore((s) => s.relayCancelSignIn)
-  const signOut = useRemoteStore((s) => s.relaySignOut)
-  if (account.status === 'pending') {
-    const openGitHub = () => {
-      // The code is on screen as well, so a blocked clipboard costs one more step.
-      void navigator.clipboard.writeText(account.userCode).catch(() => {})
-      window.open(account.verificationUri, '_blank')
-    }
-    return (
-      <div className="remote-relay-account">
-        <p>{t('remote.account.pendingHelp')}</p>
-        <div className="github-device">
-          <code>{account.userCode}</code>
-          <LoaderIcon size={17} className="animate-spin" aria-label={t('remote.account.waiting')} />
-          <Button size="sm" onClick={openGitHub}>
-            {t('remote.account.copyAndOpen')}
-          </Button>
-          <ActionButton size="sm" variant="ghost" onAction={cancel}>
-            {t('remote.pairCancel')}
-          </ActionButton>
-        </div>
-      </div>
-    )
-  }
-  if (account.status === 'signed-out')
-    return (
-      <div className="remote-relay-account">
-        <p>{t(waiting ? 'remote.account.signInToEnable' : 'remote.account.signedOutHelp')}</p>
-        {account.failure ? (
-          <p className="remote-error" role="alert">
-            {t(`remote.account.failure.${account.failure}`)}
-          </p>
-        ) : null}
-        <div className="remote-relay-providers">
-          {REMOTE_RELAY_PROVIDERS.map((provider) => (
-            <ActionButton key={provider} size="sm" onAction={() => signIn(provider)}>
-              {t(`remote.account.signInWith.${provider}`)}
-            </ActionButton>
-          ))}
-        </div>
-      </div>
-    )
+  const selected = filter === feature
   return (
-    <div className="remote-relay-account">
-      <div className="remote-relay-login">
-        <span>
-          {t('remote.account.signedInAs', {
-            login: account.login,
-            provider: t(`remote.account.provider.${account.provider}`)
-          })}
-        </span>
-        <ActionButton size="sm" variant="ghost" onAction={signOut}>
-          {t('remote.account.signOut')}
-        </ActionButton>
-      </div>
-      <RelayMacs />
+    <button
+      type="button"
+      className="remote-feature"
+      aria-pressed={selected}
+      onClick={() => onFilter(selected ? null : feature)}
+    >
+      <span className="remote-feature-top">
+        <strong>{t(`remote.feature.${feature}.title`)}</strong>
+        {badge ? (
+          <span className="remote-feature-badge" data-tone={badge.tone}>
+            {badge.label}
+          </span>
+        ) : null}
+      </span>
+      <span className="remote-feature-help">{t(`remote.feature.${feature}.help`)}</span>
+      <span className="remote-feature-stat">{stat}</span>
+    </button>
+  )
+}
+
+function FeatureCards({
+  overview,
+  entries,
+  collaboration,
+  filter,
+  onFilter
+}: {
+  overview: RemoteOverview
+  entries: DeviceEntry[]
+  collaboration: boolean
+  filter: DeviceFeature | null
+  onFilter: (feature: DeviceFeature | null) => void
+}) {
+  const { t } = useTranslation()
+  const uses = entries.filter((each) => each.client).length
+  const used = entries.filter((each) => each.device)
+  const linked = overview.peers.filter((link) => link.state === 'active').length
+  const asking = overview.peers.filter((link) => link.state === 'incoming').length
+  return (
+    <div className="remote-features">
+      <FeatureCard
+        feature="uses"
+        filter={filter}
+        onFilter={onFilter}
+        badge={
+          overview.listening
+            ? { label: t('remote.feature.on'), tone: 'on' }
+            : { label: t('remote.feature.off'), tone: 'off' }
+        }
+        stat={t('remote.feature.uses.stat', { count: uses })}
+      />
+      <FeatureCard
+        feature="used"
+        filter={filter}
+        onFilter={onFilter}
+        badge={null}
+        stat={t('remote.feature.used.stat', {
+          count: used.length,
+          online: used.filter((each) => each.device?.status === 'online').length
+        })}
+      />
+      {collaboration ? (
+        <FeatureCard
+          feature="linked"
+          filter={filter}
+          onFilter={onFilter}
+          badge={{ label: t('remote.feature.experiment'), tone: 'beta' }}
+          stat={t('remote.feature.linked.stat', { count: linked, asking })}
+        />
+      ) : null}
     </div>
   )
 }
 
-/** The Macs on the relay account, each removable; removing one cuts it off at once. */
-function RelayMacs() {
+/** Shown until a device can use this Mac: pairing the phone is the usual first step. */
+function PairPhoneCard({ onStart }: { onStart: (start: AddDeviceStart) => void }) {
   const { t } = useTranslation()
-  const macs = useRemoteStore((s) => s.relayMacs)
-  const failure = useRemoteStore((s) => s.relayMacsError)
-  const load = useRemoteStore((s) => s.loadRelayMacs)
-  useEffect(() => {
-    void load()
-  }, [load])
   return (
-    <>
-      <p className="remote-relay-macs-label">{t('remote.account.macs')}</p>
-      {failure ? (
-        <p className="remote-error" role="alert">
-          {failureMessage(failure)}
-        </p>
-      ) : null}
-      {macs ? (
-        <ul className="remote-device-list">
-          {macs.map((mac) => (
-            <RelayMacRow key={mac.mailbox} mac={mac} />
+    <section className="remote-card remote-pair-phone" aria-labelledby="remote-pair-phone">
+      <SmartphoneIcon size={28} />
+      <div>
+        <h3 id="remote-pair-phone">{t('remote.pairPhone.title')}</h3>
+        <p>{t('remote.pairPhone.help')}</p>
+        <ol>
+          {(['install', 'pair', 'check'] as const).map((step) => (
+            <li key={step}>{t(`remote.wizard.stepName.${step}`)}</li>
           ))}
-        </ul>
-      ) : null}
-    </>
-  )
-}
-
-function RelayMacRow({ mac }: { mac: RemoteRelayMac }) {
-  const { t } = useTranslation()
-  const remove = useRemoteStore((s) => s.relayRemoveMac)
-  const name = mac.name || t('remote.account.unnamedMac')
-  return (
-    <li className="remote-device-row">
-      <i
-        className={`remote-status remote-status-${mac.online ? 'online' : 'offline'}`}
-        aria-hidden
-      />
-      <div>
-        <strong>{mac.thisMac ? t('remote.thisMacNamed', { name }) : name}</strong>
-        <small>
-          {mac.online ? (
-            t('remote.status.online')
-          ) : (
-            <LastSeen
-              at={mac.lastHostAt === null ? null : new Date(mac.lastHostAt).toISOString()}
-            />
-          )}
-        </small>
-      </div>
-      <ActionButton size="sm" variant="ghost" onAction={() => remove(mac.mailbox)}>
-        {t('remote.remove')}
-      </ActionButton>
-    </li>
-  )
-}
-
-function ClientRow({ client }: { client: RemoteClient }) {
-  const { t } = useTranslation()
-  const revoke = useRemoteStore((s) => s.revokeClient)
-  return (
-    <li className="remote-device-row">
-      <i
-        className={`remote-status remote-status-${client.connected ? 'online' : 'offline'}`}
-        aria-hidden
-      />
-      <div>
-        <strong>{client.name}</strong>
-        <small>
-          {client.connected ? t('remote.connected') : <LastSeen at={client.lastSeenAt} />}
-        </small>
-      </div>
-      <ActionButton size="sm" variant="ghost" onAction={() => revoke(client.deviceId)}>
-        {t('remote.revoke')}
-      </ActionButton>
-    </li>
-  )
-}
-
-function DeviceRow({ device }: { device: RemoteDevice }) {
-  const { t } = useTranslation()
-  const remove = useRemoteStore((s) => s.removeDevice)
-  return (
-    <li className="remote-device-row">
-      <i className={`remote-status remote-status-${device.status}`} aria-hidden />
-      <div>
-        <strong>{device.name}</strong>
-        <small>
-          {device.address ?? t('remote.viaRelayOnly')}
-          {device.via === 'relay' ? ` · ${t('remote.viaRelay')}` : null} ·{' '}
-          {device.status === 'offline' ? (
-            <LastSeen at={device.lastSeenAt} />
-          ) : (
-            t(`remote.status.${device.status}`)
-          )}
-        </small>
-      </div>
-      <ActionButton size="sm" variant="ghost" onAction={() => remove(device.deviceId)}>
-        {t('remote.remove')}
-      </ActionButton>
-    </li>
-  )
-}
-
-/**
- * Pairs with another Mac from what its pairing card gives: the invite link it copies (same
- * network or relay), or its long code (`K7Q2-ABCD-EFGH`), which the relay looks up.
- */
-function AddDevice() {
-  const { t } = useTranslation()
-  const pair = useRemoteStore((s) => s.pair)
-  const [text, setText] = useState('')
-  const [pending, setPending] = useState(false)
-  const [failure, setFailure] = useState<Failure | null>(null)
-  const [paired, setPaired] = useState<RemotePaired | null>(null)
-  const value = text.trim()
-  const input: RemotePair | null = parseRemoteInvite(value)
-    ? { invite: value }
-    : parseRelayCode(value)
-      ? { relayCode: value }
-      : null
-  const valid = input !== null && remotePairSchema.safeParse(input).success
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!input || !valid || pending) return
-    setPending(true)
-    setFailure(null)
-    setPaired(null)
-    const result = await pair(input)
-    setPending(false)
-    if ('failure' in result) {
-      setFailure(result.failure)
-      return
-    }
-    setPaired(result.paired)
-    setText('')
-  }
-  return (
-    <form className="remote-add" onSubmit={(event) => void submit(event)}>
-      <input
-        className="router-input"
-        aria-label={t('remote.addInput')}
-        placeholder={t('remote.addInputPlaceholder')}
-        autoComplete="off"
-        spellCheck={false}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <Button type="submit" size="sm" disabled={!valid} pending={pending}>
-        {t('remote.addSubmit')}
-      </Button>
-      {failure ? (
-        <p className="remote-error" role="alert">
-          {failureMessage(failure)}
-        </p>
-      ) : null}
-      {paired ? (
-        <div className="remote-just-paired" role="status">
-          <p>{t('remote.pairedWith', { name: paired.name })}</p>
-          <SafetyCode code={paired.safetyCode} />
-          <p className="remote-safety-help">{t('remote.safetyHelpClient')}</p>
+        </ol>
+        <div className="remote-pair-phone-actions">
+          <Button size="sm" onClick={() => onStart('phone-code')}>
+            {t('remote.pairPhone.showCode')}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => onStart('phone')}>
+            {t('remote.pairPhone.getApp')}
+          </Button>
         </div>
-      ) : null}
-    </form>
+      </div>
+    </section>
+  )
+}
+
+function Section({
+  title,
+  aside,
+  children
+}: {
+  title: string
+  aside?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="remote-section">
+      <div className="remote-section-head">
+        <h3>{title}</h3>
+        {aside}
+      </div>
+      {children}
+    </section>
   )
 }
 
 /**
- * Settings → Devices: let paired devices drive this Mac's Router, and pair with other
- * devices to drive theirs. Connections are direct (same network or Tailscale) for now.
+ * Settings → Devices: what this Mac does with phones and other Macs. The features lead; each
+ * device shows once below them, with every way it works with this Mac.
  */
 export function DevicesSettingsPane() {
   const { t } = useTranslation()
   const overview = useRemoteStore((s) => s.overview)
   const error = useRemoteStore((s) => s.error)
-  const setAccess = useRemoteStore((s) => s.setAccess)
-  const setRelay = useRemoteStore((s) => s.setRelay)
-  const setKeepAwake = useRemoteStore((s) => s.setKeepAwake)
-  const [switching, setSwitching] = useState(false)
+  const relayMacs = useRemoteStore((s) => s.relayMacs)
+  const loadRelayMacs = useRemoteStore((s) => s.loadRelayMacs)
+  const collaboration = useAppStore((s) => s.settings.experiments.crossDevice)
+  const [filter, setFilter] = useState<DeviceFeature | null>(null)
+  const [adding, setAdding] = useState<AddDeviceStart | null>(null)
   useEffect(() => watchRemote(), [])
-  const listening = overview?.listening ?? false
-  const crossDevice = useAppStore((s) => s.settings.experiments.crossDevice)
-  async function toggle(enabled: boolean) {
-    setSwitching(true)
-    await setAccess(enabled)
-    setSwitching(false)
-  }
-  async function toggleRelay(enabled: boolean) {
-    setSwitching(true)
-    await setRelay(enabled)
-    setSwitching(false)
-  }
+  const account = overview?.relay.account
+  const login = account?.status === 'signed-in' ? account.login : null
+  useEffect(() => {
+    if (login) void loadRelayMacs()
+  }, [login, loadRelayMacs])
+  if (!overview) return <section className="owlto-settings-section remote-settings" />
+  const entries = deviceEntries(overview, login ? relayMacs : null, collaboration)
+  // The collaboration card is gone while its experiment is off, and so is its filter.
+  const shownFilter = filter === 'linked' && !collaboration ? null : filter
+  const shown = shownFilter ? entries.filter((each) => hasFeature(each, shownFilter)) : entries
   return (
     <section className="owlto-settings-section remote-settings">
-      <h2>{t('remote.title')}</h2>
-      <p className="remote-intro">{t('remote.intro')}</p>
-      <SettingRow
-        label={t('remote.access')}
-        description={t('remote.accessHelp')}
-        htmlFor="remote-access"
-      >
-        <Switch
-          id="remote-access"
-          checked={listening}
-          disabled={switching || !overview}
-          onCheckedChange={(checked) => void toggle(checked)}
-        />
-      </SettingRow>
-      {overview?.listenError ? (
-        <p className="remote-error" role="alert">
-          {overview.listenError}
-        </p>
-      ) : null}
+      <div className="remote-page-head">
+        <div>
+          <h2>{t('remote.title')}</h2>
+          <p className="remote-intro">{t('remote.intro')}</p>
+        </div>
+        <Button size="sm" onClick={() => setAdding('phone')}>
+          <PlusIcon size={14} />
+          {t('remote.add.title')}
+        </Button>
+      </div>
       {error ? (
         <p className="remote-error" role="alert">
           {failureMessage(error)}
         </p>
       ) : null}
-      {listening && overview ? (
-        <>
-          <SettingRow
-            label={t('remote.relayAccess')}
-            description={t('remote.relayAccessHelp')}
-            htmlFor="remote-relay"
-            detail={
-              <>
-                <RelayStatusCard relay={overview.relay} />
-                {overview.relay.enabled || overview.relay.signInToEnable ? (
-                  <RelayAccountPanel
-                    account={overview.relay.account}
-                    waiting={overview.relay.signInToEnable}
-                  />
-                ) : null}
-              </>
-            }
-          >
-            <Switch
-              id="remote-relay"
-              checked={overview.relay.enabled || overview.relay.signInToEnable}
-              disabled={switching}
-              onCheckedChange={(checked) => void toggleRelay(checked)}
-            />
-          </SettingRow>
-          <SettingRow
-            label={t('remote.keepAwake')}
-            description={t('remote.keepAwakeHelp')}
-            htmlFor="remote-keep-awake"
-          >
-            <Switch
-              id="remote-keep-awake"
-              checked={overview.keepAwake.enabled}
-              disabled={switching}
-              onCheckedChange={(checked) => {
-                setSwitching(true)
-                void setKeepAwake(checked).finally(() => setSwitching(false))
-              }}
-            />
-          </SettingRow>
-          <h3 className="remote-group">{t('remote.pairPhoneGroup')}</h3>
-          <PairWizard overview={overview} />
-        </>
-      ) : null}
-      {listening && overview?.clients.length ? (
-        <SettingRow
-          label={t('remote.clients')}
-          description={t('remote.clientsHelp')}
-          detail={
-            <ul className="remote-device-list">
-              {overview.clients.map((client) => (
-                <ClientRow key={client.deviceId} client={client} />
-              ))}
-            </ul>
-          }
-        />
-      ) : null}
-      {listening ? (
-        <>
-          <h3 className="remote-group">{t('remote.otherGroup')}</h3>
-          <SettingRow
-            label={t('remote.add')}
-            description={t('remote.addHelp')}
-            detail={<AddDevice />}
+      <FeatureCards
+        overview={overview}
+        entries={entries}
+        collaboration={collaboration}
+        filter={shownFilter}
+        onFilter={setFilter}
+      />
+      <ThisMacCard overview={overview} onShowAccountMacs={() => setFilter('account')} />
+      {overview.clients.length === 0 ? <PairPhoneCard onStart={setAdding} /> : null}
+      <DeviceRequests overview={overview} collaboration={collaboration} />
+      <Section
+        title={t('remote.list.title')}
+        aside={
+          <>
+            <span className="remote-section-meta">
+              {shownFilter
+                ? t(`remote.list.filter.${shownFilter}`)
+                : t('remote.list.count', { count: entries.length })}
+            </span>
+            {shownFilter ? (
+              <Button size="sm" variant="link" onClick={() => setFilter(null)}>
+                {t('remote.list.showAll')}
+              </Button>
+            ) : null}
+          </>
+        }
+      >
+        {shown.length ? (
+          <DeviceList
+            entries={shown}
+            listening={overview.listening}
+            collaboration={collaboration}
+            canIntroduce={collaboration && overview.relay.enabled && login !== null}
+            onPair={() => setAdding('mac-use')}
           />
-        </>
-      ) : null}
-      {crossDevice && overview ? <PeerLinks overview={overview} /> : null}
-      {listening && overview?.devices.length ? (
-        <SettingRow
-          label={t('remote.devices')}
-          description={t('remote.devicesHelp')}
-          detail={
-            <ul className="remote-device-list">
-              {overview.devices.map((device) => (
-                <DeviceRow key={device.deviceId} device={device} />
-              ))}
-            </ul>
-          }
+        ) : (
+          <p className="remote-empty">{t('remote.list.empty')}</p>
+        )}
+      </Section>
+      {adding ? (
+        <AddDeviceDialog
+          overview={overview}
+          start={adding}
+          collaboration={collaboration}
+          onClose={() => setAdding(null)}
         />
       ) : null}
     </section>
