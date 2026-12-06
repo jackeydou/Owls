@@ -1,0 +1,1 @@
+- iOS: a working Router shows the typing owl with a bubble of bouncing dots and a Stop pill, as on the Mac, instead of the "Router is working" text. (#286)
