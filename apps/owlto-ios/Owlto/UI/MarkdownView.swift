@@ -279,12 +279,23 @@ private struct MarkdownTableView: View {
     }
   }
 
-  /// The width of a cell's text on one line, with its Markdown syntax removed.
+  /// The width of a cell's text on one line, with its Markdown syntax removed. Inline code is
+  /// measured in the monospaced face it draws in, which is wider than the body font.
   private static func lineWidth(_ text: String, font: UIFont) -> CGFloat {
-    let plain = String(MarkdownText.attributed(text).characters)
-    return plain.split(separator: "\n", omittingEmptySubsequences: false).reduce(CGFloat(0)) { widest, line in
-      max(widest, (String(line) as NSString).size(withAttributes: [.font: font]).width)
+    let code = UIFont.monospacedSystemFont(ofSize: font.pointSize, weight: .semibold)
+    let attributed = MarkdownText.attributed(text)
+    let measured = NSMutableAttributedString()
+    for run in attributed.runs {
+      let isCode = run.inlinePresentationIntent?.contains(.code) == true
+      let piece = String(attributed[run.range].characters)
+      measured.append(NSAttributedString(string: piece, attributes: [.font: isCode ? code : font]))
     }
+    let plain = measured.string as NSString
+    var widest: CGFloat = 0
+    plain.enumerateSubstrings(in: NSRange(location: 0, length: plain.length), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
+      widest = max(widest, measured.attributedSubstring(from: range).size().width)
+    }
+    return widest
   }
 
   private func alignment(_ column: Int) -> HorizontalAlignment {
