@@ -11,6 +11,18 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.600-beta.1
+
+### Highlights
+
+- Redesigned Settings → Devices: each phone or Mac shows once, and one Add device dialog pairs an iPhone or another Mac.
+
+### Changes
+
+- Devices: Settings → Devices shows each phone or Mac once, with everything it does with this Mac, under cards for each feature; one Add device dialog pairs an iPhone in three steps or another Mac either way, and the iPhone app's pairing steps match it. (#283)
+
+### Fixes
+
 ## 2026.12.500-beta.1
 
 ### Highlights
