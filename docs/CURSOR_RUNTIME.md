@@ -4,9 +4,8 @@
 
 Owlto can run workers with the user's installed Cursor CLI next to the
 [Codex runtime](CODEX_APP_SERVER.md) and the
-[Claude Code runtime](CLAUDE_CODE_RUNTIME.md). Cursor runs workers only. The
-Router engine stays on Claude Code, Codex, or the Owlto engine, because Cursor's
-Agent Client Protocol (ACP) mode has no way to take the Router's in-process tools.
+[Claude Code runtime](CLAUDE_CODE_RUNTIME.md). Cursor runs workers, and it can
+also be the Router engine (see [ACP Router engine](#acp-router-engine)).
 
 ## Entries and ownership
 
@@ -101,3 +100,33 @@ stops the process if the turn has not ended 15 seconds later.
 follows the ACP schema and Cursor's documented extension methods; the
 `status` and `models` output formats are best guesses and need checking against
 a real signed-in CLI.
+
+## ACP Router engine
+
+Cursor and Antigravity can run the Router (`src/main/router/engines/acp.ts`,
+`AcpRouterEngine`). ACP cannot take in-process tools, so the Router tools are
+served by a loopback Streamable HTTP MCP server (`src/main/router/tool-server.ts`
+on top of `src/main/router/loopback-mcp.ts`, the same server the worker
+`report` tool uses), one unguessable path per Router thread, handed to the agent
+in `session/new` / `session/load` as the `owlto` MCP server. An agent that does
+not advertise `mcpCapabilities.http` cannot run the Router; the batch fails
+with a message that says so.
+
+- Each batch starts the agent's ACP server, loads the Router's session (or
+  starts one), sends one prompt, and stops the process, as worker turns do.
+  ACP cannot add a message to a running turn, so messages sent meanwhile queue
+  for the next batch.
+- The Router instructions go in ACP's `systemPrompt` when the agent offers it,
+  otherwise at the top of a new session's first prompt. The session is tied to
+  the instructions and `ROUTER_PROMPT_VERSION`, like a Codex thread; when they
+  change, or the agent lost the session, a new session starts and the batch
+  opens with the current worker summary.
+- Isolation is weaker than Claude Code's: ACP has no way to turn the agent's
+  own tools off. Owlto approves only permission requests for Router tools and
+  refuses every other one (edits, commands); a tool call is matched to a Router
+  tool by a whole tool name in its title.
+- The session runs in the agent's default mode (`agent` for Cursor, `default`
+  for Antigravity), not a read-only mode, so MCP tools stay available.
+- Not yet verified with the real Cursor or Antigravity CLI: whether each
+  advertises HTTP MCP servers over ACP, and how each titles MCP tool calls.
+

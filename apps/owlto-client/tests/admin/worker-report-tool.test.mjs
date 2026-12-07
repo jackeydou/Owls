@@ -276,7 +276,7 @@ test('a Cursor worker reports through the local HTTP MCP server', async (t) => {
   const created = log.find((e) => e.frame?.method === 'session/new').frame.params
   assert.equal(created.mcpServers.length, 1)
   assert.equal(created.mcpServers[0].type, 'http')
-  assert.match(created.mcpServers[0].url, /^http:\/\/127\.0\.0\.1:\d+\/workers\/[0-9a-f]{48}\/mcp$/)
+  assert.match(created.mcpServers[0].url, /^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{48}$/)
   const prompt = log.find((e) => e.frame?.method === 'session/prompt').frame.params.prompt[0].text
   assert.match(prompt, /Owlto report tool/)
   assert.doesNotMatch(prompt, /JSON Schema/, 'the schema prompt is only for agents without MCP')
@@ -367,7 +367,7 @@ test('the report server only answers known paths on its own host', async (t) => 
       req.on('error', fail)
       req.end('{}')
     })
-  assert.equal(await status(`/workers/${'0'.repeat(48)}/mcp`, url.host), 404)
+  assert.equal(await status(`/mcp/${'0'.repeat(48)}`, url.host), 404)
   assert.equal(await status(url.pathname, `evil.example:${url.port}`), 404)
   const client = new Client({ name: 'test', version: '1' })
   await client.connect(new StreamableHTTPClientTransport(url))

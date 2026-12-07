@@ -1,7 +1,5 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { z } from 'zod'
-import appPackage from '../../../package.json'
 import type {
   AcpAgentConnection,
   AgentRequest,
@@ -35,148 +33,23 @@ import {
   approvalRequest,
   chooseOption,
   mergeToolCall,
-  permissionOptionSchema,
   workerPrompt
 } from './normalize.js'
 import { TurnView } from './projection.js'
+import {
+  ACP_IMAGE_MAX_BYTES,
+  type AcpInit,
+  configureSession,
+  initializeAgent,
+  notificationSchema,
+  permissionSchema,
+  promptResultSchema,
+  type SessionResult,
+  sessionResultSchema
+} from './protocol.js'
 
 const execFileAsync = promisify(execFile)
 const active = (s: Session): boolean => ['starting', 'running', 'waiting'].includes(s.status)
-/** The ACP version Owlto speaks. */
-const PROTOCOL_VERSION = 1
-
-const noCapabilities = {
-  loadSession: false,
-  mcpCapabilities: { http: false },
-  sessionCapabilities: {},
-  promptCapabilities: { image: false }
-}
-/** Keeps an inline image's base64 copy to a size agents accept. */
-const ACP_IMAGE_MAX_BYTES = 3_750_000
-const initializeSchema = z.object({
-  protocolVersion: z.number().optional(),
-  agentCapabilities: z
-    .object({
-      loadSession: z.boolean().catch(false).default(false),
-      mcpCapabilities: z
-        .object({ http: z.boolean().catch(false).default(false) })
-        .loose()
-        .catch({ http: false })
-        .default({ http: false }),
-      sessionCapabilities: z
-        .object({ systemPrompt: z.unknown().optional() })
-        .loose()
-        .catch({})
-        .default({}),
-      /** Whether a prompt may carry image blocks; text and resource links always work. */
-      promptCapabilities: z
-        .object({ image: z.boolean().catch(false).default(false) })
-        .loose()
-        .catch({ image: false })
-        .default({ image: false })
-    })
-    .loose()
-    .catch(noCapabilities)
-    .default(noCapabilities),
-  authMethods: z
-    .array(z.object({ id: z.string() }).loose())
-    .catch([])
-    .default([])
-})
-const modesSchema = z
-  .object({
-    currentModeId: z.string(),
-    availableModes: z.array(z.object({ id: z.string() }).loose()).catch([])
-  })
-  .nullish()
-  .catch(null)
-/** ACP's draft model picker, sent by agents that let a client choose the session's model. */
-const sessionModelsSchema = z
-  .object({
-    currentModelId: z.string(),
-    availableModels: z.array(z.object({ modelId: z.string() }).loose()).catch([])
-  })
-  .nullish()
-  .catch(null)
-const configOptionValueSchema = z.object({ value: z.string() }).loose()
-/** ACP session config options; only select options are read. */
-const configOptionsSchema = z
-  .array(
-    z
-      .object({
-        id: z.string(),
-        category: z.string().nullish(),
-        currentValue: z.unknown().optional(),
-        options: z
-          .array(
-            z.union([
-              configOptionValueSchema,
-              z.object({ options: z.array(configOptionValueSchema).catch([]) }).loose()
-            ])
-          )
-          .catch([])
-          .default([])
-      })
-      .loose()
-  )
-  .nullish()
-  .catch(null)
-export type SessionConfigOption = NonNullable<z.infer<typeof configOptionsSchema>>[number]
-const sessionResultSchema = z.object({
-  sessionId: z.string().min(1).optional(),
-  modes: modesSchema,
-  models: sessionModelsSchema,
-  configOptions: configOptionsSchema
-})
-type SessionResult = z.infer<typeof sessionResultSchema>
-
-/** The values a select config option offers, flattened out of any groups. */
-function optionValues(option: SessionConfigOption): string[] {
-  return option.options.flatMap((entry) =>
-    'value' in entry && typeof entry.value === 'string'
-      ? [entry.value]
-      : 'options' in entry && Array.isArray(entry.options)
-        ? entry.options.map((o) => o.value)
-        : []
-  )
-}
-/** The config option a session offers for `category`, such as `model` or `thought_level`. */
-export function configOption(
-  options: SessionConfigOption[] | null | undefined,
-  category: string
-): SessionConfigOption | null {
-  return options?.find((o) => o.category === category || o.id === category) ?? null
-}
-/** True when `value` is one of the option's choices and not already chosen. */
-export function shouldSet(option: SessionConfigOption | null, value: string | null): boolean {
-  if (!option || !value || option.currentValue === value) return false
-  return optionValues(option).includes(value)
-}
-const count = z.number().nonnegative().catch(0)
-const promptResultSchema = z.object({
-  stopReason: z.string(),
-  // ACP's draft usage field; sent only by agents that support it.
-  usage: z
-    .object({
-      inputTokens: count,
-      outputTokens: count,
-      thoughtTokens: count.nullish(),
-      cachedReadTokens: count.nullish(),
-      cachedWriteTokens: count.nullish()
-    })
-    .nullish()
-    .catch(null)
-})
-const notificationSchema = z.object({
-  sessionId: z.string(),
-  update: z.object({ sessionUpdate: z.string() }).loose()
-})
-const permissionSchema = z.object({
-  sessionId: z.string(),
-  toolCall: z.unknown(),
-  options: z.array(permissionOptionSchema)
-})
-
 type Runtime = {
   turnId: string
   connection: AcpConnection | null
@@ -442,23 +315,7 @@ export class AcpAgentService {
     let stopReason: string | null = null
     try {
       connection.start(executable, this.agent.args(session), session.cwd)
-      const init = initializeSchema.parse(
-        await connection.request(
-          'initialize',
-          {
-            protocolVersion: PROTOCOL_VERSION,
-            clientCapabilities: {
-              fs: { readTextFile: false, writeTextFile: false },
-              terminal: false
-            },
-            clientInfo: { name: 'owlto', title: 'Owlto', version: appPackage.version }
-          },
-          30_000
-        )
-      )
-      const authMethod = this.agent.authMethod
-      if (authMethod && init.authMethods.some((m) => m.id === authMethod))
-        await connection.request('authenticate', { methodId: authMethod }, 60_000)
+      const init = await initializeAgent(connection, this.agent)
       const profile = this.profiles?.profile(session.id) ?? null
       // ACP clients may hand an agent HTTP MCP servers only when it advertises them.
       const reportUrl =
@@ -539,7 +396,7 @@ export class AcpAgentService {
     session: Session,
     runtime: Runtime,
     connection: AcpConnection,
-    init: z.infer<typeof initializeSchema>,
+    init: AcpInit,
     options: { mcpServers: unknown[] } & Record<string, unknown>
   ): Promise<SessionResult> {
     const base = { cwd: session.cwd, ...options }
@@ -570,50 +427,13 @@ export class AcpAgentService {
     this.changed(session, true)
     return created
   }
-  /**
-   * Applies the session's permission mode, and its model and thinking level when
-   * the agent lets a client choose them in the session (ACP config options, or
-   * the draft model picker) rather than on its command line.
-   */
   private async configure(
     session: Session,
     runtime: Runtime,
     connection: AcpConnection,
     opened: SessionResult
   ): Promise<void> {
-    const sessionId = runtime.acpSessionId
-    const mode = this.agent.mode(session.permission)
-    const { modes, models, configOptions } = opened
-    if (
-      mode &&
-      modes &&
-      modes.currentModeId !== mode &&
-      modes.availableModes.some((m) => m.id === mode)
-    )
-      await connection.request('session/set_mode', { sessionId, modeId: mode }, 30_000)
-    const modelOption = configOption(configOptions, 'model')
-    if (shouldSet(modelOption, session.model))
-      await connection.request(
-        'session/set_config_option',
-        { sessionId, configId: modelOption?.id, value: session.model },
-        30_000
-      )
-    else if (
-      !modelOption &&
-      session.model &&
-      models &&
-      models.currentModelId !== session.model &&
-      models.availableModels.some((m) => m.modelId === session.model)
-    )
-      await connection.request('session/set_model', { sessionId, modelId: session.model }, 30_000)
-    const level = session.effort ? (this.agent.thoughtLevel?.(session.effort) ?? null) : null
-    const levelOption = configOption(configOptions, 'thought_level')
-    if (shouldSet(levelOption, level))
-      await connection.request(
-        'session/set_config_option',
-        { sessionId, configId: levelOption?.id, value: level },
-        30_000
-      )
+    await configureSession(connection, runtime.acpSessionId, this.agent, opened, session)
   }
   /** Ends the session's ownership by this turn. */
   private release(session: Session, runtime: Runtime, stopReason: string | null): void {

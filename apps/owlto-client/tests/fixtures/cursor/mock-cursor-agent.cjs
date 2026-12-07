@@ -85,6 +85,68 @@ async function prompt(params) {
     update(sessionId, text('agent_message_chunk', 'All set.'))
     return { stopReason: 'end_turn' }
   }
+  if (input.includes('route the batch')) {
+    // Plays a Router: an edit it is refused, then a Router tool call it is allowed to make.
+    const server = (sessionServers.get(sessionId) ?? []).find((s) => s.type === 'http')
+    update(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'call_edit',
+      title: 'Edit app.ts',
+      kind: 'edit',
+      status: 'pending'
+    })
+    const edit = await ask('session/request_permission', {
+      sessionId,
+      toolCall: { toolCallId: 'call_edit' },
+      options: [
+        { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+        { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' }
+      ]
+    })
+    update(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'call_edit',
+      status: edit.outcome?.optionId === 'allow-once' ? 'completed' : 'failed'
+    })
+    update(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'call_tool',
+      title: `${server.name}-list_workers`,
+      kind: 'other',
+      status: 'pending',
+      rawInput: { status: 'running' }
+    })
+    const allowed = await ask('session/request_permission', {
+      sessionId,
+      toolCall: { toolCallId: 'call_tool' },
+      options: [
+        { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+        { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' }
+      ]
+    })
+    const { Client } = require('@modelcontextprotocol/sdk/client/index.js')
+    const {
+      StreamableHTTPClientTransport
+    } = require('@modelcontextprotocol/sdk/client/streamableHttp.js')
+    const client = new Client({ name: 'mock-cursor', version: '1' })
+    await client.connect(new StreamableHTTPClientTransport(new URL(server.url)))
+    const { tools } = await client.listTools()
+    const result = await client.callTool({ name: 'list_workers', arguments: { status: 'running' } })
+    await client.close()
+    log({ router: { edit: edit.outcome, tool: allowed.outcome, tools: tools.map((t) => t.name) } })
+    update(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'call_tool',
+      status: 'completed',
+      content: [{ type: 'content', content: { type: 'text', text: result.content[0].text } }]
+    })
+    update(sessionId, text('agent_thought_chunk', 'Nothing to dispatch.'))
+    update(sessionId, text('agent_message_chunk', 'No workers are busy.'))
+    return {
+      stopReason: 'end_turn',
+      usage: { inputTokens: 120, outputTokens: 30, cachedReadTokens: 20 }
+    }
+  }
   if (input.includes('question')) {
     const answer = await ask('cursor/ask_question', {
       toolCallId: 'call_q',

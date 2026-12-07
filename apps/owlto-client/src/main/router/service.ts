@@ -1321,14 +1321,15 @@ export class RouterService implements TurnProfiles {
 
   /**
    * True when the engine starts a context that has not seen this Router's
-   * history: after an engine switch, or when Claude Code has no session to
-   * resume. The batch then opens with the current worker summary (RFC 12).
+   * history: after an engine switch, or when Claude Code, Cursor, or
+   * Antigravity has no session to resume. The batch then opens with the current worker summary (RFC 12).
    */
   private needsState(router: Router, engine: RouterEngineId, history: boolean): boolean {
     const native = router.native
     if (!history) return false
     if (engine === 'owlto') return native !== null && native.engine !== 'owlto'
-    return !(native?.engine === 'claude-code' && native.sessionId)
+    if (engine === 'codex') return !(native?.engine === 'claude-code' && native.sessionId)
+    return !(native?.engine === engine && 'sessionId' in native && native.sessionId)
   }
 
   /** True once an engine has run for this thread or it has workers. */

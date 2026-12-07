@@ -11,7 +11,7 @@ import type {
   Session
 } from '../../shared/app.js'
 import type { ExecutableSearch } from './discovery.js'
-import type { TurnView } from './projection.js'
+import type { Items, TurnView } from './projection.js'
 
 /** Runs the agent CLI once and resolves its stdout; rejects on a non-zero exit. */
 export type RunCli = (args: string[], timeoutMs: number) => Promise<string>
@@ -30,7 +30,7 @@ export type AskUser = (
  * `request` returns null for a method it does not know.
  */
 export type AcpExtensions = {
-  notification(view: TurnView, session: Session, method: string, params: unknown): boolean
+  notification(view: TurnView, session: Items, method: string, params: unknown): boolean
   request(
     method: string,
     params: unknown,

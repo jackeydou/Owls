@@ -8,7 +8,12 @@ import { ROUTER_INSTRUCTIONS_LIMIT } from './router-instructions.js'
 const permissionValues = ['read-only', 'workspace-write', 'full-access'] as const
 const providerValues = ['codex', 'claude-code', 'cursor', 'antigravity'] as const
 
-export const routerEngineSchema = z.enum(['owlto', 'claude-code', 'codex'])
+export const routerEngineSchema = z.enum(['owlto', 'claude-code', 'codex', 'cursor', 'antigravity'])
+/** Router engines that run on an agent driven over the Agent Client Protocol. */
+export const ACP_ROUTER_ENGINES = ['cursor', 'antigravity'] as const
+export type AcpRouterEngineId = (typeof ACP_ROUTER_ENGINES)[number]
+export const isAcpRouterEngine = (engine: string): engine is AcpRouterEngineId =>
+  (ACP_ROUTER_ENGINES as readonly string[]).includes(engine)
 /** Model providers the Owlto engine accepts. `custom` is any OpenAI-compatible endpoint. */
 export const owltoProviderSchema = z.enum([
   'anthropic',
@@ -38,6 +43,10 @@ export const routerSettingsSchema = z.object({
   claudeModel: z.string().trim().min(1).max(200).nullable(),
   /** Model for the Codex engine; null uses the Codex default. */
   codexModel: z.string().trim().min(1).max(200).nullable(),
+  /** Model for the Cursor engine; null uses the CLI default. Added later, so older rows get null. */
+  cursorModel: z.string().trim().min(1).max(200).nullable().default(null),
+  /** Model for the Antigravity engine; null uses the CLI default. */
+  antigravityModel: z.string().trim().min(1).max(200).nullable().default(null),
   maxPermission: z.enum(permissionValues),
   /** Workers that can write run in their own git worktree when the project is a repository. */
   worktrees: z.boolean(),
@@ -62,6 +71,8 @@ export const defaultRouterSettings: RouterSettings = {
   owlto: null,
   claudeModel: null,
   codexModel: null,
+  cursorModel: null,
+  antigravityModel: null,
   maxPermission: 'workspace-write',
   worktrees: true,
   instructions: null
@@ -228,6 +239,14 @@ export const workerSchema = z.object({
   updatedAt: z.string()
 })
 export const routerStatusSchema = z.enum(['idle', 'running', 'failed', 'interrupted'])
+function acpNativeSchema<T extends AcpRouterEngineId>(engine: T) {
+  return z.object({
+    engine: z.literal(engine),
+    sessionId: z.string().nullable(),
+    promptVersion: z.number().int(),
+    custom: z.string().optional()
+  })
+}
 /** The engine session a Router last ran in, used to resume it or detect a switch. */
 export const routerNativeSchema = z.discriminatedUnion('engine', [
   z.object({ engine: z.literal('owlto') }),
@@ -239,7 +258,13 @@ export const routerNativeSchema = z.discriminatedUnion('engine', [
     promptVersion: z.number().int(),
     /** Set when the thread started with the user's own instructions from Settings. */
     custom: z.string().optional()
-  })
+  }),
+  /**
+   * ACP agents get the Router instructions with the session's first prompt, so the
+   * session is tied to them the same way a Codex thread is.
+   */
+  acpNativeSchema('cursor'),
+  acpNativeSchema('antigravity')
 ])
 /** A batch whose delivery is unknown after a crash; the user decides whether to resend it. */
 export const unknownBatchSchema = z.object({

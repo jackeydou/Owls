@@ -5,8 +5,8 @@
 Owlto can run workers with the user's installed Google Antigravity CLI (`agy`)
 next to the [Codex](CODEX_APP_SERVER.md), [Claude Code](CLAUDE_CODE_RUNTIME.md),
 and [Cursor](CURSOR_RUNTIME.md) runtimes. Like Cursor, Antigravity runs workers
-only: its Agent Client Protocol (ACP) server has no way to take the Router's
-in-process tools.
+and can also be the Router engine; see
+[ACP Router engine](CURSOR_RUNTIME.md#acp-router-engine).
 
 Antigravity ships its own ACP server (`agy acp`, ACP version 1 over stdio), so
 Owlto drives it with the same runtime as Cursor (`AcpAgentService`). Only the

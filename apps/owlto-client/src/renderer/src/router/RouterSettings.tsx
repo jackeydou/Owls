@@ -6,7 +6,9 @@ import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { AcpAgentConnection } from '../../../shared/app'
 import {
+  type AcpRouterEngineId,
   BUILTIN_ROUTER_ENABLED,
   type OwltoModelSettings,
   owltoModelSchema,
@@ -38,6 +40,8 @@ export function RouterEngineRows() {
   const settings = useAppStore((s) => s.settings)
   const claude = useAppStore((s) => s.claude)
   const codex = useAppStore((s) => s.connection)
+  const cursor = useAppStore((s) => s.cursor)
+  const antigravity = useAppStore((s) => s.antigravity)
   const saveRouter = useRouterSaver()
   return (
     <>
@@ -114,8 +118,67 @@ export function RouterEngineRows() {
           </Select>
         </SettingRow>
       ) : null}
+      {settings.router.engine === 'cursor' ? (
+        <AgentModelRow
+          agent="cursor"
+          connection={cursor}
+          value={settings.router.cursorModel}
+          onChange={(cursorModel) => void saveRouter({ ...settings.router, cursorModel })}
+        />
+      ) : null}
+      {settings.router.engine === 'antigravity' ? (
+        <AgentModelRow
+          agent="antigravity"
+          connection={antigravity}
+          value={settings.router.antigravityModel}
+          onChange={(antigravityModel) => void saveRouter({ ...settings.router, antigravityModel })}
+        />
+      ) : null}
       {settings.router.engine === 'owlto' ? <OwltoModelFields /> : null}
     </>
+  )
+}
+
+/** The model an ACP agent's Router engine runs; the CLI default when none is picked. */
+function AgentModelRow({
+  agent,
+  connection,
+  value,
+  onChange
+}: {
+  agent: AcpRouterEngineId
+  connection: AcpAgentConnection
+  value: string | null
+  onChange: (model: string | null) => void
+}) {
+  const { t } = useTranslation()
+  const name = t(`agent.${agent}`)
+  const id = `router-${agent}-model`
+  return (
+    <SettingRow
+      label={t('routerSettings.agentModel', { agent: name })}
+      htmlFor={id}
+      description={
+        connection.status === 'ready'
+          ? null
+          : t('routerSettings.agentDisconnected', { agent: name })
+      }
+    >
+      <Select
+        id={id}
+        value={value ?? ''}
+        onChange={(event) => onChange(event.target.value || null)}
+      >
+        <option value="">{t('routerSettings.agentModel.default', { agent: name })}</option>
+        {connection.models
+          .filter((m) => !m.isDefault)
+          .map((m) => (
+            <option value={m.id} key={m.id}>
+              {m.name}
+            </option>
+          ))}
+      </Select>
+    </SettingRow>
   )
 }
 

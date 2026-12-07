@@ -13,23 +13,26 @@ const SETUP_FAILURES = [
   'router_unavailable',
   'claude_not_connected',
   'cursor_not_connected',
+  'antigravity_not_connected',
   'not_connected'
 ]
 export const isSetupFailure = (failure: Failure) => SETUP_FAILURES.includes(failure.code)
 
 type EngineAgent = Exclude<RouterEngineId, 'owlto'>
 export type RouterSetupNeed =
-  | { kind: 'owlto' | 'claude' | 'codex'; alternate: EngineAgent | null }
+  | { kind: 'owlto'; alternate: EngineAgent | null }
+  /** The coding agent the Router engine runs on is not connected. */
+  | { kind: 'agent'; agent: EngineAgent; alternate: EngineAgent | null }
   /** No coding agent is connected, so no worker can run. */
   | { kind: 'worker'; alternate: null }
 
-/** Agents that can run the Router; any provider can run workers. */
-const ENGINE_AGENTS: EngineAgent[] = ['claude-code', 'codex']
+/** Every coding agent can run the Router as well as workers; Claude Code and Codex come first. */
+const ENGINE_AGENTS: EngineAgent[] = ['claude-code', 'codex', 'cursor', 'antigravity']
 /** The agent whose Settings tab resolves a need, or null for the Router page. */
 function settingsAgentFor(need: RouterSetupNeed): AgentProvider | null {
   if (need.kind === 'worker') return providerSchema.options[0]
   if (need.kind === 'owlto') return null
-  return need.kind === 'claude' ? 'claude-code' : 'codex'
+  return need.agent
 }
 /** What stands between the user and a working Router, or null when nothing does. */
 export function useRouterSetup(router?: Router): RouterSetupNeed | null {
@@ -46,10 +49,9 @@ export function useRouterSetup(router?: Router): RouterSetupNeed | null {
   const engine = settings.router.engine
   const failed = Boolean(router?.error && isSetupFailure(router.error))
   const alternate = ENGINE_AGENTS.find((a) => a !== engine && ready(a)) ?? null
-  if (engine === 'claude-code' && (!ready('claude-code') || failed))
-    return { kind: 'claude', alternate }
-  if (engine === 'codex' && (!ready('codex') || failed)) return { kind: 'codex', alternate }
-  if (engine === 'owlto' && (!settings.router.owlto || failed)) return { kind: 'owlto', alternate }
+  if (engine === 'owlto') {
+    if (!settings.router.owlto || failed) return { kind: 'owlto', alternate }
+  } else if (!ready(engine) || failed) return { kind: 'agent', agent: engine, alternate }
   if (!providerSchema.options.some(ready)) return { kind: 'worker', alternate: null }
   return null
 }
@@ -62,8 +64,7 @@ export function useStartingAgent(need: RouterSetupNeed | null): AgentProvider | 
     if (!need || need.kind === 'owlto') return null
     if (need.kind === 'worker')
       return providerSchema.options.find((p) => isAgentStarting(s, p)) ?? null
-    const engine = need.kind === 'claude' ? 'claude-code' : 'codex'
-    return isAgentStarting(s, engine) ? engine : null
+    return isAgentStarting(s, need.agent) ? need.agent : null
   })
 }
 /** While the agent the Router needs comes up: the Router's owl wakes, nothing to do yet. */
@@ -79,8 +80,7 @@ export function RouterStarting({ agent }: { agent: AgentProvider }) {
 }
 const COPY = {
   owlto: { title: 'router.setupTitle', body: 'router.setupBody' },
-  claude: { title: 'router.claudeSetupTitle', body: 'router.claudeSetupBody' },
-  codex: { title: 'router.codexSetupTitle', body: 'router.codexSetupBody' },
+  agent: { title: 'router.agentSetupTitle', body: 'router.agentSetupBody' },
   worker: { title: 'router.workerSetupTitle', body: 'router.workerSetupBody' }
 } as const
 
@@ -92,7 +92,7 @@ export function RouterSetupNotice({ need }: { need: RouterSetupNeed }) {
   const showRouterSettings = useAppStore((s) => s.showRouterSettings)
   const showAgentSettings = useAppStore((s) => s.showAgentSettings)
   const { alternate } = need
-  const agent = t('agent.codex')
+  const agent = need.kind === 'agent' ? t(`agent.${need.agent}`) : ''
   function switchToAlternate() {
     if (need.alternate)
       void save({ ...settings, router: { ...settings.router, engine: need.alternate } })
