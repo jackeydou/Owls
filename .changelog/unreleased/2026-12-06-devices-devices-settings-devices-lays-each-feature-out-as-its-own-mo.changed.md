@@ -1,1 +1,1 @@
-- Devices: Settings → Devices lays each feature out as its own module, Others use this Mac, Use other Macs, and Mac collaboration, each with its devices and actions, and the Mac collaboration switch moves there from Experiments.
+- Devices: Settings → Devices lays each feature out as its own module, Others use this Mac, Use other Macs, and Mac collaboration, each with its devices and actions, and the Mac collaboration switch moves there from Experiments. (#287)
