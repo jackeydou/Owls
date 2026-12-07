@@ -1,0 +1,1 @@
+- Devices: with paired Macs, asks between them show as arcs on the overview map, threads on any device can be pinned, renamed, and archived from the list, the device filter is remembered, and a new thread can start on a chosen device. (#290)
