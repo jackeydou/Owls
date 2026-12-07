@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.600-beta.3
+
+### Highlights
+
+- Paired devices share one thread list with a device filter, each device gets its own icon, and the overview map groups projects by device with asks between Macs drawn as arcs.
+
+### Changes
+
+- Devices: each device gets an icon you can change in Settings → Devices, and with paired devices the thread list shows every device's threads in one list with a device filter, and the overview map groups projects under a hub and a tinted area per device. (#289)
+
+- Devices: with paired Macs, asks between them show as arcs on the overview map, threads on any device can be pinned, renamed, and archived from the list, the device filter is remembered, and a new thread can start on a chosen device. (#290)
+
+### Fixes
+
 ## 2026.12.600-beta.2
 
 ### Highlights
