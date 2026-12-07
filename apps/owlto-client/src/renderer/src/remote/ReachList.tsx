@@ -1,6 +1,6 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { LaptopIcon, LoaderIcon } from '@renderer/components/ui/icons'
+import { LoaderIcon } from '@renderer/components/ui/icons'
 import { Switch } from '@renderer/components/ui/switch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,13 +20,11 @@ import { useRemoteStore } from './store'
  */
 function RelayAccountPanel({
   account,
-  waiting,
-  onShowMacs
+  waiting
 }: {
   account: RemoteRelayAccount
   /** The switch was turned on while signed out; the relay starts after the sign-in. */
   waiting: boolean
-  onShowMacs: () => void
 }) {
   const { t } = useTranslation()
   const signIn = useRemoteStore((s) => s.relaySignIn)
@@ -84,11 +82,6 @@ function RelayAccountPanel({
           })}
           {macs ? ` · ${t('remote.account.macCount', { count: macs.length })}` : null}
         </span>
-        {macs && macs.length > 1 ? (
-          <Button size="sm" variant="ghost" onClick={onShowMacs}>
-            {t('remote.account.showMacs')}
-          </Button>
-        ) : null}
         <ActionButton size="sm" variant="ghost" onAction={signOut}>
           {t('remote.account.signOut')}
         </ActionButton>
@@ -103,106 +96,66 @@ function RelayAccountPanel({
 }
 
 /**
- * How other devices reach this Mac: the remote access switch, then, while it is on, the
- * network, the relay with its account, and keep-awake.
+ * How other devices reach this Mac while remote access is on: the network, the relay with its
+ * account, and keep-awake. Flat rows under the devices of "Others use this Mac".
  */
-export function ThisMacCard({
-  overview,
-  onShowAccountMacs
-}: {
-  overview: RemoteOverview
-  onShowAccountMacs: () => void
-}) {
+export function ReachList({ overview }: { overview: RemoteOverview }) {
   const { t } = useTranslation()
-  const setAccess = useRemoteStore((s) => s.setAccess)
   const setRelay = useRemoteStore((s) => s.setRelay)
   const setKeepAwake = useRemoteStore((s) => s.setKeepAwake)
   const [switching, setSwitching] = useState(false)
-  const { listening, relay } = overview
+  const { relay } = overview
   const relayOn = relay.enabled || relay.signInToEnable
   const run = (work: Promise<void>) => {
     setSwitching(true)
     void work.finally(() => setSwitching(false))
   }
-  const reach = !listening
-    ? 'off'
-    : relay.enabled && relay.state === 'online'
-      ? 'internet'
-      : 'network'
   return (
-    <section className="remote-card" aria-labelledby="remote-this-mac">
-      <div className="remote-card-head">
-        <LaptopIcon size={20} />
-        <div>
-          <h3 id="remote-this-mac">{t('remote.thisMacNamed', { name: overview.deviceName })}</h3>
-          <p>{t(`remote.reach.${reach}`)}</p>
-        </div>
-        <label htmlFor="remote-access">{t('remote.access')}</label>
+    <div className="remote-reach">
+      <h4>{t('remote.reachTitle')}</h4>
+      <SettingRow
+        label={t('remote.sameNetwork')}
+        description={
+          overview.addresses.length
+            ? overview.addresses
+                .filter((each) => each.recommended)
+                .map((each) => each.host)
+                .join(' · ') || overview.addresses[0]?.host
+            : t('remote.noAddress')
+        }
+      />
+      <SettingRow
+        label={t('remote.relayAccess')}
+        description={t('remote.relayAccessHelp')}
+        htmlFor="remote-relay"
+        detail={
+          relayOn ? (
+            <>
+              <RelayStatusCard relay={relay} />
+              <RelayAccountPanel account={relay.account} waiting={relay.signInToEnable} />
+            </>
+          ) : null
+        }
+      >
         <Switch
-          id="remote-access"
-          checked={listening}
+          id="remote-relay"
+          checked={relayOn}
           disabled={switching}
-          onCheckedChange={(checked) => run(setAccess(checked))}
+          onCheckedChange={(checked) => run(setRelay(checked))}
         />
-      </div>
-      {overview.listenError ? (
-        <p className="remote-error remote-card-note" role="alert">
-          {overview.listenError}
-        </p>
-      ) : null}
-      {listening ? (
-        <div className="remote-card-body">
-          <SettingRow
-            label={t('remote.sameNetwork')}
-            description={
-              overview.addresses.length
-                ? overview.addresses
-                    .filter((each) => each.recommended)
-                    .map((each) => each.host)
-                    .join(' · ') || overview.addresses[0]?.host
-                : t('remote.noAddress')
-            }
-          />
-          <SettingRow
-            label={t('remote.relayAccess')}
-            description={t('remote.relayAccessHelp')}
-            htmlFor="remote-relay"
-            detail={
-              relayOn ? (
-                <>
-                  <RelayStatusCard relay={relay} />
-                  <RelayAccountPanel
-                    account={relay.account}
-                    waiting={relay.signInToEnable}
-                    onShowMacs={onShowAccountMacs}
-                  />
-                </>
-              ) : null
-            }
-          >
-            <Switch
-              id="remote-relay"
-              checked={relayOn}
-              disabled={switching}
-              onCheckedChange={(checked) => run(setRelay(checked))}
-            />
-          </SettingRow>
-          <SettingRow
-            label={t('remote.keepAwake')}
-            description={t('remote.keepAwakeHelp')}
-            htmlFor="remote-keep-awake"
-          >
-            <Switch
-              id="remote-keep-awake"
-              checked={overview.keepAwake.enabled}
-              disabled={switching}
-              onCheckedChange={(checked) => run(setKeepAwake(checked))}
-            />
-          </SettingRow>
-        </div>
-      ) : (
-        <p className="remote-card-note">{t('remote.accessOff')}</p>
-      )}
-    </section>
+      </SettingRow>
+      <SettingRow
+        label={t('remote.keepAwake')}
+        description={t('remote.keepAwakeHelp')}
+        htmlFor="remote-keep-awake"
+      >
+        <Switch
+          id="remote-keep-awake"
+          checked={overview.keepAwake.enabled}
+          disabled={switching}
+          onCheckedChange={(checked) => run(setKeepAwake(checked))}
+        />
+      </SettingRow>
+    </div>
   )
 }

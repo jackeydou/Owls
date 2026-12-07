@@ -6,10 +6,7 @@ export const experimentsEn = {
   'experiments.manualDreaming': 'Sort a thread into memory by hand',
   'experiments.manualDreamingHelp':
     'Adds a button to the top right of each thread. Click it to sort that thread into memory now; the thread waits until it is done.',
-  'experiments.learnOff': 'Turn on Learn from threads in Memory to use this.',
-  'experiments.crossDevice': 'Cross-device collaboration',
-  'experiments.crossDeviceHelp':
-    "Lets the Routers on your paired Macs send each other messages, see each other's projects, and ask each other for help. Link Macs in Devices."
+  'experiments.learnOff': 'Turn on Learn from threads in Memory to use this.'
 }
 
 export const experimentsZh: Record<keyof typeof experimentsEn, string> = {
@@ -18,8 +15,5 @@ export const experimentsZh: Record<keyof typeof experimentsEn, string> = {
   'experiments.manualDreaming': '手动整理记忆',
   'experiments.manualDreamingHelp':
     '在对话右上角加一个按钮，点击后立即把这段对话整理进记忆，整理完成前对话暂时不能输入。',
-  'experiments.learnOff': '需要先在「记忆」中打开「从对话中整理记忆」。',
-  'experiments.crossDevice': '跨设备协作',
-  'experiments.crossDeviceHelp':
-    '让已配对 Mac 上的 Router 互相发消息、查看对方的项目，并请对方帮忙。在「设备」里连接要协作的 Mac。'
+  'experiments.learnOff': '需要先在「记忆」中打开「从对话中整理记忆」。'
 }
