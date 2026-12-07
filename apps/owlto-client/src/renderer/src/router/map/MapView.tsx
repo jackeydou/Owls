@@ -3,17 +3,27 @@ import { ArrowLeftIcon } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { buildWorkerMap, type MapNode, type MapSide } from '../../../../shared/worker-map'
+import { defaultDeviceIcon } from '../../../../shared/device-icons'
+import {
+  buildWorkerMap,
+  type MapNode,
+  type MapSide,
+  projectKey
+} from '../../../../shared/worker-map'
 import { WORKSPACE_ID } from '../../../../shared/workspace'
 import { useAppStore } from '../../app/store'
+import { deviceColorVar } from '../../remote/device-icon'
+import { useRemoteStore } from '../../remote/store'
+import { useViewingStore, viewingDevice } from '../../remote/viewing'
 import { isWaitingOnUser, isWorking, openRequests, projectHue } from '../activity'
 import { threadHome } from '../homes'
 import { RouterComposer } from '../RouterComposer'
 import { useRouterStore } from '../store'
+import { MapTerritories } from './DeviceHub'
 import { localDay } from './days'
 import { MapEdges } from './MapEdges'
 import { MapNodeView } from './MapNode'
-import { useWorkerProjects } from './projects'
+import { useMapProjects } from './projects'
 import { useCamera } from './useCamera'
 import { useMapMotion } from './useMapMotion'
 import './map.css'
@@ -53,7 +63,15 @@ export function MapView() {
   const world = useRef<HTMLDivElement>(null)
   const zoomLabel = useRef<HTMLSpanElement>(null)
   const camera = useCamera(stage, world, zoomLabel)
-  const projects = useWorkerProjects()
+  const { projects, devices } = useMapProjects()
+  const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
+  const viewing = useViewingStore((s) => s.deviceId)
+  // The device the stores hold, by hub id; null without hubs.
+  const viewedHub = devices ? (viewing ?? localId) : null
+  const onViewed = useCallback(
+    (node: MapNode) => !devices || node.device === null || node.device === viewedHub,
+    [devices, viewedHub]
+  )
   const now = useMinuteClock()
   // A focus on no project is a focus on the Workspace.
   const projectId = useAppStore((s) => threadHome(s.routerProjectId))
@@ -84,9 +102,10 @@ export function MapView() {
       collapsed,
       flippedDays,
       dayOf: localDay,
-      sides: rememberedSides
+      sides: rememberedSides,
+      ...(devices ? { devices } : {})
     })
-  }, [projects, approvalSessions, openDone, collapsed, flippedDays])
+  }, [projects, devices, approvalSessions, openDone, collapsed, flippedDays])
   useEffect(() => {
     for (const [id, side] of map.sides) rememberedSides.set(id, side)
     camera.update({
@@ -111,27 +130,44 @@ export function MapView() {
     down(focused)
     return on
   }, [focused, byId, parents, map])
-  const projectRecords = useAppStore((s) => s.projects)
+  const byKey = useMemo(
+    () => new Map(projects.map((p) => [projectKey(p.id, p.device), p])),
+    [projects]
+  )
+  const deviceIcons = useAppStore((s) => s.settings.deviceIcons)
   const hueOf = useCallback(
-    (node: MapNode) =>
-      node.kind === 'root'
-        ? 'var(--color-muted-foreground)'
-        : node.projectId === WORKSPACE_ID
-          ? 'var(--color-muted-foreground)'
-          : projectHue(
-              node.projectId,
-              projectRecords.find((p) => p.id === node.projectId)?.settings.color ?? null
-            ),
-    [projectRecords]
+    (node: MapNode) => {
+      if (node.kind === 'root') return 'var(--color-muted-foreground)'
+      if (node.kind === 'device')
+        return deviceColorVar(
+          (
+            deviceIcons[node.deviceId] ??
+            defaultDeviceIcon(node.deviceId, 'mac', node.deviceId === localId)
+          ).color
+        )
+      if (node.projectId === WORKSPACE_ID) return 'var(--color-muted-foreground)'
+      const record = byKey.get(projectKey(node.projectId, node.device))?.record
+      return projectHue(node.projectId, record?.settings.color ?? null)
+    },
+    [byKey, deviceIcons, localId]
   )
   const select = useCallback(
-    (node: MapNode) => {
+    async (node: MapNode) => {
       if (node.kind === 'root') {
         showPanel(null)
         camera.reset()
-      } else if (node.kind === 'done') toggleDone(node.projectId)
-      else if (node.kind === 'day') toggleDay(node.projectId, node.day)
-      else if (node.kind === 'project') {
+        return
+      }
+      // The hub opens its own menu; folding and unfolding stays on the map.
+      if (node.kind === 'device') return
+      if (node.kind === 'done') return toggleDone(projectKey(node.projectId, node.device))
+      if (node.kind === 'day') return toggleDay(projectKey(node.projectId, node.device), node.day)
+      // Another device's project or worker opens once the window shows that device.
+      if (node.device !== null) {
+        const owner = node.device === localId ? null : node.device
+        if (viewingDevice() !== owner) await useAppStore.getState().viewDevice(owner)
+      }
+      if (node.kind === 'project') {
         focusProject(node.projectId)
         showPanel(null)
       } else if (node.kind === 'kept') {
@@ -144,14 +180,14 @@ export function MapView() {
         camera.reveal(boxOf(node), 0)
       }
     },
-    [camera, focusProject, showPanel, toggleDay, toggleDone]
+    [camera, focusProject, localId, showPanel, toggleDay, toggleDone]
   )
   const nextWaiting = useCallback(() => {
     const waiting = map.nodes.filter((n) => n.kind === 'worker' && isWaitingOnUser(n.worker))
     if (!waiting.length) return
     const index = waiting.findIndex((n) => n.id === selectedWorker)
     const next = waiting[(index + 1) % waiting.length]
-    select(next)
+    void select(next)
     camera.focus(boxOf(next), 0)
   }, [camera, map, select, selectedWorker])
   useEffect(() => {
@@ -159,7 +195,7 @@ export function MapView() {
       const target = event.target as Element
       if (
         target.closest?.(
-          'textarea, input, [contenteditable="true"], .router-panel, .worker-panel'
+          'textarea, input, [contenteditable="true"], dialog, .router-panel, .worker-panel'
         ) ||
         event.metaKey ||
         event.ctrlKey
@@ -184,14 +220,14 @@ export function MapView() {
         camera.reveal(boxOf(best), 0)
       } else if (event.key === 'Enter') {
         const node = active ? byId.get(active) : undefined
-        if (node?.kind === 'project') showChat(node.projectId)
-        else if (node) select(node)
+        if (node?.kind === 'project' && onViewed(node)) showChat(node.projectId)
+        else if (node) void select(node)
       } else if (event.key.toLowerCase() === 'f') camera.reset()
       else if (event.key.toLowerCase() === 'n') nextWaiting()
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [byId, camera, map, nextWaiting, select, showChat])
+  }, [byId, camera, map, nextWaiting, onViewed, select, showChat])
   const nodeAt = (target: EventTarget) => {
     const id = (target as Element).closest<HTMLElement>('[data-node]')?.dataset.node
     return id ? byId.get(id) : undefined
@@ -199,7 +235,9 @@ export function MapView() {
   const workers = projects.flatMap((p) => p.workers).filter((w) => w.status !== 'removed')
   const waiting = workers.filter(isWaitingOnUser).length
   const working = workers.filter(isWorking).length
-  const focusProjectData = projects.find((p) => p.id === projectId)
+  const focusProjectData = projects.find(
+    (p) => p.id === projectId && (!viewedHub || p.device === viewedHub)
+  )
   const target = workers.find((w) => w.id === selectedWorker) ?? null
   const targetProject = target ? projects.find((p) => p.workers.includes(target)) : focusProjectData
   const targetRouter = useRouterStore((s) =>
@@ -209,6 +247,7 @@ export function MapView() {
     <main className="map-view">
       <div className="map-stage" ref={stage}>
         <div className="map-world" ref={world}>
+          <MapTerritories territories={map.territories} nodes={map.nodes} />
           <MapEdges map={map} projects={projects} lit={lit} hueOf={hueOf} />
           <div className="map-signals" aria-hidden="true" />
           {/* biome-ignore lint/a11y/useKeyWithClickEvents: the window listener above handles keys. */}
@@ -219,11 +258,11 @@ export function MapView() {
             onClick={(event) => {
               if ((event.target as Element).closest('button')) return
               const node = nodeAt(event.target)
-              if (node) select(node)
+              if (node) void select(node)
             }}
             onDoubleClick={(event) => {
               const node = nodeAt(event.target)
-              if (node?.kind === 'project') showChat(node.projectId)
+              if (node?.kind === 'project' && onViewed(node)) showChat(node.projectId)
             }}
             onPointerOver={(event) => setHover(nodeAt(event.target)?.id ?? null)}
             onPointerLeave={() => setHover(null)}
@@ -234,14 +273,17 @@ export function MapView() {
                 node={node}
                 project={
                   node.kind === 'project'
-                    ? projects.find((p) => p.id === node.projectId)
+                    ? byKey.get(projectKey(node.projectId, node.device))
                     : undefined
                 }
                 hue={hueOf(node)}
                 selected={
                   node.kind === 'worker'
                     ? node.id === selectedWorker
-                    : node.kind === 'project' && node.projectId === projectId && !selectedWorker
+                    : node.kind === 'project' &&
+                      node.projectId === projectId &&
+                      onViewed(node) &&
+                      !selectedWorker
                 }
                 dim={Boolean(lit && !lit.has(node.id))}
                 now={now}

@@ -23,6 +23,7 @@ import { ProjectIcon } from '../ProjectIcon'
 import { useRouterStore } from '../store'
 import { WorkerAvatar } from '../WorkerLink'
 import { WorkspaceIcon } from '../WorkspaceIcon'
+import { DeviceHub } from './DeviceHub'
 import { dayLabel } from './days'
 import type { WorkerProject } from './projects'
 
@@ -58,7 +59,7 @@ function routerLine(project: WorkerProject | undefined): string | null {
 function ProjectBody({ node, project }: { node: ProjectNode; project?: WorkerProject }) {
   const { t } = useTranslation()
   const dreaming = useDreaming(project?.router?.id)
-  const record = useAppStore((s) => s.projects.find((p) => p.id === node.projectId))
+  const record = project?.record
   const icon =
     node.projectId === WORKSPACE_ID ? (
       <WorkspaceIcon />
@@ -231,7 +232,10 @@ export const MapNodeView = memo(function MapNodeView({
         : tone
           ? 'ended'
           : ''
-  const quiet = node.kind === 'project' && node.quiet ? 'quiet' : ''
+  const quiet =
+    (node.kind === 'project' && node.quiet) || (node.kind === 'device' && !node.online)
+      ? 'quiet'
+      : ''
   return (
     <div
       role="treeitem"
@@ -253,6 +257,8 @@ export const MapNodeView = memo(function MapNodeView({
           <UserAvatar />
           <strong>{name ?? t('map.you')}</strong>
         </>
+      ) : node.kind === 'device' ? (
+        <DeviceHub node={node} />
       ) : node.kind === 'project' ? (
         <ProjectBody node={node} project={project} />
       ) : node.kind === 'worker' ? (

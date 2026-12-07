@@ -5,12 +5,20 @@ import {
   EllipsisIcon,
   LaptopIcon,
   NetworkIcon,
+  PencilIcon,
   PlusIcon,
   SmartphoneIcon
 } from '@renderer/components/ui/icons'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/ui/menu'
-import { createContext, type ReactNode, useContext, useState } from 'react'
+import { type CSSProperties, createContext, type ReactNode, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  DeviceGlyphIcon,
+  DeviceIconDialog,
+  type DeviceIconTarget,
+  deviceColorVar,
+  useDeviceIcon
+} from './device-icon'
 import type { DeviceEntry, DeviceKind } from './devices'
 import { useRemoteStore } from './store'
 
@@ -105,7 +113,7 @@ export function ModuleBadge({ tone, children }: { tone: 'wait' | 'beta'; childre
 }
 
 /** Removing a device from everything at once, and from the relay account; asks twice to forget. */
-function DeviceMenu({ entry }: { entry: DeviceEntry }) {
+function DeviceMenu({ entry, onChangeIcon }: { entry: DeviceEntry; onChangeIcon: () => void }) {
   const { t } = useTranslation()
   const forget = useRemoteStore((s) => s.forgetDevice)
   const removeFromAccount = useRemoteStore((s) => s.relayRemoveMac)
@@ -123,6 +131,7 @@ function DeviceMenu({ entry }: { entry: DeviceEntry }) {
         />
       </MenuTrigger>
       <MenuContent align="end">
+        {deviceId ? <MenuItem onSelect={onChangeIcon}>{t('remote.icon.change')}</MenuItem> : null}
         {relayMac ? (
           <MenuItem onSelect={() => void removeFromAccount(relayMac.mailbox)}>
             {t('remote.detail.removeFromAccount')}
@@ -152,6 +161,51 @@ function DeviceMenu({ entry }: { entry: DeviceEntry }) {
 }
 
 /**
+ * A device's icon with its online dot. With a device id it is a button that opens the icon
+ * dialog; a Mac known only from the relay account keeps its default.
+ */
+export function DeviceIconButton({
+  target,
+  name,
+  online,
+  onOpen
+}: {
+  target: DeviceIconTarget
+  name: string
+  online: boolean | null
+  onOpen: () => void
+}) {
+  const { t } = useTranslation()
+  const icon = useDeviceIcon(target)
+  const style = { '--owl-c': deviceColorVar(icon.color) } as CSSProperties
+  const dot =
+    online === null ? null : (
+      <i className={`remote-status remote-status-${online ? 'online' : 'offline'}`} aria-hidden />
+    )
+  if (!target.deviceId)
+    return (
+      <span className="remote-device-icon" style={style}>
+        <DeviceGlyphIcon icon={icon} size={16} />
+        {dot}
+      </span>
+    )
+  return (
+    <button
+      type="button"
+      className="remote-device-icon"
+      data-editable
+      style={style}
+      aria-label={t('remote.icon.changeFor', { name })}
+      onClick={onOpen}
+    >
+      <DeviceGlyphIcon icon={icon} size={16} />
+      <PencilIcon size={10} className="remote-device-icon-edit" />
+      {dot}
+    </button>
+  )
+}
+
+/**
  * A device in one module: its icon with an online dot, name, the line this module cares about,
  * and this module's actions. `tone` marks a request waiting on the user, or a paused row.
  */
@@ -176,6 +230,7 @@ export function DeviceRow({
   children?: ReactNode
 }) {
   const { hovered, setHovered } = useContext(DeviceHover)
+  const [editing, setEditing] = useState(false)
   return (
     <li
       className="remote-row"
@@ -186,18 +241,27 @@ export function DeviceRow({
       onFocus={() => setHovered(hoverKey)}
       onBlur={() => setHovered(null)}
     >
-      <span className="remote-device-icon">
-        <KindIcon kind={kind} size={16} />
-        <i className={`remote-status remote-status-${online ? 'online' : 'offline'}`} aria-hidden />
-      </span>
+      <DeviceIconButton
+        target={{ deviceId: entry?.deviceId ?? null, key: entry?.key ?? hoverKey, kind }}
+        name={name}
+        online={online}
+        onOpen={() => setEditing(true)}
+      />
       <span className="remote-row-name">
         <strong>{name}</strong>
         <small>{status}</small>
       </span>
       <span className="remote-row-actions">
         {children}
-        {entry ? <DeviceMenu entry={entry} /> : null}
+        {entry ? <DeviceMenu entry={entry} onChangeIcon={() => setEditing(true)} /> : null}
       </span>
+      {editing && entry?.deviceId ? (
+        <DeviceIconDialog
+          target={{ deviceId: entry.deviceId, key: entry.key, kind }}
+          name={name}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
     </li>
   )
 }

@@ -629,3 +629,100 @@
     display: none;
   }
 }
+
+/* Devices: with paired devices each one gets a hub off the center and a tinted territory
+   behind its projects, in the device's own color. An offline device is hatched and faded. */
+.map-territories {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.map-territory {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--owl-c) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--owl-c) 16%, transparent);
+  transition:
+    transform var(--owl-map-move),
+    width var(--owl-map-move),
+    height var(--owl-map-move);
+}
+.map-territory.offline {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--owl-c) 7%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+}
+.map-territory-label {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 28px);
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: 12px;
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--owl-c) 22%, transparent);
+  color: var(--color-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.map-territory-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-territory-label em {
+  color: var(--color-muted-foreground);
+  font-style: normal;
+}
+.map-node.device {
+  border-radius: 50%;
+}
+.map-node.device.quiet {
+  opacity: 0.55;
+}
+.map-hub {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--color-card);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--owl-c) 45%, transparent),
+    var(--owl-map-node-shadow);
+  transition:
+    box-shadow 120ms,
+    transform 100ms;
+}
+.map-hub:hover,
+.map-hub[data-state="open"] {
+  box-shadow:
+    inset 0 0 0 1.5px var(--owl-c),
+    var(--owl-map-node-shadow);
+}
+.map-hub:active {
+  transform: scale(0.94);
+}
+.map-hub-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-muted-foreground);
+  box-shadow: 0 0 0 2px var(--color-card);
+}
+.map-hub-dot.on {
+  background: var(--owl-run);
+}

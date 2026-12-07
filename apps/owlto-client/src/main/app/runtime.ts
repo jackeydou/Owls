@@ -6,6 +6,7 @@ export {
 export { nextAutomationRun, scheduleFromInput } from '../../shared/automations.js'
 export { browserSettingsSchema, siteHost, siteRuleFor } from '../../shared/browser-panel.js'
 export { commandReceiptSchema, deviceCommandSchema } from '../../shared/device.js'
+export { defaultDeviceIcon } from '../../shared/device-icons.js'
 export * as feedback from '../../shared/feedback.js'
 export {
   isLocalHref,

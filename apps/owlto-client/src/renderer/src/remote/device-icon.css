@@ -1,0 +1,103 @@
+/* Device colors: the same choice reads in both themes. Green and amber are left out on purpose:
+   they mean running and waiting. */
+:root {
+  --owl-device-graphite: #1a1c1f;
+  --owl-device-blue: #2f62c9;
+  --owl-device-purple: #8b55c9;
+  --owl-device-brown: #8a5a3c;
+  --owl-device-indigo: #4f46b8;
+  --owl-device-rose: #b8456e;
+}
+[data-theme="dark"] {
+  --owl-device-graphite: #e8e8e8;
+  --owl-device-blue: #7ea3ee;
+  --owl-device-purple: #b996e6;
+  --owl-device-brown: #c99a78;
+  --owl-device-indigo: #9b95ec;
+  --owl-device-rose: #e48aab;
+}
+.owl-device-glyph {
+  flex-shrink: 0;
+}
+
+.owl-device-dialog {
+  width: min(380px, calc(100vw - 48px));
+}
+.owl-device-dialog > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.owl-device-dialog h2 {
+  font-size: var(--owl-text-lg);
+  font-weight: 600;
+}
+.owl-device-dialog header p {
+  margin-top: 2px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.owl-device-preview {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-card);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--owl-c) 45%, transparent),
+    0 2px 8px rgb(16 18 22 / 10%);
+}
+.owl-device-glyphs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  justify-items: center;
+  margin-bottom: 16px;
+}
+.owl-device-glyphs button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--owl-radius-md);
+  transition:
+    background 120ms,
+    transform 100ms;
+}
+.owl-device-glyphs button:hover {
+  background: var(--color-card-muted);
+}
+.owl-device-glyphs button:active,
+.owl-device-colors button:active {
+  transform: scale(0.94);
+}
+.owl-device-glyphs button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--owl-c) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--owl-c);
+}
+.owl-device-colors {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-left: 4px;
+}
+.owl-device-colors button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--owl-c);
+  transition: transform 100ms;
+}
+.owl-device-colors button[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--color-card),
+    0 0 0 3.5px var(--owl-c);
+}
+.owl-device-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

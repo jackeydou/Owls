@@ -1,0 +1,1 @@
+- Devices: each device gets an icon you can change in Settings → Devices, and with paired devices the thread list shows every device's threads in one list with a device filter, and the overview map groups projects under a hub and a tinted area per device. (#289)

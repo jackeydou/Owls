@@ -218,6 +218,15 @@ html[data-platform="darwin"] {
 .router-project > i.wait {
   background: var(--owl-wait);
 }
+/* With paired devices, a fixed column at the row's end shows the device a thread runs on;
+   this Mac's threads leave it empty, so other devices' threads stand out. */
+.router-thread > .router-thread-device {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
 /* The right-click menu opens at a zero-size point placed where the pointer was. */
 .thread-menu-anchor {
   position: fixed;
