@@ -127,7 +127,7 @@ export type UpdateSnapshot = {
 }
 
 /**
- * Whether Remote Router (Settings → Devices, the device picker, the listener, the relay and
+ * Whether Remote Router (Settings → Devices, the device filter, the listener, the relay and
  * cross-device collaboration) runs. Debug builds, `pnpm dev` and beta releases ship it
  * (`built`). A Mac that follows the beta channel keeps it on stable builds too: the beta feed
  * moves beta users onto each newer stable release, which would otherwise take it away.

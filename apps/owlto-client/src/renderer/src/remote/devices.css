@@ -18,6 +18,15 @@
 .remote-page-head h2 {
   margin: 0;
 }
+.remote-this-mac {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
 .remote-page-head > button {
   flex-shrink: 0;
 }
@@ -171,8 +180,30 @@
     color 120ms;
 }
 .remote-row[data-hovered] .remote-device-icon {
+  background: color-mix(in srgb, var(--owl-c, var(--color-foreground)) 14%, transparent);
+}
+/* An icon the user can change: a pressed state, and a pencil badge under the pointer or focus. */
+.remote-device-icon[data-editable] {
+  cursor: pointer;
+}
+.remote-device-icon[data-editable]:active {
+  transform: scale(0.94);
+}
+.remote-device-icon-edit {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 50%;
   background: var(--color-foreground);
   color: var(--color-background);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.remote-device-icon[data-editable]:hover .remote-device-icon-edit,
+.remote-device-icon[data-editable]:focus-visible .remote-device-icon-edit {
+  opacity: 1;
 }
 .remote-device-icon[data-empty] {
   border: 1px dashed var(--color-border);

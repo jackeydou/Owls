@@ -1,4 +1,4 @@
-/* Remote Router: the sidebar device picker and Settings → Devices. */
+/* Remote Router: Settings → Devices. */
 .remote-status {
   display: inline-block;
   flex-shrink: 0;
@@ -13,20 +13,6 @@
 }
 .remote-status-connecting {
   background: var(--owl-wait);
-}
-.remote-device-picker .remote-device-chevron {
-  margin-left: auto;
-  color: var(--color-muted-foreground);
-}
-.remote-device-picker > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.remote-device-state {
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
 }
 
 .remote-intro {

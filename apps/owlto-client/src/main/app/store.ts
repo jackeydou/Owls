@@ -75,7 +75,8 @@ export class OwltoStore {
           browser: defaultBrowserSettings,
           browserDownloadsPath: null,
           notesLocation: 'local',
-          simulator: defaultSimulatorSettings
+          simulator: defaultSimulatorSettings,
+          deviceIcons: {}
         }
   }
   saveSettings(value: AppSettings): AppSettings {

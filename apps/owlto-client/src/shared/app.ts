@@ -31,6 +31,7 @@ import {
   type NotesStorage,
   type NotesStorageSwitch
 } from './cards.js'
+import { deviceIconSchema } from './device-icons.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from './feedback.js'
 import type { FilePreviewResult, FileTarget, OpenFileIn } from './file-preview.js'
 import type { GitHubAccount, PullRequestOverview, WorkerGitHubStatus } from './github.js'
@@ -455,7 +456,12 @@ export const settingsSchema = z.object({
   /** The iOS Simulator panel: whether workers get its tools, and the devices they may use. */
   simulator: simulatorSettingsSchema
     .catch(defaultSimulatorSettings)
-    .default(defaultSimulatorSettings)
+    .default(defaultSimulatorSettings),
+  /**
+   * The icon the user picked for each device, this Mac included, by device id; a device
+   * without one gets `defaultDeviceIcon`. Added later, so older rows have none.
+   */
+  deviceIcons: z.record(deviceIdSchema, deviceIconSchema).catch({}).default({})
 })
 /**
  * Rows from before `connectedAgents` remembered the opposite, the agents the user

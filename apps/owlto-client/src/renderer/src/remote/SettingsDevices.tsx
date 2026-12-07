@@ -6,7 +6,8 @@ import { failureMessage } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { AddDeviceDialog, type AddDeviceStart } from './AddDeviceDialog'
 import { LinkModule, UsedModule, UsesModule } from './DeviceModules'
-import { DeviceHover } from './DeviceRow'
+import { DeviceHover, DeviceIconButton } from './DeviceRow'
+import { DeviceIconDialog } from './device-icon'
 import { deviceEntries } from './devices'
 import { useRemoteStore, watchRemote } from './store'
 import './remote.css'
@@ -26,6 +27,7 @@ export function DevicesSettingsPane() {
   const collaboration = useAppStore((s) => s.settings.experiments.crossDevice)
   const [adding, setAdding] = useState<AddDeviceStart | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
+  const [editingThisMac, setEditingThisMac] = useState(false)
   const hover = useMemo(() => ({ hovered, setHovered }), [hovered])
   useEffect(() => watchRemote(), [])
   const account = overview?.relay.account
@@ -35,10 +37,20 @@ export function DevicesSettingsPane() {
   }, [login, loadRelayMacs])
   if (!overview) return <section className="owlto-settings-section remote-settings" />
   const entries = deviceEntries(overview, login ? relayMacs : null, collaboration)
+  const thisMac = { deviceId: overview.deviceId, key: overview.deviceId, kind: 'mac' } as const
   return (
     <section className="owlto-settings-section remote-settings">
       <div className="remote-page-head">
         <h2>{t('remote.title')}</h2>
+        <span className="remote-this-mac">
+          <DeviceIconButton
+            target={thisMac}
+            name={overview.deviceName}
+            online={null}
+            onOpen={() => setEditingThisMac(true)}
+          />
+          {t('remote.thisMacNamed', { name: overview.deviceName })}
+        </span>
         <Button size="sm" onClick={() => setAdding('phone')}>
           <PlusIcon size={14} />
           {t('remote.add.title')}
@@ -60,6 +72,13 @@ export function DevicesSettingsPane() {
         />
         <LinkModule overview={overview} entries={entries} collaboration={collaboration} />
       </DeviceHover.Provider>
+      {editingThisMac ? (
+        <DeviceIconDialog
+          target={thisMac}
+          name={overview.deviceName}
+          onClose={() => setEditingThisMac(false)}
+        />
+      ) : null}
       {adding ? (
         <AddDeviceDialog
           overview={overview}

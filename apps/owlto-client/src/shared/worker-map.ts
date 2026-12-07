@@ -8,7 +8,11 @@ export type MapProject = {
   /** False until the project has a Router conversation; such projects draw small. */
   hasConversation: boolean
   workers: RouterWorker[]
+  /** The device hub the project hangs off when the map groups by device (`devices`). */
+  device?: string
 }
+/** A device whose projects hang off one hub between the center and its projects. */
+export type MapDevice = { id: string; online: boolean }
 export type WorkerMapInput = {
   projects: MapProject[]
   /** Workers with an approval drawn on their node, which makes the node taller. */
@@ -26,10 +30,25 @@ export type WorkerMapInput = {
   dayOf(iso: string): string
   /** Sides from the previous layout, so live changes never swap a project's side. */
   sides: ReadonlyMap<string, MapSide>
+  /**
+   * When given, each device gets a hub off the center and its projects (by `device`) hang
+   * off that hub, in this order. Sides then belong to devices, keyed `device:<id>`.
+   */
+  devices?: MapDevice[]
 }
-type Box = { id: string; x: number; y: number; width: number; height: number; side: MapSide | 0 }
+type Box = {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+  side: MapSide | 0
+  /** The device hub the node hangs under; null without devices. */
+  device: string | null
+}
 export type MapNode =
   | (Box & { kind: 'root' })
+  | (Box & { kind: 'device'; deviceId: string; online: boolean })
   | (Box & { kind: 'project'; projectId: string; quiet: boolean })
   | (Box & {
       kind: 'worker'
@@ -43,9 +62,30 @@ export type MapNode =
   | (Box & { kind: 'day'; projectId: string; day: string; count: number; open: boolean })
   | (Box & { kind: 'kept'; projectId: string; worker: RouterWorker })
 export type MapEdge = { id: string; from: string; to: string }
-export type WorkerMap = { nodes: MapNode[]; edges: MapEdge[]; sides: Map<string, MapSide> }
+/** The area one device's hub and projects take, with room at the top for its label. */
+export type MapTerritory = {
+  device: string
+  side: MapSide
+  x: number
+  y: number
+  width: number
+  height: number
+}
+export type WorkerMap = {
+  nodes: MapNode[]
+  edges: MapEdge[]
+  sides: Map<string, MapSide>
+  /** One per device hub; empty without devices. */
+  territories: MapTerritory[]
+}
 /** A worker reported to its project, or the user's answer reached a waiting worker. */
-export type WorkerSignal = { kind: 'report' | 'answer'; workerId: string; projectId: string }
+export type WorkerSignal = {
+  kind: 'report' | 'answer'
+  workerId: string
+  projectId: string
+  /** The project's device hub, when the map groups by device. */
+  device?: string
+}
 
 const ROOT_SIZE = 72
 const PROJECT = { width: 224, height: 86 }
@@ -58,6 +98,12 @@ const KEPT = { width: 132, height: 30 }
 const GAP_X = 54
 const GAP_Y = 12
 const GAP_PROJECT = 34
+const HUB_SIZE = 44
+/** Between two devices on one side: wide enough for both territories' padding. */
+const GAP_DEVICE = 76
+const TERRITORY_PAD = 20
+/** Above a territory's top node, where its device label sits. */
+const TERRITORY_LABEL = 44
 
 const running = (w: RouterWorker) =>
   w.status === 'starting' || w.status === 'running' || w.status === 'waiting'
@@ -72,7 +118,7 @@ export const isInPlay = (w: RouterWorker) =>
 
 type Tree = {
   id: string
-  kind: 'project' | 'worker' | 'done' | 'day' | 'kept'
+  kind: 'device' | 'project' | 'worker' | 'done' | 'day' | 'kept'
   width: number
   height: number
   children: Tree[]
@@ -80,8 +126,14 @@ type Tree = {
 }
 const byAge = (a: RouterWorker, b: RouterWorker) =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
-/** The key of one project's finished-work day in `flippedDays`. */
-export const dayKey = (projectId: string, day: string) => `${projectId}:${day}`
+/**
+ * A project on the map: its id, scoped by device when the map groups by device, since the
+ * Workspace has the same id on every device. `openDone` and `flippedDays` use this key.
+ */
+export const projectKey = (projectId: string, device?: string | null) =>
+  device ? `${device}/${projectId}` : projectId
+/** The key of one project's finished-work day in `flippedDays`; `project` is a `projectKey`. */
+export const dayKey = (project: string, day: string) => `${project}:${day}`
 
 /** Children by parent, skipping removed workers so their children move up a level. */
 function childrenByParent(workers: RouterWorker[]): Map<string | null, RouterWorker[]> {
@@ -108,6 +160,7 @@ function childrenByParent(workers: RouterWorker[]): Map<string | null, RouterWor
 }
 
 function projectTree(project: MapProject, input: WorkerMapInput): Tree {
+  const key = projectKey(project.id, project.device)
   const children = childrenByParent(project.workers)
   const kids = (w: RouterWorker) => children.get(w.id) ?? []
   const subtreeInPlay = (w: RouterWorker): boolean => isInPlay(w) || kids(w).some(subtreeInPlay)
@@ -141,7 +194,7 @@ function projectTree(project: MapProject, input: WorkerMapInput): Tree {
   const done = roots.filter((w) => !subtreeInPlay(w))
   const trees = inPlay.map(workerTree)
   if (done.length) {
-    const open = input.openDone.has(project.id)
+    const open = input.openDone.has(key)
     // Finished work piles up fast, so it opens into days, newest first, each newest worker first.
     const days = new Map<string, RouterWorker[]>()
     for (const worker of [...done].reverse()) {
@@ -152,9 +205,9 @@ function projectTree(project: MapProject, input: WorkerMapInput): Tree {
       .sort((a, b) => b.localeCompare(a))
       .map((day, index): Tree => {
         const workers = days.get(day) ?? []
-        const shown = (index === 0) !== input.flippedDays.has(dayKey(project.id, day))
+        const shown = (index === 0) !== input.flippedDays.has(dayKey(key, day))
         return {
-          id: `day:${project.id}:${day}`,
+          id: `day:${key}:${day}`,
           kind: 'day',
           ...DAY,
           children: shown ? workers.map(workerTree) : [],
@@ -169,7 +222,7 @@ function projectTree(project: MapProject, input: WorkerMapInput): Tree {
         }
       })
     trees.push({
-      id: `done:${project.id}`,
+      id: `done:${key}`,
       kind: 'done',
       ...DONE,
       children: open ? dayTrees : [],
@@ -193,7 +246,7 @@ function projectTree(project: MapProject, input: WorkerMapInput): Tree {
   const quiet = !project.hasConversation && !project.workers.length
   const size = quiet ? QUIET_PROJECT : PROJECT
   return {
-    id: `project:${project.id}`,
+    id: `project:${key}`,
     kind: 'project',
     ...size,
     children: trees,
@@ -216,27 +269,59 @@ export function buildWorkerMap(input: WorkerMapInput): WorkerMap {
     (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
   )
   const trees = projects.map((p) => projectTree(p, input))
+  // Without devices every project is a branch of its own; with them, each device is.
+  const branches: { key: string; device: string | null; tree: Tree }[] = input.devices
+    ? input.devices.map((device) => ({
+        key: `device:${device.id}`,
+        device: device.id,
+        tree: {
+          id: `device:${device.id}`,
+          kind: 'device',
+          width: HUB_SIZE,
+          height: HUB_SIZE,
+          children: trees.filter((_, i) => projects[i].device === device.id),
+          build: (box) => ({ ...box, kind: 'device', deviceId: device.id, online: device.online })
+        }
+      }))
+    : projects.map((project, i) => ({ key: project.id, device: null, tree: trees[i] }))
+  const gap = input.devices ? GAP_DEVICE : GAP_PROJECT
   const sides = new Map<string, MapSide>()
   const load = { 1: 0, [-1]: 0 }
-  const claim = (id: string, side: MapSide, tree: Tree) => {
-    sides.set(id, side)
-    load[side] += bandOf(tree) + GAP_PROJECT
+  const claim = (key: string, side: MapSide, tree: Tree) => {
+    sides.set(key, side)
+    load[side] += bandOf(tree) + gap
   }
-  // Known sides count first, so a new project balances against all of them.
-  projects.forEach((project, i) => {
-    const known = input.sides.get(project.id)
-    if (known) claim(project.id, known, trees[i])
-  })
-  projects.forEach((project, i) => {
-    if (!sides.has(project.id)) claim(project.id, load[1] <= load[-1] ? 1 : -1, trees[i])
-  })
+  // Known sides count first, so a new branch balances against all of them.
+  for (const branch of branches) {
+    const known = input.sides.get(branch.key)
+    if (known) claim(branch.key, known, branch.tree)
+  }
+  for (const branch of branches)
+    if (!sides.has(branch.key)) claim(branch.key, load[1] <= load[-1] ? 1 : -1, branch.tree)
 
   const half = ROOT_SIZE / 2
   const nodes: MapNode[] = [
-    { id: 'root', kind: 'root', x: -half, y: -half, width: ROOT_SIZE, height: ROOT_SIZE, side: 0 }
+    {
+      id: 'root',
+      kind: 'root',
+      x: -half,
+      y: -half,
+      width: ROOT_SIZE,
+      height: ROOT_SIZE,
+      side: 0,
+      device: null
+    }
   ]
   const edges: MapEdge[] = []
-  const place = (tree: Tree, x: number, top: number, side: MapSide, parent: string) => {
+  const territories: MapTerritory[] = []
+  const place = (
+    tree: Tree,
+    x: number,
+    top: number,
+    side: MapSide,
+    parent: string,
+    device: string | null
+  ) => {
     const band = bandOf(tree)
     nodes.push(
       tree.build({
@@ -245,7 +330,8 @@ export function buildWorkerMap(input: WorkerMapInput): WorkerMap {
         y: top + band / 2 - tree.height / 2,
         width: tree.width,
         height: tree.height,
-        side
+        side,
+        device
       })
     )
     edges.push({ id: tree.id, from: parent, to: tree.id })
@@ -255,22 +341,31 @@ export function buildWorkerMap(input: WorkerMapInput): WorkerMap {
     let cursor = top + (band - inner) / 2
     for (const child of tree.children) {
       const childX = side > 0 ? x + tree.width + GAP_X : x - GAP_X - child.width
-      place(child, childX, cursor, side, tree.id)
+      place(child, childX, cursor, side, tree.id, device)
       cursor += bandOf(child) + GAP_Y
     }
   }
   for (const side of [1, -1] as const) {
-    const branch = trees.filter((_, i) => sides.get(projects[i].id) === side)
+    const onSide = branches.filter((b) => sides.get(b.key) === side)
     const total =
-      branch.reduce((sum, t) => sum + bandOf(t), 0) + Math.max(0, branch.length - 1) * GAP_PROJECT
+      onSide.reduce((sum, b) => sum + bandOf(b.tree), 0) + Math.max(0, onSide.length - 1) * gap
     let cursor = -total / 2
-    for (const tree of branch) {
+    for (const { tree, device } of onSide) {
       const x = side > 0 ? half + GAP_X : -half - GAP_X - tree.width
-      place(tree, x, cursor, side, 'root')
-      cursor += bandOf(tree) + GAP_PROJECT
+      const first = nodes.length
+      place(tree, x, cursor, side, 'root', device)
+      if (device) {
+        const own = nodes.slice(first)
+        const x0 = Math.min(...own.map((n) => n.x)) - TERRITORY_PAD
+        const y0 = Math.min(...own.map((n) => n.y)) - TERRITORY_LABEL
+        const x1 = Math.max(...own.map((n) => n.x + n.width)) + TERRITORY_PAD
+        const y1 = Math.max(...own.map((n) => n.y + n.height)) + TERRITORY_PAD
+        territories.push({ device, side, x: x0, y: y0, width: x1 - x0, height: y1 - y0 })
+      }
+      cursor += bandOf(tree) + gap
     }
   }
-  return { nodes, edges, sides }
+  return { nodes, edges, sides, territories }
 }
 
 /** Status changes since `previous` that the map announces. Workers it has not seen stay silent. */
@@ -283,7 +378,11 @@ export function workerSignals(
     for (const worker of project.workers) {
       const was = previous.get(worker.id)
       if (!was || was === worker.status) continue
-      const to = { workerId: worker.id, projectId: project.id }
+      const to = {
+        workerId: worker.id,
+        projectId: project.id,
+        ...(project.device ? { device: project.device } : {})
+      }
       // Updates can arrive batched, so a fast worker may skip `running` or `reported` here.
       const finished =
         worker.status === 'reported' || (worker.status === 'idle' && was !== 'reported')
@@ -303,10 +402,11 @@ export function signalRoute(map: WorkerMap, signal: WorkerSignal): string[] {
   const parents = new Map(map.edges.map((e) => [e.to, e.from]))
   const shown = new Set(map.nodes.map((n) => n.id))
   const report = signal.kind === 'report'
-  const folded = `done:${signal.projectId}`
+  const key = projectKey(signal.projectId, signal.device)
+  const folded = `done:${key}`
   const start = shown.has(signal.workerId) ? signal.workerId : report ? folded : null
   if (!start || !shown.has(start)) return []
-  const stop = report ? `project:${signal.projectId}` : 'root'
+  const stop = report ? `project:${key}` : 'root'
   const route = [start]
   for (let id = parents.get(start); id; id = parents.get(id)) {
     route.unshift(id)

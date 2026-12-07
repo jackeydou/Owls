@@ -361,3 +361,74 @@ test('signalRoute reaches a folded worker through its finished group', () => {
   const empty = map([project('p')])
   assert.deepEqual(signalRoute(empty, { kind: 'report', workerId: 'a', projectId: 'p' }), [])
 })
+
+const hubbed = (projects, devices, options = {}) => map(projects, { devices, ...options })
+const on = (device, id, workers = []) => ({ ...project(id, workers), device })
+
+test('with devices, projects hang off their device hub and hubs off the center', () => {
+  const result = hubbed(
+    [
+      on('dv_a', 'workspace', [worker('a1')]),
+      on('dv_b', 'workspace', [worker('b1')]),
+      on('dv_b', 'app')
+    ],
+    [
+      { id: 'dv_a', online: true },
+      { id: 'dv_b', online: false }
+    ]
+  )
+  assert.equal(parentOf(result, 'device:dv_a'), 'root')
+  assert.equal(parentOf(result, 'device:dv_b'), 'root')
+  // The Workspace has one id on every device, so its nodes are scoped by device.
+  assert.equal(parentOf(result, 'project:dv_a/workspace'), 'device:dv_a')
+  assert.equal(parentOf(result, 'project:dv_b/workspace'), 'device:dv_b')
+  assert.equal(parentOf(result, 'a1'), 'project:dv_a/workspace')
+  assert.equal(node(result, 'device:dv_b').online, false)
+  assert.equal(node(result, 'b1').device, 'dv_b')
+  assert.equal(result.sides.get('device:dv_a'), 1)
+  assert.equal(result.sides.get('device:dv_b'), -1)
+  assert.deepEqual(overlaps(result), [])
+})
+
+test('device territories hold their own nodes and never overlap', () => {
+  const projects = []
+  for (const device of ['dv_a', 'dv_b', 'dv_c'])
+    for (const name of ['one', 'two'])
+      projects.push(
+        on(device, name, [worker(`${device}-${name}-1`), worker(`${device}-${name}-2`)])
+      )
+  const result = hubbed(projects, [
+    { id: 'dv_a', online: true },
+    { id: 'dv_b', online: true },
+    { id: 'dv_c', online: true }
+  ])
+  assert.equal(result.territories.length, 3)
+  for (const area of result.territories) {
+    for (const n of result.nodes.filter((x) => x.device === area.device)) {
+      assert.ok(n.x >= area.x && n.x + n.width <= area.x + area.width, n.id)
+      assert.ok(n.y >= area.y && n.y + n.height <= area.y + area.height, n.id)
+    }
+    const root = node(result, 'root')
+    assert.ok(area.x > root.x + root.width || area.x + area.width < root.x, area.device)
+  }
+  const [a, b, c] = result.territories
+  for (const [x, y] of [
+    [a, b],
+    [a, c],
+    [b, c]
+  ]) {
+    const apart =
+      x.x + x.width <= y.x || y.x + y.width <= x.x || x.y + x.height <= y.y || y.y + y.height <= x.y
+    assert.ok(apart, `${x.device} and ${y.device}`)
+  }
+  assert.deepEqual(map([project('p', [worker('w')])]).territories, [])
+})
+
+test('signals on a device map route through the scoped project', () => {
+  const a = worker('sa', { status: 'reported', report: done })
+  const result = hubbed([on('dv_a', 'p', [a])], [{ id: 'dv_a', online: true }])
+  const [signal] = workerSignals(new Map([['sa', 'running']]), [on('dv_a', 'p', [a])])
+  assert.deepEqual(signal, { kind: 'report', workerId: 'sa', projectId: 'p', device: 'dv_a' })
+  assert.deepEqual(signalRoute(result, signal), ['project:dv_a/p', 'done:dv_a/p'])
+  assert.deepEqual(signalRoute(result, { ...signal, kind: 'answer' }), [])
+})

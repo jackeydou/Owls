@@ -1,0 +1,87 @@
+/* The thread list's device filter: "All", then one button per device. Pressed devices are raised
+   with a line in their color; while filtering, the others go grey. */
+.device-filter {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 3px;
+  border-radius: var(--owl-radius-sm);
+  background: color-mix(in srgb, var(--color-foreground) 4%, transparent);
+}
+.device-filter-all,
+.device-filter-device,
+.device-filter-more {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: var(--owl-radius-xs);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-2xs);
+  transition:
+    background 120ms,
+    box-shadow 120ms,
+    transform 100ms;
+}
+.device-filter-all {
+  padding: 0 10px;
+}
+.device-filter-device {
+  width: 34px;
+}
+.device-filter-more {
+  padding: 0 8px;
+}
+.device-filter-all:hover,
+.device-filter-device:hover,
+.device-filter-more:hover {
+  background: var(--color-sidebar-hover);
+}
+.device-filter-all:active,
+.device-filter-device:active,
+.device-filter-more:active {
+  transform: scale(0.94);
+}
+.device-filter-all[aria-pressed="true"],
+.device-filter-device[aria-pressed="true"] {
+  background: var(--color-card);
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    0 1px 2px rgb(26 28 31 / 8%);
+}
+.device-filter-device[aria-pressed="true"]::after {
+  position: absolute;
+  right: 11px;
+  bottom: 2px;
+  left: 11px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--owl-c);
+  content: "";
+}
+.device-filter-device[data-offline] .owl-device-glyph {
+  opacity: 0.45;
+}
+.device-filter-rule {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--color-border-strong);
+}
+.device-filter-dot {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--color-sidebar);
+}
+.device-filter-dot.run {
+  background: var(--owl-run);
+}
+.device-filter-dot.wait {
+  background: var(--owl-wait);
+}

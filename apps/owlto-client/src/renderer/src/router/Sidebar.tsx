@@ -13,35 +13,58 @@ import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { AnchoredTooltip } from '@renderer/components/ui/tooltip'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Router } from '../../../shared/app'
 import { DreamingOwl } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { useDreaming } from '../memory/dreaming'
-import { DevicePicker } from '../remote/DevicePicker'
-import { useViewingRemote } from '../remote/viewing'
+import { DeviceFilter } from '../remote/DeviceFilter'
+import { DeviceGlyphIcon, useDeviceIcon } from '../remote/device-icon'
+import {
+  type FleetThread,
+  inFilter,
+  mergeFleet,
+  threadState,
+  useFleetMode,
+  useFleetStore
+} from '../remote/fleet'
+import { useRemoteStore } from '../remote/store'
+import { useViewingRemote, useViewingStore, viewingDevice } from '../remote/viewing'
 import { usageSummaryRows, useUsageStore, watchUsage } from '../usage/store'
 import { UsagePanel } from '../usage/UsagePanel'
 import { UsageSummary } from '../usage/UsageSummary'
-import { byRecent, isWaitingOnUser, isWorking, threadTitle, useThreadTitle } from './activity'
+import { byRecent, threadTitle, useThreadTitle } from './activity'
 import { usePaneWidth } from './pane-width'
 import { useRouterStore } from './store'
 import { ThreadMenu, useThreadMenu } from './ThreadMenu'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 
-function ThreadEntry({ thread }: { thread: Router }) {
+/** The device a thread runs on, in the list's device column; this Mac leaves it empty. */
+function OwnerGlyph({ owner }: { owner: string }) {
+  const name = useRemoteStore((s) => s.overview?.devices.find((d) => d.deviceId === owner)?.name)
+  const icon = useDeviceIcon({ deviceId: owner, key: owner, kind: 'mac' })
+  return <DeviceGlyphIcon icon={icon} size={14} label={name} />
+}
+
+/**
+ * Opens a thread on the device that runs it, switching the window to that device first.
+ * Resolves once the thread shows.
+ */
+async function openThread(thread: FleetThread): Promise<void> {
+  const { viewDevice, showThread } = useAppStore.getState()
+  if (viewingDevice() !== thread.owner) await viewDevice(thread.owner)
+  showThread(thread.router.id)
+}
+
+function ThreadEntry({ entry, deviceColumn }: { entry: FleetThread; deviceColumn: boolean }) {
   const { t } = useTranslation()
+  const { router: thread, owner, state } = entry
   const [renaming, setRenaming] = useState(false)
   const menu = useThreadMenu()
-  const current = useAppStore((s) => s.view === 'chat' && s.threadId === thread.id)
-  const showThread = useAppStore((s) => s.showThread)
+  // Its menu acts through the device the window shows, so only a thread there has one.
+  const here = useViewingStore((s) => s.deviceId === owner)
+  const current = useAppStore((s) => here && s.view === 'chat' && s.threadId === thread.id)
   const untitled = useThreadTitle()
-  const state = useRouterStore((s) => {
-    const workers = s.workers.filter((w) => w.routerId === thread.id && w.status !== 'removed')
-    if (workers.some(isWaitingOnUser)) return 'wait'
-    return thread.status === 'running' || workers.some(isWorking) ? 'run' : null
-  })
   // Dreaming reads only quiet threads, so it never hides a run or a wait.
-  const dreaming = useDreaming(thread.id) && state === null
+  const dreaming = useDreaming(thread.id) && state === null && here
   const title = threadTitle(thread, untitled)
   const label = state
     ? t(`thread.state.${state}`, { title })
@@ -63,39 +86,78 @@ function ThreadEntry({ thread }: { thread: Router }) {
         className="router-thread"
         aria-label={label}
         aria-current={current || undefined}
-        aria-haspopup="menu"
-        aria-expanded={menu.point !== null}
+        aria-haspopup={here ? 'menu' : undefined}
+        aria-expanded={here ? menu.point !== null : undefined}
         data-menu-open={menu.point !== null || undefined}
-        onClick={() => showThread(thread.id)}
-        onContextMenu={menu.onContextMenu}
+        onClick={() => void openThread(entry)}
+        onContextMenu={here ? menu.onContextMenu : undefined}
       >
         <span>{title}</span>
         {state ? <i className={state} aria-hidden /> : dreaming ? <DreamingOwl /> : null}
+        {deviceColumn ? (
+          <b className="router-thread-device">{owner ? <OwnerGlyph owner={owner} /> : null}</b>
+        ) : null}
       </button>
-      <ThreadMenu
-        thread={thread}
-        point={menu.point}
-        row={menu.row}
-        onClose={menu.close}
-        onRename={() => setRenaming(true)}
-      />
+      {here ? (
+        <ThreadMenu
+          thread={thread}
+          point={menu.point}
+          row={menu.row}
+          onClose={menu.close}
+          onRename={() => setRenaming(true)}
+        />
+      ) : null}
     </>
   )
 }
 /** A labeled group of thread rows; Pinned and the rest share one scrolling column. */
-function ThreadGroup({ label, threads }: { label: string; threads: Router[] }) {
+function ThreadGroup({
+  label,
+  threads,
+  deviceColumn
+}: {
+  label: string
+  threads: FleetThread[]
+  deviceColumn: boolean
+}) {
   return (
     <section className="router-sidebar-group" aria-label={label}>
       <header>
         <h2>{label}</h2>
       </header>
       <div className="router-sidebar-list">
-        {threads.map((thread) => (
-          <ThreadEntry key={thread.id} thread={thread} />
+        {threads.map((entry) => (
+          <ThreadEntry key={entry.router.id} entry={entry} deviceColumn={deviceColumn} />
         ))}
       </div>
     </section>
   )
+}
+
+/**
+ * The threads the list shows. With paired devices, every device's threads in one list, each
+ * on the device that runs it; otherwise the threads of the device the window shows.
+ */
+function useListedThreads(): { threads: FleetThread[]; fleet: boolean } {
+  const fleet = useFleetMode()
+  const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
+  const local = useFleetStore((s) => s.local)
+  const remote = useFleetStore((s) => s.remote)
+  const routers = useRouterStore((s) => s.routers)
+  const workers = useRouterStore((s) => s.workers)
+  const viewing = useViewingStore((s) => s.deviceId)
+  const threads = useMemo(
+    () =>
+      fleet
+        ? mergeFleet(localId, local, remote)
+        : routers.map((router) => ({
+            router,
+            owner: viewing,
+            state: threadState(router, workers)
+          })),
+    [fleet, localId, local, remote, routers, workers, viewing]
+  )
+  return { threads, fleet }
 }
 /** Hovering shows each agent's tightest limit; a click opens the full Usage popover above it. */
 function UsageEntry() {
@@ -155,7 +217,8 @@ export function Sidebar() {
   const onPulls = useAppStore((s) => s.view === 'pulls')
   const onAutomations = useAppStore((s) => s.view === 'automations')
   const pullsVisible = useAppStore((s) => s.settings.pullRequestsVisible)
-  // Another device's Router shows only its threads and Overview; the rest is this Mac's.
+  // Another device's Router shows only its threads and Overview; the rest is this Mac's. With the
+  // merged list those stay in reach and switch the window back to this Mac.
   const remote = useViewingRemote()
   const drafting = useAppStore((s) => s.view === 'chat' && s.threadId === null)
   const {
@@ -167,23 +230,41 @@ export function Sidebar() {
     showSettings,
     newThread
   } = useAppStore()
-  const routers = useRouterStore((s) => s.routers)
+  const { threads: all, fleet } = useListedThreads()
+  const filter = useFleetStore((s) => s.filter)
+  const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
   // A thread exists once it has its first message; this hides one whose send failed.
   // Archived threads are listed in Settings instead.
   // Pinned threads keep the order they were pinned in, newest first.
   const { pinned, threads } = useMemo(() => {
-    const listed = routers.filter((r) => r.itemCount && !r.archivedAt)
+    const listed = all.filter(
+      ({ router, owner }) =>
+        router.itemCount && !router.archivedAt && (!fleet || inFilter(filter, owner, localId))
+    )
     return {
       pinned: listed
-        .filter((r) => r.pinnedAt)
-        .sort((a, b) => (b.pinnedAt ?? '').localeCompare(a.pinnedAt ?? '') || byRecent(a, b)),
-      threads: listed.filter((r) => !r.pinnedAt).sort(byRecent)
+        .filter(({ router }) => router.pinnedAt)
+        .sort(
+          (a, b) =>
+            (b.router.pinnedAt ?? '').localeCompare(a.router.pinnedAt ?? '') ||
+            byRecent(a.router, b.router)
+        ),
+      threads: listed
+        .filter(({ router }) => !router.pinnedAt)
+        .sort((a, b) => byRecent(a.router, b.router))
     }
-  }, [routers])
+  }, [all, fleet, filter, localId])
+  // With one device left in the filter, the device column says nothing.
+  const deviceColumn = fleet && filter?.length !== 1
+  const mine = remote && !fleet
+  const onThisMac = (show: () => void) => async () => {
+    if (viewingDevice()) await useAppStore.getState().viewDevice(null)
+    show()
+  }
   return (
     <nav className="router-sidebar" style={{ width }} aria-label={t('router.sidebar')}>
       <div className="router-sidebar-head" />
-      <DevicePicker />
+      {fleet ? <DeviceFilter threads={all} /> : null}
       <button
         type="button"
         className="router-sidebar-item router-sidebar-action"
@@ -204,13 +285,13 @@ export function Sidebar() {
         <span>{t('map.title')}</span>
         <kbd>⌘ J</kbd>
       </button>
-      {remote ? null : (
+      {mine ? null : (
         <>
           <button
             type="button"
             className="router-sidebar-item router-sidebar-action"
             aria-current={onProjects || undefined}
-            onClick={showProjects}
+            onClick={() => void onThisMac(showProjects)()}
           >
             <FolderIcon size={17} />
             <span>{t('projectsPage.title')}</span>
@@ -219,7 +300,7 @@ export function Sidebar() {
             type="button"
             className="router-sidebar-item router-sidebar-action"
             aria-current={onCards || undefined}
-            onClick={showCards}
+            onClick={() => void onThisMac(showCards)()}
           >
             <CardsIcon size={17} />
             <span>{t('cards.title')}</span>
@@ -229,28 +310,34 @@ export function Sidebar() {
             type="button"
             className="router-sidebar-item router-sidebar-action"
             aria-current={onAutomations || undefined}
-            onClick={showAutomations}
+            onClick={() => void onThisMac(showAutomations)()}
           >
             <AutomationIcon size={17} />
             <span>{t('automations.title')}</span>
           </button>
         </>
       )}
-      {pullsVisible && !remote ? (
+      {pullsVisible && !mine ? (
         <button
           type="button"
           className="router-sidebar-item router-sidebar-action"
           aria-current={onPulls || undefined}
-          onClick={showPullRequests}
+          onClick={() => void onThisMac(showPullRequests)()}
         >
           <GitPullRequestIcon size={17} />
           <span>{t('pulls.title')}</span>
         </button>
       ) : null}
       <div className="router-sidebar-threads">
-        {pinned.length ? <ThreadGroup label={t('threadActions.pinned')} threads={pinned} /> : null}
+        {pinned.length ? (
+          <ThreadGroup
+            label={t('threadActions.pinned')}
+            threads={pinned}
+            deviceColumn={deviceColumn}
+          />
+        ) : null}
         {threads.length ? (
-          <ThreadGroup label={t('thread.title')} threads={threads} />
+          <ThreadGroup label={t('thread.title')} threads={threads} deviceColumn={deviceColumn} />
         ) : pinned.length ? null : (
           <section className="router-sidebar-group" aria-label={t('thread.title')}>
             <header>
@@ -260,7 +347,7 @@ export function Sidebar() {
           </section>
         )}
       </div>
-      {remote ? null : <UsageEntry />}
+      {mine ? null : <UsageEntry />}
       <button
         type="button"
         className="router-sidebar-item router-sidebar-action router-sidebar-settings"

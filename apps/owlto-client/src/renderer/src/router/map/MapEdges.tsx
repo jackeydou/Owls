@@ -19,8 +19,12 @@ function edgeState(to: MapNode, projects: WorkerProject[], hasChildren: boolean)
     if (tone === 'done' && hasChildren) return 'trunk'
     return tone
   }
-  if (to.kind === 'project') {
-    const workers = projects.find((p) => p.id === to.projectId)?.workers ?? []
+  if (to.kind === 'project' || to.kind === 'device') {
+    const workers =
+      to.kind === 'project'
+        ? (projects.find((p) => p.id === to.projectId && (p.device ?? null) === to.device)
+            ?.workers ?? [])
+        : projects.filter((p) => p.device === to.deviceId).flatMap((p) => p.workers)
     const live = workers.filter((w) => w.status !== 'removed')
     if (live.some(isWaitingOnUser)) return 'wait'
     if (live.some(isWorking)) return 'run'

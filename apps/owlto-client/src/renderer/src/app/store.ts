@@ -344,7 +344,8 @@ export const useAppStore = create<State>((set, get) => {
       browser: defaultBrowserSettings,
       browserDownloadsPath: null,
       notesLocation: 'local',
-      simulator: defaultSimulatorSettings
+      simulator: defaultSimulatorSettings,
+      deviceIcons: {}
     },
     connection: {
       status: 'disconnected',
@@ -766,6 +767,7 @@ export const useAppStore = create<State>((set, get) => {
           onboarding: settings.onboarding,
           browser: settings.browser,
           simulator: settings.simulator,
+          deviceIcons: settings.deviceIcons,
           workspaceAgents: settings.workspaceAgents
         })
       )
