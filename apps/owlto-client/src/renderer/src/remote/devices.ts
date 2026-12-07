@@ -9,9 +9,6 @@ import type {
 /** What the Devices page can tell a device is: only a phone registers for notifications. */
 export type DeviceKind = 'mac' | 'phone' | 'unknown'
 
-/** The ways a device works with this Mac; each Devices feature card filters the list by one. */
-export type DeviceFeature = 'uses' | 'used' | 'linked' | 'account'
-
 /**
  * One physical device on the Devices page, whatever it does with this Mac. The overview keeps
  * each relation in its own list; a device in several of them is still one entry here.
@@ -33,19 +30,6 @@ export type DeviceEntry = {
   link: PeerLink | null
   /** Its entry on this Mac's relay account. */
   relayMac: RemoteRelayMac | null
-}
-
-export function hasFeature(entry: DeviceEntry, feature: DeviceFeature): boolean {
-  switch (feature) {
-    case 'uses':
-      return entry.client !== null
-    case 'used':
-      return entry.device !== null
-    case 'linked':
-      return entry.link !== null
-    case 'account':
-      return entry.relayMac !== null
-  }
 }
 
 /** Paired devices first, then account Macs to pair with; each group by name, then by key. */
