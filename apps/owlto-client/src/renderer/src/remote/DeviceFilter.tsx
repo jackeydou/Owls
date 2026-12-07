@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { type CSSProperties, type MouseEvent, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeviceGlyphIcon, deviceColorVar, useDeviceIcon } from './device-icon'
-import { type FleetThread, type FleetThreadState, useFleetStore } from './fleet'
+import { type FleetThread, type FleetThreadState, setDeviceFilter, useDeviceFilter } from './fleet'
 import { useRemoteStore } from './store'
 import './device-filter.css'
 
@@ -22,8 +22,8 @@ type FilterDevice = {
 export function DeviceFilter({ threads }: { threads: FleetThread[] }) {
   const { t } = useTranslation()
   const overview = useRemoteStore((s) => s.overview)
-  const filter = useFleetStore((s) => s.filter)
-  const setFilter = useFleetStore((s) => s.setFilter)
+  const filter = useDeviceFilter()
+  const setFilter = setDeviceFilter
   const devices = useMemo<FilterDevice[]>(() => {
     if (!overview) return []
     const activity = (owner: string | null): FleetThreadState => {

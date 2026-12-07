@@ -13,6 +13,7 @@ export {
   looksLikeFilePath,
   parseFileRef
 } from '../../shared/file-preview.js'
+export { mapAsks } from '../../shared/map-asks.js'
 export {
   NOTE_ASSET_SCHEME,
   noteAssetSegments,
@@ -20,6 +21,7 @@ export {
   noteFrameHeight,
   parseNoteDirective
 } from '../../shared/note-directives.js'
+export { peerAskSummaries } from '../../shared/peers.js'
 export { parseGitHubRepo, saveProjectSchema } from '../../shared/projects.js'
 export {
   countPullRequests,

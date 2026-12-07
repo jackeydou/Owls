@@ -65,6 +65,75 @@ export const PEER_ASK_STATUSES = [
   'cancelled'
 ] as const
 export type PeerAskStatus = (typeof PEER_ASK_STATUSES)[number]
+/** Asks still on their way, waiting, or at work. */
+export const OPEN_PEER_ASK_STATUSES: readonly PeerAskStatus[] = [
+  'sent',
+  'delivered',
+  'approval',
+  'running'
+]
+
+/**
+ * One ask as this Mac knows it, for drawing who asked whom: the map pairs the asking Mac's
+ * `out` side with the other Mac's `in` side by `id`.
+ */
+export type PeerAskSummary = {
+  id: string
+  direction: 'out' | 'in'
+  /** The other Mac. */
+  deviceId: string
+  /** `out`: the thread that asked. `in`: the thread that shows the ask. */
+  routerId: string
+  status: PeerAskStatus
+  /** The ask's first line, shortened. */
+  title: string
+  /** The project on the receiving Mac the ask is about. */
+  projectId: string | null
+  /** `in`: workers this Mac's Router started for the ask, sorted. */
+  workers: string[]
+  createdAt: string
+  updatedAt: string
+}
+/** How long a settled ask is still summarized. */
+export const PEER_ASK_RECENT_MS = 24 * 60 * 60_000
+const PEER_ASK_SUMMARY_LIMIT = 40
+const PEER_ASK_TITLE_LIMIT = 80
+
+/**
+ * The asks worth drawing: every open one and those settled in the last day, at most the
+ * newest 40, oldest first. Deterministic for a given `now`.
+ */
+export function peerAskSummaries(
+  asks: readonly (Omit<PeerAskSummary, 'title'> & { text: string })[],
+  now: Date
+): PeerAskSummary[] {
+  const since = new Date(now.getTime() - PEER_ASK_RECENT_MS).toISOString()
+  return asks
+    .filter((a) => OPEN_PEER_ASK_STATUSES.includes(a.status) || a.updatedAt >= since)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+    .slice(0, PEER_ASK_SUMMARY_LIMIT)
+    .reverse()
+    .map((ask) => ({
+      id: ask.id,
+      direction: ask.direction,
+      deviceId: ask.deviceId,
+      routerId: ask.routerId,
+      status: ask.status,
+      title: askTitle(ask.text),
+      projectId: ask.projectId,
+      workers: [...ask.workers].sort(),
+      createdAt: ask.createdAt,
+      updatedAt: ask.updatedAt
+    }))
+}
+function askTitle(text: string): string {
+  const line =
+    text
+      .split('\n')
+      .find((l) => l.trim())
+      ?.trim() ?? ''
+  return line.length > PEER_ASK_TITLE_LIMIT ? `${line.slice(0, PEER_ASK_TITLE_LIMIT - 1)}…` : line
+}
 
 /** The longest text one envelope carries; a relay queue item holds 64 KB in all. */
 export const PEER_TEXT_LIMIT = 16_000

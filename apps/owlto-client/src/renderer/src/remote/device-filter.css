@@ -85,3 +85,28 @@
 .device-filter-dot.wait {
   background: var(--owl-wait);
 }
+
+/* Under a new thread's first message: the device it will run on, with a menu to change it. */
+.new-thread-device {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: var(--owl-radius-xs);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  transition:
+    background 120ms,
+    color 120ms,
+    transform 100ms;
+}
+.new-thread-device:hover,
+.new-thread-device[data-state="open"] {
+  background: var(--color-sidebar-hover);
+  color: var(--color-foreground);
+}
+.new-thread-device:active {
+  transform: scale(0.96);
+}

@@ -81,7 +81,8 @@ export function useCamera(
     }
     let drag: { x: number; y: number } | null = null
     const down = (event: PointerEvent) => {
-      if ((event.target as Element).closest('[data-node]')) return
+      // Nodes and buttons on the map (ask chips) take their own clicks; capture would steal them.
+      if ((event.target as Element).closest('[data-node], button')) return
       drag = { x: event.clientX, y: event.clientY }
       el.setPointerCapture(event.pointerId)
       el.classList.add('dragging')

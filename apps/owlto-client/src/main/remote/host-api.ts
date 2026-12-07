@@ -1,4 +1,4 @@
-import type { ResolvePeerAsk } from '../../shared/peers.js'
+import type { PeerAskSummary, ResolvePeerAsk } from '../../shared/peers.js'
 import type { OwltoHost } from '../app/host.js'
 import type { RemoteHostApi } from './server.js'
 
@@ -8,7 +8,7 @@ import type { RemoteHostApi } from './server.js'
  */
 export function remoteHostApi(
   host: OwltoHost,
-  peers: { resolveAsk(input: ResolvePeerAsk): void }
+  peers: { resolveAsk(input: ResolvePeerAsk): void; recentAsks(): PeerAskSummary[] }
 ): RemoteHostApi {
   return {
     snapshot: () => {
@@ -35,6 +35,7 @@ export function remoteHostApi(
     resolvePeerAsk: (input) => {
       peers.resolveAsk(input)
       return null
-    }
+    },
+    peerAsks: () => peers.recentAsks()
   }
 }

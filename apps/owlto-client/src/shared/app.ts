@@ -320,7 +320,12 @@ export const layoutSettingsSchema = z.object({
   /** Which list the right-hand sidebar shows; added later, so older rows show projects. */
   rightPanel: rightPanelSchema.catch('projects'),
   /** The Notes page's layout; added later, so older rows show cards. */
-  notesView: notesViewSchema.catch('cards').default('cards')
+  notesView: notesViewSchema.catch('cards').default('cards'),
+  /**
+   * The devices the merged thread list and the map show, by device id with this Mac's own:
+   * null for all. Added later, so older rows show all.
+   */
+  threadDevices: z.array(deviceIdSchema).max(100).nullable().catch(null).default(null)
 })
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
 /** Features still being tried out; each is off until the user turns it on. */
@@ -341,7 +346,8 @@ export const defaultLayoutSettings: LayoutSettings = {
   panelWidth: null,
   projectsOpen: false,
   rightPanel: 'projects',
-  notesView: 'cards'
+  notesView: 'cards',
+  threadDevices: null
 }
 /**
  * The app's look: `standard`, or `doodle`, the hand-drawn style of the Owlto website.

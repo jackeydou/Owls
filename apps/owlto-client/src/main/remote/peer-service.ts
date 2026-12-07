@@ -1,12 +1,15 @@
 import { z } from 'zod'
 import type { SessionItem } from '../../shared/app.js'
 import {
+  PEER_ASK_RECENT_MS,
   type PeerAskStatus,
+  type PeerAskSummary,
   type PeerEnvelope,
   type PeerIntroduction,
   type PeerIntroductionNote,
   type PeerLink,
   type PeerPermission,
+  peerAskSummaries,
   peerEnvelopeSchema,
   type ResolvePeerAsk
 } from '../../shared/peers.js'
@@ -217,6 +220,13 @@ export class PeerService implements RouterPeers {
     this.deps.store.saveLink({ ...link, permission, updatedAt: this.now().toISOString() })
     this.router?.peersChanged()
     this.deps.changed()
+  }
+  /** This Mac's open and recently settled asks, both directions, for the map. */
+  recentAsks(): PeerAskSummary[] {
+    if (!this.deps.enabled()) return []
+    const now = this.now()
+    const since = new Date(now.getTime() - PEER_ASK_RECENT_MS).toISOString()
+    return peerAskSummaries(this.deps.store.asksSince(since), now)
   }
   /** The user allowed or declined an ask that waited for approval. */
   resolveAsk(input: ResolvePeerAsk): void {

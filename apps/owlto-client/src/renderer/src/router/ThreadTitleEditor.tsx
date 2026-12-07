@@ -15,10 +15,13 @@ import { useRouterStore } from './store'
  */
 export function ThreadTitleEditor({
   thread,
+  owner,
   onClose,
   className
 }: {
   thread: Router
+  /** The device that runs the thread, null for this Mac; omitted for the one shown. */
+  owner?: string | null
   onClose: () => void
   className?: string
 }) {
@@ -37,7 +40,7 @@ export function ThreadTitleEditor({
     const title = value.trim()
     if (!title || title === thread.title) return onClose()
     setSaving(true)
-    const saved = await rename(thread.id, title)
+    const saved = await rename(thread.id, title, owner)
     setSaving(false)
     // A failed save keeps the field open with the text, and the store shows the error.
     if (saved) onClose()

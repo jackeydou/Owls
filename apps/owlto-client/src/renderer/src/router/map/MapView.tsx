@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { defaultDeviceIcon } from '../../../../shared/device-icons'
+import type { MapAsk } from '../../../../shared/map-asks'
 import {
   buildWorkerMap,
   type MapNode,
@@ -21,6 +22,7 @@ import { RouterComposer } from '../RouterComposer'
 import { useRouterStore } from '../store'
 import { MapTerritories } from './DeviceHub'
 import { localDay } from './days'
+import { MapAskArcs, MapAskChips, useMapAsks } from './MapAsks'
 import { MapEdges } from './MapEdges'
 import { MapNodeView } from './MapNode'
 import { useMapProjects } from './projects'
@@ -117,6 +119,16 @@ export function MapView() {
   }, [map, camera])
   useMapMotion(map, projects, world)
   const byId = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map])
+  const asks = useMapAsks(map, devices, now)
+  const openAsk = useCallback(
+    async (ask: MapAsk) => {
+      const { viewDevice, showThread } = useAppStore.getState()
+      const owner = ask.thread.device === localId ? null : ask.thread.device
+      if (viewingDevice() !== owner) await viewDevice(owner)
+      showThread(ask.thread.routerId)
+    },
+    [localId]
+  )
   const parents = useMemo(() => new Map(map.edges.map((e) => [e.to, e.from])), [map])
   const focused = hover ?? selectedWorker
   const lit = useMemo(() => {
@@ -249,6 +261,7 @@ export function MapView() {
         <div className="map-world" ref={world}>
           <MapTerritories territories={map.territories} nodes={map.nodes} />
           <MapEdges map={map} projects={projects} lit={lit} hueOf={hueOf} />
+          <MapAskArcs asks={asks} nodes={byId} />
           <div className="map-signals" aria-hidden="true" />
           {/* biome-ignore lint/a11y/useKeyWithClickEvents: the window listener above handles keys. */}
           <div
@@ -290,6 +303,7 @@ export function MapView() {
               />
             ))}
           </div>
+          <MapAskChips asks={asks} nodes={byId} onOpen={(ask) => void openAsk(ask)} />
         </div>
       </div>
       <header className="map-hud">
