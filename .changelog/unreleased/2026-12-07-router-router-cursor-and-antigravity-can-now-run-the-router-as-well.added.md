@@ -1,0 +1,1 @@
+- Router: Cursor and Antigravity can now run the Router as well as workers. (#292)
