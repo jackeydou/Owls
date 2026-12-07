@@ -14,7 +14,11 @@ import type {
 } from '../../../shared/router'
 import { dayKey } from '../../../shared/worker-map'
 import { UIError, uiFailure } from '../app/failures'
-import { backend } from '../remote/backend'
+import { backend, backendFor } from '../remote/backend'
+
+/** The device's backend: the shown one when `owner` is omitted, else that device's. */
+const on = (owner: string | null | undefined) =>
+  owner === undefined ? backend() : backendFor(owner)
 
 function unwrap<T>(reply: Reply<T>): T {
   if (!reply.ok) throw new UIError(reply.error)
@@ -96,10 +100,14 @@ type State = {
   ): Promise<boolean>
   interrupt(routerId: string): Promise<void>
   /** Resolves true once the thread is archived or back in the sidebar. */
-  archive(routerId: string, archived: boolean): Promise<boolean>
+  /**
+   * Archive, rename, and pin act on the device the window shows, or on `owner` when given:
+   * the device that runs the thread, null for this Mac, as the merged thread list knows it.
+   */
+  archive(routerId: string, archived: boolean, owner?: string | null): Promise<boolean>
   /** Resolves true once the thread carries the new title. */
-  rename(routerId: string, title: string): Promise<boolean>
-  pin(routerId: string, pinned: boolean): Promise<boolean>
+  rename(routerId: string, title: string, owner?: string | null): Promise<boolean>
+  pin(routerId: string, pinned: boolean, owner?: string | null): Promise<boolean>
   /** Resolves true once the user confirmed and the thread is deleted. */
   deleteThread(routerId: string): Promise<boolean>
   resolveBatch(routerId: string, batchId: string, decision: 'retry' | 'ignore'): Promise<void>
@@ -301,30 +309,30 @@ export const useRouterStore = create<State>((set, get) => {
         set({ sending: false })
       }
     },
-    archive: async (routerId, archived) => {
+    archive: async (routerId, archived, owner) => {
       try {
         set({ error: null })
-        unwrap(await backend().archiveThread({ routerId, archived }))
+        unwrap(await on(owner).archiveThread({ routerId, archived }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
         return false
       }
     },
-    rename: async (routerId, title) => {
+    rename: async (routerId, title, owner) => {
       try {
         set({ error: null })
-        unwrap(await backend().renameThread({ routerId, title }))
+        unwrap(await on(owner).renameThread({ routerId, title }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
         return false
       }
     },
-    pin: async (routerId, pinned) => {
+    pin: async (routerId, pinned, owner) => {
       try {
         set({ error: null })
-        unwrap(await backend().pinThread({ routerId, pinned }))
+        unwrap(await on(owner).pinThread({ routerId, pinned }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })

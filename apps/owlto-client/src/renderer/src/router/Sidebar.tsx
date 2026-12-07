@@ -23,6 +23,7 @@ import {
   inFilter,
   mergeFleet,
   threadState,
+  useDeviceFilter,
   useFleetMode,
   useFleetStore
 } from '../remote/fleet'
@@ -59,7 +60,7 @@ function ThreadEntry({ entry, deviceColumn }: { entry: FleetThread; deviceColumn
   const { router: thread, owner, state } = entry
   const [renaming, setRenaming] = useState(false)
   const menu = useThreadMenu()
-  // Its menu acts through the device the window shows, so only a thread there has one.
+  // Its menu acts on the device that runs it, whichever device the window shows.
   const here = useViewingStore((s) => s.deviceId === owner)
   const current = useAppStore((s) => here && s.view === 'chat' && s.threadId === thread.id)
   const untitled = useThreadTitle()
@@ -75,6 +76,7 @@ function ThreadEntry({ entry, deviceColumn }: { entry: FleetThread; deviceColumn
     return (
       <ThreadTitleEditor
         thread={thread}
+        owner={owner}
         className="router-thread-rename"
         onClose={() => setRenaming(false)}
       />
@@ -86,11 +88,11 @@ function ThreadEntry({ entry, deviceColumn }: { entry: FleetThread; deviceColumn
         className="router-thread"
         aria-label={label}
         aria-current={current || undefined}
-        aria-haspopup={here ? 'menu' : undefined}
-        aria-expanded={here ? menu.point !== null : undefined}
+        aria-haspopup="menu"
+        aria-expanded={menu.point !== null}
         data-menu-open={menu.point !== null || undefined}
         onClick={() => void openThread(entry)}
-        onContextMenu={here ? menu.onContextMenu : undefined}
+        onContextMenu={menu.onContextMenu}
       >
         <span>{title}</span>
         {state ? <i className={state} aria-hidden /> : dreaming ? <DreamingOwl /> : null}
@@ -98,15 +100,14 @@ function ThreadEntry({ entry, deviceColumn }: { entry: FleetThread; deviceColumn
           <b className="router-thread-device">{owner ? <OwnerGlyph owner={owner} /> : null}</b>
         ) : null}
       </button>
-      {here ? (
-        <ThreadMenu
-          thread={thread}
-          point={menu.point}
-          row={menu.row}
-          onClose={menu.close}
-          onRename={() => setRenaming(true)}
-        />
-      ) : null}
+      <ThreadMenu
+        thread={thread}
+        owner={owner}
+        point={menu.point}
+        row={menu.row}
+        onClose={menu.close}
+        onRename={() => setRenaming(true)}
+      />
     </>
   )
 }
@@ -231,7 +232,7 @@ export function Sidebar() {
     newThread
   } = useAppStore()
   const { threads: all, fleet } = useListedThreads()
-  const filter = useFleetStore((s) => s.filter)
+  const filter = useDeviceFilter()
   const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
   // A thread exists once it has its first message; this hides one whose send failed.
   // Archived threads are listed in Settings instead.
@@ -261,6 +262,14 @@ export function Sidebar() {
     if (viewingDevice()) await useAppStore.getState().viewDevice(null)
     show()
   }
+  // With one device in the filter, a new thread starts there.
+  const startThread = async () => {
+    const only = fleet && filter?.length === 1 ? filter[0] : undefined
+    const owner = only === undefined ? undefined : only === localId ? null : only
+    if (owner !== undefined && viewingDevice() !== owner)
+      await useAppStore.getState().viewDevice(owner)
+    newThread()
+  }
   return (
     <nav className="router-sidebar" style={{ width }} aria-label={t('router.sidebar')}>
       <div className="router-sidebar-head" />
@@ -269,7 +278,7 @@ export function Sidebar() {
         type="button"
         className="router-sidebar-item router-sidebar-action"
         aria-current={drafting || undefined}
-        onClick={() => newThread()}
+        onClick={() => void startThread()}
       >
         <PlusIcon size={17} />
         <span>{t('thread.new')}</span>

@@ -18,7 +18,7 @@ import {
   deviceColorVar,
   useDeviceIcon
 } from '../../remote/device-icon'
-import { useFleetStore } from '../../remote/fleet'
+import { setDeviceFilter, useDeviceFilter } from '../../remote/fleet'
 import { useRemoteStore } from '../../remote/store'
 
 type DeviceNode = Extract<MapNode, { kind: 'device' }>
@@ -47,8 +47,8 @@ export function DeviceHub({ node }: { node: DeviceNode }) {
   const target = targetOf(node.deviceId)
   const icon = useDeviceIcon(target)
   const name = useDeviceName(node.deviceId)
-  const only = useFleetStore((s) => s.filter?.length === 1 && s.filter[0] === node.deviceId)
-  const setFilter = useFleetStore((s) => s.setFilter)
+  const filter = useDeviceFilter()
+  const only = filter?.length === 1 && filter[0] === node.deviceId
   const showSettings = useAppStore((s) => s.showSettings)
   const [editing, setEditing] = useState(false)
   return (
@@ -67,7 +67,7 @@ export function DeviceHub({ node }: { node: DeviceNode }) {
           </button>
         </MenuTrigger>
         <MenuContent align="start" className="min-w-[200px]">
-          <MenuItem onSelect={() => setFilter(only ? null : [node.deviceId])}>
+          <MenuItem onSelect={() => setDeviceFilter(only ? null : [node.deviceId])}>
             <DeviceGlyphIcon icon={icon} size={14} />
             {t(only ? 'remote.map.all' : 'remote.map.only')}
           </MenuItem>

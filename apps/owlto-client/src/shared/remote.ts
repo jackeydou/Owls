@@ -5,6 +5,7 @@ import { ATTACHMENT_MAX_BYTES, type Attachment, stageAttachmentSchema } from './
 import type { FilePreviewResult } from './file-preview.js'
 import { fileTargetSchema } from './file-preview.js'
 import {
+  type PeerAskSummary,
   type PeerIntroduction,
   type PeerLink,
   type PeerPermission,
@@ -336,7 +337,9 @@ export const remoteMethodSchemas = {
   dropPendingMessage: pendingMessageActionSchema,
   respond: respondSchema,
   previewFile: fileTargetSchema,
-  resolvePeerAsk: resolvePeerAskSchema
+  resolvePeerAsk: resolvePeerAskSchema,
+  /** Added after the first beta: an older host answers it as an unknown method. */
+  peerAsks: z.undefined()
 } as const
 export type RemoteMethod = keyof typeof remoteMethodSchemas
 export const remoteMethodSchema = z.enum(
@@ -362,6 +365,7 @@ export type RemoteResults = {
   respond: void
   previewFile: FilePreviewResult
   resolvePeerAsk: null
+  peerAsks: PeerAskSummary[]
 }
 export type RemoteSendResult = { queued: true } | undefined | void
 
@@ -427,6 +431,8 @@ export interface RemoteAPI {
   }): Promise<Reply<RemoteOverview>>
   /** Allows or declines another Mac's ask that waits for the user. */
   resolvePeerAsk(input: ResolvePeerAsk): Promise<Reply<null>>
+  /** This Mac's open and recently settled asks with linked Macs, both directions. */
+  peerAsks(): Promise<Reply<PeerAskSummary[]>>
   /** Asks another Mac on the relay account (by mailbox) to pair and link. */
   introducePeer(mailbox: string): Promise<Reply<RemoteOverview>>
   /** Pairs with and links a Mac that asked; returns the safety code to compare. */

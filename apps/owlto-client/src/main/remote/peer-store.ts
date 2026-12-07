@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
 import {
+  OPEN_PEER_ASK_STATUSES,
   type PeerAskStatus,
   type PeerEnvelope,
   type PeerLinkState,
@@ -134,6 +135,21 @@ export class PeerStore {
           eq(peerAsksTable.direction, direction),
           eq(peerAsksTable.deviceId, deviceId),
           inArray(peerAsksTable.status, [...statuses])
+        )
+      )
+      .orderBy(asc(peerAsksTable.createdAt), asc(peerAsksTable.id))
+      .all()
+      .map(toAsk)
+  }
+  /** Every open ask and those updated since `since`, either direction, oldest first. */
+  asksSince(since: string): PeerAskRecord[] {
+    return this.db
+      .select()
+      .from(peerAsksTable)
+      .where(
+        or(
+          inArray(peerAsksTable.status, [...OPEN_PEER_ASK_STATUSES]),
+          gte(peerAsksTable.updatedAt, since)
         )
       )
       .orderBy(asc(peerAsksTable.createdAt), asc(peerAsksTable.id))

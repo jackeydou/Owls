@@ -5,7 +5,7 @@ import type { RouterWorker } from '../../../../shared/router'
 import type { MapDevice, MapProject } from '../../../../shared/worker-map'
 import { WORKSPACE_ID, workerHome } from '../../../../shared/workspace'
 import { useAppStore } from '../../app/store'
-import { useFleetMode, useFleetStore } from '../../remote/fleet'
+import { useDeviceFilter, useFleetMode, useFleetStore } from '../../remote/fleet'
 import { useRemoteStore } from '../../remote/store'
 import { useViewingStore } from '../../remote/viewing'
 import { byRecent } from '../activity'
@@ -76,7 +76,7 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
   const viewing = useViewingStore((s) => s.deviceId)
   const local = useFleetStore((s) => s.local)
   const remote = useFleetStore((s) => s.remote)
-  const filter = useFleetStore((s) => s.filter)
+  const filter = useDeviceFilter()
   const workspaceName = t('workspace.name')
   return useMemo(() => {
     if (!fleet || !overview) return { projects: viewed, devices: null }

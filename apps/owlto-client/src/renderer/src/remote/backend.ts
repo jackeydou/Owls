@@ -42,7 +42,8 @@ const local: Backend = {
   dropPendingMessage: (input) => window.owlto.dropPendingMessage(input),
   respond: (input) => window.owlto.respond(input),
   previewFile: (input) => window.owlto.previewFile(input),
-  resolvePeerAsk: (input) => window.owlto.remote.resolvePeerAsk(input)
+  resolvePeerAsk: (input) => window.owlto.remote.resolvePeerAsk(input),
+  peerAsks: () => window.owlto.remote.peerAsks()
 }
 
 function remote(deviceId: string): Backend {
@@ -67,12 +68,16 @@ function remote(deviceId: string): Backend {
     dropPendingMessage: call('dropPendingMessage'),
     respond: call('respond'),
     previewFile: call('previewFile'),
-    resolvePeerAsk: call('resolvePeerAsk')
+    resolvePeerAsk: call('resolvePeerAsk'),
+    peerAsks: call('peerAsks')
   }
 }
 
 /** The backend for the device the window shows right now. */
 export function backend(): Backend {
-  const deviceId = viewingDevice()
+  return backendFor(viewingDevice())
+}
+/** The backend for one device, shown or not: null is this Mac. */
+export function backendFor(deviceId: string | null): Backend {
   return deviceId ? remote(deviceId) : local
 }

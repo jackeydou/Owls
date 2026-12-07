@@ -653,7 +653,8 @@ void app
         resolveAsk: (input) => {
           if (!peers) throw new OwltoError('request_unavailable')
           peers.resolveAsk(input)
-        }
+        },
+        recentAsks: () => peers?.recentAsks() ?? []
       }),
       accessEnabled: () => store.settings().remoteAccess,
       saveAccess: (enabled) =>

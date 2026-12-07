@@ -726,3 +726,108 @@
 .map-hub-dot.on {
   background: var(--owl-run);
 }
+
+/* Asks between devices: a dashed arc from the asking thread's project to the work on the
+   other device, dipping below both, with a chip that opens the thread showing the ask. */
+.map-asks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.map-ask {
+  --owl-ask: var(--owl-run);
+  fill: none;
+  stroke: var(--owl-ask);
+  stroke-width: 1.8;
+  stroke-dasharray: 6 5;
+  transition: d var(--owl-map-move);
+}
+.map-ask.wait,
+.map-ask-head.wait,
+.map-ask-chip.wait {
+  --owl-ask: var(--owl-wait);
+}
+.map-ask.done,
+.map-ask-head.done,
+.map-ask-chip.done {
+  --owl-ask: color-mix(in srgb, var(--owl-run) 55%, var(--color-muted-foreground));
+}
+.map-ask.bad,
+.map-ask-head.bad,
+.map-ask-chip.bad {
+  --owl-ask: var(--owl-bad);
+}
+.map-ask-head {
+  --owl-ask: var(--owl-run);
+  fill: var(--owl-ask);
+}
+.map-ask-flow {
+  fill: none;
+  stroke: var(--owl-map-bg);
+  stroke-width: 1.4;
+  stroke-dasharray: 0.01 22;
+  stroke-linecap: round;
+  animation: map-flow 900ms linear infinite;
+}
+.map-ask-chips {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.map-ask-chip {
+  --owl-ask: var(--owl-run);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: 12px;
+  background: var(--color-card);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--owl-ask) 45%, transparent),
+    var(--owl-map-node-shadow);
+  color: var(--color-foreground);
+  font-size: 11.5px;
+  white-space: nowrap;
+  transition:
+    transform var(--owl-map-move),
+    box-shadow 120ms,
+    scale 100ms;
+}
+.map-ask-chip:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--owl-ask),
+    var(--owl-map-node-shadow);
+}
+.map-ask-chip:active {
+  scale: 0.96;
+}
+.map-ask-chip > i {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--owl-ask);
+}
+.map-ask-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-ask-status {
+  flex-shrink: 0;
+  color: var(--owl-ask);
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-ask-flow {
+    animation: none;
+  }
+}

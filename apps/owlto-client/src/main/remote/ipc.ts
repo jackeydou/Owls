@@ -42,6 +42,7 @@ export function registerRemoteIpc(
     peers.resolveAsk(resolvePeerAskSchema.parse(input))
     return null
   })
+  handle('remote-peer-asks', () => peers.recentAsks())
   handle('remote-peer-introduce', async (input) => {
     await peers.introduce(relayMailboxSchema.parse(input))
     return remote.overview()
