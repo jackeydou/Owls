@@ -15,12 +15,13 @@ export function RouterDetail({ router }: { router: Router | undefined }) {
   const { discardWorktree, showPanel } = useRouterStore()
   const workers = useRouterStore((s) => s.workers)
   const { engine } = settings.router
-  const model =
-    engine === 'owlto'
-      ? settings.router.owlto?.model
-      : engine === 'claude-code'
-        ? settings.router.claudeModel
-        : settings.router.codexModel
+  const model = {
+    owlto: settings.router.owlto?.model,
+    'claude-code': settings.router.claudeModel,
+    codex: settings.router.codexModel,
+    cursor: settings.router.cursorModel,
+    antigravity: settings.router.antigravityModel
+  }[engine]
   // Removed workers whose worktrees still hold uncommitted changes (RFC 11.1).
   const kept = workers.filter(
     (w) =>

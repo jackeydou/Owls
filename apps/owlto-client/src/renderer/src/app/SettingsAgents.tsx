@@ -256,7 +256,6 @@ function AcpSettingsPane({ provider }: { provider: AcpProvider }) {
                 ? t('signedOut')
                 : t(pane.account)
         }
-        description={t('workerOnlyAgent')}
       >
         <ConnectionButton
           provider={provider}

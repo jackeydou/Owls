@@ -1,15 +1,28 @@
 import { createHash } from 'node:crypto'
 import type { AgentMessage } from '@earendil-works/pi-agent-core'
 import appPackage from '../../../../package.json'
-import type { ClaudeConnection, CodexConnection, Failure, Router } from '../../../shared/app.js'
-import type { RouterSettings } from '../../../shared/router.js'
+import type {
+  AcpAgentConnection,
+  ClaudeConnection,
+  CodexConnection,
+  Failure,
+  Router
+} from '../../../shared/app.js'
+import {
+  type AcpRouterEngineId,
+  isAcpRouterEngine,
+  type RouterSettings
+} from '../../../shared/router.js'
 import { ROUTER_INSTRUCTIONS } from '../../../shared/router-instructions.js'
+import type { AcpAgent } from '../../acp/agent.js'
 import type { DreamingEngineFactory } from '../../memory/dreaming.js'
 import { DREAMING_INSTRUCTIONS, DREAMING_PROMPT_VERSION } from '../../memory/prompt.js'
 import type { RouterCredentials } from '../credentials.js'
 import type { RouterEngine } from '../engine.js'
 import { ROUTER_PROMPT_VERSION } from '../prompt.js'
+import type { RouterToolServer } from '../tool-server.js'
 import type { RouterTool } from '../tools.js'
+import { AcpRouterEngine } from './acp.js'
 import { ClaudeEngine, type ClaudeRouterSdk } from './claude.js'
 import { CodexEngine, type CodexRouterServer } from './codex.js'
 import { OwltoEngine } from './owlto.js'
@@ -35,6 +48,11 @@ export type EngineDeps = {
     /** The Router's own app-server, shared by all Routers. */
     server: CodexRouterServer
     connection: () => CodexConnection
+  }
+  /** Cursor and Antigravity, which take the Router tools from a loopback MCP server. */
+  acp?: {
+    agents: Record<AcpRouterEngineId, { agent: AcpAgent; connection: () => AcpAgentConnection }>
+    tools: RouterToolServer
   }
 }
 /** Sent to keyless OpenAI-compatible endpoints; not a secret. */
@@ -96,6 +114,33 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
         promptVersion: ROUTER_PROMPT_VERSION,
         customInstructions: instructions.custom,
         tools: request.tools,
+        state: request.state
+      })
+    }
+    if (isAcpRouterEngine(settings.engine)) {
+      const acp = deps.acp
+      const engine = settings.engine
+      const notConnected =
+        engine === 'cursor' ? 'cursor_not_connected' : 'antigravity_not_connected'
+      if (!acp) return { code: notConnected, message: '' }
+      const { agent, connection: current } = acp.agents[engine]
+      const connection = current()
+      if (
+        connection.status !== 'ready' ||
+        !connection.executablePath ||
+        connection.account.kind === 'signed-out'
+      )
+        return { code: notConnected, message: '' }
+      return new AcpRouterEngine({
+        agent,
+        executable: connection.executablePath,
+        cwd: request.router.cwd,
+        model: engine === 'cursor' ? settings.cursorModel : settings.antigravityModel,
+        instructions: instructions.text,
+        promptVersion: ROUTER_PROMPT_VERSION,
+        customInstructions: instructions.custom,
+        toolsEndpoint: acp.tools.serve(request.router.id, request.tools),
+        toolNames: request.tools.map((tool) => tool.name),
         state: request.state
       })
     }

@@ -19,8 +19,8 @@ import './onboarding.css'
 
 type Step = 'agents' | 'router' | 'done'
 type EngineAgent = Exclude<RouterEngineId, 'owlto'>
-/** Agents that can also run the Router. Cursor and Antigravity run workers only. */
-const ENGINE_AGENTS: EngineAgent[] = ['claude-code', 'codex']
+/** Every coding agent can run the Router; Claude Code and Codex come first. */
+const ENGINE_AGENTS: EngineAgent[] = ['claude-code', 'codex', 'cursor', 'antigravity']
 const ENGINES: RouterEngineId[] = BUILTIN_ROUTER_ENABLED
   ? [...ENGINE_AGENTS, 'owlto']
   : ENGINE_AGENTS

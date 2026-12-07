@@ -14,7 +14,7 @@ import {
   session,
   shell
 } from 'electron'
-import type { AppEvent, ClaudeConnection } from '../../shared/app.js'
+import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
 import {
@@ -93,6 +93,7 @@ import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
 import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
+import { RouterToolServer } from '../router/tool-server.js'
 import { WorkerGitHub } from '../router/worker-github.js'
 import { activeWorker } from '../router/workers.js'
 import { GitWorkspaces } from '../router/worktrees.js'
@@ -182,6 +183,8 @@ let analyticsFlushed = false
 const ANALYTICS_QUIT_TIMEOUT_MS = 1500
 /** The Router's own Codex app-server; started only when the Codex engine runs. */
 const codexRouter = new CodexRouterServer()
+/** Serves the Router tools to Cursor and Antigravity engines; listens only once one runs. */
+const routerTools = new RouterToolServer()
 let quitApproved = false
 let quitPrompt = false
 
@@ -254,6 +257,14 @@ const safeStorageCipher: SecretCipher = {
     )
     return { plain: result, stale: shouldReEncrypt }
   }
+}
+const closedAcp: AcpAgentConnection = {
+  status: 'disconnected',
+  executablePath: null,
+  version: null,
+  account: { kind: 'unknown' },
+  models: [],
+  error: null
 }
 const closedClaude: ClaudeConnection = {
   status: 'disconnected',
@@ -396,6 +407,19 @@ void app
         server: codexRouter,
         connection: () =>
           service?.codexConnection() ?? { ...closedClaude, account: { kind: 'signed-out' } }
+      },
+      acp: {
+        agents: {
+          cursor: {
+            agent: cursorAgent,
+            connection: () => service?.cursorConnection() ?? closedAcp
+          },
+          antigravity: {
+            agent: antigravityAgent,
+            connection: () => service?.antigravityConnection() ?? closedAcp
+          }
+        },
+        tools: routerTools
       }
     }
     const settings = () => store.settings()
@@ -834,6 +858,7 @@ app.on('will-quit', (event) => {
   remote = null
   service?.close()
   codexRouter.close()
+  routerTools.close()
   service = null
   router = null
   triggers = null

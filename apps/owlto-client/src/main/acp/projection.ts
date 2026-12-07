@@ -10,6 +10,9 @@ import {
   updateTodosSchema
 } from './normalize.js'
 
+/** What a turn's updates land on: a worker session, or a Router batch's items. */
+export type Items = Pick<Session, 'items'>
+
 /**
  * Projects one turn's ACP updates onto the session's items: streamed messages
  * and thoughts, tool calls merged across their updates, and the turn's plan.
@@ -26,7 +29,7 @@ export class TurnView {
   constructor(readonly turnId: string) {}
 
   /** A `session/update` notification's `update`. */
-  update(session: Session, update: { sessionUpdate: string } & Record<string, unknown>): boolean {
+  update(session: Items, update: { sessionUpdate: string } & Record<string, unknown>): boolean {
     switch (update.sessionUpdate) {
       case 'agent_message_chunk':
       case 'agent_thought_chunk': {
@@ -75,7 +78,7 @@ export class TurnView {
   }
 
   /** `cursor/update_todos`: replaces the turn's plan, or merges into it. */
-  updateTodos(session: Session, params: unknown): boolean {
+  updateTodos(session: Items, params: unknown): boolean {
     const parsed = updateTodosSchema.safeParse(params)
     if (!parsed.success) return false
     if (!parsed.data.merge) this.todos.clear()
@@ -86,7 +89,7 @@ export class TurnView {
   }
 
   /** `cursor/task`: a subagent Cursor started, shown as a tool call. */
-  task(session: Session, params: unknown): boolean {
+  task(session: Items, params: unknown): boolean {
     const task = recordSchema.catch({}).parse(params ?? {})
     this.endStreaming(session)
     upsert(session, {
@@ -100,7 +103,7 @@ export class TurnView {
     return true
   }
 
-  private showPlan(session: Session, entries: { content: string; status: string }[]): void {
+  private showPlan(session: Items, entries: { content: string; status: string }[]): void {
     this.endStreaming(session)
     upsert(session, {
       id: `${this.turnId}:plan`,
@@ -113,7 +116,7 @@ export class TurnView {
   }
 
   /** Finishes the streamed message or thought, so the next chunk starts a new item. */
-  private endStreaming(session: Session): void {
+  private endStreaming(session: Items): void {
     const streaming = this.streaming
     this.streaming = null
     const item = streaming ? session.items.find((i) => i.id === streaming.id) : undefined
@@ -121,7 +124,7 @@ export class TurnView {
   }
 }
 
-function upsert(session: Session, item: SessionItem): void {
+function upsert(session: Items, item: SessionItem): void {
   const index = session.items.findIndex((i) => i.id === item.id)
   if (index >= 0) session.items[index] = { ...session.items[index], ...item }
   else session.items.push(item)
