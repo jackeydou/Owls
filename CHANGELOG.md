@@ -11,6 +11,22 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.600-beta.2
+
+### Highlights
+
+- Settings → Devices is laid out as one module per feature, and the Mac collaboration switch moves there from Experiments.
+
+### Changes
+
+- Devices: Settings → Devices lays each feature out as its own module, Others use this Mac, Use other Macs, and Mac collaboration, each with its devices and actions, and the Mac collaboration switch moves there from Experiments. (#287)
+
+- iOS: a working Router shows the typing owl with a bubble of bouncing dots and a Stop pill, as on the Mac, instead of the "Router is working" text. (#286)
+
+### Fixes
+
+- iOS: wide Markdown tables scroll sideways and stay put, and cells show their full text. (#285)
+
 ## 2026.12.600-beta.1
 
 ### Highlights
