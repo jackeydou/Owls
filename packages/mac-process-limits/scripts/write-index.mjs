@@ -3,9 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)))
-const source = `'use strict'
-
-const { existsSync } = require('node:fs')
+const source = `const { existsSync } = require('node:fs')
 const { join } = require('node:path')
 
 function requireNative() {
