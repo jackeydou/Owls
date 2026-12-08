@@ -6,6 +6,7 @@ import {
   normalizePairingCode,
   parseRemoteAddress,
   type RemoteDevice,
+  type RemoteDeviceLink,
   type RemoteEvent,
   type RemoteInvite,
   type RemotePaired
@@ -194,7 +195,7 @@ export class HostLinks {
     for (const peer of this.deps.store.peers('host'))
       void this.connect(peer.deviceId).catch(() => {})
   }
-  devices(): RemoteDevice[] {
+  devices(): RemoteDeviceLink[] {
     return this.deps.store.peers('host').map((peer) => {
       const link = this.links.get(peer.deviceId)
       return {

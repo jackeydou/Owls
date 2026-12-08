@@ -31,6 +31,8 @@ export type PeerRecord = {
   pushSandbox: boolean
   /** For a client: whether it may use this Mac; a turned-away client stays paired. */
   allowed: boolean
+  /** False until the user compares the safety code of a pairing made on its own. */
+  verified: boolean
 }
 /** A new peer's queue and push fields. */
 export const NEW_PEER_EXTRAS = {
@@ -38,10 +40,11 @@ export const NEW_PEER_EXTRAS = {
   pushToken: null,
   pushKey: null,
   pushSandbox: false,
-  allowed: true
+  allowed: true,
+  verified: true
 } as const satisfies Pick<
   PeerRecord,
-  'queueSeq' | 'pushToken' | 'pushKey' | 'pushSandbox' | 'allowed'
+  'queueSeq' | 'pushToken' | 'pushKey' | 'pushSandbox' | 'allowed' | 'verified'
 >
 export type IdentityRecord = { publicKey: string; secret: string }
 /** This device's mailbox on the relay; the secret is encrypted with safeStorage. */
@@ -103,7 +106,7 @@ export class RemoteStore {
    * keeps whether a client may use this Mac, so a turned-away Mac stays turned away.
    */
   savePeer(peer: PeerRecord): void {
-    const { deviceId, role, allowed: _allowed, ...rest } = peer
+    const { deviceId, role, allowed: _allowed, verified: _verified, ...rest } = peer
     this.db
       .insert(remotePeersTable)
       .values(peer)
@@ -177,6 +180,16 @@ export class RemoteStore {
       .set({ allowed })
       .where(and(eq(remotePeersTable.deviceId, deviceId), eq(remotePeersTable.role, 'client')))
       .run()
+  }
+  /**
+   * Whether the user compared the safety code with a device: one pairing made on its own
+   * starts unchecked, and checking covers both directions.
+   */
+  saveVerified(deviceId: string, verified: boolean, role: PeerRole | null = null): void {
+    const which = role
+      ? and(eq(remotePeersTable.deviceId, deviceId), eq(remotePeersTable.role, role))
+      : eq(remotePeersTable.deviceId, deviceId)
+    this.db.update(remotePeersTable).set({ verified }).where(which).run()
   }
   /** The relay mailbox of a client that is another Mac on this relay account. */
   saveClientMailbox(deviceId: string, mailbox: string): void {

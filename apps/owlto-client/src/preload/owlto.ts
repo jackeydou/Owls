@@ -170,6 +170,7 @@ const api: OwltoAPI = {
     relayMacs: () => ipcRenderer.invoke('owlto:remote-relay-macs'),
     relayRemoveMac: (mailbox) => ipcRenderer.invoke('owlto:remote-relay-remove-mac', mailbox),
     setClientAllowed: (input) => ipcRenderer.invoke('owlto:remote-set-client-allowed', input),
+    verifyDevice: (deviceId) => ipcRenderer.invoke('owlto:remote-verify-device', deviceId),
     setPeerPermission: (input) => ipcRenderer.invoke('owlto:remote-peer-permission', input),
     resolvePeerAsk: (input) => ipcRenderer.invoke('owlto:remote-peer-resolve-ask', input),
     peerAsks: () => ipcRenderer.invoke('owlto:remote-peer-asks'),

@@ -9,7 +9,7 @@ import {
   deviceColorVar,
   useDeviceIcon
 } from './device-icon'
-import type { DeviceEntry } from './devices'
+import { type DeviceEntry, needsCheck } from './devices'
 import { threadState, useFleetStore } from './fleet'
 import { useRemoteStore } from './store'
 
@@ -123,6 +123,11 @@ function Capabilities({ entry }: { entry: DeviceEntry }) {
   const { client, link } = entry
   return (
     <span className="remote-row-caps">
+      {needsCheck(entry) ? (
+        <span className="remote-cap" data-tone="wait">
+          {t('remote.cap.check')}
+        </span>
+      ) : null}
       {client ? (
         <span className="remote-cap" data-off={!client.allowed || undefined}>
           {t(client.allowed ? 'remote.cap.uses' : 'remote.cap.usesOff')}

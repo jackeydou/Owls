@@ -52,6 +52,7 @@ export function registerRemoteIpc(
     const { deviceId, allowed } = setClientAllowedSchema.parse(input)
     return remote.setClientAllowed(deviceId, allowed)
   })
+  handle('remote-verify-device', (input) => remote.verifyDevice(deviceIdSchema.parse(input)))
   handle('remote-remove-device', (input) => remote.removeDevice(deviceIdSchema.parse(input)))
   handle('remote-relay-sign-in', (input) =>
     remote.relaySignIn(remoteRelayProviderSchema.parse(input))

@@ -507,3 +507,26 @@ dialog.remote-detail .owlto-setting-row {
 .remote-lan-form .remote-error {
   margin: 0;
 }
+
+/* A pairing made on its own, waiting for the user to compare the digits. */
+.remote-cap[data-tone="wait"] {
+  background: color-mix(in srgb, var(--owl-wait) 16%, transparent);
+  color: var(--color-foreground);
+}
+.remote-detail-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: var(--owl-radius-md);
+  background: color-mix(in srgb, var(--owl-wait) 9%, transparent);
+}
+.remote-detail-check > h4 {
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.remote-detail-check .remote-safety-code {
+  margin: 0;
+}

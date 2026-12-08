@@ -305,7 +305,12 @@ export const remotePeersTable = sqliteTable(
     pushKey: text('push_key'),
     pushSandbox: integer('push_sandbox', { mode: 'boolean' }).notNull().default(false),
     /** For a client: whether it may use this Mac. Off keeps the pairing but turns it away. */
-    allowed: integer('allowed', { mode: 'boolean' }).notNull().default(true)
+    allowed: integer('allowed', { mode: 'boolean' }).notNull().default(true),
+    /**
+     * False for a Mac that paired on its own through the relay account until the user compares
+     * the safety code on both Macs; pairings the user made by code start out checked.
+     */
+    verified: integer('verified', { mode: 'boolean' }).notNull().default(true)
   },
   (table) => [primaryKey({ columns: [table.deviceId, table.role] })]
 )

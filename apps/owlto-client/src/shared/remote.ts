@@ -190,6 +190,10 @@ export type RemoteDevice = {
   status: 'connecting' | 'online' | 'offline'
   /** When it was last connected; null before the first connection after pairing. */
   lastSeenAt: string | null
+  /** The six digits both devices show for each other; null before this Mac has its key. */
+  safetyCode: string | null
+  /** False until the user compared the safety code of a pairing made on its own. */
+  verified: boolean
 }
 /** A device allowed to drive this Owlto. */
 export type RemoteClient = {
@@ -204,6 +208,10 @@ export type RemoteClient = {
   allowed: boolean
   /** Its relay mailbox when it is another Mac on this relay account, which paired on its own. */
   mailbox: string | null
+  /** The six digits both devices show for each other; null before this Mac has its key. */
+  safetyCode: string | null
+  /** False until the user compared the safety code of a pairing made on its own. */
+  verified: boolean
 }
 export type RemotePairing = {
   code: string
@@ -221,7 +229,10 @@ export type RemotePairing = {
  */
 export type RemoteJustPaired = { deviceId: string; name: string; safetyCode: string }
 /** What pairing returns on the device that typed the code or scanned the invite. */
-export type RemotePaired = RemoteDevice & { safetyCode: string }
+/** A device link as the client side tracks it, before the overview adds the safety check. */
+export type RemoteDeviceLink = Omit<RemoteDevice, 'safetyCode' | 'verified'>
+/** What pairing returns: the digits are this pairing session's, which the other side shows now. */
+export type RemotePaired = RemoteDeviceLink & { safetyCode: string }
 /** This device's connection to the relay, while it allows internet connections. */
 export type RemoteRelayState = {
   /** The persisted switch. */
@@ -436,6 +447,8 @@ export interface RemoteAPI {
   relayRemoveMac(mailbox: string): Promise<Reply<RemoteRelayMac[]>>
   /** Lets a paired device use this Mac, or turns it away while keeping the pairing. */
   setClientAllowed(input: { deviceId: string; allowed: boolean }): Promise<Reply<RemoteOverview>>
+  /** The user compared the safety code with a device and it matched. */
+  verifyDevice(deviceId: string): Promise<Reply<RemoteOverview>>
   /** Sets what a linked Mac may do on this one. */
   setPeerPermission(input: {
     deviceId: string

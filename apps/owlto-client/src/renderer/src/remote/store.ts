@@ -29,6 +29,8 @@ type RemoteState = {
   removeDevice(deviceId: string): Promise<void>
   /** Lets a paired device use this Mac, or turns it away while it stays paired. */
   setClientAllowed(deviceId: string, allowed: boolean): Promise<void>
+  /** The safety code matched on both devices. */
+  verifyDevice(deviceId: string): Promise<void>
   /**
    * Ends every pairing with a device: this Mac's with it and its access here. Stops at the
    * first failure, which shows in `error`.
@@ -90,6 +92,7 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     },
     setClientAllowed: (deviceId, allowed) =>
       update(() => window.owlto.remote.setClientAllowed({ deviceId, allowed })),
+    verifyDevice: (deviceId) => update(() => window.owlto.remote.verifyDevice(deviceId)),
     forgetDevice: async ({ deviceId, used, uses }) => {
       const steps = [
         used ? () => get().removeDevice(deviceId) : null,

@@ -32,6 +32,16 @@ export type DeviceEntry = {
   relayMac: RemoteRelayMac | null
 }
 
+/** A pairing made on its own whose safety code the user has not compared yet. */
+export function needsCheck(entry: DeviceEntry): boolean {
+  return entry.client?.verified === false || entry.device?.verified === false
+}
+
+/** The six digits both devices show for each other. */
+export function entrySafetyCode(entry: DeviceEntry): string | null {
+  return entry.client?.safetyCode ?? entry.device?.safetyCode ?? null
+}
+
 /** Paired devices first, then account Macs still pairing; each group by name, then by key. */
 function compare(a: DeviceEntry, b: DeviceEntry): number {
   const paired = Number(b.deviceId !== null) - Number(a.deviceId !== null)

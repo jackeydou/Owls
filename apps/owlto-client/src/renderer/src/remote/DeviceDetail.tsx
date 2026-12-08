@@ -11,7 +11,8 @@ import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'
 import { DeviceIconButton, useDeviceStatus } from './DeviceRow'
 import { DeviceIconDialog } from './device-icon'
-import type { DeviceEntry } from './devices'
+import { type DeviceEntry, entrySafetyCode, needsCheck } from './devices'
+import { SafetyCode } from './pairing'
 import { useRemoteStore } from './store'
 
 /** Router collaboration with a paired Mac: what its Router may do with this one. */
@@ -61,6 +62,46 @@ function Collaboration({ entry }: { entry: DeviceEntry }) {
       ) : (
         <p className="remote-detail-help">{t('remote.collab.notYet')}</p>
       )}
+    </section>
+  )
+}
+
+/**
+ * A Mac that paired on its own through the relay account: the user compares the six digits
+ * with the same panel on the other Mac. Matching marks both directions checked; a mismatch
+ * removes it, from the account too, since something else holds that Mac's place there.
+ */
+function SafetyCheck({ entry, onRemoved }: { entry: DeviceEntry; onRemoved: () => void }) {
+  const { t } = useTranslation()
+  const verify = useRemoteStore((s) => s.verifyDevice)
+  const forget = useRemoteStore((s) => s.forgetDevice)
+  const removeFromAccount = useRemoteStore((s) => s.relayRemoveMac)
+  const code = entrySafetyCode(entry)
+  const { deviceId, relayMac } = entry
+  if (!deviceId || !code || !needsCheck(entry)) return null
+  return (
+    <section className="remote-detail-check" aria-labelledby="remote-detail-check">
+      <h4 id="remote-detail-check">{t('remote.check.title')}</h4>
+      <SafetyCode code={code} />
+      <p className="remote-detail-help">{t('remote.check.help')}</p>
+      <div className="remote-just-paired-actions">
+        <ActionButton size="sm" onAction={() => verify(deviceId)}>
+          {t('remote.safetyMatch')}
+        </ActionButton>
+        <ActionButton
+          size="sm"
+          variant="danger"
+          onAction={async () => {
+            await forget({ deviceId, used: entry.device !== null, uses: entry.client !== null })
+            if (useRemoteStore.getState().error) return 'quiet'
+            if (relayMac) await removeFromAccount(relayMac.mailbox)
+            onRemoved()
+            return 'quiet'
+          }}
+        >
+          {t('remote.check.mismatch')}
+        </ActionButton>
+      </div>
     </section>
   )
 }
@@ -136,6 +177,7 @@ export function DeviceDetail({ entry, onClose }: { entry: DeviceEntry; onClose: 
           <XIcon size={16} />
         </Button>
       </div>
+      <SafetyCheck entry={entry} onRemoved={onClose} />
       <section className="remote-detail-section" aria-labelledby="remote-detail-uses">
         <h4 id="remote-detail-uses">{t('remote.detail.towardThisMac')}</h4>
         {client ? (

@@ -391,6 +391,8 @@ test('pairing a Mac on the same network pairs both ways, and only the typed side
   assert.equal(host.service.overview().justPaired.deviceId, laptop.store.deviceId)
   assert.equal(laptop.service.overview().justPaired, null, 'the way back pairs silently')
   assert.equal(laptop.service.overview().pairing, null, 'and leaves no code open')
+  assert.equal(laptop.service.overview().clients[0].verified, true, 'paired by code: checked')
+  assert.equal(host.service.overview().devices[0].verified, true)
 })
 
 test('a host that restarts is reconnected with the stored keys', async (t) => {
@@ -944,6 +946,33 @@ test('Macs on one relay account pair both ways on their own', async (t) => {
   await until(() => both(mini, laptop) && both(laptop, mini), 15_000)
   assert.equal(mini.service.overview().justPaired, null, 'nothing to confirm by hand')
   assert.equal(laptop.service.overview().justPaired, null)
+  // The relay vouched only for the account: each side waits for the user to compare digits,
+  // and both show the same ones for each other.
+  const view = (mac, other) => {
+    const overview = mac.service.overview()
+    const id = other.store.deviceId
+    return {
+      client: overview.clients.find((c) => c.deviceId === id),
+      device: overview.devices.find((d) => d.deviceId === id)
+    }
+  }
+  const onMini = view(mini, laptop)
+  const onLaptop = view(laptop, mini)
+  assert.deepEqual(
+    [
+      onMini.client.verified,
+      onMini.device.verified,
+      onLaptop.client.verified,
+      onLaptop.device.verified
+    ],
+    [false, false, false, false]
+  )
+  assert.match(onMini.client.safetyCode, /^\d{6}$/)
+  assert.equal(onMini.client.safetyCode, onLaptop.device.safetyCode)
+  assert.equal(onMini.device.safetyCode, onLaptop.client.safetyCode)
+  mini.service.verifyDevice(laptop.store.deviceId)
+  const checked = view(mini, laptop)
+  assert.deepEqual([checked.client.verified, checked.device.verified], [true, true])
   await mini.service.call(laptop.store.deviceId, 'interruptRouter', randomUUID())
   assert.deepEqual(
     laptop.calls.map((c) => c.name),

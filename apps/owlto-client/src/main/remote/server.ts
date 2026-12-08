@@ -353,7 +353,11 @@ export class HostServer {
       if (silent) {
         // A Mac the relay vouched for, or one the user just paired with from the other side:
         // there are no digits to compare here.
-        if (silent.mailbox) this.deps.store.saveClientMailbox(peer.deviceId, silent.mailbox)
+        // The relay only vouches for the account, so the user still compares the safety code.
+        if (silent.mailbox) {
+          this.deps.store.saveClientMailbox(peer.deviceId, silent.mailbox)
+          this.deps.store.saveVerified(peer.deviceId, false, 'client')
+        }
       } else {
         this.dismissJustPaired()
         const timer = setTimeout(() => {

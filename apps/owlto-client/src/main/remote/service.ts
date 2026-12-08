@@ -24,7 +24,13 @@ import type { GitHubCredentialStore } from '../github/auth.js'
 import type { SecretCipher } from '../router/credentials.js'
 import { AccountPairing, type AccountPairNote, accountPairNoteSchema } from './account-pairing.js'
 import { type Dial, type DialRelay, HostLinks, type LookupRendezvous } from './client.js'
-import { exportPrivateKey, generateKeyPair, importKeyPair, type KeyPair } from './crypto.js'
+import {
+  exportPrivateKey,
+  generateKeyPair,
+  importKeyPair,
+  type KeyPair,
+  pairSafetyCode
+} from './crypto.js'
 import type { Me } from './handshake.js'
 import { KeepAwake, type KeepAwakePower } from './keep-awake.js'
 import type { PeerMethod } from './peer-methods.js'
@@ -248,7 +254,9 @@ export class RemoteService {
       pairInvite: async (invite) => {
         const parsed = parseRemoteInvite(invite)
         if (!parsed || 'host' in parsed) return
-        await this.links.pair({ invite: parsed })
+        const device = await this.links.pair({ invite: parsed })
+        // Paired on the relay's word alone: the safety code still needs a look from the user.
+        deps.store.saveVerified(device.deviceId, false, 'host')
         this.changed()
       }
     })
@@ -299,6 +307,7 @@ export class RemoteService {
     this.links.wake()
   }
   overview(): RemoteOverview {
+    const own = this.deps.store.identity()?.publicKey ?? null
     return {
       deviceId: this.deps.deviceId,
       deviceName: this.name(),
@@ -329,9 +338,18 @@ export class RemoteService {
         connected: this.server.connected(peer.deviceId),
         notifications: peer.pushToken !== null,
         allowed: peer.allowed,
-        mailbox: peer.relayMailbox
+        mailbox: peer.relayMailbox,
+        safetyCode: own ? pairSafetyCode(own, peer.publicKey) : null,
+        verified: peer.verified
       })),
-      devices: this.links.devices(),
+      devices: this.links.devices().map((device) => {
+        const peer = this.deps.store.peer(device.deviceId, 'host')
+        return {
+          ...device,
+          safetyCode: own && peer ? pairSafetyCode(own, peer.publicKey) : null,
+          verified: peer?.verified ?? true
+        }
+      }),
       peers: this.deps.peerLinks?.() ?? []
     }
   }
@@ -389,6 +407,10 @@ export class RemoteService {
     return this.changed()
   }
   /** Lets a paired client use this Mac, or turns it away while keeping the pairing. */
+  verifyDevice(deviceId: string): RemoteOverview {
+    this.deps.store.saveVerified(deviceId, true)
+    return this.changed()
+  }
   setClientAllowed(deviceId: string, allowed: boolean): RemoteOverview {
     if (!this.deps.store.peer(deviceId, 'client'))
       throw new OwltoError('request_unavailable', 'This device is not paired.')

@@ -1,5 +1,10 @@
 /** Copy for Remote Router: Settings → Devices, the device filter, and device icons. */
 export const remoteEn = {
+  'remote.cap.check': 'Check the safety code',
+  'remote.check.title': 'Compare the safety code',
+  'remote.check.help':
+    'This Mac paired on its own through your relay account. Open this Mac in Settings → Devices on the other Mac: if it shows the same six digits, nothing is in between.',
+  'remote.check.mismatch': 'Not the same, remove',
   'remote.mac.signedOut':
     'Not signed in to the relay: only devices on this network can find this Mac. Sign in with GitHub so your Macs and iPhone reach it from any network.',
   'remote.mac.relay.online': 'Connected to the relay · @{{login}} · reachable from any network',
@@ -323,6 +328,11 @@ export const remoteEn = {
 }
 
 export const remoteZh: Record<keyof typeof remoteEn, string> = {
+  'remote.cap.check': '待核对安全码',
+  'remote.check.title': '核对安全码',
+  'remote.check.help':
+    '这台 Mac 是通过你的 relay 账号自动配上的。在另一台 Mac 的 设置 → 设备 里打开这台的详情：显示同样的 6 位数字，就说明中间没人。',
+  'remote.check.mismatch': '不一样，移除',
   'remote.mac.signedOut':
     '没登录 relay：只有同一网络的设备能找到这台 Mac。用 GitHub 登录后，你的 Mac 和 iPhone 在任何网络都能找到它。',
   'remote.mac.relay.online': '已连接 relay · @{{login}} · 任何网络都能找到它',

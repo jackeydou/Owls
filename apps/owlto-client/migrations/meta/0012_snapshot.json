@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "55999b20-5946-41c2-9cec-faa7dba0431c",
+  "id": "3bed8167-768b-4864-a7d6-6b6cbb595da2",
   "prevId": "0ffdf693-b90d-46e4-8e78-36af11667dcc",
   "tables": {
     "asc_accounts": {
@@ -1035,6 +1035,14 @@
         },
         "allowed": {
           "name": "allowed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "verified": {
+          "name": "verified",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

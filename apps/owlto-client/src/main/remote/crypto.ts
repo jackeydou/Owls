@@ -103,6 +103,21 @@ export function safetyCode(keys: { initiator: Buffer; responder: Buffer }): stri
   return String(digest.readUInt32BE(0) % 1_000_000).padStart(6, '0')
 }
 
+/**
+ * Six digits for a pair of devices, from their long-term public keys in either order, so both
+ * show the same digits for each other at any time. A device that paired in someone else's
+ * name holds another key, and the digits differ.
+ */
+export function pairSafetyCode(a: string, b: string): string {
+  const [first, second] = [a, b].sort()
+  const digest = sha256(
+    Buffer.from('owlto-pair-code', 'utf8'),
+    Buffer.from(first, 'utf8'),
+    Buffer.from(second, 'utf8')
+  )
+  return String(digest.readUInt32BE(0) % 1_000_000).padStart(6, '0')
+}
+
 const TAG_BYTES = 16
 /**
  * AES-256-GCM, not ChaCha20-Poly1305: Electron's Node runs on BoringSSL, whose `createCipheriv`
