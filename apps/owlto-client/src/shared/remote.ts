@@ -6,7 +6,6 @@ import type { FilePreviewResult } from './file-preview.js'
 import { fileTargetSchema } from './file-preview.js'
 import {
   type PeerAskSummary,
-  type PeerIntroduction,
   type PeerLink,
   type PeerPermission,
   type ResolvePeerAsk,
@@ -159,6 +158,21 @@ export const remotePairSchema = z.union([
   z.object({ relayCode: relayCodeSchema })
 ])
 export type RemotePair = z.input<typeof remotePairSchema>
+/**
+ * What the user may pair with from this Mac: another Mac on the same network, by its address
+ * and code or its same-network invite. Over the internet, Macs connect only to Macs on their
+ * own relay account, and those pair on their own.
+ */
+export const remoteMacPairSchema = z.union([
+  z.object({ address: remoteAddressSchema, code: pairingCodeSchema }),
+  z.object({
+    invite: remoteInviteSchema.refine((invite) => 'host' in invite, 'Not a same-network invite.')
+  })
+])
+export type RemoteMacPair = z.input<typeof remoteMacPairSchema>
+export const setClientAllowedSchema = z
+  .object({ deviceId: deviceIdSchema, allowed: z.boolean() })
+  .strict()
 
 /** A device this Owlto can drive. */
 export type RemoteDevice = {
@@ -176,6 +190,10 @@ export type RemoteDevice = {
   status: 'connecting' | 'online' | 'offline'
   /** When it was last connected; null before the first connection after pairing. */
   lastSeenAt: string | null
+  /** The six digits both devices show for each other; null before this Mac has its key. */
+  safetyCode: string | null
+  /** False until the user compared the safety code of a pairing made on its own. */
+  verified: boolean
 }
 /** A device allowed to drive this Owlto. */
 export type RemoteClient = {
@@ -186,6 +204,14 @@ export type RemoteClient = {
   connected: boolean
   /** Registered for push notifications, which only the phone app does: Settings shows it as a phone. */
   notifications: boolean
+  /** Whether it may use this Mac; one turned away stays paired. */
+  allowed: boolean
+  /** Its relay mailbox when it is another Mac on this relay account, which paired on its own. */
+  mailbox: string | null
+  /** The six digits both devices show for each other; null before this Mac has its key. */
+  safetyCode: string | null
+  /** False until the user compared the safety code of a pairing made on its own. */
+  verified: boolean
 }
 export type RemotePairing = {
   code: string
@@ -203,7 +229,10 @@ export type RemotePairing = {
  */
 export type RemoteJustPaired = { deviceId: string; name: string; safetyCode: string }
 /** What pairing returns on the device that typed the code or scanned the invite. */
-export type RemotePaired = RemoteDevice & { safetyCode: string }
+/** A device link as the client side tracks it, before the overview adds the safety check. */
+export type RemoteDeviceLink = Omit<RemoteDevice, 'safetyCode' | 'verified'>
+/** What pairing returns: the digits are this pairing session's, which the other side shows now. */
+export type RemotePaired = RemoteDeviceLink & { safetyCode: string }
 /** This device's connection to the relay, while it allows internet connections. */
 export type RemoteRelayState = {
   /** The persisted switch. */
@@ -284,10 +313,8 @@ export type RemoteOverview = {
   relay: RemoteRelayState
   clients: RemoteClient[]
   devices: RemoteDevice[]
-  /** Macs linked or asking to link for cross-device collaboration; empty while it is off. */
+  /** Paired Macs as cross-device collaboration sees them; empty while it is off. */
   peers: PeerLink[]
-  /** Other Macs on the relay account that asked to link; empty while the experiment is off. */
-  peerIntroductions: PeerIntroduction[]
 }
 
 /**
@@ -404,8 +431,8 @@ export interface RemoteAPI {
   cancelPairing(): Promise<Reply<RemoteOverview>>
   /** Forgets a device that could drive this one and disconnects it. */
   revokeClient(deviceId: string): Promise<Reply<RemoteOverview>>
-  /** Pairs with a device that shows a code, or from its invite. */
-  pair(input: RemotePair): Promise<Reply<RemotePaired>>
+  /** Pairs with a Mac on the same network that shows a code, or from its same-network invite. */
+  pair(input: RemoteMacPair): Promise<Reply<RemotePaired>>
   removeDevice(deviceId: string): Promise<Reply<RemoteOverview>>
   /** Connects to the relay again now, also after an answer that stops automatic retries. */
   relayRetry(): Promise<Reply<RemoteOverview>>
@@ -418,12 +445,10 @@ export interface RemoteAPI {
   relayMacs(): Promise<Reply<RemoteRelayMac[]>>
   /** Removes a Mac from the account: its mailbox is deleted and its session ends. */
   relayRemoveMac(mailbox: string): Promise<Reply<RemoteRelayMac[]>>
-  /** Cross-device collaboration: asks a paired Mac this one connects to to link. */
-  linkPeer(deviceId: string): Promise<Reply<RemoteOverview>>
-  /** Accepts a Mac that asked to link. */
-  acceptPeer(deviceId: string): Promise<Reply<RemoteOverview>>
-  /** Declines a request or ends a link, on both Macs. */
-  unlinkPeer(deviceId: string): Promise<Reply<RemoteOverview>>
+  /** Lets a paired device use this Mac, or turns it away while keeping the pairing. */
+  setClientAllowed(input: { deviceId: string; allowed: boolean }): Promise<Reply<RemoteOverview>>
+  /** The user compared the safety code with a device and it matched. */
+  verifyDevice(deviceId: string): Promise<Reply<RemoteOverview>>
   /** Sets what a linked Mac may do on this one. */
   setPeerPermission(input: {
     deviceId: string
@@ -433,11 +458,6 @@ export interface RemoteAPI {
   resolvePeerAsk(input: ResolvePeerAsk): Promise<Reply<null>>
   /** This Mac's open and recently settled asks with linked Macs, both directions. */
   peerAsks(): Promise<Reply<PeerAskSummary[]>>
-  /** Asks another Mac on the relay account (by mailbox) to pair and link. */
-  introducePeer(mailbox: string): Promise<Reply<RemoteOverview>>
-  /** Pairs with and links a Mac that asked; returns the safety code to compare. */
-  acceptPeerIntroduction(id: string): Promise<Reply<{ name: string; safetyCode: string }>>
-  declinePeerIntroduction(id: string): Promise<Reply<RemoteOverview>>
   /** Runs one Router action on a paired device. */
   call<M extends RemoteMethod>(input: RemoteCall<M>): Promise<Reply<RemoteResults[M]>>
   onEvent(listener: (envelope: RemoteEventEnvelope) => void): () => void

@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import type { Failure, Reply } from '../../../shared/app'
 import type { PeerPermission } from '../../../shared/peers'
 import type {
+  RemoteMacPair,
   RemoteOverview,
-  RemotePair,
   RemotePaired,
   RemoteRelayMac,
   RemoteRelayProvider
@@ -25,18 +25,20 @@ type RemoteState = {
   cancelPairing(): Promise<void>
   revokeClient(deviceId: string): Promise<void>
   /** Resolves to the paired device with its safety code, or the failure for the form to show. */
-  pair(input: RemotePair): Promise<{ paired: RemotePaired } | { failure: Failure }>
+  pair(input: RemoteMacPair): Promise<{ paired: RemotePaired } | { failure: Failure }>
   removeDevice(deviceId: string): Promise<void>
+  /** Lets a paired device use this Mac, or turns it away while it stays paired. */
+  setClientAllowed(deviceId: string, allowed: boolean): Promise<void>
+  /** The safety code matched on both devices. */
+  verifyDevice(deviceId: string): Promise<void>
   /**
-   * Ends every relation with a device: its link, this Mac's pairing with it, and its access
-   * here. Stops at the first failure, which shows in `error`.
+   * Ends every pairing with a device: this Mac's with it and its access here. Stops at the
+   * first failure, which shows in `error`.
    */
-  forgetDevice(device: {
-    deviceId: string
-    linked: boolean
-    used: boolean
-    uses: boolean
-  }): Promise<void>
+  forgetDevice(device: { deviceId: string; used: boolean; uses: boolean }): Promise<void>
+  /** The device whose details the Devices page shows, by its entry key; null for none. */
+  detail: string | null
+  showDetail(key: string | null): void
   relaySignIn(provider: RemoteRelayProvider): Promise<void>
   relayCancelSignIn(): Promise<void>
   relayRetry(): Promise<void>
@@ -47,9 +49,6 @@ type RemoteState = {
   loadRelayMacs(): Promise<void>
   relayRemoveMac(mailbox: string): Promise<void>
   clearError(): void
-  linkPeer(deviceId: string): Promise<void>
-  acceptPeer(deviceId: string): Promise<void>
-  unlinkPeer(deviceId: string): Promise<void>
   setPeerPermission(deviceId: string, permission: PeerPermission): Promise<void>
 }
 
@@ -91,9 +90,11 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
       if (viewingDevice() === deviceId) await useAppStore.getState().viewDevice(null)
       await update(() => window.owlto.remote.removeDevice(deviceId))
     },
-    forgetDevice: async ({ deviceId, linked, used, uses }) => {
+    setClientAllowed: (deviceId, allowed) =>
+      update(() => window.owlto.remote.setClientAllowed({ deviceId, allowed })),
+    verifyDevice: (deviceId) => update(() => window.owlto.remote.verifyDevice(deviceId)),
+    forgetDevice: async ({ deviceId, used, uses }) => {
       const steps = [
-        linked ? () => get().unlinkPeer(deviceId) : null,
         used ? () => get().removeDevice(deviceId) : null,
         uses ? () => get().revokeClient(deviceId) : null
       ]
@@ -130,9 +131,8 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
       }
     },
     clearError: () => set({ error: null }),
-    linkPeer: (deviceId) => update(() => window.owlto.remote.linkPeer(deviceId)),
-    acceptPeer: (deviceId) => update(() => window.owlto.remote.acceptPeer(deviceId)),
-    unlinkPeer: (deviceId) => update(() => window.owlto.remote.unlinkPeer(deviceId)),
+    detail: null,
+    showDetail: (detail) => set({ detail }),
     setPeerPermission: (deviceId, permission) =>
       update(() => window.owlto.remote.setPeerPermission({ deviceId, permission }))
   }

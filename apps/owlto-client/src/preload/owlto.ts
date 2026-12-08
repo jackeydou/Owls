@@ -169,16 +169,11 @@ const api: OwltoAPI = {
     relaySignOut: () => ipcRenderer.invoke('owlto:remote-relay-sign-out'),
     relayMacs: () => ipcRenderer.invoke('owlto:remote-relay-macs'),
     relayRemoveMac: (mailbox) => ipcRenderer.invoke('owlto:remote-relay-remove-mac', mailbox),
-    linkPeer: (deviceId) => ipcRenderer.invoke('owlto:remote-peer-link', deviceId),
-    acceptPeer: (deviceId) => ipcRenderer.invoke('owlto:remote-peer-accept', deviceId),
-    unlinkPeer: (deviceId) => ipcRenderer.invoke('owlto:remote-peer-unlink', deviceId),
+    setClientAllowed: (input) => ipcRenderer.invoke('owlto:remote-set-client-allowed', input),
+    verifyDevice: (deviceId) => ipcRenderer.invoke('owlto:remote-verify-device', deviceId),
     setPeerPermission: (input) => ipcRenderer.invoke('owlto:remote-peer-permission', input),
     resolvePeerAsk: (input) => ipcRenderer.invoke('owlto:remote-peer-resolve-ask', input),
     peerAsks: () => ipcRenderer.invoke('owlto:remote-peer-asks'),
-    introducePeer: (mailbox) => ipcRenderer.invoke('owlto:remote-peer-introduce', mailbox),
-    acceptPeerIntroduction: (id) => ipcRenderer.invoke('owlto:remote-peer-accept-introduction', id),
-    declinePeerIntroduction: (id) =>
-      ipcRenderer.invoke('owlto:remote-peer-decline-introduction', id),
     call: (input) => ipcRenderer.invoke('owlto:remote-call', input),
     onEvent: (listener) => {
       const handler = (_: Electron.IpcRendererEvent, envelope: RemoteEventEnvelope) =>

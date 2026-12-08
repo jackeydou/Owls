@@ -1,17 +1,7 @@
-import { IconButton } from '@renderer/components/ui/icon-button'
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  EllipsisIcon,
-  LaptopIcon,
-  NetworkIcon,
-  PencilIcon,
-  PlusIcon,
-  SmartphoneIcon
-} from '@renderer/components/ui/icons'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/ui/menu'
-import { type CSSProperties, createContext, type ReactNode, useContext, useState } from 'react'
+import { ChevronRightIcon, PencilIcon } from '@renderer/components/ui/icons'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAppStore } from '../app/store'
 import {
   DeviceGlyphIcon,
   DeviceIconDialog,
@@ -19,173 +9,43 @@ import {
   deviceColorVar,
   useDeviceIcon
 } from './device-icon'
-import type { DeviceEntry, DeviceKind } from './devices'
+import { type DeviceEntry, needsCheck } from './devices'
+import { threadState, useFleetStore } from './fleet'
 import { useRemoteStore } from './store'
 
-/**
- * The device under the pointer or focus. A device shows in each module it works in, so all its
- * rows light up together.
- */
-export const DeviceHover = createContext<{
-  hovered: string | null
-  setHovered: (key: string | null) => void
-}>({ hovered: null, setHovered: () => {} })
-
-export function formatTime(at: string): string {
+export function formatTime(at: string | number): string {
   return new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function KindIcon({ kind, size }: { kind: DeviceKind; size: number }) {
-  const Icon = kind === 'phone' ? SmartphoneIcon : kind === 'mac' ? LaptopIcon : NetworkIcon
-  return <Icon size={size} />
-}
-
-type FlowPart = 'phone' | 'mac' | 'me' | 'to' | 'both'
-
-/** A module's direction as a picture: which devices, which way, and this Mac (dark). */
-export function Flow({ parts }: { parts: FlowPart[] }) {
-  return (
-    <div className="remote-flow" aria-hidden>
-      {parts.map((part, index) => {
-        const key = `${part}-${index}`
-        if (part === 'to')
-          return <ArrowRightIcon key={key} size={16} className="remote-flow-arrow" />
-        if (part === 'both')
-          return (
-            <span key={key} className="remote-flow-both">
-              <ArrowRightIcon size={14} />
-              <ArrowLeftIcon size={14} />
-            </span>
-          )
-        return (
-          <span key={key} className="remote-flow-device" data-me={part === 'me' || undefined}>
-            <KindIcon kind={part === 'phone' ? 'phone' : 'mac'} size={16} />
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
 /**
- * One feature of the Devices page: its picture, name, count, and switch in the left column,
- * its devices in the right one. Modules sit on the page itself, split by a rule.
- */
-export function DeviceModule({
-  id,
-  flow,
-  title,
-  meta,
-  control,
-  badges,
-  children
-}: {
-  id: string
-  flow: FlowPart[]
-  title: string
-  meta: string
-  control?: ReactNode
-  badges?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <section className="remote-module" aria-labelledby={id}>
-      <div className="remote-module-side">
-        <Flow parts={flow} />
-        <div>
-          <h3 id={id}>{title}</h3>
-          <p>{meta}</p>
-        </div>
-        {control}
-        {badges ? <div className="remote-module-badges">{badges}</div> : null}
-      </div>
-      <div className="remote-module-body">{children}</div>
-    </section>
-  )
-}
-
-export function ModuleBadge({ tone, children }: { tone: 'wait' | 'beta'; children: ReactNode }) {
-  return (
-    <span className="remote-badge" data-tone={tone}>
-      {children}
-    </span>
-  )
-}
-
-/** Removing a device from everything at once, and from the relay account; asks twice to forget. */
-function DeviceMenu({ entry, onChangeIcon }: { entry: DeviceEntry; onChangeIcon: () => void }) {
-  const { t } = useTranslation()
-  const forget = useRemoteStore((s) => s.forgetDevice)
-  const removeFromAccount = useRemoteStore((s) => s.relayRemoveMac)
-  const [confirm, setConfirm] = useState(false)
-  const { deviceId, relayMac } = entry
-  if (!deviceId && !relayMac) return null
-  const name = entry.name || t('remote.account.unnamedMac')
-  return (
-    <Menu onOpenChange={(open) => open || setConfirm(false)}>
-      <MenuTrigger asChild>
-        <IconButton
-          size="sm"
-          label={t('remote.row.more', { name })}
-          icon={<EllipsisIcon size={16} />}
-        />
-      </MenuTrigger>
-      <MenuContent align="end">
-        {deviceId ? <MenuItem onSelect={onChangeIcon}>{t('remote.icon.change')}</MenuItem> : null}
-        {relayMac ? (
-          <MenuItem onSelect={() => void removeFromAccount(relayMac.mailbox)}>
-            {t('remote.detail.removeFromAccount')}
-          </MenuItem>
-        ) : null}
-        {deviceId ? (
-          <MenuItem
-            className="text-destructive"
-            onSelect={(event) => {
-              if (confirm)
-                return void forget({
-                  deviceId,
-                  linked: entry.link !== null,
-                  used: entry.device !== null,
-                  uses: entry.client !== null
-                })
-              event.preventDefault()
-              setConfirm(true)
-            }}
-          >
-            {t(confirm ? 'remote.row.forgetConfirm' : 'remote.row.forget')}
-          </MenuItem>
-        ) : null}
-      </MenuContent>
-    </Menu>
-  )
-}
-
-/**
- * A device's icon with its online dot. With a device id it is a button that opens the icon
- * dialog; a Mac known only from the relay account keeps its default.
+ * A device's icon in its color with its online dot. With a device id it is a button that opens
+ * the icon dialog, showing a pencil under the pointer; a Mac still pairing keeps its default.
  */
 export function DeviceIconButton({
   target,
   name,
   online,
+  size = 'md',
   onOpen
 }: {
   target: DeviceIconTarget
   name: string
   online: boolean | null
+  size?: 'md' | 'lg'
   onOpen: () => void
 }) {
   const { t } = useTranslation()
   const icon = useDeviceIcon(target)
   const style = { '--owl-c': deviceColorVar(icon.color) } as CSSProperties
+  const glyph = size === 'lg' ? 22 : 16
   const dot =
     online === null ? null : (
       <i className={`remote-status remote-status-${online ? 'online' : 'offline'}`} aria-hidden />
     )
   if (!target.deviceId)
     return (
-      <span className="remote-device-icon" style={style}>
-        <DeviceGlyphIcon icon={icon} size={16} />
+      <span className="remote-device-icon" data-size={size} style={style}>
+        <DeviceGlyphIcon icon={icon} size={glyph} />
         {dot}
       </span>
     )
@@ -193,87 +53,140 @@ export function DeviceIconButton({
     <button
       type="button"
       className="remote-device-icon"
+      data-size={size}
       data-editable
       style={style}
       aria-label={t('remote.icon.changeFor', { name })}
       onClick={onOpen}
     >
-      <DeviceGlyphIcon icon={icon} size={16} />
+      <DeviceGlyphIcon icon={icon} size={glyph} />
       <PencilIcon size={10} className="remote-device-icon-edit" />
       {dot}
     </button>
   )
 }
 
-/**
- * A device in one module: its icon with an online dot, name, the line this module cares about,
- * and this module's actions. `tone` marks a request waiting on the user, or a paused row.
- */
-export function DeviceRow({
-  hoverKey,
-  kind,
-  online,
-  name,
-  status,
-  tone,
-  entry,
-  children
-}: {
-  hoverKey: string
-  kind: DeviceKind
-  online: boolean
-  name: string
-  status: string
-  tone?: 'ask' | 'paused'
-  /** Gives the row its ⋯ menu. */
-  entry?: DeviceEntry
-  children?: ReactNode
-}) {
-  const { hovered, setHovered } = useContext(DeviceHover)
-  const [editing, setEditing] = useState(false)
+/** Threads running and waiting on the user on a Mac this one opens, as the home page counts them. */
+function useActivity(deviceId: string | null): { run: number; wait: number } {
+  const threads = useFleetStore((s) => (deviceId ? s.remote[deviceId] : undefined))
+  if (!threads) return { run: 0, wait: 0 }
+  let run = 0
+  let wait = 0
+  for (const router of threads.routers) {
+    const state = threadState(router, threads.workers)
+    if (state === 'run') run += 1
+    if (state === 'wait') wait += 1
+  }
+  return { run, wait }
+}
+
+/** The line under a device's name: whether it is reachable now, and how. */
+export function useDeviceStatus(entry: DeviceEntry): string {
+  const { t } = useTranslation()
+  const listening = useRemoteStore((s) => s.overview?.listening ?? false)
+  const { client, device, relayMac } = entry
+  const activity = useActivity(entry.deviceId)
+  const parts: string[] = []
+  if (!entry.deviceId) {
+    parts.push(t(entry.online ? 'remote.status.pairing' : 'remote.status.pairWhenOnline'))
+    return parts.join(' · ')
+  }
+  if (entry.kind === 'phone') {
+    if (client?.connected) parts.push(t('remote.status.phoneConnected'))
+    else if (client?.lastSeenAt)
+      parts.push(t('remote.lastSeen', { time: formatTime(client.lastSeenAt) }))
+    else parts.push(t('remote.neverSeen'))
+    return parts.join(' · ')
+  }
+  if (device?.status === 'online') {
+    parts.push(device.via ? t(`remote.status.onlineVia.${device.via}`) : t('remote.status.online'))
+    if (activity.run) parts.push(t('remote.status.running', { count: activity.run }))
+    if (activity.wait) parts.push(t('remote.status.waiting', { count: activity.wait }))
+  } else if (device?.status === 'connecting') parts.push(t('remote.status.connecting'))
+  else if (client?.connected && listening) parts.push(t('remote.status.online'))
+  else {
+    const seen = device?.lastSeenAt ?? client?.lastSeenAt
+    parts.push(
+      seen
+        ? t('remote.status.offlineSince', { time: formatTime(seen) })
+        : t('remote.status.offline')
+    )
+  }
+  const direct = device?.status === 'online' && device.via === 'direct'
+  if (!relayMac && !device?.relay && !direct) parts.push(t('remote.status.lanOnly'))
+  return parts.join(' · ')
+}
+
+/** The capabilities a device row lists: whether it may use this Mac, and Router collaboration. */
+function Capabilities({ entry }: { entry: DeviceEntry }) {
+  const { t } = useTranslation()
+  const { client, link } = entry
   return (
-    <li
-      className="remote-row"
-      data-tone={tone}
-      data-hovered={hovered === hoverKey || undefined}
-      onMouseEnter={() => setHovered(hoverKey)}
-      onMouseLeave={() => setHovered(null)}
-      onFocus={() => setHovered(hoverKey)}
-      onBlur={() => setHovered(null)}
-    >
+    <span className="remote-row-caps">
+      {needsCheck(entry) ? (
+        <span className="remote-cap" data-tone="wait">
+          {t('remote.cap.check')}
+        </span>
+      ) : null}
+      {client ? (
+        <span className="remote-cap" data-off={!client.allowed || undefined}>
+          {t(client.allowed ? 'remote.cap.uses' : 'remote.cap.usesOff')}
+        </span>
+      ) : null}
+      {link && link.permission !== 'off' ? (
+        <span className="remote-cap">
+          {t('remote.cap.collaboration', {
+            permission: t(`remote.collab.permission.${link.permission}`)
+          })}
+        </span>
+      ) : null}
+      {entry.kind === 'phone' && client?.notifications ? (
+        <span className="remote-cap">{t('remote.cap.notifications')}</span>
+      ) : null}
+    </span>
+  )
+}
+
+/**
+ * One device in My devices: its icon (click to change it), name, status, and capabilities.
+ * The rest of the row opens the device's details.
+ */
+export function DeviceListRow({ entry }: { entry: DeviceEntry }) {
+  const { t } = useTranslation()
+  const showDetail = useRemoteStore((s) => s.showDetail)
+  const collaboration = useAppStore((s) => s.settings.experiments.crossDevice)
+  const status = useDeviceStatus(entry)
+  const [editing, setEditing] = useState(false)
+  const name = entry.name || t('remote.account.unnamedMac')
+  const target = { deviceId: entry.deviceId, key: entry.key, kind: entry.kind }
+  return (
+    <li className="remote-row">
       <DeviceIconButton
-        target={{ deviceId: entry?.deviceId ?? null, key: entry?.key ?? hoverKey, kind }}
+        target={target}
         name={name}
-        online={online}
+        online={entry.online}
         onOpen={() => setEditing(true)}
       />
-      <span className="remote-row-name">
-        <strong>{name}</strong>
-        <small>{status}</small>
-      </span>
-      <span className="remote-row-actions">
-        {children}
-        {entry ? <DeviceMenu entry={entry} onChangeIcon={() => setEditing(true)} /> : null}
-      </span>
-      {editing && entry?.deviceId ? (
+      <button
+        type="button"
+        className="remote-row-open"
+        aria-label={t('remote.row.open', { name })}
+        onClick={() => showDetail(entry.key)}
+      >
+        <span className="remote-row-name">
+          <strong>{name}</strong>
+          <small>{status}</small>
+        </span>
+        <Capabilities entry={collaboration ? entry : { ...entry, link: null }} />
+        <ChevronRightIcon size={16} className="remote-row-chevron" />
+      </button>
+      {editing && entry.deviceId ? (
         <DeviceIconDialog
-          target={{ deviceId: entry.deviceId, key: entry.key, kind }}
+          target={{ ...target, deviceId: entry.deviceId }}
           name={name}
           onClose={() => setEditing(false)}
         />
       ) : null}
     </li>
-  )
-}
-
-/** The last line of a module: a quiet way to add one more device to it. */
-export function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="remote-add-row" onClick={onClick}>
-      <span className="remote-device-icon" data-empty>
-        <PlusIcon size={14} />
-      </span>
-      {label}
-    </button>
   )
 }

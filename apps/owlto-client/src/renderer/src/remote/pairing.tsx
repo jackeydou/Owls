@@ -101,11 +101,11 @@ export function JustPaired({
  * mounted, offers the relay route once the relay is on and signed in, and refreshes a code
  * shown before the relay connected so it carries a relay invite.
  */
-function usePairing(overview: RemoteOverview) {
+function usePairing(overview: RemoteOverview, lanOnly = false) {
   const setAccess = useRemoteStore((s) => s.setAccess)
   const startPairing = useRemoteStore((s) => s.startPairing)
   const { pairing, relay } = overview
-  const relayReady = relay.enabled && relay.account.status === 'signed-in'
+  const relayReady = !lanOnly && relay.enabled && relay.account.status === 'signed-in'
   const [picked, setPicked] = useState<PairingRoute>(() => (relayReady ? 'relay' : 'lan'))
   const route: PairingRoute = relayReady ? picked : 'lan'
   const [address, setAddress] = useState<string | null>(null)
@@ -212,11 +212,47 @@ function CodeExpiry({ pairing }: { pairing: Pairing }) {
   )
 }
 
-/** Relay or same network, and on the same network which of this Mac's addresses. */
-function RouteChoice({ pairing, help }: { pairing: Pairing; help: 'phone' | 'mac' }) {
+/** Which of this Mac's addresses the code goes with, recommended ones (Wi-Fi, Tailscale) first. */
+function AddressSelect({ pairing, id }: { pairing: Pairing; id: string }) {
   const { t } = useTranslation()
+  if (pairing.addresses.length === 0) return null
   const recommended = pairing.addresses.filter((each) => each.recommended)
   const others = pairing.addresses.filter((each) => !each.recommended)
+  return (
+    <div className="remote-network">
+      <label htmlFor={id}>{t('remote.wizard.network')}</label>
+      <Select
+        id={id}
+        value={pairing.shownAddress ?? ''}
+        onChange={(event) => pairing.setAddress(event.target.value)}
+      >
+        {recommended.length > 0 ? (
+          <optgroup label={t('remote.wizard.networkRecommended')}>
+            {recommended.map((each) => (
+              <option key={each.value} value={each.value}>
+                {`${each.value} · ${each.interface}`}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
+        {others.length > 0 ? (
+          <optgroup label={t('remote.wizard.networkOther')}>
+            {others.map((each) => (
+              <option key={each.value} value={each.value}>
+                {`${each.value} · ${each.interface}`}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
+      </Select>
+      <span className="remote-network-help">{t('remote.wizard.networkHelp')}</span>
+    </div>
+  )
+}
+
+/** Relay or same network, and on the same network which of this Mac's addresses. */
+function RouteChoice({ pairing }: { pairing: Pairing }) {
+  const { t } = useTranslation()
   return (
     <div className="remote-step-actions">
       {pairing.relayReady ? (
@@ -229,7 +265,7 @@ function RouteChoice({ pairing, help }: { pairing: Pairing; help: 'phone' | 'mac
             >
               <input
                 type="radio"
-                name={`remote-route-${help}`}
+                name="remote-route"
                 value={value}
                 checked={pairing.route === value}
                 onChange={() => pairing.setRoute(value)}
@@ -239,7 +275,7 @@ function RouteChoice({ pairing, help }: { pairing: Pairing; help: 'phone' | 'mac
               </span>
               <span className="remote-route-text">
                 <strong>{t(`remote.wizard.route.${value}`)}</strong>
-                <small>{t(`remote.wizard.route.${value}Help.${help}`)}</small>
+                <small>{t(`remote.wizard.route.${value}Help`)}</small>
               </span>
             </label>
           ))}
@@ -247,39 +283,10 @@ function RouteChoice({ pairing, help }: { pairing: Pairing; help: 'phone' | 'mac
       ) : (
         <p className="remote-route-hint">
           <NetworkIcon size={16} />
-          <span>{t(`remote.wizard.lanOnly.${help}`)}</span>
+          <span>{t('remote.wizard.lanOnly')}</span>
         </p>
       )}
-      {pairing.route === 'lan' && pairing.addresses.length > 0 ? (
-        <div className="remote-network">
-          <label htmlFor={`remote-network-${help}`}>{t('remote.wizard.network')}</label>
-          <Select
-            id={`remote-network-${help}`}
-            value={pairing.shownAddress ?? ''}
-            onChange={(event) => pairing.setAddress(event.target.value)}
-          >
-            {recommended.length > 0 ? (
-              <optgroup label={t('remote.wizard.networkRecommended')}>
-                {recommended.map((each) => (
-                  <option key={each.value} value={each.value}>
-                    {`${each.value} · ${each.interface}`}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-            {others.length > 0 ? (
-              <optgroup label={t('remote.wizard.networkOther')}>
-                {others.map((each) => (
-                  <option key={each.value} value={each.value}>
-                    {`${each.value} · ${each.interface}`}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-          </Select>
-          <span className="remote-network-help">{t('remote.wizard.networkHelp')}</span>
-        </div>
-      ) : null}
+      {pairing.route === 'lan' ? <AddressSelect pairing={pairing} id="remote-network" /> : null}
     </div>
   )
 }
@@ -326,7 +333,7 @@ export function PhonePairingCode({ overview }: { overview: RemoteOverview }) {
           )}
           {pairing.ready ? <CodeExpiry pairing={pairing} /> : null}
         </div>
-        <RouteChoice pairing={pairing} help="phone" />
+        <RouteChoice pairing={pairing} />
       </div>
       {typed && pairing.ready ? (
         <div className="remote-cant-scan">
@@ -343,26 +350,27 @@ export function PhonePairingCode({ overview }: { overview: RemoteOverview }) {
 }
 
 /**
- * This Mac's invite for another Mac, which pastes it in its own Add device. A Mac reads an
- * invite link or a relay code, not the short code a phone types with an address.
+ * This Mac's code for a Mac on the same network or Tailscale: the short code with the address
+ * it goes with, and a same-network invite link that carries both. Never a relay route: Macs
+ * reach each other through the relay only on one account, and those pair on their own.
  */
-export function MacInvite({ overview }: { overview: RemoteOverview }) {
+export function LanCode({ overview }: { overview: RemoteOverview }) {
   const { t } = useTranslation()
-  const pairing = usePairing(overview)
-  const code = pairing.route === 'relay' ? pairing.relayCode : null
+  const pairing = usePairing(overview, true)
   return (
-    <div className="remote-mac-invite">
-      <RouteChoice pairing={pairing} help="mac" />
-      {pairing.ready && pairing.invite ? (
-        <div className="remote-mac-invite-code">
-          {code ? <code>{code}</code> : null}
-          <CopyButton text={pairing.invite} label={t('remote.wizard.copyInvite')} primary />
-          {code ? <CopyButton text={code} label={t('remote.wizard.copyCode')} /> : null}
+    <div className="remote-lan-code">
+      {pairing.ready && pairing.shortCode && pairing.lanInvite ? (
+        <>
+          <div className="remote-lan-code-row">
+            <code>{pairing.shortCode}</code>
+            <CopyButton text={pairing.lanInvite} label={t('remote.lan.copyInvite')} primary />
+          </div>
           <CodeExpiry pairing={pairing} />
-        </div>
+        </>
       ) : (
         <PendingCode overview={overview} pairing={pairing} />
       )}
+      <AddressSelect pairing={pairing} id="remote-lan-address" />
     </div>
   )
 }

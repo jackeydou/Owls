@@ -26,35 +26,6 @@
   color: var(--owl-bad);
   font-size: var(--owl-text-sm);
 }
-.remote-add {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: var(--owl-text-sm);
-}
-.remote-add > label:first-child {
-  color: var(--color-muted-foreground);
-  line-height: var(--owl-leading-normal);
-}
-.remote-add-field {
-  display: flex;
-  gap: 8px;
-}
-.remote-add-field .router-input {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: var(--owl-radius-sm);
-}
-.remote-add-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.remote-add .remote-error {
-  margin: 0;
-}
 .remote-relay-card {
   display: flex;
   align-items: flex-start;
@@ -130,29 +101,6 @@
 }
 .remote-just-paired-actions {
   display: flex;
-  gap: 8px;
-}
-
-.remote-relay-account {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: var(--owl-text-sm);
-}
-.remote-relay-account > p {
-  margin: 0;
-  color: var(--color-muted-foreground);
-}
-.remote-relay-login {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.remote-relay-providers {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 

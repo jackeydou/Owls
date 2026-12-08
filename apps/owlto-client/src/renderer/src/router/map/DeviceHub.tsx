@@ -40,7 +40,7 @@ function useDeviceName(deviceId: string): string {
 
 /**
  * A device's hub between the center and its projects. A click opens its options: show only
- * this device (or all again), change its icon, or open Settings → Devices.
+ * this device (or all again), change its icon, or open its details in Settings → Devices.
  */
 export function DeviceHub({ node }: { node: DeviceNode }) {
   const { t } = useTranslation()
@@ -76,7 +76,13 @@ export function DeviceHub({ node }: { node: DeviceNode }) {
             {t('remote.icon.change')}
           </MenuItem>
           <MenuSeparator />
-          <MenuItem onSelect={() => showSettings('devices')}>
+          <MenuItem
+            onSelect={() => {
+              const thisMac = useRemoteStore.getState().overview?.deviceId === node.deviceId
+              useRemoteStore.getState().showDetail(thisMac ? null : node.deviceId)
+              showSettings('devices')
+            }}
+          >
             <SettingsIcon size={14} />
             {t('remote.map.settings')}
           </MenuItem>

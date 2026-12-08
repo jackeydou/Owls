@@ -1,16 +1,14 @@
 import { z } from 'zod'
 import { deviceIdSchema } from '../../shared/app.js'
-import {
-  peerIntroductionActionSchema,
-  peerLinkActionSchema,
-  resolvePeerAskSchema,
-  setPeerPermissionSchema
-} from '../../shared/peers.js'
+import { resolvePeerAskSchema, setPeerPermissionSchema } from '../../shared/peers.js'
 import {
   relayMailboxSchema,
   remoteCallSchema,
-  remoteRelayProviderSchema
+  remoteMacPairSchema,
+  remoteRelayProviderSchema,
+  setClientAllowedSchema
 } from '../../shared/remote.js'
+import { OwltoError } from '../app/errors.js'
 import type { IpcHandle } from '../app/ipc.js'
 import type { PeerService } from './peer-service.js'
 import type { RemoteService } from './service.js'
@@ -21,18 +19,6 @@ export function registerRemoteIpc(
   remote: RemoteService,
   peers: PeerService
 ): void {
-  handle('remote-peer-link', async (input) => {
-    await peers.link(peerLinkActionSchema.shape.deviceId.parse(input))
-    return remote.overview()
-  })
-  handle('remote-peer-accept', async (input) => {
-    await peers.accept(peerLinkActionSchema.shape.deviceId.parse(input))
-    return remote.overview()
-  })
-  handle('remote-peer-unlink', async (input) => {
-    await peers.unlink(peerLinkActionSchema.shape.deviceId.parse(input))
-    return remote.overview()
-  })
   handle('remote-peer-permission', (input) => {
     const { deviceId, permission } = setPeerPermissionSchema.parse(input)
     peers.setPermission(deviceId, permission)
@@ -43,20 +29,6 @@ export function registerRemoteIpc(
     return null
   })
   handle('remote-peer-asks', () => peers.recentAsks())
-  handle('remote-peer-introduce', async (input) => {
-    await peers.introduce(relayMailboxSchema.parse(input))
-    return remote.overview()
-  })
-  handle('remote-peer-accept-introduction', async (input) => {
-    const { name, safetyCode } = await peers.acceptIntroduction(
-      peerIntroductionActionSchema.shape.id.parse(input)
-    )
-    return { name, safetyCode }
-  })
-  handle('remote-peer-decline-introduction', (input) => {
-    peers.declineIntroduction(peerIntroductionActionSchema.shape.id.parse(input))
-    return remote.overview()
-  })
   handle('remote-overview', () => remote.overview())
   handle('remote-set-access', (input) => remote.setAccess(z.boolean().parse(input)))
   handle('remote-set-relay', (input) => remote.setRelay(z.boolean().parse(input)))
@@ -65,7 +37,22 @@ export function registerRemoteIpc(
   handle('remote-set-keep-awake', (input) => remote.setKeepAwake(z.boolean().parse(input)))
   handle('remote-dismiss-just-paired', () => remote.dismissJustPaired())
   handle('remote-revoke-client', (input) => remote.revokeClient(deviceIdSchema.parse(input)))
-  handle('remote-pair', (input) => remote.pair(input))
+  handle('remote-pair', (input) => {
+    // Through the relay, Macs connect only to Macs on their own relay account, which pair on
+    // their own; by hand, a Mac pairs on the same network.
+    const parsed = remoteMacPairSchema.safeParse(input)
+    if (!parsed.success)
+      throw new OwltoError(
+        'remote_pairing_failed',
+        'Enter the address and code the other Mac shows. Over the internet, sign both Macs in to the same relay account instead.'
+      )
+    return remote.pair(parsed.data)
+  })
+  handle('remote-set-client-allowed', (input) => {
+    const { deviceId, allowed } = setClientAllowedSchema.parse(input)
+    return remote.setClientAllowed(deviceId, allowed)
+  })
+  handle('remote-verify-device', (input) => remote.verifyDevice(deviceIdSchema.parse(input)))
   handle('remote-remove-device', (input) => remote.removeDevice(deviceIdSchema.parse(input)))
   handle('remote-relay-sign-in', (input) =>
     remote.relaySignIn(remoteRelayProviderSchema.parse(input))

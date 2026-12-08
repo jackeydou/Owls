@@ -6,45 +6,27 @@ import { z } from 'zod'
  * only these envelopes cross. Off unless the experiment is on.
  */
 
-/** What another device may do here, set on this device. */
-export const PEER_PERMISSIONS = ['projects', 'conversation', 'trusted'] as const
+/**
+ * What another Mac may do here, set on this Mac: `off` ignores it; `projects` shares the
+ * project list and takes messages; `conversation` also takes asks the user approves one by
+ * one; `trusted` hands its asks straight to the Router.
+ */
+export const PEER_PERMISSIONS = ['off', 'projects', 'conversation', 'trusted'] as const
 export const peerPermissionSchema = z.enum(PEER_PERMISSIONS)
 export type PeerPermission = z.infer<typeof peerPermissionSchema>
-/** `outgoing`: this Mac asked and waits; `incoming`: the other Mac asked; `active`: linked. */
-export type PeerLinkState = 'outgoing' | 'incoming' | 'active'
 
-/** A linked or asking Mac, as Settings → Devices shows it. */
+/**
+ * A paired Mac as cross-device collaboration sees it. Every Mac that pairs both ways gets
+ * one on its own: there is no link request, only what each Mac lets the other do.
+ */
 export type PeerLink = {
   deviceId: string
   name: string
-  state: PeerLinkState
   /** What that Mac may do here. */
   permission: PeerPermission
   online: boolean
-  /** Its relay mailbox when linked through the relay account, to match the account's Macs. */
-  mailbox: string | null
 }
 
-/**
- * Another Mac on this relay account asked to link: accepting pairs with the invite it
- * left on the relay and links at once. Kept only while that invite is open.
- */
-export type PeerIntroduction = { id: string; name: string; mailbox: string; at: string }
-/** What one Mac leaves on the relay for another of the account's Macs. */
-export const peerIntroductionNoteSchema = z.object({
-  v: z.literal(1),
-  kind: z.literal('peer-link'),
-  name: z.string().trim().min(1).max(100),
-  /** A pairing invite for the sender, as `formatRemoteInvite` writes it. */
-  invite: z.string().min(1).max(2048),
-  /** Shown back in `peer.link`, so the sender knows its own request came back. */
-  token: z.string().uuid()
-})
-export type PeerIntroductionNote = z.infer<typeof peerIntroductionNoteSchema>
-export const introducePeerSchema = z.object({ mailbox: z.string().min(1).max(200) }).strict()
-export const peerIntroductionActionSchema = z.object({ id: z.string().uuid() }).strict()
-
-export const peerLinkActionSchema = z.object({ deviceId: z.string().min(1).max(100) }).strict()
 export const setPeerPermissionSchema = z
   .object({ deviceId: z.string().min(1).max(100), permission: peerPermissionSchema })
   .strict()

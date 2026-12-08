@@ -6,6 +6,7 @@ import {
   normalizePairingCode,
   parseRemoteAddress,
   type RemoteDevice,
+  type RemoteDeviceLink,
   type RemoteEvent,
   type RemoteInvite,
   type RemotePaired
@@ -146,6 +147,8 @@ export type HostLinksDeps = {
   event: (deviceId: string, event: RemoteEvent) => void
   /** Answers a cross-device collaboration request (`peer.*`) a host sends back. */
   peer: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
+  /** This Mac's relay account login; a host hands its relay route only to Macs on its own. */
+  relayLogin: () => string | null
   now: () => Date
 }
 
@@ -192,7 +195,7 @@ export class HostLinks {
     for (const peer of this.deps.store.peers('host'))
       void this.connect(peer.deviceId).catch(() => {})
   }
-  devices(): RemoteDevice[] {
+  devices(): RemoteDeviceLink[] {
     return this.deps.store.peers('host').map((peer) => {
       const link = this.links.get(peer.deviceId)
       return {
@@ -218,7 +221,9 @@ export class HostLinks {
     input:
       | { address: string; code: string }
       | { invite: RemoteInvite }
-      | { relayCode: { rendezvous: string; code: string } }
+      | { relayCode: { rendezvous: string; code: string } },
+    /** False for a pairing made on its own, whose safety code the user still compares. */
+    verified = true
   ): Promise<RemotePaired> {
     const me = await this.deps.me()
     let direct: { host: string; port: number } | null = null
@@ -278,7 +283,8 @@ export class HostLinks {
       relayMailbox: relay?.mailbox ?? null,
       relayTicket: relay?.ticket ?? null,
       relayTicketHash: null,
-      ...NEW_PEER_EXTRAS
+      ...NEW_PEER_EXTRAS,
+      verified
     }
     this.drop(peer.deviceId)
     this.deps.store.savePeer(peer)
@@ -461,7 +467,7 @@ export class HostLinks {
   private async refreshRoute(deviceId: string, rpc: RpcConnection): Promise<void> {
     let reply: unknown
     try {
-      reply = await rpc.request(RELAY_ROUTE_METHOD, undefined)
+      reply = await rpc.request(RELAY_ROUTE_METHOD, { login: this.deps.relayLogin() })
     } catch {
       return
     }
