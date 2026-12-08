@@ -19,8 +19,8 @@ export type PeerBatch = {
   askIds: string[]
   /** Workers whose report, failure, stop, or removal the batch read. */
   reportedWorkers: string[]
-  /** Workers the batch started. */
-  startedWorkers: string[]
+  /** Workers the batch started or sent a message to, sorted. */
+  engagedWorkers: string[]
   /** This thread's workers still at work after the batch. */
   busyWorkers: string[]
   /** The Router's last reply in the batch. */
@@ -99,7 +99,7 @@ export function routerPeerTools(handlers: PeerToolHandlers): RouterTool[] {
     defineTool(
       'ask_peer',
       'Ask peer',
-      "Ask the Router on another of the user's Macs to answer something or do something there: its threads, its workers' progress, its notes, or work in its projects. Returns at once with an askId and whether it was delivered or waits for that Mac to come online; the answer arrives later as a peer_reply event in this thread. Do not wait or poll for it.",
+      "Ask the Router on another of the user's Macs to answer something or do something there: its threads, its workers' progress, its notes, or work in its projects. It goes to the thread there paired with this one, so follow-up asks from this thread share that thread's context; the first ask starts it. Returns at once with an askId and whether it was delivered or waits for that Mac to come online; the answer arrives later as a peer_reply event in this thread. Do not wait or poll for it.",
       askPeerInput,
       handlers.askPeer
     ),
@@ -134,14 +134,14 @@ export function routerPeerTools(handlers: PeerToolHandlers): RouterTool[] {
     defineTool(
       'reply_to_peer',
       'Reply to peer',
-      'Answer a peer_ask event from another Mac yourself. Optional: when you do not call it, your reply at the end of the batch goes back on its own, as progress while workers you started for the ask are still at work and as done once they have finished. Use it to decline, to report a failure, or to send a reply other than your last message.',
+      'Answer a peer_ask event from another Mac yourself. Optional: when you do not call it, your reply at the end of the batch goes back on its own, as progress while workers you started or messaged for the ask are still at work and as done once they have finished. Use it to decline, to report a failure, or to send a reply other than your last message.',
       replyToPeerInput,
       handlers.replyToPeer
     ),
     defineTool(
       'send_to_peer',
       'Send to peer',
-      "Send a short message to another linked Mac's Router, shown in its thread for that Mac. It does not start work there and gets no reply; use ask_peer for that. Returns whether it was delivered or waits for that Mac to come online.",
+      "Send a short message to another linked Mac's Router, shown in the thread there paired with this one: the thread that asked this one, the one this thread's asks went to, or a new one the first time. It does not start work there and gets no reply; use ask_peer for that. Also use it to pass on what you learn after answering an ask. Returns whether it was delivered or waits for that Mac to come online.",
       sendToPeerInput,
       handlers.sendToPeer
     )

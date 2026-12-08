@@ -106,6 +106,8 @@ type ActiveBatch = {
   engine: RouterEngineId
   /** Workers dispatched in this batch that the conversation does not show yet. */
   dispatches: Set<string>
+  /** Workers this batch dispatched or sent a message to. */
+  engaged: Set<string>
   /** The Router's last finished reply in the batch. */
   reply: string | null
   /** The coding agents the user picked with `@`; every dispatch in the batch must use one. */
@@ -782,7 +784,7 @@ export class RouterService implements TurnProfiles {
     this.dropIdleEngines()
   }
 
-  /** The thread that shows one linked Mac's messages: `threadId` while it exists, else a new one. */
+  /** The thread a linked Mac's thread is paired with: `threadId` while it exists, else a new one. */
   peerThread(threadId: string | null, title: string): string {
     const existing = threadId ? this.routers.get(threadId) : undefined
     if (existing && this.local(existing)) return existing.id
@@ -1191,6 +1193,7 @@ export class RouterService implements TurnProfiles {
       tokens: 0,
       engine: router.engine,
       dispatches: new Set(),
+      engaged: new Set(),
       reply: null,
       agents: batchAgents(events)
     }
@@ -1277,7 +1280,12 @@ export class RouterService implements TurnProfiles {
           ? [e.workerId]
           : []
       ),
-      startedWorkers: workers.filter((w) => !workersBefore.has(w.id)).map((w) => w.id),
+      engagedWorkers: [
+        ...new Set([
+          ...workers.filter((w) => !workersBefore.has(w.id)).map((w) => w.id),
+          ...batch.engaged
+        ])
+      ].sort(),
       busyWorkers: workers.filter((w) => BUSY_WORKER.has(w.status)).map((w) => w.id),
       text: batch.reply,
       failed
@@ -1374,9 +1382,14 @@ export class RouterService implements TurnProfiles {
               seen: this.dispatched.get(router.id)
             })
             this.active.get(router.id)?.dispatches.add(result.workerId)
+            this.active.get(router.id)?.engaged.add(result.workerId)
             return result
           },
-          messageWorker: (input) => this.workers.message(router.id, input),
+          messageWorker: async (input) => {
+            const result = await this.workers.message(router.id, input)
+            this.active.get(router.id)?.engaged.add(input.workerId)
+            return result
+          },
           stopWorker: (workerId) => this.workers.stop(router.id, workerId),
           listWorkers: (input) => ({ workers: this.pool.describe(router.id, input.status) }),
           recall: (id) => this.recall(router.id, id),

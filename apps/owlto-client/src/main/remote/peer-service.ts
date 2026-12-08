@@ -9,6 +9,7 @@ import {
   type PeerPermission,
   peerAskSummaries,
   peerEnvelopeSchema,
+  peerTitle,
   type ResolvePeerAsk
 } from '../../shared/peers.js'
 import { OwltoError } from '../app/errors.js'
@@ -93,6 +94,7 @@ export class PeerService implements RouterPeers {
       router: () => this.router,
       granted: (deviceId) => this.granted.get(deviceId),
       send: (deviceId, envelope) => this.send(deviceId, envelope),
+      address: (deviceId, threadId) => this.address(deviceId, threadId),
       updateOutAsk: (ask, status) => this.updateOutAsk(ask, status)
     })
     this.timer = setInterval(() => this.retry(), RETRY_MS)
@@ -149,7 +151,6 @@ export class PeerService implements RouterPeers {
         name: host.name,
         state: 'active',
         permission: link?.permission ?? 'projects',
-        threadId: link?.threadId ?? null,
         mailbox: link?.mailbox ?? null,
         createdAt: link?.createdAt ?? at,
         updatedAt: at
@@ -268,7 +269,14 @@ export class PeerService implements RouterPeers {
         const link = this.deps.store.link(deviceId)
         this.deps.store.enqueue(
           deviceId,
-          { kind: 'ask', id: ask.id, at: ask.createdAt, text: ask.text, projectId: ask.projectId },
+          {
+            kind: 'ask',
+            id: ask.id,
+            at: ask.createdAt,
+            ...this.address(deviceId, ask.routerId),
+            text: ask.text,
+            projectId: ask.projectId
+          },
           this.now().toISOString()
         )
         if (link) void this.flush(deviceId)
@@ -340,7 +348,7 @@ export class PeerService implements RouterPeers {
     const base = { at, deviceId: link.deviceId, name: link.name }
     switch (envelope.kind) {
       case 'message': {
-        const routerId = this.threadFor(link)
+        const routerId = this.threadFor(link, envelope)
         router.peerDeliver(
           routerId,
           peerItem(`peer:${envelope.id}`, envelope.text, link, 'in', 'message', null, null),
@@ -355,7 +363,7 @@ export class PeerService implements RouterPeers {
           id: envelope.id,
           direction: 'in',
           deviceId: link.deviceId,
-          routerId: this.threadFor(link),
+          routerId: this.threadFor(link, envelope),
           status: 'approval',
           text: envelope.text,
           projectId: envelope.projectId,
@@ -386,6 +394,7 @@ export class PeerService implements RouterPeers {
       case 'reply': {
         const ask = this.deps.store.ask(envelope.askId)
         if (!ask || ask.direction !== 'out' || ask.deviceId !== link.deviceId) return
+        this.pairAnswer(link.deviceId, ask.routerId, envelope.thread)
         const status: PeerAskStatus = envelope.status === 'progress' ? 'running' : envelope.status
         // A late progress reply never reopens an ask that is already settled.
         const settled = ['done', 'declined', 'failed', 'cancelled'].includes(ask.status)
@@ -446,10 +455,10 @@ export class PeerService implements RouterPeers {
       },
       true
     )
-    this.send(link.deviceId, replyEnvelope(this.now(), ask.id, 'progress', 'Started.'))
+    this.send(link.deviceId, replyEnvelope(this.now(), started, 'progress', 'Started.'))
   }
   private declineAsk(ask: PeerAskRecord, name: string, text: string): void {
-    const reply = replyEnvelope(this.now(), ask.id, 'declined', text)
+    const reply = replyEnvelope(this.now(), ask, 'declined', text)
     this.deps.store.saveAsk({
       ...ask,
       status: 'declined',
@@ -492,12 +501,51 @@ export class PeerService implements RouterPeers {
       false
     )
   }
-  private threadFor(link: PeerLinkRecord): string {
+  /**
+   * The thread here a message or ask from another Mac's thread goes to: the partner it names
+   * when that thread is paired with that Mac, else the sending thread's partner, else a new
+   * thread. A thread the other Mac cannot name here, it cannot write into.
+   */
+  private threadFor(
+    link: PeerLinkRecord,
+    envelope: { thread: string; to: string | null; text: string }
+  ): string {
     if (!this.router) throw new OwltoError('storage_error')
-    const threadId = this.router.peerThread(link.threadId, link.name)
-    if (threadId !== link.threadId)
-      this.deps.store.saveLink({ ...link, threadId, updatedAt: this.now().toISOString() })
+    const named = envelope.to ? this.deps.store.pair(link.deviceId, envelope.to) : null
+    const pair = named ?? this.deps.store.pairOf(link.deviceId, envelope.thread)
+    const title = `${link.name} · ${peerTitle(envelope.text, 60)}`
+    const threadId = this.router.peerThread(pair?.threadId ?? null, title)
+    const kept = pair?.threadId === threadId
+    if (!kept || pair.remoteThreadId !== envelope.thread)
+      this.deps.store.savePair(
+        {
+          deviceId: link.deviceId,
+          threadId,
+          remoteThreadId: envelope.thread,
+          origin: kept ? pair.origin : 'remote'
+        },
+        this.now().toISOString()
+      )
     return threadId
+  }
+  /** A reply names the thread that answers: it becomes the partner of the thread that asked. */
+  private pairAnswer(deviceId: string, threadId: string, remoteThreadId: string): void {
+    const pair = this.deps.store.pair(deviceId, threadId)
+    if (pair?.remoteThreadId === remoteThreadId) return
+    this.deps.store.savePair(
+      { deviceId, threadId, remoteThreadId, origin: pair?.origin ?? 'local' },
+      this.now().toISOString()
+    )
+  }
+  /** Where an envelope from a thread here goes; a thread that reaches out first is paired. */
+  private address(deviceId: string, threadId: string): { thread: string; to: string | null } {
+    const pair = this.deps.store.pair(deviceId, threadId)
+    if (!pair)
+      this.deps.store.savePair(
+        { deviceId, threadId, remoteThreadId: null, origin: 'local' },
+        this.now().toISOString()
+      )
+    return { thread: threadId, to: pair?.remoteThreadId ?? null }
   }
   /** Queues an envelope and sends it now when its device is online. */
   private send(deviceId: string, envelope: PeerEnvelope): 'delivered' | 'queued' {

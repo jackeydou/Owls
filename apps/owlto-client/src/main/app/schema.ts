@@ -326,13 +326,33 @@ export const peerLinksTable = sqliteTable('peer_links', {
   permission: text('permission', {
     enum: ['off', 'projects', 'conversation', 'trusted']
   }).notNull(),
-  /** The thread that shows what this device sent here; made on its first message. */
-  threadId: text('thread_id'),
   /** The other Mac's relay mailbox when the relay account introduced them. */
   mailbox: text('mailbox'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 })
+/**
+ * Threads paired across Macs: messages, asks, and replies between a thread here and its
+ * partner on another Mac go back and forth between those two threads only. A thread that
+ * reached out first is paired before the other Mac names its partner.
+ */
+export const peerThreadsTable = sqliteTable(
+  'peer_threads',
+  {
+    deviceId: text('device_id').notNull(),
+    threadId: text('thread_id').notNull(),
+    /** The partner thread on that Mac; null until that Mac first writes back. */
+    remoteThreadId: text('remote_thread_id'),
+    /** `local`: this thread reached out first. `remote`: the other Mac's thread did. */
+    origin: text('origin', { enum: ['local', 'remote'] }).notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.deviceId, table.threadId] }),
+    uniqueIndex('peer_threads_remote').on(table.deviceId, table.remoteThreadId)
+  ]
+)
 /** Peer envelopes waiting for the other device to confirm it stored them. */
 export const peerOutboxTable = sqliteTable(
   'peer_outbox',
@@ -359,7 +379,7 @@ export const peerAsksTable = sqliteTable('peer_asks', {
   projectId: text('project_id'),
   /** `in`: the final reply sent, kept so a reconnect can send it again. */
   reply: text('reply', { mode: 'json' }).$type<unknown>(),
-  /** `in`: workers this Mac's Router started for the ask; it is answered once they finish. */
+  /** `in`: workers this Mac's Router started or messaged for the ask; answered once they finish. */
   workers: text('workers', { mode: 'json' }).$type<string[]>().notNull().default([]),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()

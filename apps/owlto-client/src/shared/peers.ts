@@ -71,7 +71,7 @@ export type PeerAskSummary = {
   title: string
   /** The project on the receiving Mac the ask is about. */
   projectId: string | null
-  /** `in`: workers this Mac's Router started for the ask, sorted. */
+  /** `in`: workers this Mac's Router started or messaged for the ask, sorted. */
   workers: string[]
   createdAt: string
   updatedAt: string
@@ -101,41 +101,49 @@ export function peerAskSummaries(
       deviceId: ask.deviceId,
       routerId: ask.routerId,
       status: ask.status,
-      title: askTitle(ask.text),
+      title: peerTitle(ask.text),
       projectId: ask.projectId,
       workers: [...ask.workers].sort(),
       createdAt: ask.createdAt,
       updatedAt: ask.updatedAt
     }))
 }
-function askTitle(text: string): string {
+/** A text's first line, shortened to `limit` characters. */
+export function peerTitle(text: string, limit = PEER_ASK_TITLE_LIMIT): string {
   const line =
     text
       .split('\n')
       .find((l) => l.trim())
       ?.trim() ?? ''
-  return line.length > PEER_ASK_TITLE_LIMIT ? `${line.slice(0, PEER_ASK_TITLE_LIMIT - 1)}…` : line
+  return line.length > limit ? `${line.slice(0, limit - 1)}…` : line
 }
 
 /** The longest text one envelope carries; a relay queue item holds 64 KB in all. */
 export const PEER_TEXT_LIMIT = 16_000
 
 const textSchema = z.string().trim().min(1).max(PEER_TEXT_LIMIT)
+const threadSchema = z.string().min(1).max(100)
+/** The sender's thread, and its partner thread on the receiving Mac once the sender knows it. */
+const threadFields = { thread: threadSchema, to: threadSchema.nullable() }
 /**
  * One message between Routers. `id` is unique, so a resent envelope is confirmed again but
- * handled once. `thread` is the sender's thread, so a reply finds its way back.
+ * handled once. Messages and asks travel between paired threads: `thread` is the sender's,
+ * `to` its partner on the receiving Mac. A reply names the answering thread, so the asking
+ * Mac learns the partner of the thread that asked.
  */
 export const peerEnvelopeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('message'),
     id: z.string().uuid(),
     at: z.string(),
+    ...threadFields,
     text: textSchema
   }),
   z.object({
     kind: z.literal('ask'),
     id: z.string().uuid(),
     at: z.string(),
+    ...threadFields,
     text: textSchema,
     /** The project on the receiving Mac the ask is about, by id. */
     projectId: z.string().max(200).nullable()
@@ -144,6 +152,7 @@ export const peerEnvelopeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('reply'),
     id: z.string().uuid(),
     at: z.string(),
+    thread: threadSchema,
     askId: z.string().uuid(),
     status: z.enum(['progress', 'done', 'declined', 'failed']),
     text: z.string().max(PEER_TEXT_LIMIT)

@@ -253,6 +253,8 @@ test('a resent envelope is confirmed but handled once', async (t) => {
     kind: 'message',
     id: crypto.randomUUID(),
     at: new Date().toISOString(),
+    thread: 'thread-A',
+    to: null,
     text: 'hi'
   }
   await b.service.handle('A', 'peer.deliver', { envelope })
@@ -290,7 +292,7 @@ test('the Router reply goes back on its own: progress while its workers run, the
     routerId: threadB,
     askIds: [],
     reportedWorkers: [],
-    startedWorkers: [],
+    engagedWorkers: [],
     busyWorkers: [],
     text: null,
     failed: false,
@@ -302,7 +304,7 @@ test('the Router reply goes back on its own: progress while its workers run, the
   b.service.batchFinished(
     batch({
       askIds: [asked.askId],
-      startedWorkers: ['w_1'],
+      engagedWorkers: ['w_1'],
       busyWorkers: ['w_1'],
       text: 'Running them now.'
     })
@@ -331,6 +333,47 @@ test('the Router reply goes back on its own: progress while its workers run, the
   assert.equal(replies().length, 2)
 })
 
+test('an ask handed to a worker that already exists stays open until that worker reports', async (t) => {
+  const { a, b } = await linked(t, 'trusted')
+  const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Have w_old retry' })
+  await settle()
+  const threadB = b.router.delivered.find((d) => d.event?.kind === 'peer_ask').routerId
+  const batch = (fields) => ({
+    routerId: threadB,
+    askIds: [],
+    reportedWorkers: [],
+    engagedWorkers: [],
+    busyWorkers: [],
+    text: null,
+    failed: false,
+    ...fields
+  })
+  const replies = () =>
+    a.router.delivered.filter((d) => d.event?.kind === 'peer_reply' && d.event.text !== 'Started.')
+  // The Router messages w_old, started for an earlier ask, instead of starting a worker.
+  b.service.batchFinished(
+    batch({
+      askIds: [asked.askId],
+      engagedWorkers: ['w_old'],
+      busyWorkers: ['w_old'],
+      text: 'Asked w_old to retry.'
+    })
+  )
+  await settle()
+  assert.deepEqual(
+    replies().map((d) => d.event.status),
+    ['progress'],
+    'not answered as done while w_old works'
+  )
+  b.service.batchFinished(batch({ reportedWorkers: ['w_old'], text: 'Still blocked: signing.' }))
+  await settle()
+  const done = replies().at(-1)
+  assert.deepEqual(
+    [done.event.status, done.event.text, done.wake, done.routerId],
+    ['done', 'Still blocked: signing.', true, 'thread-A']
+  )
+})
+
 test('an ask the Router answered itself gets no second, automatic answer', async (t) => {
   const { a, b } = await linked(t, 'trusted')
   const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Status?' })
@@ -345,7 +388,7 @@ test('an ask the Router answered itself gets no second, automatic answer', async
     routerId: threadB,
     askIds: [asked.askId],
     reportedWorkers: [],
-    startedWorkers: [],
+    engagedWorkers: [],
     busyWorkers: [],
     text: 'Checking',
     failed: false
@@ -402,6 +445,7 @@ test('a late progress reply does not reopen an answered ask', async (t) => {
     kind: 'reply',
     id: crypto.randomUUID(),
     at: new Date().toISOString(),
+    thread: threadB,
     askId: asked.askId,
     status: 'progress',
     text: 'Still going'
@@ -413,12 +457,75 @@ test('a late progress reply does not reopen an answered ask', async (t) => {
   assert.equal(shown.item.peer.status, 'done')
 })
 
+test('follow-up asks from one thread share its partner thread; another thread gets its own', async (t) => {
+  const { a, b } = await linked(t, 'trusted')
+  const first = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Release the build' })
+  await settle()
+  const threadOf = (askId) =>
+    b.router.delivered.find((d) => d.event?.kind === 'peer_ask' && d.event.askId === askId).routerId
+  const threadB = threadOf(first.askId)
+  assert.match(b.router.threads[0].title, /^MacBook · Release the build$/)
+  await call(b, threadB, 'reply_to_peer', { askId: first.askId, status: 'done', text: 'Blocked' })
+  await settle()
+  const followUp = await call(a, 'thread-A', 'ask_peer', {
+    peer: 'B',
+    text: 'It worked yesterday?'
+  })
+  await settle()
+  assert.equal(threadOf(followUp.askId), threadB, 'the follow-up keeps that context')
+  const other = await call(a, 'thread-A2', 'ask_peer', { peer: 'B', text: 'Unrelated question' })
+  await settle()
+  assert.notEqual(threadOf(other.askId), threadB, 'another thread gets its own partner')
+  assert.equal(b.router.threads.length, 2)
+})
+
+test('a message from the answering thread lands in the thread that asked', async (t) => {
+  const { a, b } = await linked(t, 'trusted')
+  const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Retry the upload' })
+  await settle()
+  const threadB = b.router.delivered.find((d) => d.event?.kind === 'peer_ask').routerId
+  await call(b, threadB, 'reply_to_peer', { askId: asked.askId, status: 'done', text: 'On it' })
+  await settle()
+  // The ask is settled; what the worker finds later still reaches the asking thread.
+  await call(b, threadB, 'send_to_peer', { peer: 'A', text: 'The worker finished: still blocked' })
+  await settle()
+  const message = a.router.delivered.find((d) => d.event?.kind === 'peer_message')
+  assert.equal(message.routerId, 'thread-A')
+  assert.equal(a.router.threads.length, 0, 'no new thread on the asking Mac')
+  // A message from the asking thread goes to its partner, not to a new thread.
+  await call(a, 'thread-A', 'send_to_peer', { peer: 'B', text: 'Thanks' })
+  await settle()
+  const back = b.router.delivered.find((d) => d.event?.kind === 'peer_message')
+  assert.equal(back.routerId, threadB)
+  assert.equal(b.router.threads.length, 1)
+})
+
+test('another Mac cannot write into a thread it is not paired with', async (t) => {
+  const { a } = await linked(t, 'trusted')
+  await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Hello' })
+  await settle()
+  const envelope = {
+    kind: 'message',
+    id: crypto.randomUUID(),
+    at: new Date().toISOString(),
+    thread: 'thread-B-elsewhere',
+    to: 'private-thread-A',
+    text: 'injected'
+  }
+  await a.service.handle('B', 'peer.deliver', { envelope })
+  const message = a.router.delivered.find((d) => d.event?.kind === 'peer_message')
+  assert.notEqual(message.routerId, 'private-thread-A')
+  assert.notEqual(message.routerId, 'thread-A')
+  assert.equal(a.router.threads.length, 1, 'it starts a new thread instead')
+})
+
 test('envelopes queued in the same millisecond go out in the order they were queued', async (t) => {
   const { a } = await linked(t)
   const peers = new PeerStore(a.store.db)
   const at = new Date().toISOString()
   const ids = Array.from({ length: 20 }, () => crypto.randomUUID())
-  for (const id of ids) peers.enqueue('B', { kind: 'message', id, at, text: 'x' }, at)
+  for (const id of ids)
+    peers.enqueue('B', { kind: 'message', id, at, thread: 'thread-A', to: null, text: 'x' }, at)
   assert.deepEqual(
     peers.outbox('B').map((entry) => entry.envelope.id),
     ids

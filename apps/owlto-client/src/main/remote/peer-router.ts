@@ -21,6 +21,8 @@ export type PeerCore = {
   granted(deviceId: string): PeerPermission | undefined
   /** Queues an envelope and sends it now when its device is online. */
   send(deviceId: string, envelope: PeerEnvelope): 'delivered' | 'queued'
+  /** Where an envelope from a thread here goes; a thread that reaches out first is paired. */
+  address(deviceId: string, threadId: string): { thread: string; to: string | null }
   updateOutAsk(ask: PeerAskRecord, status: PeerAskStatus): void
 }
 
@@ -83,6 +85,7 @@ export class PeerRouterSide implements RouterPeers {
           kind: 'message',
           id: crypto.randomUUID(),
           at: this.core.now().toISOString(),
+          ...this.core.address(link.deviceId, routerId),
           text: input.text
         }
         this.core
@@ -97,17 +100,18 @@ export class PeerRouterSide implements RouterPeers {
       },
       askPeer: (input) => {
         const link = this.toolLink(input.peer)
-        // A thread that shows another Mac's asks answers them; asking on from there could loop.
-        if (this.core.store.links().some((l) => l.threadId === routerId))
+        // A thread another Mac's thread reached out to answers it; asking back could loop.
+        if (this.core.store.pair(link.deviceId, routerId)?.origin === 'remote')
           throw new RouterToolError(
             'permission_not_allowed',
-            "This thread answers another Mac's asks; use reply_to_peer here."
+            `This thread answers asks from ${link.name}; use reply_to_peer or send_to_peer here.`
           )
         const at = this.core.now().toISOString()
         const envelope: PeerEnvelope = {
           kind: 'ask',
           id: crypto.randomUUID(),
           at,
+          ...this.core.address(link.deviceId, routerId),
           text: input.text,
           projectId: input.projectId ?? null
         }
@@ -163,7 +167,8 @@ export class PeerRouterSide implements RouterPeers {
   }
   /**
    * Answers asks the batch worked on that the Router did not answer itself: with its reply
-   * as progress while workers it started for them are at work, else as the final answer.
+   * as progress while workers it started or messaged for them are at work, else as the final
+   * answer. A worker handed more work keeps the ask open until it reports.
    */
   batchFinished(batch: PeerBatch): void {
     if (!this.core.enabled()) return
@@ -172,7 +177,7 @@ export class PeerRouterSide implements RouterPeers {
       const read =
         batch.askIds.includes(ask.id) || ask.workers.some((w) => batch.reportedWorkers.includes(w))
       if (!read) continue
-      const workers = [...new Set([...ask.workers, ...batch.startedWorkers])].sort()
+      const workers = [...new Set([...ask.workers, ...batch.engagedWorkers])].sort()
       const current =
         workers.length === ask.workers.length
           ? ask
@@ -197,7 +202,7 @@ export class PeerRouterSide implements RouterPeers {
     status: 'progress' | 'done' | 'declined' | 'failed',
     text: string
   ): 'delivered' | 'queued' {
-    const reply = replyEnvelope(this.core.now(), ask.id, status, text.slice(0, PEER_TEXT_LIMIT))
+    const reply = replyEnvelope(this.core.now(), ask, status, text.slice(0, PEER_TEXT_LIMIT))
     const settled = status !== 'progress'
     const next: PeerAskStatus = settled ? status : 'running'
     this.core.store.saveAsk({
