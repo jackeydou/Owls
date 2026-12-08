@@ -92,6 +92,13 @@
       "when": 1796697567924,
       "tag": "0012_remote_client_allowed",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796702546244,
+      "tag": "0013_peer_threads",
+      "breakpoints": true
     }
   ]
 }

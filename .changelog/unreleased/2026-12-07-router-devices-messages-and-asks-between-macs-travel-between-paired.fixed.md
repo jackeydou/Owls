@@ -1,0 +1,1 @@
+- Devices: messages and asks between Macs travel between paired threads, so a follow-up ask keeps the other Mac's thread and a later message lands in the thread that asked instead of a new one; an ask handed to a worker that already exists stays open until that worker reports instead of ending at once. (#298)

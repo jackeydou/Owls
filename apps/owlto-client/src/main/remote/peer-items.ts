@@ -39,13 +39,22 @@ export function peerItem(
   }
 }
 
+/** An answer to an ask this Mac received, from the thread that shows the ask. */
 export function replyEnvelope(
   now: Date,
-  askId: string,
+  ask: { id: string; routerId: string },
   status: 'progress' | 'done' | 'declined' | 'failed',
   text: string
 ): PeerEnvelope {
-  return { kind: 'reply', id: crypto.randomUUID(), at: now.toISOString(), askId, status, text }
+  return {
+    kind: 'reply',
+    id: crypto.randomUUID(),
+    at: now.toISOString(),
+    thread: ask.routerId,
+    askId: ask.id,
+    status,
+    text
+  }
 }
 
 /** The project list another Mac may read: names and descriptions only. */

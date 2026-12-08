@@ -603,3 +603,35 @@ test('batches label directed messages even when they are alone', () => {
   const { workerId: _workerId, ...plain } = event
   assert.equal(renderBatch('b_1', [plain], null), 'Use tabs.')
 })
+
+test('a batch that messages an existing worker reports it as engaged to cross-device asks', async () => {
+  const { engine, factory } = scriptedEngine()
+  const h = harness([], { factory })
+  const batches = []
+  h.service.attachPeers({
+    active: () => ({ key: 'linked', summary: 'Linked Macs for cross-device collaboration: 1.' }),
+    tools: () => [],
+    batchFinished: (batch) => batches.push(batch)
+  })
+  let workerId = null
+  engine.onRun = async (_input, tools) => {
+    const call = async (name, args) =>
+      JSON.parse(await tools.find((t) => t.name === name).execute(args))
+    if (engine.runs.length === 1) ({ workerId } = await call('dispatch_task', { goal: 'Release' }))
+    if (engine.runs.length === 3)
+      await call('message_worker', { workerId, text: 'Compare with yesterday and retry.' })
+  }
+  send(h.service, h.router, 'Release the build')
+  await waitFor(() => batches.length === 1, 'first batch')
+  const worker = h.service.snapshot().workers[0]
+  h.fake.turns.running.delete(worker.sessionId)
+  h.service.settled(worker.sessionId, report('Blocked on signing.'))
+  await waitFor(() => batches.length === 2, 'report batch')
+  send(h.service, h.router, 'It worked yesterday?')
+  await waitFor(() => batches.length === 3, 'follow-up batch')
+  assert.deepEqual(batches[0].engagedWorkers, [workerId], 'a started worker is engaged')
+  assert.deepEqual(batches[1].engagedWorkers, [], 'reading a report engages no one')
+  assert.deepEqual(batches[2].engagedWorkers, [workerId], 'a messaged worker is engaged')
+  assert.deepEqual(batches[2].busyWorkers, [workerId], 'and is at work again')
+  h.service.close()
+})

@@ -6,7 +6,13 @@ import {
   type PeerPermission,
   peerEnvelopeSchema
 } from '../../shared/peers.js'
-import { peerAsksTable, peerLinksTable, peerOutboxTable, peerSeenTable } from '../app/schema.js'
+import {
+  peerAsksTable,
+  peerLinksTable,
+  peerOutboxTable,
+  peerSeenTable,
+  peerThreadsTable
+} from '../app/schema.js'
 import type { OwltoStore } from '../app/store.js'
 
 export type PeerLinkRecord = {
@@ -14,7 +20,6 @@ export type PeerLinkRecord = {
   name: string
   state: 'outgoing' | 'incoming' | 'active'
   permission: PeerPermission
-  threadId: string | null
   mailbox: string | null
   createdAt: string
   updatedAt: string
@@ -30,11 +35,21 @@ export type PeerAskRecord = {
   projectId: string | null
   /** `in`: the final reply sent, so a reconnect can send it again. */
   reply: PeerEnvelope | null
-  /** `in`: workers this Mac's Router started for the ask. */
+  /** `in`: workers this Mac's Router started or messaged for the ask. */
   workers: string[]
   createdAt: string
   updatedAt: string
 }
+/** A thread here and its partner thread on another Mac. */
+export type PeerThreadPair = {
+  deviceId: string
+  threadId: string
+  /** Null until that Mac first writes back. */
+  remoteThreadId: string | null
+  /** `local`: this thread reached out first. `remote`: the other Mac's thread did. */
+  origin: 'local' | 'remote'
+}
+type StoredPair = PeerThreadPair & { createdAt: string }
 export type OutboxEntry = { id: string; deviceId: string; envelope: PeerEnvelope }
 
 /** Seen envelope ids older than this are forgotten; senders stop resending long before. */
@@ -65,10 +80,58 @@ export class PeerStore {
       .onConflictDoUpdate({ target: peerLinksTable.deviceId, set: rest })
       .run()
   }
-  /** Forgets a link with its outbox; asks stay so their threads still read. */
+  /** Forgets a link with its outbox and thread pairs; asks stay so their threads still read. */
   removeLink(deviceId: string): void {
     this.db.delete(peerLinksTable).where(eq(peerLinksTable.deviceId, deviceId)).run()
     this.db.delete(peerOutboxTable).where(eq(peerOutboxTable.deviceId, deviceId)).run()
+    this.db.delete(peerThreadsTable).where(eq(peerThreadsTable.deviceId, deviceId)).run()
+  }
+
+  /** The pair of a thread here with one Mac. */
+  pair(deviceId: string, threadId: string): StoredPair | null {
+    const row = this.db
+      .select()
+      .from(peerThreadsTable)
+      .where(and(eq(peerThreadsTable.deviceId, deviceId), eq(peerThreadsTable.threadId, threadId)))
+      .get()
+    return row ? toPair(row) : null
+  }
+  /** The thread here paired with a thread on another Mac. */
+  pairOf(deviceId: string, remoteThreadId: string): StoredPair | null {
+    const row = this.db
+      .select()
+      .from(peerThreadsTable)
+      .where(
+        and(
+          eq(peerThreadsTable.deviceId, deviceId),
+          eq(peerThreadsTable.remoteThreadId, remoteThreadId)
+        )
+      )
+      .get()
+    return row ? toPair(row) : null
+  }
+  /** Saves a pair; any other pair of either thread with that Mac ends. */
+  savePair(pair: PeerThreadPair, at: string): void {
+    const existing = this.pair(pair.deviceId, pair.threadId)
+    this.db.transaction((tx) => {
+      const sameDevice = eq(peerThreadsTable.deviceId, pair.deviceId)
+      tx.delete(peerThreadsTable)
+        .where(
+          and(
+            sameDevice,
+            pair.remoteThreadId === null
+              ? eq(peerThreadsTable.threadId, pair.threadId)
+              : or(
+                  eq(peerThreadsTable.threadId, pair.threadId),
+                  eq(peerThreadsTable.remoteThreadId, pair.remoteThreadId)
+                )
+          )
+        )
+        .run()
+      tx.insert(peerThreadsTable)
+        .values({ ...pair, createdAt: existing?.createdAt ?? at, updatedAt: at })
+        .run()
+    })
   }
 
   enqueue(deviceId: string, envelope: PeerEnvelope, at: string): void {
@@ -178,6 +241,16 @@ export class PeerStore {
       .values(ask)
       .onConflictDoUpdate({ target: peerAsksTable.id, set: rest })
       .run()
+  }
+}
+
+function toPair(row: typeof peerThreadsTable.$inferSelect): StoredPair {
+  return {
+    deviceId: row.deviceId,
+    threadId: row.threadId,
+    remoteThreadId: row.remoteThreadId,
+    origin: row.origin,
+    createdAt: row.createdAt
   }
 }
 
