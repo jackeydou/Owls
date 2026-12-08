@@ -221,7 +221,9 @@ export class HostLinks {
     input:
       | { address: string; code: string }
       | { invite: RemoteInvite }
-      | { relayCode: { rendezvous: string; code: string } }
+      | { relayCode: { rendezvous: string; code: string } },
+    /** False for a pairing made on its own, whose safety code the user still compares. */
+    verified = true
   ): Promise<RemotePaired> {
     const me = await this.deps.me()
     let direct: { host: string; port: number } | null = null
@@ -281,7 +283,8 @@ export class HostLinks {
       relayMailbox: relay?.mailbox ?? null,
       relayTicket: relay?.ticket ?? null,
       relayTicketHash: null,
-      ...NEW_PEER_EXTRAS
+      ...NEW_PEER_EXTRAS,
+      verified
     }
     this.drop(peer.deviceId)
     this.deps.store.savePeer(peer)

@@ -254,9 +254,8 @@ export class RemoteService {
       pairInvite: async (invite) => {
         const parsed = parseRemoteInvite(invite)
         if (!parsed || 'host' in parsed) return
-        const device = await this.links.pair({ invite: parsed })
         // Paired on the relay's word alone: the safety code still needs a look from the user.
-        deps.store.saveVerified(device.deviceId, false, 'host')
+        await this.links.pair({ invite: parsed }, false)
         this.changed()
       }
     })
