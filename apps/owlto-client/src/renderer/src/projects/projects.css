@@ -19,6 +19,37 @@
   max-width: 1080px;
   margin: 0 auto;
 }
+/* With paired devices, one group per device under its heading, as on the map. */
+.projects-device-group {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.projects-device-group + .projects-device-group {
+  margin-top: 28px;
+}
+.projects-device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+  font-weight: 500;
+}
+.projects-device > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projects-device > em {
+  flex-shrink: 0;
+  font-style: normal;
+  opacity: 0.8;
+}
+.projects-device[data-offline] > svg {
+  opacity: 0.5;
+}
 .projects-card {
   position: relative;
   display: flex;

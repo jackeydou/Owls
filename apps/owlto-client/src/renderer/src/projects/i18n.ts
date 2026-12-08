@@ -3,6 +3,7 @@ export const projectsPageEn = {
   'projectsPage.title': 'Projects',
   'projectsPage.subtitle': 'Where workers run your tasks',
   'projectsPage.list': 'Projects',
+  'projectsPage.deviceList': 'Projects on {{device}}',
   'projectsPage.default': 'Default',
   'projectsPage.workspaceHint':
     'Your default working folder. Tasks that belong to no project run here.',
@@ -25,6 +26,7 @@ export const projectsPageZh: Record<keyof typeof projectsPageEn, string> = {
   'projectsPage.title': '项目',
   'projectsPage.subtitle': 'Worker 在这些地方完成你的任务',
   'projectsPage.list': '项目',
+  'projectsPage.deviceList': '{{device}} 上的项目',
   'projectsPage.default': '默认',
   'projectsPage.workspaceHint': '默认的工作目录，不属于任何项目的任务都在这里运行。',
   'projectsPage.noDescription': '暂无描述',
