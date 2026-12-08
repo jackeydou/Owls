@@ -104,6 +104,8 @@ struct DecisionCard: View {
         requestBody(hostId: hostId, worker: worker, sessionId: sessionId, request: request)
       case .batch(let hostId, let router, let batch):
         batchBody(hostId: hostId, router: router, batch: batch)
+      case .peerAsk(let hostId, let ask):
+        PeerAskDecision(hostId: hostId, ask: ask, onError: onError)
       }
     }
     .padding(20)
@@ -124,6 +126,9 @@ struct DecisionCard: View {
       who = heading == worker.label ? agent : "\(agent) · \(worker.label)"
     case .batch(_, let router, _):
       who = router.title ?? String(localized: "New thread")
+    case .peerAsk(let hostId, let ask):
+      // Who asks whom: the other Mac, then the Mac the ask runs on.
+      return PeerAskDecision.route(hub: hub, from: ask.deviceId, to: hostId)
     }
     return [who, hostName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
   }
@@ -139,6 +144,8 @@ struct DecisionCard: View {
       return request.title
     case .batch(_, _, let batch):
       return String(localized: "\(batch.events) events were not confirmed")
+    case .peerAsk(_, let ask):
+      return ask.title
     }
   }
 
@@ -207,7 +214,7 @@ extension AttentionItem {
   var speaker: OwlSpeaker {
     switch self {
     case .request(_, let worker, _, _, _): return OwlSpeaker(worker.provider)
-    case .batch: return .router
+    case .batch, .peerAsk: return .router
     }
   }
 
@@ -222,6 +229,7 @@ extension AttentionItem {
       case .unknown: return String(localized: "Needs you")
       }
     case .batch: return String(localized: "Delivery unknown")
+    case .peerAsk: return String(localized: "Request from another device")
     }
   }
 
@@ -232,6 +240,8 @@ extension AttentionItem {
       return request.detail.isEmpty ? request.title : request.detail
     case .batch(_, _, let batch):
       return String(localized: "\(batch.events) events: resend or drop?")
+    case .peerAsk:
+      return String(localized: "Waiting for approval")
     }
   }
 
@@ -239,6 +249,7 @@ extension AttentionItem {
     switch self {
     case .request(_, let worker, _, _, _): return worker.label
     case .batch(_, let router, _): return router.title ?? String(localized: "New thread")
+    case .peerAsk(_, let ask): return ask.title
     }
   }
 
@@ -246,6 +257,7 @@ extension AttentionItem {
     switch self {
     case .request(_, _, _, let request, _): return request.kind == .question ? Theme.info : Theme.warning
     case .batch: return Theme.secondary
+    case .peerAsk: return Theme.warning
     }
   }
 
@@ -254,6 +266,7 @@ extension AttentionItem {
     switch self {
     case .request(_, _, _, let request, _): return request.kind == .question ? Theme.infoTint : Theme.warningTint
     case .batch: return Theme.chip
+    case .peerAsk: return Theme.warningTint
     }
   }
 
@@ -261,6 +274,7 @@ extension AttentionItem {
     switch self {
     case .request(_, _, _, let request, _): return request.kind == .question ? Theme.infoDot : Theme.warningDot
     case .batch: return Theme.connector
+    case .peerAsk: return Theme.warningDot
     }
   }
 }
@@ -314,6 +328,8 @@ struct AttentionSheet: View {
             requestBody(hostId: hostId, worker: worker, sessionId: sessionId, request: request)
           case .batch(let hostId, let router, let batch):
             batchBody(hostId: hostId, router: router, batch: batch)
+          case .peerAsk(let hostId, let ask):
+            PeerAskDecision(hostId: hostId, ask: ask, onError: { error = $0 }, done: { dismiss() })
           }
           if let error {
             Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Theme.danger)
@@ -356,6 +372,8 @@ struct AttentionSheet: View {
       return request.kind == .question ? String(localized: "\(agent) has a question") : String(localized: "\(agent) needs approval")
     case .batch(_, _, let batch):
       return String(localized: "\(batch.events) events were not confirmed")
+    case .peerAsk(let hostId, let ask):
+      return PeerAskDecision.route(hub: hub, from: ask.deviceId, to: hostId)
     }
   }
 

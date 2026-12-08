@@ -52,13 +52,20 @@ Owlto's iCloud container, the same ones the Mac uses when iCloud sync is on
   first use. `OwlAvatar.swift` draws the owls
   from the same SVG path data as `apps/owlto-client/resources/owl-avatars`.
 - Navigation: `RootView` is a `TabView` with the system tab bar hidden. Each tab's first
-  page carries its own header (`PageHeader`, or the device switcher on Threads) and the
+  page carries its own header (`PageHeader`, or the device summary and filter on Threads) and the
   dock (`Dock.swift`, added with `.dock()`), so a pushed page covers the dock with its
   own bottom bar; do not show or hide the dock from page lifecycle events. Every page
   inside the tab view needs `.withoutSystemTabBar()`; `owltoDestinations()` adds it.
   Settings (`SettingsView.swift`: devices, style, theme) is a sheet opened by
   `SettingsButton`. `Roost.swift` is the night sky on Threads: the workers that are
   running or waiting, in one row, opening the list of all of them.
+- Several Macs: Threads is one list over every paired Mac (`Model/Fleet.swift`: the
+  merged threads, the device filter saved on the phone, the device a new thread starts
+  on). A device's glyph and color come from `Model/DeviceIcon.swift`, the Mac's
+  `defaultDeviceIcon`; icons the user picks on a Mac do not reach the phone. Asks between
+  Macs (`peerAsks`, `resolvePeerAsk`) are loaded per Mac and joined by id in
+  `Model/PeerAsks.swift`; `UI/BetweenDevicesView.swift` and `UI/PeerRequestCard.swift`
+  show them.
 
 ## Resizable layout (iPhone Duo, iPad)
 
@@ -127,7 +134,11 @@ run a local one (`pnpm --filter @owlto/relay serve -- --port 8790`) and pass
 `--relay ws://127.0.0.1:8790`: the dev host then also prints an invite (paste it in the
 code field) and a relay code. Typed relay codes are looked up on `defaultRelayURL`
 (`RelaySocket.swift`), so test those against the deployed debug relay. Port 47320 is
-left free for a real Owlto running on the same Mac. Debug builds accept launch
+left free for a real Owlto running on the same Mac. To try several Macs, run one dev host
+per Mac, each with its own `--port` and `--data`, a `--name`, and a `--peer <deviceId>:<name>` for each
+other Mac (the device id is printed at start); each host seeds asks with its peers. Pair
+the phone with all of them at once with comma-separated `-OwltoDevPairAddress` and
+`-OwltoDevPairCode` values. Debug builds accept launch
 arguments for driving the app without taps (see `Owlto/App/DevLaunch.swift`), and
 the UI flow test runs against a freshly started dev host:
 

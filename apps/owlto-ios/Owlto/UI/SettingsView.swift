@@ -116,7 +116,7 @@ struct SettingsView: View {
     let working = hub.stores[host.deviceId]?.workers.filter(\.isWorking).count ?? 0
     return VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 8) {
-        Circle().fill(DevicePicker.color(status)).frame(width: 8, height: 8)
+        Circle().fill(DeviceStatusDot.color(status)).frame(width: 8, height: 8)
         Text(statusLine(host, status)).font(OwlFont.mono).tracking(0.6).lineLimit(1)
       }
       .foregroundStyle(Theme.onNightMuted)
@@ -142,14 +142,15 @@ struct SettingsView: View {
     .accessibilityAddTraits(.isSelected)
   }
 
-  /// A Mac that is not shown: tapping it shows its threads.
+  /// A Mac that is not shown first: tapping it filters the thread list to its threads.
   private func deviceRow(_ host: PairedHost, fill: Color, radius: CGFloat, titleSize: CGFloat) -> some View {
     let status = hub.status(of: host.deviceId)
     return Button {
       hub.selectedHostId = host.deviceId
+      hub.threadDevices = [host.deviceId]
     } label: {
       HStack(spacing: 12) {
-        Circle().fill(DevicePicker.color(status)).frame(width: 8, height: 8)
+        Circle().fill(DeviceStatusDot.color(status)).frame(width: 8, height: 8)
         VStack(alignment: .leading, spacing: 2) {
           Text(host.name).displayFont(.headline, size: titleSize, relativeTo: .headline).lineLimit(1)
           Text(statusLine(host, status)).font(OwlFont.mono).foregroundStyle(Theme.secondary).lineLimit(1)

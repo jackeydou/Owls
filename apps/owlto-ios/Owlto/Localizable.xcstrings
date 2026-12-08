@@ -54,6 +54,26 @@
         }
       }
     },
+    "%@ is not paired with this phone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 还没有和这台手机配对"
+          }
+        }
+      }
+    },
+    "%@ is offline. You can continue when it is back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 离线了，等它上线后可以继续。"
+          }
+        }
+      }
+    },
     "%@ is working": {
       "localizations": {
         "zh-Hans": {
@@ -70,6 +90,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 需要授权"
+          }
+        }
+      }
+    },
+    "%@ replied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已回复"
+          }
+        }
+      }
+    },
+    "%@ · Offline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 离线"
           }
         }
       }
@@ -103,12 +143,32 @@
         }
       }
     },
+    "%lld offline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 台离线"
+          }
+        }
+      }
+    },
     "%lld queued, sent when this turn ends": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "排队中 %lld 条，这一轮结束后发送"
+          }
+        }
+      }
+    },
+    "%lld waiting for you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个等你处理"
           }
         }
       }
@@ -189,6 +249,16 @@
         }
       }
     },
+    "All devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部设备"
+          }
+        }
+      }
+    },
     "All owls": {
       "localizations": {
         "zh-Hans": {
@@ -215,6 +285,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "回答"
+          }
+        }
+      }
+    },
+    "Approved": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批准"
           }
         }
       }
@@ -249,6 +329,16 @@
         }
       }
     },
+    "Asked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求了"
+          }
+        }
+      }
+    },
     "Asked %@": {
       "localizations": {
         "zh-Hans": {
@@ -275,6 +365,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动任务 · %@"
+          }
+        }
+      }
+    },
+    "Between devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备之间"
           }
         }
       }
@@ -719,6 +819,16 @@
         }
       }
     },
+    "From": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自"
+          }
+        }
+      }
+    },
     "From %@": {
       "localizations": {
         "zh-Hans": {
@@ -799,6 +909,16 @@
         }
       }
     },
+    "In the thread “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在对话「%@」里"
+          }
+        }
+      }
+    },
     "It ends its current turn on the Mac. Its worktree and conversation stay.": {
       "localizations": {
         "zh-Hans": {
@@ -875,6 +995,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "来自 %@ 的消息"
+          }
+        }
+      }
+    },
+    "Message the Router on %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给 %@ 的 Router 发消息…"
           }
         }
       }
@@ -1060,6 +1190,16 @@
         }
       }
     },
+    "No requests between devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备之间还没有请求"
+          }
+        }
+      }
+    },
     "No threads yet": {
       "localizations": {
         "zh-Hans": {
@@ -1086,6 +1226,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个地址没有回应。请检查地址，确认 Mac 上 Owlto 的 设置 → 设备 里打开了「远程访问」，并允许 Owlto 使用本地网络。"
+          }
+        }
+      }
+    },
+    "Nothing asked of it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有收到请求"
           }
         }
       }
@@ -1170,6 +1320,16 @@
         }
       }
     },
+    "Open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开"
+          }
+        }
+      }
+    },
     "Open Settings": {
       "localizations": {
         "zh-Hans": {
@@ -1186,6 +1346,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请在 Mac 上打开。"
+          }
+        }
+      }
+    },
+    "Open the thread on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上打开这个对话"
           }
         }
       }
@@ -1320,6 +1490,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "配对"
+          }
+        }
+      }
+    },
+    "Pair %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对 %@"
           }
         }
       }
@@ -1524,6 +1704,16 @@
         }
       }
     },
+    "Replied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复"
+          }
+        }
+      }
+    },
     "Reply from %@": {
       "localizations": {
         "zh-Hans": {
@@ -1570,6 +1760,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "汇报 · 需要你决定"
+          }
+        }
+      }
+    },
+    "Request from another device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自其他设备的请求"
           }
         }
       }
@@ -1704,6 +1904,26 @@
         }
       }
     },
+    "Sent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发出"
+          }
+        }
+      }
+    },
+    "Sent ^[%lld request](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发出 %lld 个请求"
+          }
+        }
+      }
+    },
     "Sent ^[%lld worker](inflect: true)": {
       "localizations": {
         "zh-Hans": {
@@ -1790,6 +2010,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "标准"
+          }
+        }
+      }
+    },
+    "Start on which device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在哪台设备上开始"
           }
         }
       }
@@ -2274,6 +2504,16 @@
         }
       }
     },
+    "Under way · %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中 · %lld"
+          }
+        }
+      }
+    },
     "Updated plan": {
       "localizations": {
         "zh-Hans": {
@@ -2324,6 +2564,26 @@
         }
       }
     },
+    "Waiting for that device to come online": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待对方上线"
+          }
+        }
+      }
+    },
+    "When a Router asks another device for help, the request shows up here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一台设备的 Router 请另一台设备帮忙时，请求会显示在这里。"
+          }
+        }
+      }
+    },
     "When a worker asks for approval or has a question, it shows up here.": {
       "localizations": {
         "zh-Hans": {
@@ -2354,6 +2614,16 @@
         }
       }
     },
+    "You can see what other devices ask it, not its own threads.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以看到其他设备对它的请求，看不到它自己的对话。"
+          }
+        }
+      }
+    },
     "You → %@": {
       "localizations": {
         "zh-Hans": {
@@ -2374,6 +2644,16 @@
         }
       }
     },
+    "^[%lld device](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 台设备"
+          }
+        }
+      }
+    },
     "^[%lld file](inflect: true)": {
       "localizations": {
         "zh-Hans": {
@@ -2390,6 +2670,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 只猫头鹰在工作"
+          }
+        }
+      }
+    },
+    "^[%lld request](inflect: true) under way": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个请求进行中"
           }
         }
       }
@@ -2420,6 +2710,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "一个 Worker"
+          }
+        }
+      }
+    },
+    "across %lld devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分布在 %lld 台设备"
+          }
+        }
+      }
+    },
+    "another device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一台设备"
           }
         }
       }

@@ -32,15 +32,26 @@ extension View {
   }
 }
 
-/// The selected Mac's threads, newest first, under the owls that are out and what waits on the
-/// user. Where there is room (iPad, an open iPhone Duo) the selected thread sits beside the
-/// list; on a compact width the split collapses into one stack.
+
+/// What the detail column shows: a thread, a new thread not yet sent, or the asks between
+/// devices.
+enum ThreadPick: Hashable {
+  case thread(ThreadRoute)
+  case draft
+  case betweenDevices
+}
+
+/// Every paired Mac's threads in one list, newest first, under the owls that are out and what
+/// waits on the user. Where there is room (iPad, an open iPhone Duo) the selected thread sits
+/// beside the list; on a compact width the split collapses into one stack.
 struct ThreadsView: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(AppNav.self) private var nav
-  @State private var selection: ThreadRoute?
+  @State private var selection: ThreadPick?
   @State private var path = NavigationPath()
   @State private var split = ColumnSplit(leading: 0, gap: 0)
+  /// An iPhone Duo half open and turned: an open thread then takes the whole width.
+  @State private var fold: FoldBelow?
   @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var columns = NavigationSplitViewVisibility.all
   @State private var error: String?
@@ -50,17 +61,16 @@ struct ThreadsView: View {
   var body: some View {
     NavigationSplitView(columnVisibility: $columns) {
       Group {
-        if let host = hub.selectedHost, let store = hub.stores[host.deviceId] {
-          list(host: host, store: store)
-        }
+        if !hub.hosts.isEmpty { list }
       }
-      // The list has its own header (the device switcher, Settings, and the title), so the
-      // bar stays out of the way; the title still names the back button.
+      // The list has its own header (the devices, Settings, and the title), so the bar
+      // stays out of the way; the title still names the back button.
       .navigationTitle("Threads")
       .toolbar(.hidden, for: .navigationBar)
       // Side by side the list has no bar of its own to hold a toggle; collapsed, the same
-      // item is the thread's way back, so it stays.
-      .toolbar(removing: sizeClass == .regular ? .sidebarToggle : nil)
+      // item is the thread's way back, so it stays. With the list put away (a thread across
+      // a fold, the asks between devices), it is the way back to the list.
+      .toolbar(removing: sizeClass == .regular && columns != .detailOnly ? .sidebarToggle : nil)
       .withoutSystemTabBar()
       .dock()
       // An ideal, not a fixed width: when the detail column's vertical bar leaves too little
@@ -70,10 +80,15 @@ struct ThreadsView: View {
     } detail: {
       NavigationStack(path: $path) {
         Group {
-          if let selection {
-            ThreadView(hostId: selection.hostId, routerId: selection.routerId)
-              .id(selection)
-          } else {
+          switch selection {
+          case .thread(let route):
+            ThreadView(hostId: route.hostId, routerId: route.routerId)
+              .id(route)
+          case .draft:
+            NewThreadView { selection = .thread($0) }
+          case .betweenDevices:
+            BetweenDevicesView { selection = .thread($0) }
+          case nil:
             EmptyState(title: "Pick a thread", message: "Its conversation and the workers it sent out show up here.")
           }
         }
@@ -84,41 +99,75 @@ struct ThreadsView: View {
     }
     .navigationSplitViewStyle(.balanced)
     .onGeometryChange(for: ColumnSplit.self, of: ColumnSplit.of) { split = $0 }
-    .onChange(of: selection) { path = NavigationPath() }
-    .onChange(of: hub.selectedHostId) { selection = nil }
-    .onChange(of: nav.newThreadTick) { Task { await createThread() } }
+    .onGeometryChange(for: FoldBelow?.self, of: FoldBelow.of) { fold = $0 }
+    .onChange(of: selection) {
+      path = NavigationPath()
+      updateColumns()
+    }
+    .onChange(of: fold) { updateColumns() }
+    .onChange(of: sizeClass) { updateColumns() }
+    .onChange(of: nav.newThreadTick) { selection = .draft }
     .sheet(isPresented: $showOwls) {
-      if let host = hub.selectedHost {
-        NavigationStack { AllOwlsView(hostId: host.deviceId).owltoDestinations() }
-      }
+      NavigationStack { AllOwlsView(hostIds: hub.shownDeviceIds).owltoDestinations() }
     }
     .errorToast($error)
     #if DEBUG
-    .onChange(of: hub.selectedStore?.threads.count ?? 0) { _, count in
-      guard count > 0, let open = DevLaunch.pendingOpen, open == "thread" || open == "worker" || open == "owls",
-            let host = hub.selectedHost, let store = hub.stores[host.deviceId], let first = store.threads.first else { return }
-      DevLaunch.pendingOpen = nil
-      if open == "owls" {
+    .onChange(of: hub.shownThreads.count) { _, count in
+      guard count > 0, let open = DevLaunch.pendingOpen else { return }
+      switch open {
+      case "new":
+        selection = .draft
+      case "between":
+        selection = .betweenDevices
+      case "owls":
         showOwls = true
+      case "thread", "worker":
+        let threads = hub.shownThreads
+        let first = threads.first { $0.router.title == DevLaunch.pendingThread } ?? threads[0]
+        selection = .thread(ThreadRoute(hostId: first.hostId, routerId: first.id))
+        if open == "worker", let worker = hub.stores[first.hostId]?.workers(in: first.id).last {
+          Task { @MainActor in path.append(WorkerRoute(hostId: first.hostId, workerId: worker.id)) }
+        }
+      default:
         return
       }
-      selection = ThreadRoute(hostId: host.deviceId, routerId: first.id)
-      if open == "worker", let worker = store.workers(in: first.id).last {
-        Task { @MainActor in path.append(WorkerRoute(hostId: host.deviceId, workerId: worker.id)) }
-      }
+      DevLaunch.pendingOpen = nil
     }
     #endif
   }
 
+  /// The list steps aside for a thread across a fold, where the conversation stands above the
+  /// hinge and the composer lies below it, and for the asks between devices, whose lanes
+  /// need the width. Anything else shows both columns.
+  private func updateColumns() {
+    guard sizeClass == .regular else { return }
+    let wide: Bool
+    switch selection {
+    case .thread: wide = fold != nil
+    case .betweenDevices: wide = true
+    case .draft, nil: wide = false
+    }
+    columns = wide ? .detailOnly : .all
+  }
+
   @ViewBuilder
-  private func list(host: PairedHost, store: HostStore) -> some View {
-    let threads = store.threads
-    let roost = Roost(store: store)
-    let waiting = hub.attention.filter { $0.hostId == store.deviceId }
+  private var list: some View {
+    let threads = hub.shownThreads
+    let shown = Set(hub.shownDeviceIds)
+    let waiting = hub.attention.filter { shown.contains($0.hostId) }
+    let links = hub.askLinks
+    // Each thread's newest ask that is still under way, for its second line.
+    let openAsks = Dictionary(
+      links.filter(\.status.isOpen).map { ("\($0.fromDeviceId)/\($0.fromRouterId ?? "")", $0) },
+      uniquingKeysWith: { newest, _ in newest }
+    )
+    let roost = Roost(stores: hub.shownDeviceIds.compactMap { hub.stores[$0] })
+    let loaded = hub.shownDeviceIds.contains { hub.stores[$0]?.loaded == true }
+    let peerWaiting = waiting.filter(\.isPeerAsk).count
     List(selection: $selection) {
       Section {
         HStack(spacing: 8) {
-          DevicePicker()
+          DeviceSummary()
           Spacer(minLength: 8)
           SettingsButton()
         }
@@ -130,22 +179,31 @@ struct ThreadsView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-        if hub.status(of: host.deviceId) != .online {
+        if hub.isMultiDevice {
+          DeviceFilterBar()
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+        } else if let host = hub.hosts.first, hub.status(of: host.deviceId) != .online {
           ConnectionBanner(host: host)
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
         }
         if !roost.owls.isEmpty {
-          RoostPanel(roost: roost, store: store) { showOwls = true }
+          RoostPanel(roost: roost) { showOwls = true }
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
         }
         if let first = waiting.first {
           NeedsYouStrip(count: waiting.count, item: first)
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
         }
+        if !links.isEmpty {
+          NavigationLink(value: ThreadPick.betweenDevices) {
+            BetweenDevicesRow(links: links, waiting: peerWaiting)
+          }
+          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+        }
       }
       .listRowSeparator(.hidden)
       .skinnedRow()
-      if threads.isEmpty && store.loaded {
+      if threads.isEmpty && loaded {
         EmptyState(title: "No threads yet", message: "Start one and the Router will send workers to your projects.") {
           Button {
             nav.newThreadTick += 1
@@ -160,22 +218,8 @@ struct ThreadsView: View {
       }
       ForEach(groups(threads), id: \.title) { group in
         Section {
-          ForEach(group.threads) { router in
-            NavigationLink(value: ThreadRoute(hostId: host.deviceId, routerId: router.id)) {
-              ThreadRow(router: router, store: store)
-            }
-            .swipeActions {
-              AsyncButton(action: {
-                try await hub.perform(host.deviceId, "archiveThread", ["routerId": router.id, "archived": true])
-                if selection?.routerId == router.id { selection = nil }
-              }, onError: { error = describe($0) }) {
-                Label("Archive", systemImage: "archivebox")
-              }
-              .tint(Theme.secondary)
-            }
-            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 16))
-            .listRowSeparator(skin == .doodle ? .hidden : .automatic)
-            .skinnedRow()
+          ForEach(group.threads) { thread in
+            row(thread, ask: openAsks["\(thread.hostId)/\(thread.id)"])
           }
         } header: {
           SectionLabel(verbatim: group.title)
@@ -185,36 +229,51 @@ struct ThreadsView: View {
     .listStyle(.plain)
     .skinnedList()
     .buttonStyle(.borderless)
-    .refreshable { hub.reconnect(host.deviceId) }
+    .refreshable {
+      for id in hub.shownDeviceIds { hub.reconnect(id) }
+    }
   }
 
-  /// Starts a thread with no project, so the Router names a project for each worker it sends.
-  private func createThread() async {
-    guard let host = hub.selectedHost, !nav.creatingThread else { return }
-    nav.creatingThread = true
-    defer { nav.creatingThread = false }
-    do {
-      let router: Router = try await hub.request(host.deviceId, "createThread", ["projectId": NSNull()])
-      selection = ThreadRoute(hostId: host.deviceId, routerId: router.id)
-    } catch {
-      self.error = describe(error)
+  private func row(_ thread: FleetThread, ask: PeerAskLink?) -> some View {
+    let route = ThreadRoute(hostId: thread.hostId, routerId: thread.id)
+    return NavigationLink(value: ThreadPick.thread(route)) {
+      ThreadRow(
+        router: thread.router,
+        store: hub.stores[thread.hostId],
+        device: hub.isMultiDevice ? thread.hostId : nil,
+        ask: ask
+      )
+      // A Mac that is away keeps its threads in the list as last synced: quieter, still open.
+      .opacity(hub.status(of: thread.hostId) == .offline ? 0.45 : 1)
     }
+    .swipeActions {
+      AsyncButton(action: {
+        try await hub.perform(thread.hostId, "archiveThread", ["routerId": thread.id, "archived": true])
+        if selection == .thread(route) { selection = nil }
+      }, onError: { error = describe($0) }) {
+        Label("Archive", systemImage: "archivebox")
+      }
+      .tint(Theme.secondary)
+    }
+    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 16))
+    .listRowSeparator(skin == .doodle ? .hidden : .automatic)
+    .skinnedRow()
   }
 
   private struct ThreadGroup: Identifiable {
     let title: String
-    let threads: [Router]
+    let threads: [FleetThread]
     var id: String { title }
   }
 
-  private func groups(_ threads: [Router]) -> [ThreadGroup] {
+  private func groups(_ threads: [FleetThread]) -> [ThreadGroup] {
     let calendar = Calendar.current
-    var today: [Router] = []
-    var yesterday: [Router] = []
-    var earlier: [Router] = []
-    for router in threads {
-      let date = RelativeTime.date(router.updatedAt) ?? .distantPast
-      if calendar.isDateInToday(date) { today.append(router) } else if calendar.isDateInYesterday(date) { yesterday.append(router) } else { earlier.append(router) }
+    var today: [FleetThread] = []
+    var yesterday: [FleetThread] = []
+    var earlier: [FleetThread] = []
+    for thread in threads {
+      let date = RelativeTime.date(thread.router.updatedAt) ?? .distantPast
+      if calendar.isDateInToday(date) { today.append(thread) } else if calendar.isDateInYesterday(date) { yesterday.append(thread) } else { earlier.append(thread) }
     }
     return [
       ThreadGroup(title: String(localized: "Today"), threads: today),
@@ -225,27 +284,43 @@ struct ThreadsView: View {
 }
 
 /// A thread in two lines: its title, then when it last moved and the Router's last message.
-/// The owls beside it are the workers that are running or waiting on the user.
+/// With several Macs paired, the second line starts with the Mac's glyph; an ask the thread
+/// sent that is still under way takes the place of the message. The owls beside it are the
+/// workers that are running or waiting on the user.
 struct ThreadRow: View {
   let router: Router
-  let store: HostStore
+  let store: HostStore?
+  /// The Mac to mark the row with; nil with one Mac paired.
+  var device: String?
+  var ask: PeerAskLink?
+  @Environment(RemoteHub.self) private var hub
   @Environment(\.skin) private var skin
 
   private static let shown = 2
 
   var body: some View {
-    let owls = Roost(store: store).owls.filter { $0.worker.routerId == router.id }
+    let owls = store.map { Roost(store: $0).owls.filter { $0.worker.routerId == router.id } } ?? []
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
         Text(router.title ?? String(localized: "New thread"))
           .font(.callout.weight(skin == .doodle ? .heavy : .semibold))
           .lineLimit(1)
           .foregroundStyle(Theme.foreground)
-        (Text(RelativeTime.compact(router.updatedAt)).font(OwlFont.mono)
-          + Text(verbatim: (router.preview ?? "").isEmpty ? "" : " · \(router.preview ?? "")"))
-          .font(.footnote)
-          .foregroundStyle(Theme.secondary)
-          .lineLimit(1)
+        HStack(spacing: 5) {
+          if let device { DeviceGlyphView(icon: hub.icon(device), size: 14) }
+          Text(RelativeTime.compact(router.updatedAt)).font(OwlFont.mono)
+          if let ask {
+            Text(verbatim: "·")
+            Image(systemName: "arrow.up.right").font(.caption2.weight(.bold))
+            DeviceGlyphView(icon: hub.icon(ask.toDeviceId), size: 13)
+            Text(verbatim: [hub.deviceName(ask.toDeviceId) ?? "", ask.status.label].filter { !$0.isEmpty }.joined(separator: " · "))
+          } else if let preview = router.preview, !preview.isEmpty {
+            Text(verbatim: "· \(preview)")
+          }
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.secondary)
+        .lineLimit(1)
       }
       Spacer(minLength: 8)
       if router.status == "failed" {
@@ -274,47 +349,7 @@ struct ThreadRow: View {
       }
     }
     .padding(.vertical, 4)
-  }
-}
-
-/// Which Mac's threads to show: the Mac's name at the top left, opening a menu of every paired Mac.
-struct DevicePicker: View {
-  @Environment(RemoteHub.self) private var hub
-  @Environment(\.skin) private var skin
-  var body: some View {
-    Menu {
-      Picker("Show the Router on", selection: Binding(get: { hub.selectedHost?.deviceId ?? "" }, set: { hub.selectedHostId = $0 })) {
-        ForEach(hub.hosts) { host in
-          Text(host.name).tag(host.deviceId)
-        }
-      }
-    } label: {
-      if let host = hub.selectedHost {
-        HStack(spacing: 8) {
-          statusDot(host)
-          Text(host.name).lineLimit(1).displayFont(.headline, size: 18, relativeTo: .headline)
-          Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-        }
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-        .foregroundStyle(Theme.foreground)
-      }
-    }
-    .accessibilityLabel(Text("Device: \(hub.selectedHost?.name ?? "")"))
-  }
-
-  private func statusDot(_ host: PairedHost) -> some View {
-    Circle()
-      .fill(Self.color(hub.status(of: host.deviceId)))
-      .frame(width: skin == .doodle ? 9 : 7, height: skin == .doodle ? 9 : 7)
-      .overlay { if skin == .doodle { Circle().stroke(Theme.border, lineWidth: 1.5) } }
-  }
-
-  static func color(_ status: RemoteHub.LinkStatus) -> Color {
-    switch status {
-    case .online: return Theme.successDot
-    case .connecting: return Theme.warningDot
-    case .offline: return Theme.connector
-    }
+    .accessibilityElement(children: .combine)
+    .accessibilityValue(Text(verbatim: device.flatMap { hub.host($0)?.name } ?? ""))
   }
 }

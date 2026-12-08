@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// What a thread keeps below the fold when an iPhone Duo is half open and turned, under the
-/// composer: the requests waiting on the user, answerable where they stand, and the workers
+/// composer: the requests waiting on the user (another Mac's asks among them), answerable
+/// where they stand, the asks the thread sent other Macs with their tracks, and the workers
 /// the thread sent out. The conversation stays above the hinge.
 struct FoldDeck: View {
   let hostId: String
@@ -14,10 +15,24 @@ struct FoldDeck: View {
   var body: some View {
     let store = hub.stores[hostId]
     let workers = store?.workers(in: routerId) ?? []
+    let sent = hub.outgoingAsks(hostId: hostId, routerId: routerId)
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         ForEach(waiting) { item in
           DecisionCard(item: item, showsOwl: false, open: { open(item) }, onError: onError)
+        }
+        if !sent.isEmpty {
+          SectionLabel(verbatim: String(AttributedString(localized: "Sent ^[\(sent.count) request](inflect: true)").characters))
+            .padding(.horizontal, 4)
+          ForEach(sent) { link in
+            PeerRequestCard(
+              toDeviceId: link.toDeviceId,
+              text: link.title,
+              status: link.status,
+              open: PeerMessage.route(link, to: link.toDeviceId, hub: hub),
+              compact: true
+            )
+          }
         }
         if !workers.isEmpty {
           SectionLabel(verbatim: String(AttributedString(localized: "Sent ^[\(workers.count) worker](inflect: true)").characters))

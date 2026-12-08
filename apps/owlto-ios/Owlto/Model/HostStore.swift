@@ -14,6 +14,8 @@ final class HostStore {
   private(set) var projects: [Project] = []
   /// Items of the threads the user opened, in position order.
   private(set) var threadItems: [String: [ThreadItem]] = [:]
+  /// This Mac's open and recent asks with other Macs; empty from a Mac that predates them.
+  private(set) var asks: [PeerAskSummary] = []
 
   init(deviceId: String) {
     self.deviceId = deviceId
@@ -25,6 +27,21 @@ final class HostStore {
     sessions = Dictionary(snapshot.sessions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     projects = snapshot.projects
     loaded = true
+  }
+
+  func setAsks(_ asks: [PeerAskSummary]) {
+    self.asks = asks
+  }
+
+  /// Whether an event may have moved an ask, so the asks are worth loading again: a peer
+  /// item changed, or a worker this Mac did not know started (an ask at work starts workers).
+  /// `touchesAsks` in the desktop's `remote/fleet.ts`.
+  func touchesAsks(_ event: HostEvent) -> Bool {
+    switch event {
+    case .threadItems(_, let items): return items.contains { $0.item.kind == .peer }
+    case .worker(let worker): return !workers.contains { $0.id == worker.id }
+    default: return false
+    }
   }
 
   func setItems(_ routerId: String, _ items: [ThreadItem]) {
@@ -97,6 +114,10 @@ final class HostStore {
         items.append(.batch(hostId: deviceId, router: router, batch: batch))
       }
     }
+    // Another Mac asked this one, and the ask waits for the user here.
+    for ask in asks where !ask.isOutgoing && ask.status == .approval {
+      items.append(.peerAsk(hostId: deviceId, ask: ask))
+    }
     return items.sorted { $0.sortKey < $1.sortKey }
   }
 
@@ -114,17 +135,34 @@ final class HostStore {
 enum AttentionItem: Identifiable, Hashable {
   case request(hostId: String, worker: Worker, sessionId: String, request: AgentRequest, at: String)
   case batch(hostId: String, router: Router, batch: UnknownBatch)
+  /// Another Mac's ask to the Mac at `hostId`, waiting for the user's approval there.
+  case peerAsk(hostId: String, ask: PeerAskSummary)
 
   var id: String {
     switch self {
     case .request(let hostId, _, _, let request, _): return "\(hostId)/request/\(request.id)"
     case .batch(let hostId, _, let batch): return "\(hostId)/batch/\(batch.id)"
+    case .peerAsk(let hostId, let ask): return "\(hostId)/ask/\(ask.id)"
     }
   }
 
   var hostId: String {
     switch self {
-    case .request(let hostId, _, _, _, _), .batch(let hostId, _, _): return hostId
+    case .request(let hostId, _, _, _, _), .batch(let hostId, _, _), .peerAsk(let hostId, _): return hostId
+    }
+  }
+
+  var isPeerAsk: Bool {
+    if case .peerAsk = self { return true }
+    return false
+  }
+
+  /// The thread the item belongs to on its Mac.
+  var routerId: String? {
+    switch self {
+    case .request(_, let worker, _, _, _): return worker.routerId
+    case .batch(_, let router, _): return router.id
+    case .peerAsk(_, let ask): return ask.routerId
     }
   }
 
@@ -132,6 +170,7 @@ enum AttentionItem: Identifiable, Hashable {
     switch self {
     case .request(_, _, _, _, let at): return at
     case .batch(_, _, let batch): return batch.createdAt
+    case .peerAsk(_, let ask): return ask.updatedAt
     }
   }
 }
