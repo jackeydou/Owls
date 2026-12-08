@@ -71,6 +71,7 @@ import {
   type ResolveBatch,
   type RouterProviderInfo,
   type RouterWorker,
+  routerEngineSchema,
   routerNativeSchema,
   routerSettingsSchema,
   routerStatusSchema,
@@ -530,6 +531,10 @@ export const routerSchema = z.object({
   projectId: z.string().nullable(),
   /** The engine's working directory. Fixed for life: native sessions resume from it. */
   cwd: z.string(),
+  /** The agent this thread's Router runs on, picked when it was created and never changed. */
+  engine: routerEngineSchema.default('claude-code'),
+  /** That agent's model; null runs the agent's default. Fixed with the engine. */
+  model: z.string().nullable().default(null),
   status: routerStatusSchema,
   /** Change version of this record; see `saveThread` in the Router store. */
   rev: z.number().int().nonnegative(),

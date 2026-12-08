@@ -1,0 +1,1 @@
+- Router: each thread picks its Router agent and model in a floating bar pinned under the thread, fixed once the thread starts; the device picker for new threads moved into the same bar; Settings no longer has a global Router engine.

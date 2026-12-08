@@ -178,9 +178,8 @@ function fakeHost() {
     },
     router: {
       engine: 'owlto',
+      model: null,
       owlto: null,
-      claudeModel: null,
-      codexModel: null,
       maxPermission: 'workspace-write'
     }
   }

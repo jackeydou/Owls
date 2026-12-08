@@ -197,7 +197,10 @@ function EngineOption({
   )
 }
 
-/** The Router's engine is picked here but saved only on Finish, so a skip leaves it alone. */
+/**
+ * The Router's agent for new threads is picked here but saved only on Finish, so a skip
+ * leaves it alone. Each new thread can still pick another in the thread bar.
+ */
 function RouterStep({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
@@ -213,7 +216,12 @@ function RouterStep({ onBack, onDone }: { onBack: () => void; onDone: () => void
   async function finish() {
     if (!chosen || !isAgent(chosen)) return 'quiet'
     const { settings } = useAppStore.getState()
-    await save({ ...settings, router: { ...settings.router, engine: chosen }, onboarding: 'done' })
+    const model = settings.router.engine === chosen ? settings.router.model : null
+    await save({
+      ...settings,
+      router: { ...settings.router, engine: chosen, model },
+      onboarding: 'done'
+    })
     if (useAppStore.getState().settings.router.engine === chosen) onDone()
     return 'quiet'
   }
@@ -243,7 +251,7 @@ function RouterStep({ onBack, onDone }: { onBack: () => void; onDone: () => void
               const { settings } = useAppStore.getState()
               await save({
                 ...settings,
-                router: { ...router, engine: 'owlto' },
+                router: { ...router, engine: 'owlto', model: null },
                 onboarding: 'done'
               })
               onDone()

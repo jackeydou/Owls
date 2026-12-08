@@ -14,14 +14,10 @@ export function RouterDetail({ router }: { router: Router | undefined }) {
   const showRouterSettings = useAppStore((s) => s.showRouterSettings)
   const { discardWorktree, showPanel } = useRouterStore()
   const workers = useRouterStore((s) => s.workers)
-  const { engine } = settings.router
-  const model = {
-    owlto: settings.router.owlto?.model,
-    'claude-code': settings.router.claudeModel,
-    codex: settings.router.codexModel,
-    cursor: settings.router.cursorModel,
-    antigravity: settings.router.antigravityModel
-  }[engine]
+  // A thread runs on its own agent; a new one on the agent picked for it.
+  const engine = router?.engine ?? settings.router.engine
+  const model =
+    engine === 'owlto' ? settings.router.owlto?.model : (router ?? settings.router).model
   // Removed workers whose worktrees still hold uncommitted changes (RFC 11.1).
   const kept = workers.filter(
     (w) =>

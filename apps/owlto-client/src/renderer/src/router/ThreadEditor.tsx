@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Router } from '../../../shared/app'
 import { useAppStore } from '../app/store'
-import { NewThreadDevice } from '../remote/NewThreadDevice'
 import { DraftAttachmentChips, type DraftAttachments } from './DraftAttachments'
 import { DraftQuoteTags } from './DraftQuotes'
 import { useQuoteStore, useThreadQuotes } from './quotes'
@@ -85,7 +84,6 @@ export function ThreadEditor({
           onPick={draft.pick}
         />
         <div className="router-editor-foot">
-          {router ? null : <NewThreadDevice />}
           {!blank ? (
             <Button
               size="sm"

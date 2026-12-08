@@ -81,9 +81,8 @@ export function fakeHost(overrides = {}) {
     },
     router: {
       engine: 'owlto',
+      model: null,
       owlto: null,
-      claudeModel: null,
-      codexModel: null,
       maxPermission: 'workspace-write'
     },
     ...overrides.settings
@@ -249,11 +248,13 @@ export function scriptedEngine() {
     },
     abort() {}
   }
+  const requests = []
   const factory = (request) => {
+    requests.push(request)
     engine.tools = request.tools
     return engine
   }
-  return { engine, factory }
+  return { engine, factory, requests }
 }
 export const send = (service, router, text) =>
   service.send({ routerId: router.id, commandId: crypto.randomUUID(), text })

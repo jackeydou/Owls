@@ -36,17 +36,17 @@ export const owltoModelSchema = z.object({
     .nullable()
     .default(null)
 })
+/** A Router model name; null runs the agent's own default. */
+export const routerModelSchema = z.string().trim().min(1).max(200).nullable()
 export const routerSettingsSchema = z.object({
+  /**
+   * The agent a new thread's Router starts on: the one picked for the last new thread.
+   * Each thread keeps its own agent and model for life; this is only the next default.
+   */
   engine: routerEngineSchema,
+  /** The model the next new thread starts with; null uses the agent's default. */
+  model: routerModelSchema.default(null),
   owlto: owltoModelSchema.nullable(),
-  /** Model for the Claude Code engine; null uses the CLI default. */
-  claudeModel: z.string().trim().min(1).max(200).nullable(),
-  /** Model for the Codex engine; null uses the Codex default. */
-  codexModel: z.string().trim().min(1).max(200).nullable(),
-  /** Model for the Cursor engine; null uses the CLI default. Added later, so older rows get null. */
-  cursorModel: z.string().trim().min(1).max(200).nullable().default(null),
-  /** Model for the Antigravity engine; null uses the CLI default. */
-  antigravityModel: z.string().trim().min(1).max(200).nullable().default(null),
   maxPermission: z.enum(permissionValues),
   /** Workers that can write run in their own git worktree when the project is a repository. */
   worktrees: z.boolean(),
@@ -68,11 +68,8 @@ export const routerSettingsSchema = z.object({
 export const BUILTIN_ROUTER_ENABLED = false
 export const defaultRouterSettings: RouterSettings = {
   engine: BUILTIN_ROUTER_ENABLED ? 'owlto' : 'claude-code',
+  model: null,
   owlto: null,
-  claudeModel: null,
-  codexModel: null,
-  cursorModel: null,
-  antigravityModel: null,
   maxPermission: 'workspace-write',
   worktrees: true,
   instructions: null

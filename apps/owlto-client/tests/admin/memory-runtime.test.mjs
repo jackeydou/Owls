@@ -27,7 +27,7 @@ const NOW = new Date('2026-11-08T12:00:00.000Z')
 function settingsOf(overrides = {}) {
   return {
     language: 'zh-CN',
-    router: { engine: 'codex' },
+    router: { engine: 'claude-code', model: null },
     ...overrides,
     memory: {
       learn: true,
@@ -417,8 +417,8 @@ function dreamingSetup({ engine, items, reports = {}, settings, records } = {}) 
   const base = setup({ settings, records })
   let current = settingsOf(settings)
   const threads = [
-    { id: 't1', title: 'Weekly report', projectId: 'p2', status: 'idle' },
-    { id: 't2', title: 'Busy', projectId: null, status: 'running' }
+    { id: 't1', title: 'Weekly report', projectId: 'p2', status: 'idle', engine: 'codex' },
+    { id: 't2', title: 'Busy', projectId: null, status: 'running', engine: 'codex' }
   ]
   const workers = {
     w_1: {

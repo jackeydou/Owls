@@ -82,8 +82,10 @@ export function routerInstructions(settings: RouterSettings): {
 export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
   return (request) => {
     const { settings } = request
+    // Each thread runs on the agent and model it was created with.
+    const { engine, model } = request.router
     const instructions = routerInstructions(settings)
-    if (settings.engine === 'claude-code') {
+    if (engine === 'claude-code') {
       const connection = deps.claude.connection()
       if (connection.status !== 'ready' || !connection.executablePath)
         return { code: 'claude_not_connected', message: '' } satisfies Failure
@@ -91,13 +93,13 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
         sdk: deps.claude.sdk,
         executable: connection.executablePath,
         cwd: request.router.cwd,
-        model: settings.claudeModel,
+        model,
         instructions: instructions.text,
         tools: request.tools,
         version
       })
     }
-    if (settings.engine === 'codex') {
+    if (engine === 'codex') {
       const connection = deps.codex.connection()
       if (
         connection.status !== 'ready' ||
@@ -109,7 +111,7 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
         server: deps.codex.server,
         executable: connection.executablePath,
         cwd: request.router.cwd,
-        model: settings.codexModel,
+        model,
         instructions: instructions.text,
         promptVersion: ROUTER_PROMPT_VERSION,
         customInstructions: instructions.custom,
@@ -117,9 +119,8 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
         state: request.state
       })
     }
-    if (isAcpRouterEngine(settings.engine)) {
+    if (isAcpRouterEngine(engine)) {
       const acp = deps.acp
-      const engine = settings.engine
       const notConnected =
         engine === 'cursor' ? 'cursor_not_connected' : 'antigravity_not_connected'
       if (!acp) return { code: notConnected, message: '' }
@@ -135,7 +136,7 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
         agent,
         executable: connection.executablePath,
         cwd: request.router.cwd,
-        model: engine === 'cursor' ? settings.cursorModel : settings.antigravityModel,
+        model,
         instructions: instructions.text,
         promptVersion: ROUTER_PROMPT_VERSION,
         customInstructions: instructions.custom,

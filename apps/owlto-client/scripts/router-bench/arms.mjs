@@ -151,9 +151,8 @@ export async function runRouter(clock, load, options) {
     claudeEffort: null,
     router: {
       engine: 'owlto',
+      model: null,
       owlto: null,
-      claudeModel: null,
-      codexModel: null,
       maxPermission: 'workspace-write',
       worktrees: Boolean(options.worktrees)
     }
