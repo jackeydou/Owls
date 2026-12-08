@@ -15,6 +15,7 @@ import { RequestTray } from './RequestTray'
 import { RouterSetupNotice, RouterStarting, useRouterSetup, useStartingAgent } from './RouterSetup'
 import { RouterTimeline } from './RouterTimeline'
 import { useRouterStore } from './store'
+import { ThreadBar } from './ThreadAgentBar'
 import { ThreadEditor } from './ThreadEditor'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 
@@ -111,6 +112,7 @@ export function RouterChat() {
             </div>
           }
         />
+        <ThreadBar router={router} />
       </div>
     </main>
   )

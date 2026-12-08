@@ -71,7 +71,7 @@ export const routerEn = {
   'router.tokens': '{{count}} Router tokens',
   'router.agentSetupTitle': 'Connect {{agent}} for the Router',
   'router.agentSetupBody':
-    'The Router runs on your local {{agent}} sign-in. Connect it in Settings, or pick another agent under the message box.',
+    'The Router runs on your local {{agent}} sign-in. Connect it in Settings, or pick another agent in the bar at the bottom of the thread.',
   'router.agentSetupBodyStarted':
     'This thread runs on {{agent}}, which uses your local {{agent}} sign-in. Connect it in Settings to go on.',
   'router.unknownBatch':
@@ -253,7 +253,7 @@ export const routerEn = {
   'map.age.h': '{{count}}h',
   'map.empty': 'Workers appear here once the Router sends them out.',
   'routerSettings.perThread':
-    'Each thread picks its Router agent and model in the bar under its message box.',
+    'Each thread picks its Router agent and model in the bar at the bottom of the thread.',
   'threadAgent.label': 'Router agent and model',
   'threadAgent.choose': 'Router agent: {{agent}}. Choose another',
   'threadAgent.chooseModel': 'Router model: {{model}}. Choose another',
@@ -437,7 +437,7 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'router.tokens': '协调者 {{count}} tokens',
   'router.agentSetupTitle': '为协调者连接 {{agent}}',
   'router.agentSetupBody':
-    '协调者使用你本机 {{agent}} 的登录。请在设置中连接，或在消息框下方选择其他 Agent。',
+    '协调者使用你本机 {{agent}} 的登录。请在设置中连接，或在对话底部的栏里选择其他 Agent。',
   'router.agentSetupBodyStarted':
     '这段对话运行在 {{agent}} 上，使用你本机 {{agent}} 的登录。请在设置中连接后继续。',
   'router.unknownBatch': '协调者处理 {{count}} 个事件时 Owlto 退出了，这些事件可能没有送达。',
@@ -616,7 +616,7 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'map.age.m': '{{count}} 分钟',
   'map.age.h': '{{count}} 小时',
   'map.empty': '协调者派出 Worker 后，它们会显示在这里。',
-  'routerSettings.perThread': '每段对话在消息框下方的栏里选择自己的协调者 Agent 和模型。',
+  'routerSettings.perThread': '每段对话在对话底部的栏里选择自己的协调者 Agent 和模型。',
   'threadAgent.label': '协调者 Agent 和模型',
   'threadAgent.choose': '协调者 Agent：{{agent}}。选择其他',
   'threadAgent.chooseModel': '协调者模型：{{model}}。选择其他',

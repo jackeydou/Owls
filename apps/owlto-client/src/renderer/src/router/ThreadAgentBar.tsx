@@ -7,6 +7,7 @@ import type { AgentModel, Router } from '../../../shared/app'
 import { BUILTIN_ROUTER_ENABLED, type RouterEngineId } from '../../../shared/router'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
+import { NewThreadDevice } from '../remote/NewThreadDevice'
 import { useViewingRemote } from '../remote/viewing'
 import './thread-agent-bar.css'
 
@@ -39,11 +40,25 @@ function useEngineLabels(engine: RouterEngineId, model: string | null) {
 }
 
 /**
- * Under the thread's message box: the agent and model its Router runs on. A new thread
- * picks them here, and the pick becomes the next new thread's default; once the thread
- * exists they are fixed and only shown.
+ * Pinned to the bottom of the thread page, outside its scrolling: what the thread runs on.
+ * A new thread picks its Router's agent and model, and its device when Macs are paired;
+ * the agent pick becomes the next new thread's default. Once the thread exists they are
+ * fixed and only shown.
  */
-export function ThreadAgentBar({ router }: { router: Router | undefined }) {
+export function ThreadBar({ router }: { router: Router | undefined }) {
+  const { t } = useTranslation()
+  return (
+    <div className="thread-bar">
+      {/* biome-ignore lint/a11y/useSemanticElements: a labelled toolbar of menu buttons, not a form fieldset. */}
+      <div className="thread-bar-pill" role="group" aria-label={t('threadAgent.label')}>
+        <ThreadAgent router={router} />
+        <NewThreadDevice router={router} />
+      </div>
+    </div>
+  )
+}
+
+function ThreadAgent({ router }: { router: Router | undefined }) {
   const remote = useViewingRemote()
   if (router) return <LockedAgent engine={router.engine} model={router.model} />
   // A paired device's agents are not visible here; its new threads take its own default.
@@ -88,8 +103,7 @@ function AgentPicker() {
     void save({ ...settings, router: { ...settings.router, ...next } })
   }
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a labelled group of two menu buttons, not a form fieldset.
-    <div className="thread-agent-bar" role="group" aria-label={t('threadAgent.label')}>
+    <div className="thread-agent-bar">
       <Menu>
         <MenuTrigger asChild>
           <button

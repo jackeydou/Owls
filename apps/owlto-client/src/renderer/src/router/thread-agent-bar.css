@@ -1,12 +1,59 @@
-/* The thread's Router agent and model, under its message box. */
+/*
+ * The thread bar: pinned under the thread's scrolling area, so it stays put while the
+ * messages move. It lines up with the thread's text column.
+ */
+.thread-bar {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 810px;
+  margin: 0 auto;
+  padding: 6px 36px 14px calc(36px + var(--owl-thread-gutter, 38px) - 8px);
+  pointer-events: none;
+}
+.thread-bar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-md);
+  background: var(--color-background);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.06);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  pointer-events: auto;
+}
+.thread-bar-pill:empty {
+  display: none;
+}
+/* The device picker follows the agent, set apart by a thin rule. */
+.thread-bar-pill > * + *::before {
+  content: "";
+  align-self: stretch;
+  width: 1px;
+  margin: 5px 6px 5px 0;
+  background: var(--color-border);
+}
+.thread-bar-pill .new-thread-device {
+  margin-left: 0;
+}
+.thread-bar-pill > .new-thread-device::before {
+  margin-left: -2px;
+}
+.thread-bar-pill .new-thread-device.locked {
+  cursor: default;
+}
+.thread-bar-pill .new-thread-device.locked:hover {
+  background: none;
+  color: var(--color-muted-foreground);
+}
 .thread-agent-bar {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
-  margin-left: -8px;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
 }
 .thread-agent-chip {
   display: inline-flex;

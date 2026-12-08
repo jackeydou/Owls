@@ -4,12 +4,10 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Router } from '../../../shared/app'
 import { useAppStore } from '../app/store'
-import { NewThreadDevice } from '../remote/NewThreadDevice'
 import { DraftAttachmentChips, type DraftAttachments } from './DraftAttachments'
 import { DraftQuoteTags } from './DraftQuotes'
 import { useQuoteStore, useThreadQuotes } from './quotes'
 import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDraft'
-import { ThreadAgentBar } from './ThreadAgentBar'
 import { ThreadRow } from './ThreadRow'
 
 const isCommandEnter = (event: KeyboardEvent) =>
@@ -86,8 +84,6 @@ export function ThreadEditor({
           onPick={draft.pick}
         />
         <div className="router-editor-foot">
-          <ThreadAgentBar router={router} />
-          {router ? null : <NewThreadDevice />}
           {!blank ? (
             <Button
               size="sm"

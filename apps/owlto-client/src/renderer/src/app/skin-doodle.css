@@ -275,6 +275,16 @@ html[data-skin="doodle"] .owlto-composer:focus-within {
   border-color: var(--doodle-line);
   box-shadow: var(--doodle-shadow), var(--owl-field-focus-shadow);
 }
+/* The thread bar floats like the composers: an outlined card with a hard shadow. */
+html[data-skin="doodle"] .thread-bar-pill {
+  border: var(--doodle-border);
+  background: var(--doodle-card);
+  box-shadow: var(--doodle-shadow);
+  color: var(--doodle-muted);
+}
+html[data-skin="doodle"] .thread-bar-pill > * + *::before {
+  background: var(--doodle-line);
+}
 html[data-skin="doodle"] :is(.ProseMirror, textarea, input) {
   caret-color: var(--doodle-amber);
 }

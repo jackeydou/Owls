@@ -2,6 +2,7 @@ import { CheckIcon, ChevronDownIcon } from '@renderer/components/ui/icons'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/ui/menu'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Router } from '../../../shared/app'
 import { useAppStore } from '../app/store'
 import { DeviceGlyphIcon, useDeviceIcon } from './device-icon'
 import { useFleetMode } from './fleet'
@@ -12,10 +13,11 @@ import './device-filter.css'
 type Choice = { id: string; name: string; online: boolean }
 
 /**
- * Under a new thread's first message, with paired devices: the device the thread will run
- * on, which is the one the window shows. Picking another switches the window to it.
+ * In the thread bar, with paired devices: the device a new thread will run on, which is the
+ * one the window shows. Picking another switches the window to it. A started thread shows
+ * the device it runs on, which never changes.
  */
-export function NewThreadDevice() {
+export function NewThreadDevice({ router }: { router?: Router }) {
   const { t } = useTranslation()
   const fleet = useFleetMode()
   const overview = useRemoteStore((s) => s.overview)
@@ -34,8 +36,15 @@ export function NewThreadDevice() {
     ]
   }, [overview, t])
   if (!fleet || !overview || choices.length < 2) return null
-  const currentId = viewing ?? overview.deviceId
+  const currentId = router?.deviceId ?? viewing ?? overview.deviceId
   const current = choices.find((c) => c.id === currentId) ?? choices[0]
+  if (router)
+    return (
+      <span className="new-thread-device locked">
+        <ChoiceIcon id={current.id} size={13} />
+        <span>{t('remote.newThread.on', { name: current.name })}</span>
+      </span>
+    )
   const pick = async (id: string) => {
     const owner = id === overview.deviceId ? null : id
     if (viewingDevice() === owner) return
@@ -49,7 +58,6 @@ export function NewThreadDevice() {
           type="button"
           className="new-thread-device"
           aria-label={t('remote.newThread.choose', { name: current.name })}
-          onPointerDown={(event) => event.preventDefault()}
         >
           <ChoiceIcon id={current.id} size={13} />
           <span>{t('remote.newThread.on', { name: current.name })}</span>
