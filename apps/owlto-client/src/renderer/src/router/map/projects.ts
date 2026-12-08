@@ -5,6 +5,7 @@ import type { RouterWorker } from '../../../../shared/router'
 import type { MapDevice, MapProject } from '../../../../shared/worker-map'
 import { WORKSPACE_ID, workerHome } from '../../../../shared/workspace'
 import { useAppStore } from '../../app/store'
+import { useWorkspaceStore } from '../../app/workspace'
 import { useDeviceFilter, useFleetMode, useFleetStore } from '../../remote/fleet'
 import { useRemoteStore } from '../../remote/store'
 import { useViewingStore } from '../../remote/viewing'
@@ -65,8 +66,8 @@ export function useWorkerProjects(): WorkerProject[] {
 /**
  * What the map draws. With paired devices it is every device's projects under that device's
  * hub, in the thread list's device filter: the viewed device from its live stores, the
- * others from the fleet. Their workers count by project only, since the Workspace folder
- * that places the rest is known for the viewed device alone.
+ * others from the fleet. Other devices' workers count by project only, since the Workspace
+ * folder that places the rest is known for this Mac alone.
  */
 export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevice[] | null } {
   const { t } = useTranslation()
@@ -77,6 +78,7 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
   const local = useFleetStore((s) => s.local)
   const remote = useFleetStore((s) => s.remote)
   const filter = useDeviceFilter()
+  const root = useWorkspaceStore((s) => s.listing?.root ?? null)
   const workspaceName = t('workspace.name')
   return useMemo(() => {
     if (!fleet || !overview) return { projects: viewed, devices: null }
@@ -106,8 +108,9 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
       threads: (typeof remote)[string] | null | undefined
     ): WorkerProject[] {
       if (!threads) return []
+      const deviceRoot = device === overview?.deviceId ? root : null
       const homes = new Map(
-        threads.workers.map((w) => [w.id, workerHome(w, threads.projects, null)])
+        threads.workers.map((w) => [w.id, workerHome(w, threads.projects, deviceRoot)])
       )
       const routers = threads.routers.filter((r) => r.deviceId === device)
       return deviceProjects(
@@ -115,5 +118,5 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
         workspaceName
       )
     }
-  }, [fleet, overview, viewing, viewed, local, remote, filter, workspaceName])
+  }, [fleet, overview, viewing, viewed, local, remote, filter, root, workspaceName])
 }

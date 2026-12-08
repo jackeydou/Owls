@@ -339,6 +339,40 @@ div.router-project:hover {
 .router-sidebar-project:hover > .router-project.foldable {
   padding-right: 52px;
 }
+/* With paired devices, the Projects list holds one group per device, as the map does. */
+.router-projects-group {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.router-projects-group + .router-projects-group {
+  margin-top: 10px;
+}
+.router-projects-device {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.router-projects-device > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.router-projects-device > em {
+  flex-shrink: 0;
+  font-style: normal;
+  opacity: 0.8;
+}
+.router-projects-device[data-offline] > svg {
+  opacity: 0.5;
+}
 /* The rule runs down from the center of the project's tile. */
 .router-sidebar-workers {
   display: flex;

@@ -9,7 +9,7 @@ import {
   XIcon
 } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Project } from '../../../shared/app'
 import type { RouterWorker } from '../../../shared/router'
@@ -17,20 +17,37 @@ import { isInPlay, isResolvable } from '../../../shared/worker-map'
 import { promotableFolders, WORKSPACE_ID } from '../../../shared/workspace'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
+import { DeviceGlyphIcon, useDeviceIcon } from '../remote/device-icon'
+import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from './AddProjectMenu'
-import { byAge, isWaitingOnUser, isWorking, projectHue, workerState, workerTitle } from './activity'
-import { useWorkerHomes } from './homes'
+import { isWaitingOnUser, isWorking, projectHue, workerState, workerTitle } from './activity'
 import { ProjectIcon } from './ProjectIcon'
+import { type ProjectGroup, useProjectGroups } from './project-groups'
 import { useRouterStore } from './store'
 import { WorkerAvatar } from './WorkerLink'
 import { WorkspaceIcon } from './WorkspaceIcon'
 
-function WorkerRow({ worker, home }: { worker: RouterWorker; home: string }) {
+/** Opens a worker on the device that runs it, switching the window there first. */
+async function openWorker(worker: RouterWorker, home: string, owner: string | null) {
+  const { viewDevice } = useAppStore.getState()
+  if (viewingDevice() !== owner) await viewDevice(owner)
+  const { view, showThread, focusProject } = useAppStore.getState()
+  // The conversation follows the worker; the map stays where it is.
+  if (view === 'chat') showThread(worker.routerId)
+  else focusProject(home)
+  useRouterStore.getState().showPanel({ kind: 'worker', workerId: worker.id })
+}
+
+function WorkerRow({
+  worker,
+  home,
+  owner
+}: {
+  worker: RouterWorker
+  home: string
+  owner: string | null
+}) {
   const { t } = useTranslation()
-  const inChat = useAppStore((s) => s.view === 'chat')
-  const focusProject = useAppStore((s) => s.focusProject)
-  const showThread = useAppStore((s) => s.showThread)
-  const showPanel = useRouterStore((s) => s.showPanel)
   const resolveWorker = useRouterStore((s) => s.resolveWorker)
   const current = useRouterStore(
     (s) => s.panel?.kind === 'worker' && s.panel.workerId === worker.id
@@ -52,12 +69,7 @@ function WorkerRow({ worker, home }: { worker: RouterWorker; home: string }) {
               state: t(`workerState.${workerState(worker)}`)
             })}
             aria-current={current || undefined}
-            onClick={() => {
-              // The conversation follows the worker; the map stays where it is.
-              if (inChat) showThread(worker.routerId)
-              else focusProject(home)
-              showPanel({ kind: 'worker', workerId: worker.id })
-            }}
+            onClick={() => void openWorker(worker, home, owner)}
           >
             <WorkerAvatar worker={worker} />
             <span>{title}</span>
@@ -74,7 +86,7 @@ function WorkerRow({ worker, home }: { worker: RouterWorker; home: string }) {
           tooltipSide="left"
           icon={<CircleCheckIcon size={14} />}
           onAction={async () => {
-            await resolveWorker(worker.routerId, worker.id)
+            await resolveWorker(worker.routerId, worker.id, owner)
             return 'quiet'
           }}
         />
@@ -92,26 +104,26 @@ type HomeEntry = {
   tooltip: string
   icon: React.ReactNode
   hue: string
-  settingsLabel: string
-  onSettings(): void
+  /** Settings live on this Mac, so another device's rows have none. */
+  settings: { label: string; open(): void } | null
 }
-function HomeRow({ entry, children }: { entry: HomeEntry; children?: React.ReactNode }) {
+function HomeRow({
+  entry,
+  group,
+  children
+}: {
+  entry: HomeEntry
+  group: ProjectGroup
+  children?: React.ReactNode
+}) {
   const { t } = useTranslation()
-  const allWorkers = useRouterStore((s) => s.workers)
-  const routers = useRouterStore((s) => s.routers)
-  const homes = useWorkerHomes()
-  const folded = useRouterStore((s) => s.foldedProjects.has(entry.id))
+  // The same project or Workspace id can turn up on several devices.
+  const foldKey = group.device ? `${group.device}:${entry.id}` : entry.id
+  const folded = useRouterStore((s) => s.foldedProjects.has(foldKey))
   const toggleProjectFold = useRouterStore((s) => s.toggleProjectFold)
   const [shown, setShown] = useState(FIRST_WORKERS)
   // Newest first, finished ones included, leaving out workers of archived threads.
-  const workers = useMemo(() => {
-    const archived = new Set(routers.filter((r) => r.archivedAt).map((r) => r.id))
-    return allWorkers
-      .filter(
-        (w) => homes.get(w.id) === entry.id && w.status !== 'removed' && !archived.has(w.routerId)
-      )
-      .sort((a, b) => byAge(b, a))
-  }, [allWorkers, routers, homes, entry.id])
+  const workers = group.workers.get(entry.id) ?? []
   const inPlay = workers.filter(isInPlay)
   const state = inPlay.some(isWaitingOnUser) ? 'wait' : inPlay.some(isWorking) ? 'run' : null
   const label = state ? t(`router.project.${state}`, { project: entry.name }) : entry.name
@@ -131,6 +143,7 @@ function HomeRow({ entry, children }: { entry: HomeEntry; children?: React.React
       ) : null}
     </>
   )
+  const settingsClass = foldable ? 'router-project-settings beside-fold' : 'router-project-settings'
   return (
     <div className="router-sidebar-project">
       <Tooltip>
@@ -146,7 +159,7 @@ function HomeRow({ entry, children }: { entry: HomeEntry; children?: React.React
               onClick={() => {
                 // Each opening starts again from the most recent few.
                 if (folded) setShown(FIRST_WORKERS)
-                toggleProjectFold(entry.id)
+                toggleProjectFold(foldKey)
               }}
             >
               {rowContent}
@@ -160,15 +173,17 @@ function HomeRow({ entry, children }: { entry: HomeEntry; children?: React.React
         </TooltipTrigger>
         <TooltipContent side="left">{entry.tooltip}</TooltipContent>
       </Tooltip>
-      <IconButton
-        size="custom"
-        className={foldable ? 'router-project-settings beside-fold' : 'router-project-settings'}
-        label={entry.settingsLabel}
-        tooltip={entry.settingsLabel}
-        tooltipSide="left"
-        icon={<SettingsIcon size={15} />}
-        onClick={entry.onSettings}
-      />
+      {entry.settings ? (
+        <IconButton
+          size="custom"
+          className={settingsClass}
+          label={entry.settings.label}
+          tooltip={entry.settings.label}
+          tooltipSide="left"
+          icon={<SettingsIcon size={15} />}
+          onClick={entry.settings.open}
+        />
+      ) : null}
       {children}
       {foldable && !folded ? (
         <ul
@@ -176,7 +191,7 @@ function HomeRow({ entry, children }: { entry: HomeEntry; children?: React.React
           aria-label={t('router.project.workers', { project: entry.name })}
         >
           {workers.slice(0, shown).map((worker) => (
-            <WorkerRow key={worker.id} worker={worker} home={entry.id} />
+            <WorkerRow key={worker.id} worker={worker} home={entry.id} owner={group.owner} />
           ))}
           {workers.length > shown ? (
             <li>
@@ -195,19 +210,21 @@ function HomeRow({ entry, children }: { entry: HomeEntry; children?: React.React
     </div>
   )
 }
-function ProjectRow({ project }: { project: Project }) {
+function ProjectRow({ project, group }: { project: Project; group: ProjectGroup }) {
   const { t } = useTranslation()
   const showProjectSettings = useAppStore((s) => s.showProjectSettings)
+  const label = t('projectSettings.open', { project: project.name })
   return (
     <HomeRow
+      group={group}
       entry={{
         id: project.id,
         name: project.name,
         tooltip: project.path,
         icon: <ProjectIcon project={project} />,
         hue: projectHue(project.id, project.settings.color),
-        settingsLabel: t('projectSettings.open', { project: project.name }),
-        onSettings: () => showProjectSettings(project.id)
+        settings:
+          group.owner === null ? { label, open: () => showProjectSettings(project.id) } : null
       }}
     />
   )
@@ -252,25 +269,68 @@ function PromotePrompt() {
     </div>
   )
 }
-/** The Workspace's row: tasks outside any project, always listed first. */
-function WorkspaceRow() {
+/**
+ * The Workspace's row: tasks outside any project, always listed first. The Workspace folder,
+ * its settings, and the promote offer are this Mac's alone.
+ */
+function WorkspaceRow({ group }: { group: ProjectGroup }) {
   const { t } = useTranslation()
   const showSettings = useAppStore((s) => s.showSettings)
   const root = useWorkspaceStore((s) => s.listing?.root ?? '')
+  const thisMac = group.owner === null
   return (
     <HomeRow
+      group={group}
       entry={{
         id: WORKSPACE_ID,
         name: t('workspace.name'),
-        tooltip: t('workspace.tooltip', { path: root }),
+        tooltip: thisMac
+          ? t('workspace.tooltip', { path: root })
+          : t('workspace.tooltipDevice', { device: group.name }),
         icon: <WorkspaceIcon />,
         hue: 'var(--color-muted-foreground)',
-        settingsLabel: t('workspace.settings'),
-        onSettings: () => showSettings('workspace')
+        settings: thisMac
+          ? { label: t('workspace.settings'), open: () => showSettings('workspace') }
+          : null
       }}
     >
-      <PromotePrompt />
+      {thisMac ? <PromotePrompt /> : null}
     </HomeRow>
+  )
+}
+/** A device's heading in fleet mode: its glyph and name, and whether it is offline. */
+function DeviceHeading({ group }: { group: ProjectGroup }) {
+  const { t } = useTranslation()
+  const icon = useDeviceIcon({ deviceId: group.device, key: group.device ?? '', kind: 'mac' })
+  const name = group.owner === null ? t('remote.thisMacNamed', { name: group.name }) : group.name
+  return (
+    <h3 className="router-projects-device" data-offline={!group.online || undefined}>
+      <DeviceGlyphIcon icon={icon} size={14} />
+      <span>{name}</span>
+      {group.online ? null : <em>{t('remote.status.offline')}</em>}
+    </h3>
+  )
+}
+function GroupRows({ group }: { group: ProjectGroup }) {
+  return (
+    <>
+      <WorkspaceRow group={group} />
+      {group.projects.map((project) => (
+        <ProjectRow key={project.id} project={project} group={group} />
+      ))}
+    </>
+  )
+}
+function DeviceGroup({ group }: { group: ProjectGroup }) {
+  const { t } = useTranslation()
+  return (
+    <section
+      className="router-projects-group"
+      aria-label={t('router.project.device', { device: group.name })}
+    >
+      <DeviceHeading group={group} />
+      <GroupRows group={group} />
+    </section>
   )
 }
 /**
@@ -297,10 +357,13 @@ export function useWorkspaceRefresh() {
     return () => window.removeEventListener('focus', onFocus)
   }, [refresh])
 }
-/** The right-hand sidebar's projects list: the Workspace, then each project, with workers in play. */
+/**
+ * The right-hand sidebar's projects list: the Workspace, then each project, with their
+ * workers. With paired devices it follows the map: one group per device in the device filter.
+ */
 export function ProjectsPane() {
   const { t } = useTranslation()
-  const projects = useAppStore((s) => s.projects)
+  const groups = useProjectGroups()
   useWorkspaceRefresh()
   return (
     <section className="router-right-pane" aria-label={t('router.projectsPanel')}>
@@ -309,10 +372,13 @@ export function ProjectsPane() {
         <AddProjectMenu />
       </header>
       <div className="router-sidebar-list">
-        <WorkspaceRow />
-        {projects.map((project) => (
-          <ProjectRow key={project.id} project={project} />
-        ))}
+        {groups.map((group) =>
+          group.device ? (
+            <DeviceGroup key={group.device} group={group} />
+          ) : (
+            <GroupRows key="viewed" group={group} />
+          )
+        )}
       </div>
     </section>
   )

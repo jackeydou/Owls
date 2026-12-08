@@ -8,12 +8,13 @@ import { useAppStore } from '../app/store'
 import { isWaitingOnUser, isWorking } from '../router/activity'
 import { useRemoteRouterEnabled } from './enabled'
 import { useRemoteStore, watchRemote } from './store'
+import { viewingDevice } from './viewing'
 
 /**
  * Every device's threads at once, for the merged thread list and the map: this Mac's and
  * those of each paired device it drives. It keeps threads and workers, loaded from each
  * device's snapshot and kept current by its events, whichever device the window shows.
- * Projects come from the snapshot only: the viewed device's live list is in the app store.
+ * Projects come from the snapshot, and from the app store while the window shows the device.
  */
 export type DeviceThreads = {
   routers: Router[]
@@ -255,6 +256,17 @@ function start(): () => void {
     const next = applyFleetEvent(local, event)
     if (next !== local) useFleetStore.setState({ local: next })
   })
+  // No event carries projects; they change on the device the window shows, in the app store.
+  const offProjects = useAppStore.subscribe((state, prev) => {
+    if (state.projects === prev.projects || !state.loaded) return
+    const deviceId = viewingDevice()
+    const projects = state.projects
+    useFleetStore.setState((fleet) => {
+      if (!deviceId) return fleet.local ? { local: { ...fleet.local, projects } } : {}
+      const threads = fleet.remote[deviceId]
+      return threads ? { remote: { ...fleet.remote, [deviceId]: { ...threads, projects } } } : {}
+    })
+  })
   const offRemote = window.owlto.remote.onEvent(({ deviceId, event }) => {
     const threads = useFleetStore.getState().remote[deviceId]
     if (!threads) return
@@ -268,6 +280,7 @@ function start(): () => void {
     for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
     offOverview()
+    offProjects()
     offLocal()
     offRemote()
   }
