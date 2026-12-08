@@ -104,7 +104,8 @@ a real signed-in CLI.
 ## ACP Router engine
 
 Cursor and Antigravity can run the Router (`src/main/router/engines/acp.ts`,
-`AcpRouterEngine`). ACP cannot take in-process tools, so the Router tools are
+`AcpRouterEngine`). Each thread picks its Router agent and model when it is
+created (the bar under the message box) and keeps them for life. ACP cannot take in-process tools, so the Router tools are
 served by a loopback Streamable HTTP MCP server (`src/main/router/tool-server.ts`
 on top of `src/main/router/loopback-mcp.ts`, the same server the worker
 `report` tool uses), one unguessable path per Router thread, handed to the agent

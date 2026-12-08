@@ -267,7 +267,7 @@ test('a project repository lists its branches and remotes, sorted', async (t) =>
 })
 
 test('the Router runs with the instructions saved in Settings, or the defaults', () => {
-  const base = { engine: 'owlto', owlto: null, claudeModel: null, codexModel: null }
+  const base = { engine: 'owlto', model: null, owlto: null }
   assert.deepEqual(routerInstructions({ ...base, instructions: null }), {
     text: ROUTER_INSTRUCTIONS,
     custom: null

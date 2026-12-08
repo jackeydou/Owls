@@ -521,10 +521,11 @@ type TurnOutcome = {
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `router.engine` | `'owlto'` | `'owlto'`、`'claude-code'` 或 `'codex'` |
+| `router.engine` | `'claude-code'` | 新对话默认使用的引擎（`'owlto'`、`'claude-code'`、`'codex'`、`'cursor'`、`'antigravity'`），即上次新对话选的那个 |
+| `router.model` | `null`（引擎默认模型） | 新对话默认使用的模型 |
 | `router.owlto` | `null` | `{ provider, model, thinking, baseUrl }`；`baseUrl` 只用于 `custom`，限 `http`/`https` |
-| `router.claudeModel` | `null`（CLI 默认模型） | Claude Code 引擎使用的模型（M2） |
-| `router.codexModel` | `null`（`model/list` 的默认模型） | Codex 引擎使用的模型（M3） |
+
+（2026-12 更新）引擎和模型按对话选择：新对话在消息框下方的栏里选，保存为 `Router.engine` / `Router.model`，对话创建后不再改变。设置里不再有全局的协调者引擎选项。
 | `router.maxPermission` | `'workspace-write'` | 协调者能申请的最高权限；智能体自己设置的权限不受限制 |
 | `router.worktrees` | `true` | 可写的 Worker 在独立的 git worktree 中运行（11.1 节） |
 

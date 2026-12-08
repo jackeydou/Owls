@@ -268,12 +268,16 @@ export class RouterService implements TurnProfiles {
     if (input.projectId && !project)
       throw new OwltoError('project_required', 'This project no longer exists.')
     const now = new Date().toISOString()
+    // The agent picked for the next new thread; this thread keeps it for life.
+    const next = this.host.settings().router
     const router: Router = {
       id,
       deviceId: this.store.deviceId,
       title: null,
       projectId: project?.id ?? null,
       cwd: project?.path ?? this.host.threadHome(),
+      engine: next.engine,
+      model: next.model,
       status: 'idle',
       rev: 0,
       itemCount: 0,
@@ -1181,12 +1185,11 @@ export class RouterService implements TurnProfiles {
       this.changed(router)
       return
     }
-    const settings = this.host.settings().router
     const batch: ActiveBatch = {
       id: `b_${crypto.randomUUID().slice(0, 8)}`,
       startedAt: Date.now(),
       tokens: 0,
-      engine: settings.engine,
+      engine: router.engine,
       dispatches: new Set(),
       reply: null,
       agents: batchAgents(events)
@@ -1196,14 +1199,14 @@ export class RouterService implements TurnProfiles {
         id: batch.id,
         routerId,
         createdAt: new Date(batch.startedAt).toISOString(),
-        engine: settings.engine,
+        engine: router.engine,
         promptVersion: ROUTER_PROMPT_VERSION
       },
       events.map((e) => e.seq)
     )
     this.pool.delivered(events)
     const history = this.hasHistory(router)
-    const state = this.needsState(router, settings.engine, history) ? this.stateOf(router) : null
+    const state = this.needsState(router, router.engine, history) ? this.stateOf(router) : null
     // A context that starts without this thread's history reads memory once, frozen there.
     const memory = !history || state ? this.memory.injection(router.projectId) : null
     const projects = this.withPeers(
@@ -1346,7 +1349,16 @@ export class RouterService implements TurnProfiles {
     const memory = this.memory.enabled()
     const notes = this.notes !== null
     const peers = this.peers?.active() ?? null
-    const key = JSON.stringify([settings, memory, notes, peers?.key ?? null])
+    // The next-thread default does not touch a thread that already has its own agent.
+    const { engine: _next, model: _nextModel, ...shared } = settings
+    const key = JSON.stringify([
+      router.engine,
+      router.model,
+      shared,
+      memory,
+      notes,
+      peers?.key ?? null
+    ])
     const cached = this.engines.get(router.id)
     if (cached?.key === key) return cached.engine
     const engine = this.createEngine({

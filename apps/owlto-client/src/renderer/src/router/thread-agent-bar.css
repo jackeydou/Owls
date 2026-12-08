@@ -1,0 +1,60 @@
+/* The thread's Router agent and model, under its message box. */
+.thread-agent-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: -8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.thread-agent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--owl-radius-xs);
+  white-space: nowrap;
+  transition:
+    background 120ms,
+    color 120ms,
+    transform 100ms;
+}
+.thread-agent-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.thread-agent-chip:hover,
+button.thread-agent-chip[data-state="open"] {
+  background: var(--color-sidebar-hover);
+  color: var(--color-foreground);
+}
+button.thread-agent-chip:active {
+  transform: scale(0.96);
+}
+.thread-agent-chip .owlto-owl-avatar,
+.thread-agent-menu .owlto-owl-avatar {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+/* A started thread's agent is shown, not picked: no hover, a lock says why. */
+.thread-agent-bar.locked {
+  border-radius: var(--owl-radius-xs);
+  cursor: default;
+}
+.thread-agent-bar.locked .thread-agent-chip {
+  padding-right: 2px;
+}
+.thread-agent-bar.locked .thread-agent-chip + .thread-agent-chip::before {
+  content: "·";
+  margin-right: 6px;
+}
+.thread-agent-lock {
+  flex-shrink: 0;
+  margin-left: 6px;
+  opacity: 0.8;
+}

@@ -22,11 +22,14 @@ type EngineAgent = Exclude<RouterEngineId, 'owlto'>
 export type RouterSetupNeed =
   | { kind: 'owlto'; alternate: EngineAgent | null }
   /** The coding agent the Router engine runs on is not connected. */
-  | { kind: 'agent'; agent: EngineAgent; alternate: EngineAgent | null }
+  | { kind: 'agent'; agent: EngineAgent; alternate: EngineAgent | null; started: boolean }
   /** No coding agent is connected, so no worker can run. */
   | { kind: 'worker'; alternate: null }
 
-/** Every coding agent can run the Router as well as workers; Claude Code and Codex come first. */
+/**
+ * Every coding agent can run the Router as well as workers; Claude Code and Codex come first.
+ * Only a new thread is offered another agent: a started one keeps its own.
+ */
 const ENGINE_AGENTS: EngineAgent[] = ['claude-code', 'codex', 'cursor', 'antigravity']
 /** The agent whose Settings tab resolves a need, or null for the Router page. */
 function settingsAgentFor(need: RouterSetupNeed): AgentProvider | null {
@@ -46,12 +49,14 @@ export function useRouterSetup(router?: Router): RouterSetupNeed | null {
   if (remote) return null
   const ready = (provider: AgentProvider) =>
     isAgentReady(agentConnection({ claude, cursor, antigravity, connection }, provider))
-  const engine = settings.router.engine
+  // A thread keeps the agent it started on; a new one runs on the agent picked for it.
+  const engine = router?.engine ?? settings.router.engine
   const failed = Boolean(router?.error && isSetupFailure(router.error))
-  const alternate = ENGINE_AGENTS.find((a) => a !== engine && ready(a)) ?? null
+  const alternate = router ? null : (ENGINE_AGENTS.find((a) => a !== engine && ready(a)) ?? null)
   if (engine === 'owlto') {
     if (!settings.router.owlto || failed) return { kind: 'owlto', alternate }
-  } else if (!ready(engine) || failed) return { kind: 'agent', agent: engine, alternate }
+  } else if (!ready(engine) || failed)
+    return { kind: 'agent', agent: engine, alternate, started: Boolean(router) }
   if (!providerSchema.options.some(ready)) return { kind: 'worker', alternate: null }
   return null
 }
@@ -95,13 +100,25 @@ export function RouterSetupNotice({ need }: { need: RouterSetupNeed }) {
   const agent = need.kind === 'agent' ? t(`agent.${need.agent}`) : ''
   function switchToAlternate() {
     if (need.alternate)
-      void save({ ...settings, router: { ...settings.router, engine: need.alternate } })
+      void save({
+        ...settings,
+        router: { ...settings.router, engine: need.alternate, model: null }
+      })
   }
   return (
     <ThreadRow speaker="router">
       <div className="router-setup-notice">
         <strong>{t(COPY[need.kind].title, { agent })}</strong>
-        <p>{t(COPY[need.kind].body, { agent })}</p>
+        <p>
+          {t(
+            need.kind === 'agent' && need.started
+              ? 'router.agentSetupBodyStarted'
+              : COPY[need.kind].body,
+            {
+              agent
+            }
+          )}
+        </p>
         <div>
           {alternate ? (
             <Button size="sm" onClick={switchToAlternate}>

@@ -364,30 +364,24 @@ test('the engine factory refuses to run without a stored key', async () => {
     thinking: 'off',
     baseUrl: null
   }
-  assert.equal(
-    factory({ ...base, settings: { engine: 'owlto', owlto: null, maxPermission: 'read-only' } })
-      .code,
-    'router_model_unconfigured'
-  )
-  assert.equal(
-    factory({ ...base, settings: { engine: 'owlto', owlto, maxPermission: 'read-only' } }).code,
-    'router_model_unconfigured'
-  )
-  assert.equal(
-    factory({ ...base, settings: { engine: 'claude-code', owlto, maxPermission: 'read-only' } })
-      .code,
-    'claude_not_connected'
-  )
-  assert.equal(
-    factory({ ...base, settings: { engine: 'codex', owlto, maxPermission: 'read-only' } }).code,
-    'not_connected',
-    'a signed-out Codex cannot run the Router'
-  )
+  // The engine comes from the thread; settings only carry the built-in engine's model.
+  const on = (engine, owltoModel) =>
+    factory({
+      ...base,
+      router: { ...router, engine, model: null },
+      settings: {
+        engine: 'claude-code',
+        model: null,
+        owlto: owltoModel,
+        maxPermission: 'read-only'
+      }
+    })
+  assert.equal(on('owlto', null).code, 'router_model_unconfigured')
+  assert.equal(on('owlto', owlto).code, 'router_model_unconfigured')
+  assert.equal(on('claude-code', owlto).code, 'claude_not_connected')
+  assert.equal(on('codex', owlto).code, 'not_connected', 'a signed-out Codex cannot run the Router')
   await credentials.setKey('anthropic', 'sk-test')
-  const engine = factory({
-    ...base,
-    settings: { engine: 'owlto', owlto, maxPermission: 'read-only' }
-  })
+  const engine = on('owlto', owlto)
   assert.equal(typeof engine.run, 'function', 'a stored key and known model build an engine')
   const custom = {
     provider: 'custom',
@@ -395,10 +389,7 @@ test('the engine factory refuses to run without a stored key', async () => {
     thinking: 'off',
     baseUrl: 'http://127.0.0.1:11434/v1'
   }
-  const local = factory({
-    ...base,
-    settings: { engine: 'owlto', owlto: custom, maxPermission: 'read-only' }
-  })
+  const local = on('owlto', custom)
   assert.equal(typeof local.run, 'function', 'a keyless custom endpoint builds an engine')
 })
 
@@ -800,28 +791,22 @@ test('removing a worker task drops its pending events and tells the Router', asy
   service.close()
 })
 
-test('switching engines starts the new engine with the worker state', async () => {
-  const { engine, factory } = scriptedEngine()
+test('a thread keeps the agent it started on when the next-thread default changes', async () => {
+  const { engine, factory, requests } = scriptedEngine()
   const { service, router, current, settings } = harness([], { factory })
-  engine.onRun = async (_input, tools) => {
-    if (engine.runs.length === 1) await tools[0].execute({ goal: 'Index the docs' })
-  }
+  assert.equal(router.engine, 'owlto', 'a new thread takes the agent picked for it')
   send(service, router, 'Index the docs')
-  await waitFor(() => current().status === 'idle' && engine.runs.length === 1, 'owlto batch')
-  assert.deepEqual(current().native, { engine: 'owlto' })
-  settings.router = { ...settings.router, engine: 'claude-code' }
+  await waitFor(() => current().status === 'idle' && engine.runs.length === 1, 'first batch')
+  settings.router = { ...settings.router, engine: 'claude-code', model: 'opus' }
   service.settingsChanged()
-  engine.native = { engine: 'claude-code', sessionId: 'claude-1' }
   send(service, router, 'How is it going?')
-  await waitFor(() => engine.runs.length === 2 && current().status === 'idle', 'claude batch')
-  assert.match(
-    engine.runs[1].text,
-    /^<owlto-batch id="b_[0-9a-f]+" events="1">\nCurrent workers:\n- w_[0-9a-f]+ · running · project demo · Index the docs/
-  )
-  assert.deepEqual(current().native, { engine: 'claude-code', sessionId: 'claude-1' })
-  send(service, router, 'And now?')
-  await waitFor(() => engine.runs.length === 3, 'resumed claude batch')
-  assert.equal(engine.runs[2].text, 'And now?', 'a resumed session gets no state again')
-  assert.deepEqual(engine.runs[2].native, { engine: 'claude-code', sessionId: 'claude-1' })
+  await waitFor(() => engine.runs.length === 2 && current().status === 'idle', 'second batch')
+  assert.equal(current().engine, 'owlto')
+  assert.equal(current().model, null)
+  assert.ok(requests.every((r) => r.router.engine === 'owlto'))
+  assert.equal(engine.runs[1].text, 'How is it going?', 'the same session goes on, with no state')
+  const next = service.createThread({ projectId: null })
+  assert.equal(next.engine, 'claude-code')
+  assert.equal(next.model, 'opus')
   service.close()
 })

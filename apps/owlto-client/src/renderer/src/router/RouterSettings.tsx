@@ -6,16 +6,13 @@ import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AcpAgentConnection } from '../../../shared/app'
 import {
-  type AcpRouterEngineId,
   BUILTIN_ROUTER_ENABLED,
   type OwltoModelSettings,
   owltoModelSchema,
   owltoProviderSchema,
   owltoThinkingSchema,
-  type RouterSettings,
-  routerEngineSchema
+  type RouterSettings
 } from '../../../shared/router'
 import { permissionChoices } from '../app/permission-choices'
 import { SettingRow } from '../app/SettingRow'
@@ -34,151 +31,18 @@ function useRouterSaver() {
   }
 }
 
-/** Which engine runs the Router, and its model. */
+/**
+ * The Router tab's engine part. Each thread picks its own agent and model under its message
+ * box, so only the built-in engine's model and key live here, while that engine is offered.
+ */
 export function RouterEngineRows() {
   const { t } = useTranslation()
-  const settings = useAppStore((s) => s.settings)
-  const claude = useAppStore((s) => s.claude)
-  const codex = useAppStore((s) => s.connection)
-  const cursor = useAppStore((s) => s.cursor)
-  const antigravity = useAppStore((s) => s.antigravity)
-  const saveRouter = useRouterSaver()
+  const builtin = useAppStore((s) => BUILTIN_ROUTER_ENABLED || s.settings.router.engine === 'owlto')
   return (
     <>
-      <SettingRow
-        label={t('routerSettings.engine')}
-        htmlFor="router-engine"
-        description={t(`routerSettings.engineHelp.${settings.router.engine}`)}
-      >
-        <Select
-          id="router-engine"
-          value={settings.router.engine}
-          onChange={(event) =>
-            void saveRouter({
-              ...settings.router,
-              engine: routerEngineSchema.parse(event.target.value)
-            })
-          }
-        >
-          {routerEngineSchema.options
-            .filter(
-              (engine) =>
-                engine !== 'owlto' || BUILTIN_ROUTER_ENABLED || settings.router.engine === 'owlto'
-            )
-            .map((engine) => (
-              <option value={engine} key={engine}>
-                {t(`routerSettings.engine.${engine}`)}
-              </option>
-            ))}
-        </Select>
-      </SettingRow>
-      {settings.router.engine === 'claude-code' ? (
-        <SettingRow
-          label={t('routerSettings.claudeModel')}
-          htmlFor="router-claude-model"
-          description={claude.status === 'ready' ? null : t('routerSettings.claudeDisconnected')}
-        >
-          <Select
-            id="router-claude-model"
-            value={settings.router.claudeModel ?? ''}
-            onChange={(event) =>
-              void saveRouter({ ...settings.router, claudeModel: event.target.value || null })
-            }
-          >
-            <option value="">{t('routerSettings.claudeModel.default')}</option>
-            {claude.models
-              .filter((m) => !m.isDefault)
-              .map((m) => (
-                <option value={m.id} key={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </Select>
-        </SettingRow>
-      ) : null}
-      {settings.router.engine === 'codex' ? (
-        <SettingRow
-          label={t('routerSettings.codexModel')}
-          htmlFor="router-codex-model"
-          description={codex.status === 'ready' ? null : t('routerSettings.codexDisconnected')}
-        >
-          <Select
-            id="router-codex-model"
-            value={settings.router.codexModel ?? ''}
-            onChange={(event) =>
-              void saveRouter({ ...settings.router, codexModel: event.target.value || null })
-            }
-          >
-            <option value="">{t('routerSettings.codexModel.default')}</option>
-            {codex.models.map((m) => (
-              <option value={m.id} key={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </Select>
-        </SettingRow>
-      ) : null}
-      {settings.router.engine === 'cursor' ? (
-        <AgentModelRow
-          agent="cursor"
-          connection={cursor}
-          value={settings.router.cursorModel}
-          onChange={(cursorModel) => void saveRouter({ ...settings.router, cursorModel })}
-        />
-      ) : null}
-      {settings.router.engine === 'antigravity' ? (
-        <AgentModelRow
-          agent="antigravity"
-          connection={antigravity}
-          value={settings.router.antigravityModel}
-          onChange={(antigravityModel) => void saveRouter({ ...settings.router, antigravityModel })}
-        />
-      ) : null}
-      {settings.router.engine === 'owlto' ? <OwltoModelFields /> : null}
+      <p className="owlto-settings-tab-body">{t('routerSettings.perThread')}</p>
+      {builtin ? <OwltoModelFields /> : null}
     </>
-  )
-}
-
-/** The model an ACP agent's Router engine runs; the CLI default when none is picked. */
-function AgentModelRow({
-  agent,
-  connection,
-  value,
-  onChange
-}: {
-  agent: AcpRouterEngineId
-  connection: AcpAgentConnection
-  value: string | null
-  onChange: (model: string | null) => void
-}) {
-  const { t } = useTranslation()
-  const name = t(`agent.${agent}`)
-  const id = `router-${agent}-model`
-  return (
-    <SettingRow
-      label={t('routerSettings.agentModel', { agent: name })}
-      htmlFor={id}
-      description={
-        connection.status === 'ready'
-          ? null
-          : t('routerSettings.agentDisconnected', { agent: name })
-      }
-    >
-      <Select
-        id={id}
-        value={value ?? ''}
-        onChange={(event) => onChange(event.target.value || null)}
-      >
-        <option value="">{t('routerSettings.agentModel.default', { agent: name })}</option>
-        {connection.models
-          .filter((m) => !m.isDefault)
-          .map((m) => (
-            <option value={m.id} key={m.id}>
-              {m.name}
-            </option>
-          ))}
-      </Select>
-    </SettingRow>
   )
 }
 

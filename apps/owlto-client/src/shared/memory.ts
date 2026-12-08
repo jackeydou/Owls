@@ -6,8 +6,9 @@ export const memoryStoreSchema = z.enum(['personal', 'project'])
 export const projectMemoryKindSchema = z.enum(['rule', 'decision', 'knowledge', 'lesson', 'status'])
 export const memoryProviderSchema = z.enum(['claude-code', 'codex'])
 /**
- * Who runs Dreaming when the user has not picked anyone: the Router's engine, or
- * Claude Code for an engine that cannot run Dreaming's memory tools.
+ * Who runs Dreaming when the user has not picked anyone: the agent the thread's Router
+ * runs on (in Settings, the one new threads start on), or Claude Code for an agent that
+ * cannot run Dreaming's memory tools.
  */
 export function dreamingProvider(
   chosen: MemoryProvider | null,

@@ -1,0 +1,1 @@
+- Router: each thread picks its Router agent and model in a bar under the message box, fixed once the thread starts; Settings no longer has a global Router engine.
