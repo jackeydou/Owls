@@ -199,7 +199,7 @@ function EngineOption({
 
 /**
  * The Router's agent for new threads is picked here but saved only on Finish, so a skip
- * leaves it alone. Each new thread can still pick another under its message box.
+ * leaves it alone. Each new thread can still pick another in the thread bar.
  */
 function RouterStep({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   const { t } = useTranslation()
