@@ -33,17 +33,26 @@ export class PeerRouterSide implements RouterPeers {
   private readonly answered = new Set<string>()
   constructor(private readonly core: PeerCore) {}
 
+  /** Paired Macs that do not ignore this one; a Mac that set it to off stays out of sight. */
   private activeLinks(): PeerLinkRecord[] {
     return this.core.store
       .links()
-      .filter((link) => link.state === 'active' && this.core.transport.paired(link.deviceId))
+      .filter(
+        (link) =>
+          this.core.transport.paired(link.deviceId) && this.core.granted(link.deviceId) !== 'off'
+      )
+  }
+  /** What a linked Mac lets this one do; it shares its project list until it says otherwise. */
+  private allows(deviceId: string): Exclude<PeerPermission, 'off'> {
+    const granted = this.core.granted(deviceId)
+    return granted && granted !== 'off' ? granted : 'projects'
   }
   /** Null while off or unlinked, so the Router sees nothing of peers. */
   active(): { key: string; summary: string } | null {
     if (!this.core.enabled()) return null
     const links = this.activeLinks()
     if (!links.length) return null
-    const granted = (l: PeerLinkRecord) => this.core.granted(l.deviceId) ?? 'projects'
+    const granted = (l: PeerLinkRecord) => this.allows(l.deviceId)
     const lines = links.map((l) => `- ${l.name} (${l.deviceId}): ${permissionText(granted(l))}`)
     return {
       key: JSON.stringify(links.map((l) => [l.deviceId, l.name, granted(l)])),
@@ -57,7 +66,7 @@ export class PeerRouterSide implements RouterPeers {
           id: l.deviceId,
           name: l.name,
           online: this.core.transport.online(l.deviceId),
-          allows: this.core.granted(l.deviceId) ?? 'projects'
+          allows: this.allows(l.deviceId)
         }))
       }),
       listPeerProjects: async (input) => {

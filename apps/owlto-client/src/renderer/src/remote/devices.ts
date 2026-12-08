@@ -22,17 +22,17 @@ export type DeviceEntry = {
   name: string | null
   kind: DeviceKind
   online: boolean
-  /** It may drive this Mac. */
+  /** Its pairing to use this Mac, allowed or turned away. */
   client: RemoteClient | null
-  /** This Mac drives it. */
+  /** This Mac's pairing to open it. */
   device: RemoteDevice | null
-  /** Cross-device collaboration with it, in any state. */
+  /** Router collaboration with it, while the experiment is on. */
   link: PeerLink | null
   /** Its entry on this Mac's relay account. */
   relayMac: RemoteRelayMac | null
 }
 
-/** Paired devices first, then account Macs to pair with; each group by name, then by key. */
+/** Paired devices first, then account Macs still pairing; each group by name, then by key. */
 function compare(a: DeviceEntry, b: DeviceEntry): number {
   const paired = Number(b.deviceId !== null) - Number(a.deviceId !== null)
   if (paired) return paired
@@ -41,8 +41,8 @@ function compare(a: DeviceEntry, b: DeviceEntry): number {
 
 /**
  * Merges the overview's relations into one entry per device. Pairings and links share the
- * device id; Macs on the relay account match by their mailbox, which only drivable devices
- * and links carry. Links are left out while the collaboration experiment is off.
+ * device id; Macs on the relay account match by the mailbox either pairing carries. Links
+ * are left out while the collaboration experiment is off.
  */
 export function deviceEntries(
   overview: RemoteOverview,
@@ -79,7 +79,7 @@ export function deviceEntries(
   const entries = [...byId.values()]
   const byMailbox = new Map<string, DeviceEntry>()
   for (const found of entries) {
-    const mailbox = found.device?.mailbox ?? found.link?.mailbox
+    const mailbox = found.device?.mailbox ?? found.client?.mailbox
     if (mailbox) byMailbox.set(mailbox, found)
   }
   for (const mac of relayMacs ?? []) {
@@ -102,7 +102,7 @@ export function deviceEntries(
   for (const found of entries) {
     if (found.deviceId === null) continue
     found.kind =
-      found.device || found.link || found.relayMac
+      found.device || found.link || found.relayMac || found.client?.mailbox
         ? 'mac'
         : found.client?.notifications
           ? 'phone'

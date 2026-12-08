@@ -303,19 +303,24 @@ export const remotePeersTable = sqliteTable(
     /** For a client: its APNs token and the key that seals its notifications (encrypted). */
     pushToken: text('push_token'),
     pushKey: text('push_key'),
-    pushSandbox: integer('push_sandbox', { mode: 'boolean' }).notNull().default(false)
+    pushSandbox: integer('push_sandbox', { mode: 'boolean' }).notNull().default(false),
+    /** For a client: whether it may use this Mac. Off keeps the pairing but turns it away. */
+    allowed: integer('allowed', { mode: 'boolean' }).notNull().default(true)
   },
   (table) => [primaryKey({ columns: [table.deviceId, table.role] })]
 )
 /**
  * Cross-device collaboration: paired Macs whose Routers may message each other. One row per
- * other device, kept on both sides. `permission` is what that device may do here.
+ * other device, kept on both sides and made on its own. `permission` is what that device may
+ * do here. `state` is always `active` now; older builds asked and accepted first.
  */
 export const peerLinksTable = sqliteTable('peer_links', {
   deviceId: text('device_id').primaryKey(),
   name: text('name').notNull(),
   state: text('state', { enum: ['outgoing', 'incoming', 'active'] }).notNull(),
-  permission: text('permission', { enum: ['projects', 'conversation', 'trusted'] }).notNull(),
+  permission: text('permission', {
+    enum: ['off', 'projects', 'conversation', 'trusted']
+  }).notNull(),
   /** The thread that shows what this device sent here; made on its first message. */
   threadId: text('thread_id'),
   /** The other Mac's relay mailbox when the relay account introduced them. */

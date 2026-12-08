@@ -1,213 +1,241 @@
+import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
-import { XIcon } from '@renderer/components/ui/icons'
-import { SegmentedControl } from '@renderer/components/ui/segmented-control'
+import {
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  LaptopIcon,
+  SmartphoneIcon,
+  XIcon
+} from '@renderer/components/ui/icons'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Failure } from '../../../shared/app'
 import {
-  parseRelayCode,
   parseRemoteInvite,
+  type RemoteMacPair,
   type RemoteOverview,
-  type RemotePair,
   type RemotePaired,
-  remotePairSchema
+  remoteMacPairSchema
 } from '../../../shared/remote'
 import { failureMessage } from '../app/failures'
 import { PairWizard } from './PairWizard'
-import { JustPaired, MacInvite, SafetyCode } from './pairing'
+import { JustPaired, LanCode, SafetyCode } from './pairing'
 import { useRemoteStore } from './store'
 
-export type AddDeviceStart = 'phone' | 'phone-code' | 'mac-use' | 'mac-allow'
-type Kind = 'phone' | 'mac'
-type Direction = 'use' | 'allow'
+export type AddDeviceStart = 'choose' | 'phone' | 'phone-code' | 'mac'
 
-/**
- * Pairs with another Mac from what its Add device shows: the invite link it copies (same
- * network or relay), or its long code (`K7Q2-ABCD-EFGH`), which the relay looks up. Can link
- * the two Routers right after, while the collaboration experiment is on.
- */
-function UseMacForm({ collaboration }: { collaboration: boolean }) {
+/** What the other Mac's fields hold: a pasted same-network invite, or its address and code. */
+function pairInput(address: string, code: string): RemoteMacPair | null {
+  const text = address.trim()
+  const input: RemoteMacPair = parseRemoteInvite(text)
+    ? { invite: text }
+    : { address: text, code: code.trim() }
+  return remoteMacPairSchema.safeParse(input).success ? input : null
+}
+
+/** The digits this Mac shows after pairing by the other Mac's code, to compare with it. */
+function PairedHere({ paired, onDone }: { paired: RemotePaired; onDone: () => void }) {
+  const { t } = useTranslation()
+  const forget = useRemoteStore((s) => s.forgetDevice)
+  return (
+    <div className="remote-just-paired" role="status">
+      <strong>{t('remote.pairedWith', { name: paired.name })}</strong>
+      <SafetyCode code={paired.safetyCode} />
+      <p className="remote-safety-help">{t('remote.safetyHelpClient')}</p>
+      <div className="remote-just-paired-actions">
+        <Button size="sm" onClick={onDone}>
+          {t('remote.safetyMatch')}
+        </Button>
+        <ActionButton
+          size="sm"
+          variant="danger"
+          onAction={async () => {
+            const uses =
+              useRemoteStore
+                .getState()
+                .overview?.clients.some((client) => client.deviceId === paired.deviceId) ?? false
+            await forget({ deviceId: paired.deviceId, used: true, uses })
+            onDone()
+            return 'quiet'
+          }}
+        >
+          {t('remote.safetyMismatch')}
+        </ActionButton>
+      </div>
+    </div>
+  )
+}
+
+/** Types the other Mac's address and code, or pastes the invite link it copied. */
+function OtherMacForm({ onPaired }: { onPaired: (paired: RemotePaired) => void }) {
   const { t } = useTranslation()
   const pair = useRemoteStore((s) => s.pair)
-  const linkPeer = useRemoteStore((s) => s.linkPeer)
-  const [text, setText] = useState('')
-  const [link, setLink] = useState(true)
+  const [address, setAddress] = useState('')
+  const [code, setCode] = useState('')
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
-  const [paired, setPaired] = useState<RemotePaired | null>(null)
-  const value = text.trim()
-  const input: RemotePair | null = parseRemoteInvite(value)
-    ? { invite: value }
-    : parseRelayCode(value)
-      ? { relayCode: value }
-      : null
-  const valid = input !== null && remotePairSchema.safeParse(input).success
+  const input = pairInput(address, code)
+  const invite = parseRemoteInvite(address.trim()) !== null
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!input || !valid || pending) return
+    if (!input || pending) return
     setPending(true)
     setFailure(null)
-    setPaired(null)
     const result = await pair(input)
-    if ('failure' in result) {
-      setPending(false)
-      setFailure(result.failure)
-      return
-    }
-    if (collaboration && link) await linkPeer(result.paired.deviceId)
     setPending(false)
-    setPaired(result.paired)
-    setText('')
+    if ('failure' in result) setFailure(result.failure)
+    else onPaired(result.paired)
   }
   return (
-    <form className="remote-add" onSubmit={(event) => void submit(event)}>
-      <label htmlFor="remote-add-input">{t('remote.addHelp')}</label>
-      <div className="remote-add-field">
+    <form className="remote-lan-form" onSubmit={(event) => void submit(event)}>
+      <div className="remote-lan-fields">
         <input
-          id="remote-add-input"
           className="router-input"
-          placeholder={t('remote.addInputPlaceholder')}
+          aria-label={t('remote.lan.addressLabel')}
+          placeholder={t('remote.lan.addressPlaceholder')}
           autoComplete="off"
           spellCheck={false}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
         />
-        <Button type="submit" size="sm" disabled={!valid} pending={pending}>
-          {t('remote.addSubmit')}
+        {invite ? null : (
+          <input
+            className="router-input"
+            aria-label={t('remote.lan.codeLabel')}
+            placeholder="ABCD-EFGH"
+            autoComplete="off"
+            spellCheck={false}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+          />
+        )}
+        <Button type="submit" size="sm" disabled={!input} pending={pending}>
+          {t('remote.lan.pair')}
         </Button>
       </div>
-      {collaboration ? (
-        <label className="remote-add-link">
-          <input
-            type="checkbox"
-            checked={link}
-            onChange={(event) => setLink(event.target.checked)}
-          />
-          {t('remote.addLink')}
-        </label>
-      ) : null}
       {failure ? (
         <p className="remote-error" role="alert">
           {failureMessage(failure)}
         </p>
       ) : null}
-      {paired ? (
-        <div className="remote-just-paired" role="status">
-          <strong>{t('remote.pairedWith', { name: paired.name })}</strong>
-          <SafetyCode code={paired.safetyCode} />
-          <p className="remote-safety-help">{t('remote.safetyHelpClient')}</p>
-        </div>
-      ) : null}
     </form>
   )
 }
 
-/** Another Mac: which way the pairing goes, since each direction starts on a different Mac. */
-function MacPairing({
-  overview,
-  collaboration,
-  direction,
-  onDirection,
-  onDone
-}: {
-  overview: RemoteOverview
-  collaboration: boolean
-  direction: Direction
-  onDirection: (direction: Direction) => void
-  onDone: () => void
-}) {
+/**
+ * Pairing with a Mac on the same network or Tailscale, from either side: this Mac's code for
+ * the other to type, or the other's code typed here. One side is enough: the two pair both
+ * ways, and the safety digits show on both.
+ */
+function PairMac({ overview, onDone }: { overview: RemoteOverview; onDone: () => void }) {
   const { t } = useTranslation()
+  const [paired, setPaired] = useState<RemotePaired | null>(null)
+  if (paired) return <PairedHere paired={paired} onDone={onDone} />
+  if (overview.justPaired) return <JustPaired paired={overview.justPaired} onMatch={onDone} />
   return (
-    <div className="remote-mac-pairing">
-      <div className="remote-routes" role="radiogroup" aria-label={t('remote.add.directionLabel')}>
-        {(['use', 'allow'] as const).map((value) => (
-          <label
-            key={value}
-            className="remote-route"
-            data-checked={direction === value || undefined}
-          >
-            <input
-              type="radio"
-              name="remote-direction"
-              value={value}
-              checked={direction === value}
-              onChange={() => onDirection(value)}
-            />
-            <span className="remote-route-text">
-              <strong>{t(`remote.add.direction.${value}`)}</strong>
-              <small>{t(`remote.add.direction.${value}Help`)}</small>
-            </span>
-          </label>
-        ))}
-      </div>
-      {direction === 'use' ? <UseMacForm collaboration={collaboration} /> : null}
-      {direction === 'allow' ? (
-        overview.justPaired ? (
-          <JustPaired paired={overview.justPaired} onMatch={onDone} />
-        ) : (
-          <>
-            <p className="remote-mac-pairing-help">{t('remote.add.allowSteps')}</p>
-            <MacInvite overview={overview} />
-          </>
-        )
-      ) : null}
-      <p className="remote-mac-pairing-help">{t('remote.add.bothWays')}</p>
+    <div className="remote-pair-mac">
+      <section>
+        <h3>{t('remote.lan.thisTitle')}</h3>
+        <LanCode overview={overview} />
+        <p className="remote-pair-mac-help">{t('remote.lan.thisHelp')}</p>
+      </section>
+      <div className="remote-pair-mac-or">{t('remote.lan.or')}</div>
+      <section>
+        <h3>{t('remote.lan.otherTitle')}</h3>
+        <OtherMacForm onPaired={setPaired} />
+        <p className="remote-pair-mac-help">{t('remote.lan.otherHelp')}</p>
+      </section>
     </div>
   )
 }
 
-/** Settings → Devices → Add device: an iPhone in three steps, or another Mac either way. */
+/** The first step: an iPhone, or a Mac on the same network. Account Macs need no adding. */
+function Choose({ onPick }: { onPick: (start: 'phone' | 'mac') => void }) {
+  const { t } = useTranslation()
+  const options = [
+    { value: 'phone', icon: SmartphoneIcon },
+    { value: 'mac', icon: LaptopIcon }
+  ] as const
+  return (
+    <div className="remote-add-choose">
+      <p className="remote-add-note">{t('remote.add.accountNote')}</p>
+      {options.map(({ value, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          className="remote-add-option"
+          onClick={() => onPick(value)}
+        >
+          <span className="remote-device-icon">
+            <Icon size={16} />
+          </span>
+          <span className="remote-add-option-text">
+            <strong>{t(`remote.add.option.${value}`)}</strong>
+            <small>{t(`remote.add.option.${value}Help`)}</small>
+          </span>
+          <ChevronRightIcon size={16} />
+        </button>
+      ))}
+      <p className="remote-add-note">{t('remote.add.afterNote')}</p>
+    </div>
+  )
+}
+
+/** Settings → Devices → Add device: an iPhone by QR code, or a Mac on the same network. */
 export function AddDeviceDialog({
   overview,
   start,
-  collaboration,
   onClose
 }: {
   overview: RemoteOverview
   start: AddDeviceStart
-  collaboration: boolean
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const [kind, setKind] = useState<Kind>(start.startsWith('mac') ? 'mac' : 'phone')
-  const [direction, setDirection] = useState<Direction>(start === 'mac-allow' ? 'allow' : 'use')
+  const [step, setStep] = useState<AddDeviceStart>(start)
+  const wide = step === 'phone' || step === 'phone-code'
+  const title =
+    step === 'mac'
+      ? t('remote.lan.title')
+      : wide
+        ? t('remote.add.option.phone')
+        : t('remote.add.title')
   return (
     <Dialog
       onClose={onClose}
       aria-labelledby="remote-add-title"
-      className="remote-add-dialog w-[min(980px,calc(100vw-48px))] max-h-[calc(100vh-48px)] overflow-y-auto p-6"
+      className={
+        wide
+          ? 'remote-add-dialog w-[min(980px,calc(100vw-48px))] max-h-[calc(100vh-48px)] overflow-y-auto p-6'
+          : 'remote-add-dialog w-[min(560px,calc(100vw-48px))] max-h-[calc(100vh-48px)] overflow-y-auto p-6'
+      }
     >
       <div className="remote-add-head">
-        <h2 id="remote-add-title">{t('remote.add.title')}</h2>
-        <SegmentedControl
-          value={kind}
-          label={t('remote.add.kindLabel')}
-          options={[
-            { value: 'phone', label: t('remote.add.kind.phone') },
-            { value: 'mac', label: t('remote.add.kind.mac') }
-          ]}
-          onValueChange={setKind}
-        />
+        {step === 'choose' ? null : (
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t('remote.wizard.back')}
+            onClick={() => setStep('choose')}
+          >
+            <ArrowLeftIcon size={16} />
+          </Button>
+        )}
+        <h2 id="remote-add-title">{title}</h2>
         <Button size="icon" variant="ghost" aria-label={t('remote.add.close')} onClick={onClose}>
           <XIcon size={16} />
         </Button>
       </div>
-      {kind === 'phone' ? (
+      {step === 'choose' ? <Choose onPick={setStep} /> : null}
+      {wide ? (
         <PairWizard
           overview={overview}
-          startAt={start === 'phone-code' ? 'pair' : 'install'}
+          startAt={step === 'phone-code' ? 'pair' : 'install'}
           onDone={onClose}
         />
-      ) : (
-        <MacPairing
-          overview={overview}
-          collaboration={collaboration}
-          direction={direction}
-          onDirection={setDirection}
-          onDone={onClose}
-        />
-      )}
+      ) : null}
+      {step === 'mac' ? <PairMac overview={overview} onDone={onClose} /> : null}
     </Dialog>
   )
 }

@@ -29,14 +29,20 @@ export type PeerRecord = {
   pushToken: string | null
   pushKey: string | null
   pushSandbox: boolean
+  /** For a client: whether it may use this Mac; a turned-away client stays paired. */
+  allowed: boolean
 }
 /** A new peer's queue and push fields. */
 export const NEW_PEER_EXTRAS = {
   queueSeq: 0,
   pushToken: null,
   pushKey: null,
-  pushSandbox: false
-} as const satisfies Pick<PeerRecord, 'queueSeq' | 'pushToken' | 'pushKey' | 'pushSandbox'>
+  pushSandbox: false,
+  allowed: true
+} as const satisfies Pick<
+  PeerRecord,
+  'queueSeq' | 'pushToken' | 'pushKey' | 'pushSandbox' | 'allowed'
+>
 export type IdentityRecord = { publicKey: string; secret: string }
 /** This device's mailbox on the relay; the secret is encrypted with safeStorage. */
 export type RelayIdentity = { mailbox: string; secret: string }
@@ -92,9 +98,12 @@ export class RemoteStore {
   peer(deviceId: string, role: PeerRole): PeerRecord | null {
     return this.peers(role).find((peer) => peer.deviceId === deviceId) ?? null
   }
-  /** Adds a peer, or replaces it when the device pairs again with a new key. */
+  /**
+   * Adds a peer, or replaces it when the device pairs again with a new key. Pairing again
+   * keeps whether a client may use this Mac, so a turned-away Mac stays turned away.
+   */
   savePeer(peer: PeerRecord): void {
-    const { deviceId, role, ...rest } = peer
+    const { deviceId, role, allowed: _allowed, ...rest } = peer
     this.db
       .insert(remotePeersTable)
       .values(peer)
@@ -159,6 +168,22 @@ export class RemoteStore {
       .update(remotePeersTable)
       .set({ pushToken: null, pushKey: null, pushSandbox: false })
       .where(and(eq(remotePeersTable.pushToken, token), eq(remotePeersTable.role, 'client')))
+      .run()
+  }
+  /** Whether a client may use this Mac. */
+  saveClientAllowed(deviceId: string, allowed: boolean): void {
+    this.db
+      .update(remotePeersTable)
+      .set({ allowed })
+      .where(and(eq(remotePeersTable.deviceId, deviceId), eq(remotePeersTable.role, 'client')))
+      .run()
+  }
+  /** The relay mailbox of a client that is another Mac on this relay account. */
+  saveClientMailbox(deviceId: string, mailbox: string): void {
+    this.db
+      .update(remotePeersTable)
+      .set({ relayMailbox: mailbox })
+      .where(and(eq(remotePeersTable.deviceId, deviceId), eq(remotePeersTable.role, 'client')))
       .run()
   }
   removePeer(deviceId: string, role: PeerRole): void {

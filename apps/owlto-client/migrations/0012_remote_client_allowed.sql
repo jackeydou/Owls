@@ -1,0 +1,1 @@
+ALTER TABLE `remote_peers` ADD `allowed` integer DEFAULT true NOT NULL;

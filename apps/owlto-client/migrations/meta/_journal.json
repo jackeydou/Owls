@@ -85,6 +85,13 @@
       "when": 1796233469226,
       "tag": "0011_drop_asc_vendor_number",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796692343626,
+      "tag": "0012_remote_client_allowed",
+      "breakpoints": true
     }
   ]
 }

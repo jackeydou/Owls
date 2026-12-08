@@ -59,6 +59,12 @@ type Client = { deviceId: string; rpc: RpcConnection }
  */
 export const RELAY_ROUTE_METHOD = 'relayRoute'
 export type RelayRouteReply = { url: string; mailbox: string; ticket: string } | null
+/**
+ * A Mac asks with its relay account login; a phone asks with nothing. The relay links only
+ * Macs on one account, so a Mac on another account, or signed out, gets no route. (A relay
+ * without accounts, as in tests, has no login on either side.)
+ */
+const relayRouteParamsSchema = z.object({ login: z.string().max(200).nullable() }).optional()
 
 /**
  * Sent by a phone outside the Router API: where to push its notifications and the key to
@@ -75,6 +81,13 @@ export const registerPushSchema = z
   })
   .nullable()
 export type RegisterPush = z.infer<typeof registerPushSchema>
+
+/**
+ * Sent by a Mac right after it paired with this one by code on the same network: an invite
+ * to itself, so this Mac pairs back and each can use the other.
+ */
+export const PAIR_BACK_METHOD = 'pairBack'
+export const pairBackSchema = z.object({ invite: z.string().max(2048) })
 
 export type HostServerDeps = {
   store: RemoteStore
@@ -95,7 +108,14 @@ export type HostServerDeps = {
   rendezvous: () => { ticket: string; code: string } | null
   /** Answers a cross-device collaboration request (`peer.*`) from a paired device. */
   peer: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
+  /** This Mac's relay account login, while signed in. */
+  relayLogin: () => string | null
+  /** Pairs back with a Mac that just paired with this one, from the invite it sent. */
+  pairBack: (deviceId: string, invite: string) => Promise<void>
 }
+
+/** An invite opened for another Mac rather than for the user; `mailbox` names an account Mac. */
+export type SilentPairing = { mailbox: string | null }
 
 /** How long the just-paired device and its safety code stay on screen. */
 const JUST_PAIRED_MS = 5 * 60_000
@@ -112,6 +132,12 @@ export class HostServer {
         timer: NodeJS.Timeout
         /** A one-time relay ticket for the device that pairs from the invite. */
         ticket: string | null
+        /**
+         * An invite another Mac pairs from on its own, so nobody types its code and it is not
+         * shown: one left for a Mac on this relay account (known then by its mailbox), or one
+         * sent back to a Mac that just paired with this one on the same network.
+         */
+        silent: SilentPairing | null
       })
     | null = null
   private justPaired: (RemoteJustPaired & { timer: NodeJS.Timeout }) | null = null
@@ -141,6 +167,14 @@ export class HostServer {
     this.clients.clear()
   }
   pairingState(): RemotePairing | null {
+    if (!this.pairing || this.pairing.silent) return null
+    return this.invite()
+  }
+  /** Whether the user opened a pairing code that is still waiting. */
+  userPairing(): boolean {
+    return this.pairing !== null && this.pairing.silent === null
+  }
+  private invite(): RemotePairing | null {
     if (!this.pairing) return null
     const { code, expiresAt, ticket } = this.pairing
     const relay = this.deps.relay()
@@ -175,19 +209,28 @@ export class HostServer {
     if (this.justPaired) clearTimeout(this.justPaired.timer)
     this.justPaired = null
   }
-  /** Hashes of the relay tickets that may connect now: paired clients and a pairing invite. */
+  /**
+   * Hashes of the relay tickets that may connect now: paired clients this Mac still lets in,
+   * and a pairing invite.
+   */
   tickets(): string[] {
     const hashes = this.deps.store
       .peers('client')
-      .flatMap((peer) => (peer.relayTicketHash ? [peer.relayTicketHash] : []))
+      .flatMap((peer) => (peer.relayTicketHash && peer.allowed ? [peer.relayTicketHash] : []))
     if (this.pairing?.ticket) hashes.push(relayTicketHash(this.pairing.ticket))
     return [...new Set(hashes)].sort()
   }
-  startPairing(): RemotePairing {
+  /**
+   * Opens a pairing code. A silent one is an invite for another Mac that pairs from it on its
+   * own, so it is not shown here; one for an account Mac goes through the relay.
+   */
+  startPairing(silent: SilentPairing | null = null): RemotePairing {
     if (!this.listener)
       throw new OwltoError('remote_unsupported', 'Turn on remote access before pairing a device.')
+    if (silent?.mailbox && !this.deps.relay())
+      throw new OwltoError('remote_relay_login', 'Turn on internet connections first.')
     this.cancelPairing()
-    this.dismissJustPaired()
+    if (!silent) this.dismissJustPaired()
     const expiresAt = new Date(this.deps.now().getTime() + PAIRING_CODE_TTL_MS).toISOString()
     const timer = setTimeout(() => {
       this.cancelPairing()
@@ -195,9 +238,9 @@ export class HostServer {
     }, PAIRING_CODE_TTL_MS)
     timer.unref?.()
     const ticket = this.deps.relay() ? newRelayToken() : null
-    this.pairing = { code: newPairingCode(), expiresAt, attempts: 0, timer, ticket }
+    this.pairing = { code: newPairingCode(), expiresAt, attempts: 0, timer, ticket, silent }
     if (ticket) this.deps.ticketsChanged()
-    const state = this.pairingState()
+    const state = this.invite()
     if (!state) throw new OwltoError('storage_error')
     return state
   }
@@ -282,7 +325,14 @@ export class HostServer {
     }
     const { channel, peer, paired, safetyCode } = opened
     const at = this.deps.now().toISOString()
+    const known = this.deps.store.peer(peer.deviceId, 'client')
+    if (!paired && known && !known.allowed) {
+      // Turned away in Settings: it stays paired, but gets no connection.
+      frames.close()
+      return
+    }
     if (paired) {
+      const silent = this.pairing?.silent ?? null
       // The code is spent once a device proves it; a second device needs a new code.
       this.cancelPairing()
       this.deps.store.savePeer({
@@ -300,13 +350,19 @@ export class HostServer {
         relayTicketHash: null,
         ...NEW_PEER_EXTRAS
       })
-      this.dismissJustPaired()
-      const timer = setTimeout(() => {
+      if (silent) {
+        // A Mac the relay vouched for, or one the user just paired with from the other side:
+        // there are no digits to compare here.
+        if (silent.mailbox) this.deps.store.saveClientMailbox(peer.deviceId, silent.mailbox)
+      } else {
         this.dismissJustPaired()
-        this.deps.changed()
-      }, JUST_PAIRED_MS)
-      timer.unref?.()
-      this.justPaired = { deviceId: peer.deviceId, name: peer.name, safetyCode, timer }
+        const timer = setTimeout(() => {
+          this.dismissJustPaired()
+          this.deps.changed()
+        }, JUST_PAIRED_MS)
+        timer.unref?.()
+        this.justPaired = { deviceId: peer.deviceId, name: peer.name, safetyCode, timer }
+      }
     } else this.deps.store.seen(peer.deviceId, 'client', peer.name, at)
     const client: Client = {
       deviceId: peer.deviceId,
@@ -330,8 +386,13 @@ export class HostServer {
     // Revoking closes the connection, but a request may already be on its way.
     if (!this.deps.store.peer(deviceId, 'client'))
       throw new OwltoError('remote_identity_changed', 'This device was removed.')
-    if (method === RELAY_ROUTE_METHOD) return this.relayRoute(deviceId)
+    if (method === RELAY_ROUTE_METHOD)
+      return this.relayRoute(deviceId, relayRouteParamsSchema.parse(params ?? undefined))
     if (isPeerMethod(method)) return this.deps.peer(deviceId, method, params ?? null)
+    if (method === PAIR_BACK_METHOD) {
+      await this.deps.pairBack(deviceId, pairBackSchema.parse(params).invite)
+      return null
+    }
     if (method === REGISTER_PUSH_METHOD) {
       await this.deps.registerPush(deviceId, registerPushSchema.parse(params ?? null))
       return null
@@ -349,10 +410,21 @@ export class HostServer {
    * went to the background) holding a ticket the relay no longer took; a client that pairs
    * through the relay has no other way back, so it was cut off until it paired again.
    */
-  private relayRoute(deviceId: string): RelayRouteReply {
+  private relayRoute(
+    deviceId: string,
+    asker: z.infer<typeof relayRouteParamsSchema>
+  ): RelayRouteReply {
     const relay = this.deps.relay()
     if (!relay) return null
     const peer = this.deps.store.peer(deviceId, 'client')
+    if (asker && asker.login !== this.deps.relayLogin()) {
+      // A Mac on another relay account: it reaches this one only on the same network.
+      if (peer?.relayTicket) {
+        this.deps.store.saveClientTicket(deviceId, null)
+        this.deps.ticketsChanged()
+      }
+      return null
+    }
     if (peer?.relayTicket && peer.relayTicketHash === relayTicketHash(peer.relayTicket))
       return { ...relay, ticket: peer.relayTicket }
     const ticket = newRelayToken()

@@ -710,9 +710,7 @@ void app
           ? peers.handle(deviceId, method, params)
           : Promise.reject(new OwltoError('remote_unsupported')),
       connectionsChanged: () => peers?.connectionsChanged(),
-      peerLinks: () => peers?.links() ?? [],
-      peerIntroductions: () => peers?.introductionList() ?? [],
-      peerIntroduced: (mailbox, note) => peers?.receiveIntroduction(mailbox, note)
+      peerLinks: () => peers?.links() ?? []
     })
     const remoteService = remote
     peers = new PeerService({

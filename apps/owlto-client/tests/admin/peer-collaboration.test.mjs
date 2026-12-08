@@ -12,20 +12,23 @@ const { OwltoStore, PeerService, PeerStore } = require('../../out/main/app/runti
 
 const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
 
+const NAMES = { A: 'MacBook', B: 'iMac' }
+
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
 }
 
 /**
- * Two Macs, A and B, paired one way (A drives B). Each has its own database, a stand-in
- * Router that records what reaches it, and a transport that calls the other Mac's service.
+ * Two Macs, A and B, paired both ways. Each has its own database, a stand-in Router that
+ * records what reaches it, and a transport that calls the other Mac's service.
  */
 function twoMacs(t) {
   const dir = mkdtempSync(join(tmpdir(), 'owlto-peers-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const macs = {}
   const net = { up: true }
-  const make = (id, name, other, isHost) => {
+  const paired = { on: true }
+  const make = (id, name, other) => {
     const store = new OwltoStore(openSqlite(join(dir, `${id}.db`)), MIGRATIONS)
     const settings = { crossDevice: true }
     const router = {
@@ -69,8 +72,8 @@ function twoMacs(t) {
       enabled: () => settings.crossDevice,
       changed: () => {},
       transport: {
-        hosts: () => (isHost ? [] : [{ deviceId: other, name: macs[other].name }]),
-        paired: (deviceId) => deviceId === other,
+        hosts: () => (paired.on ? [{ deviceId: other, name: NAMES[other] }] : []),
+        paired: (deviceId) => paired.on && deviceId === other,
         online: (deviceId) => deviceId === other && net.up,
         request: async (deviceId, method, params) => {
           if (!net.up || deviceId !== other) throw new Error('offline')
@@ -82,37 +85,20 @@ function twoMacs(t) {
           )
           return reply === undefined ? null : JSON.parse(JSON.stringify(reply))
         },
-        deviceName: () => name,
-        // The relay account hands the other Mac an invite for this one.
-        introduce: async (_mailbox, token) => {
-          macs[other].service.receiveIntroduction(`mbox-${id}`, {
-            v: 1,
-            kind: 'peer-link',
-            name,
-            invite: `invite-${id}`,
-            token
-          })
-        },
-        pairInvite: async (invite) => {
-          assert.equal(invite, `invite-${other}`)
-          return { deviceId: other, name: macs[other].name, safetyCode: '123456' }
-        }
+        deviceName: () => name
       }
     })
     service.attachRouter(router)
     t.after(() => service.close())
     macs[id] = { id, name, store, router, service, settings }
   }
-  make('A', 'MacBook', 'B', false)
-  make('B', 'iMac', 'A', true)
-  return { a: macs.A, b: macs.B, net }
+  make('A', 'MacBook', 'B')
+  make('B', 'iMac', 'A')
+  return { a: macs.A, b: macs.B, net, paired }
 }
 
 async function linked(t, permission = 'trusted') {
   const macs = twoMacs(t)
-  await macs.a.service.link('B')
-  await macs.b.service.accept('A')
-  await settle()
   macs.b.service.setPermission('A', permission)
   macs.a.service.connectionsChanged(true)
   await settle()
@@ -123,18 +109,18 @@ const tool = (mac, routerId, name) => mac.service.tools(routerId).find((each) =>
 const call = async (mac, routerId, name, args) =>
   JSON.parse(await tool(mac, routerId, name).execute(args))
 
-test('the Router sees no peers until the experiment is on and a Mac accepts the link', async (t) => {
+test('paired Macs link on their own, sharing projects only, while the experiment is on', async (t) => {
   const { a, b } = twoMacs(t)
-  assert.equal(a.service.active(), null)
-  await a.service.link('B')
-  assert.equal(a.service.links()[0].state, 'outgoing')
-  assert.equal(b.service.links()[0].state, 'incoming')
-  assert.equal(a.service.active(), null, 'a link waiting for the other Mac shows nothing')
-  await b.service.accept('A')
-  await settle()
   a.service.connectionsChanged(true)
   await settle()
-  assert.equal(a.service.links()[0].state, 'active')
+  assert.deepEqual(
+    a.service.links().map((l) => [l.deviceId, l.permission]),
+    [['B', 'projects']]
+  )
+  assert.deepEqual(
+    b.service.links().map((l) => [l.deviceId, l.permission]),
+    [['A', 'projects']]
+  )
   const active = a.service.active()
   assert.match(active.summary, /Linked Macs for cross-device collaboration: 1/)
   assert.match(active.summary, /iMac \(B\)/)
@@ -274,10 +260,23 @@ test('a resent envelope is confirmed but handled once', async (t) => {
   assert.equal(b.router.delivered.filter((d) => d.event?.kind === 'peer_message').length, 1)
 })
 
-test('unlinking on one Mac ends the link on both', async (t) => {
+test('collaboration turned off on one Mac hides it on the other, and the other is refused', async (t) => {
   const { a, b } = await linked(t)
-  await b.service.unlink('A')
-  assert.deepEqual(b.service.links(), [])
+  b.service.setPermission('A', 'off')
+  a.service.connectionsChanged(true)
+  await settle()
+  assert.equal(a.service.active(), null)
+  await assert.rejects(b.service.handle('A', 'peer.projects', null))
+  assert.deepEqual(
+    b.service.links().map((l) => [l.deviceId, l.permission]),
+    [['A', 'off']],
+    'the link stays, so the choice is kept'
+  )
+})
+
+test('a Mac that is no longer paired drops out of the links', async (t) => {
+  const { a, paired } = await linked(t)
+  paired.on = false
   assert.deepEqual(a.service.links(), [])
   assert.equal(a.service.active(), null)
 })
@@ -376,40 +375,6 @@ test('the asking Router can cancel an open ask, and the other Router learns it',
   await assert.rejects(tool(a, 'thread-A', 'cancel_peer_ask').execute({ askId: asked.askId }))
   const shown = a.router.delivered.filter((d) => d.item.peer?.askId === asked.askId).at(-1)
   assert.equal(shown.item.peer.status, 'cancelled')
-})
-
-test('Macs on one relay account link from an introduction, without pairing by hand', async (t) => {
-  const { a, b } = twoMacs(t)
-  await b.service.introduce('mbox-A')
-  const [introduction] = a.service.introductionList()
-  assert.equal(introduction.name, 'iMac')
-  assert.equal(introduction.mailbox, 'mbox-B')
-  const paired = await a.service.acceptIntroduction(introduction.id)
-  assert.equal(paired.safetyCode, '123456', 'the digits to compare come back')
-  await settle()
-  assert.deepEqual(
-    a.service.links().map((l) => [l.deviceId, l.state, l.mailbox]),
-    [['B', 'active', 'mbox-B']]
-  )
-  assert.deepEqual(
-    b.service.links().map((l) => [l.deviceId, l.state, l.mailbox]),
-    [['A', 'active', 'mbox-A']],
-    'the Mac that asked links at once: its user already asked'
-  )
-  assert.deepEqual(a.service.introductionList(), [])
-})
-
-test('a declined introduction, or a link with a token this Mac never sent, does not link', async (t) => {
-  const { a, b } = twoMacs(t)
-  await b.service.introduce('mbox-A')
-  a.service.declineIntroduction(a.service.introductionList()[0].id)
-  assert.deepEqual(a.service.introductionList(), [])
-  await assert.rejects(a.service.acceptIntroduction(crypto.randomUUID()))
-  const state = await b.service.handle('A', 'peer.link', {
-    name: 'MacBook',
-    token: crypto.randomUUID()
-  })
-  assert.equal(state, 'incoming', 'an unknown token is an ordinary request')
 })
 
 test('an ask that waits for approval keeps the project it is about', async (t) => {

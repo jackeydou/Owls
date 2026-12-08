@@ -82,7 +82,7 @@ export async function peerProjectDetail(
 }
 
 /** How the Router's context describes what a linked Mac lets it do. */
-export function permissionText(permission: PeerPermission): string {
+export function permissionText(permission: Exclude<PeerPermission, 'off'>): string {
   return permission === 'projects'
     ? 'lets you read its project list and send messages'
     : 'lets you read its project list, send messages, and ask_peer'

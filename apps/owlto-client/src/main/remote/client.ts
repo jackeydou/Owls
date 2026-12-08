@@ -146,6 +146,8 @@ export type HostLinksDeps = {
   event: (deviceId: string, event: RemoteEvent) => void
   /** Answers a cross-device collaboration request (`peer.*`) a host sends back. */
   peer: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
+  /** This Mac's relay account login; a host hands its relay route only to Macs on its own. */
+  relayLogin: () => string | null
   now: () => Date
 }
 
@@ -461,7 +463,7 @@ export class HostLinks {
   private async refreshRoute(deviceId: string, rpc: RpcConnection): Promise<void> {
     let reply: unknown
     try {
-      reply = await rpc.request(RELAY_ROUTE_METHOD, undefined)
+      reply = await rpc.request(RELAY_ROUTE_METHOD, { login: this.deps.relayLogin() })
     } catch {
       return
     }

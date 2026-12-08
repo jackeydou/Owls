@@ -5,8 +5,6 @@ import {
   type PeerAskStatus,
   type PeerAskSummary,
   type PeerEnvelope,
-  type PeerIntroduction,
-  type PeerIntroductionNote,
   type PeerLink,
   type PeerPermission,
   peerAskSummaries,
@@ -16,7 +14,6 @@ import {
 import { OwltoError } from '../app/errors.js'
 import type { InboxEventBody } from '../router/events.js'
 import type { PeerBatch, RouterPeers } from '../router/peer-tools.js'
-import { PeerIntroductions } from './peer-introductions.js'
 import {
   OPEN_OUT,
   type PeerProjects,
@@ -29,10 +26,9 @@ import type { PeerMethod } from './peer-methods.js'
 import { PeerRouterSide } from './peer-router.js'
 import type { PeerAskRecord, PeerLinkRecord, PeerStore } from './peer-store.js'
 
-const nameSchema = z.string().trim().min(1).max(100)
 const infoReplySchema = z.object({
   state: z.enum(['outgoing', 'incoming', 'active']).nullable(),
-  permission: z.enum(['projects', 'conversation', 'trusted']).nullable()
+  permission: z.enum(['off', 'projects', 'conversation', 'trusted']).nullable()
 })
 const statusReplySchema = z.record(z.string(), z.string())
 
@@ -46,10 +42,6 @@ export type PeerTransport = {
   /** Sends one request; fails when the device is not connected. */
   request(deviceId: string, method: PeerMethod, params: unknown): Promise<unknown>
   deviceName(): string
-  /** Opens a pairing invite and leaves it, with the token, for another of the account's Macs. */
-  introduce(mailbox: string, token: string): Promise<void>
-  /** Pairs with a Mac from its invite; returns it with the safety code to compare. */
-  pairInvite(invite: string): Promise<{ deviceId: string; name: string; safetyCode: string }>
 }
 export type PeerRouter = PeerProjects & {
   peerThread(threadId: string | null, title: string): string
@@ -88,7 +80,6 @@ export class PeerService implements RouterPeers {
   /** What each linked Mac lets this one do, as it last said; it is set over there. */
   private readonly granted = new Map<string, PeerPermission>()
   private readonly flushing = new Map<string, Promise<void>>()
-  private readonly intros: PeerIntroductions
   private readonly routerSide: PeerRouterSide
   private readonly timer: NodeJS.Timeout
   private readonly now: () => Date
@@ -104,17 +95,12 @@ export class PeerService implements RouterPeers {
       send: (deviceId, envelope) => this.send(deviceId, envelope),
       updateOutAsk: (ask, status) => this.updateOutAsk(ask, status)
     })
-    this.intros = new PeerIntroductions({
-      introduce: (mailbox, token) => deps.transport.introduce(mailbox, token),
-      changed: deps.changed,
-      notify: deps.notify,
-      now: this.now
-    })
     this.timer = setInterval(() => this.retry(), RETRY_MS)
     this.timer.unref?.()
   }
   attachRouter(router: PeerRouter): void {
     this.router = router
+    this.ensureLinks()
     router.peersChanged()
   }
   close(): void {
@@ -128,95 +114,54 @@ export class PeerService implements RouterPeers {
     if (!this.deps.enabled()) return []
     return this.deps.store
       .links()
-      .filter((link) => this.deps.transport.paired(link.deviceId))
+      .filter((link) => this.paired(link.deviceId))
       .map((link) => ({
         deviceId: link.deviceId,
         name: link.name,
-        state: link.state,
         permission: link.permission,
-        online: this.deps.transport.online(link.deviceId),
-        mailbox: link.mailbox
+        online: this.deps.transport.online(link.deviceId)
       }))
-  }
-  /** Other Macs on the relay account that asked to link, while their invites are open. */
-  introductionList(): PeerIntroduction[] {
-    return this.deps.enabled() ? this.intros.list() : []
-  }
-  /**
-   * Asks another Mac on this relay account to link, without pairing first: the relay passes
-   * it a pairing invite for this Mac. When it accepts, it pairs and links at once.
-   */
-  async introduce(mailbox: string): Promise<void> {
-    this.requireEnabled()
-    await this.intros.introduce(mailbox)
-  }
-  /** Another Mac on the account left an introduction on the relay. */
-  receiveIntroduction(mailbox: string, note: PeerIntroductionNote): void {
-    if (this.deps.enabled()) this.intros.receive(mailbox, note)
-  }
-  /** Pairs with the Mac that left an introduction and links; returns the safety code. */
-  async acceptIntroduction(
-    id: string
-  ): Promise<{ deviceId: string; name: string; safetyCode: string }> {
-    this.requireEnabled()
-    const found = this.intros.take(id)
-    const paired = await this.deps.transport.pairInvite(found.invite)
-    await this.link(paired.deviceId, { token: found.token, mailbox: found.mailbox })
-    return paired
-  }
-  declineIntroduction(id: string): void {
-    this.intros.decline(id)
   }
   /** The experiment was switched. */
   settingsChanged(): void {
+    this.ensureLinks()
     this.router?.peersChanged()
     if (this.deps.enabled()) this.connectionsChanged(true)
     this.deps.changed()
   }
-  /** Asks a paired Mac this one connects to to link; it shows as waiting until accepted there. */
-  async link(
-    deviceId: string,
-    introduced: { token: string; mailbox: string } | null = null
-  ): Promise<void> {
-    this.requireEnabled()
-    const host = this.deps.transport.hosts().find((h) => h.deviceId === deviceId)
-    if (!host) throw new OwltoError('invalid_request', 'Pair with this Mac first.')
-    const reply = infoReplySchema.shape.state.parse(
-      await this.deps.transport.request(deviceId, 'peer.link', {
-        name: this.deps.transport.deviceName(),
-        ...(introduced ? { token: introduced.token } : {})
+  /** Whether this Mac can reach the other one: only paired Macs it connects to take part. */
+  private paired(deviceId: string): boolean {
+    return this.deps.transport.hosts().some((host) => host.deviceId === deviceId)
+  }
+  /**
+   * Gives every paired Mac this one connects to a link, sharing the project list until the
+   * user picks otherwise. Links are not asked for and accepted any more.
+   */
+  private ensureLinks(): void {
+    if (!this.deps.enabled()) return
+    let changed = false
+    const at = this.now().toISOString()
+    for (const host of this.deps.transport.hosts()) {
+      const link = this.deps.store.link(host.deviceId)
+      if (link?.state === 'active') continue
+      this.deps.store.saveLink({
+        deviceId: host.deviceId,
+        name: host.name,
+        state: 'active',
+        permission: link?.permission ?? 'projects',
+        threadId: link?.threadId ?? null,
+        mailbox: link?.mailbox ?? null,
+        createdAt: link?.createdAt ?? at,
+        updatedAt: at
       })
-    )
-    const existing = this.deps.store.link(deviceId)
-    this.saveLink(
-      deviceId,
-      host.name,
-      reply === 'active' ? 'active' : 'outgoing',
-      existing,
-      introduced?.mailbox
-    )
-  }
-  /** Accepts a Mac that asked to link. */
-  async accept(deviceId: string): Promise<void> {
-    this.requireEnabled()
-    const link = this.deps.store.link(deviceId)
-    if (!link || link.state !== 'incoming')
-      throw new OwltoError('request_unavailable', 'This Mac is not asking to link.')
-    this.saveLink(deviceId, link.name, 'active', link)
-    // The other Mac learns it now when connected, else at the next reconnect.
-    void this.sync(deviceId)
-  }
-  /** Declines a request or ends a link, on both Macs when the other is connected. */
-  async unlink(deviceId: string): Promise<void> {
-    this.deps.store.removeLink(deviceId)
-    this.router?.peersChanged()
-    this.deps.changed()
-    if (this.deps.transport.online(deviceId))
-      await this.deps.transport.request(deviceId, 'peer.unlink', null).catch(() => {})
+      changed = true
+    }
+    if (changed) this.router?.peersChanged()
   }
   setPermission(deviceId: string, permission: PeerPermission): void {
+    this.ensureLinks()
     const link = this.deps.store.link(deviceId)
-    if (!link) throw new OwltoError('request_unavailable', 'This Mac is not linked.')
+    if (!link) throw new OwltoError('request_unavailable', 'This Mac is not paired both ways.')
     this.deps.store.saveLink({ ...link, permission, updatedAt: this.now().toISOString() })
     this.router?.peersChanged()
     this.deps.changed()
@@ -249,6 +194,7 @@ export class PeerService implements RouterPeers {
    */
   connectionsChanged(all = false): void {
     if (!this.deps.enabled()) return
+    this.ensureLinks()
     for (const link of this.deps.store.links()) {
       const online = this.deps.transport.online(link.deviceId)
       const was = this.online.has(link.deviceId)
@@ -276,18 +222,9 @@ export class PeerService implements RouterPeers {
         this.granted.set(deviceId, granted)
         this.router?.peersChanged()
       }
-      if (reply.state === null) {
-        // The other Mac forgot this link: it was declined or removed there.
-        if (link.state !== 'incoming') {
-          this.deps.store.removeLink(deviceId)
-          this.router?.peersChanged()
-          this.deps.changed()
-        }
-        return
-      }
-      if (link.state === 'outgoing' && reply.state === 'active')
-        this.saveLink(deviceId, link.name, 'active', link)
-      if (this.deps.store.link(deviceId)?.state !== 'active' || reply.state !== 'active') return
+      // The other Mac has no link yet (its experiment is off, or it cannot reach this one), or
+      // it ignores this Mac: nothing can be delivered there now.
+      if (reply.state !== 'active' || granted === 'off') return
       await this.flush(deviceId)
       await this.checkAsks(deviceId)
     } catch {
@@ -349,22 +286,10 @@ export class PeerService implements RouterPeers {
       throw new OwltoError('remote_unsupported', 'Cross-device collaboration is off on this Mac.')
     switch (method) {
       case 'peer.info': {
+        this.ensureLinks()
         const link = this.deps.store.link(deviceId)
-        return { state: link?.state ?? null, permission: link?.permission ?? null }
+        return { state: link ? 'active' : null, permission: link?.permission ?? null }
       }
-      case 'peer.link': {
-        const input = z
-          .object({ name: nameSchema, token: z.string().uuid().optional() })
-          .parse(params)
-        return this.linkRequested(deviceId, input.name, input.token ?? null)
-      }
-      case 'peer.unlink':
-        if (this.deps.store.link(deviceId)) {
-          this.deps.store.removeLink(deviceId)
-          this.router?.peersChanged()
-          this.deps.changed()
-        }
-        return null
       case 'peer.projects': {
         this.activeLink(deviceId)
         const input = z
@@ -397,38 +322,14 @@ export class PeerService implements RouterPeers {
         }
         return statuses
       }
+      default:
+        throw new OwltoError('remote_unsupported', 'This Owlto does not know that request.')
     }
-  }
-  private linkRequested(
-    deviceId: string,
-    name: string,
-    token: string | null
-  ): PeerLinkRecord['state'] {
-    if (!this.deps.transport.paired(deviceId))
-      throw new OwltoError('remote_identity_changed', 'This device is not paired.')
-    const link = this.deps.store.link(deviceId)
-    if (link?.state === 'active') return 'active'
-    // This Mac introduced itself: the user asked here, and accepted there.
-    const mailbox = token ? this.intros.claim(token) : null
-    if (mailbox) {
-      this.saveLink(deviceId, name, 'active', link, mailbox)
-      return 'active'
-    }
-    // Both Macs asked: that is consent on both sides.
-    const state = link?.state === 'outgoing' ? 'active' : 'incoming'
-    this.saveLink(deviceId, name, state, link)
-    if (state === 'incoming')
-      this.deps.notify?.({
-        title: name,
-        body: 'wants to link for cross-device collaboration.',
-        routerId: null
-      })
-    return state
   }
   private activeLink(deviceId: string): PeerLinkRecord {
     const link = this.deps.store.link(deviceId)
-    if (link?.state !== 'active')
-      throw new OwltoError('remote_unsupported', 'This Mac is not linked for collaboration.')
+    if (!link || link.permission === 'off')
+      throw new OwltoError('remote_unsupported', 'This Mac does not collaborate with yours.')
     return link
   }
   /** Handles an envelope stored for the first time. */
@@ -605,32 +506,6 @@ export class PeerService implements RouterPeers {
     void this.flush(deviceId)
     return 'delivered'
   }
-  private saveLink(
-    deviceId: string,
-    name: string,
-    state: PeerLinkRecord['state'],
-    existing: PeerLinkRecord | null,
-    mailbox?: string
-  ): void {
-    const at = this.now().toISOString()
-    this.deps.store.saveLink({
-      deviceId,
-      name,
-      state,
-      permission: existing?.permission ?? 'projects',
-      threadId: existing?.threadId ?? null,
-      mailbox: mailbox ?? existing?.mailbox ?? null,
-      createdAt: existing?.createdAt ?? at,
-      updatedAt: at
-    })
-    this.router?.peersChanged()
-    this.deps.changed()
-  }
-  private requireEnabled(): void {
-    if (!this.deps.enabled())
-      throw new OwltoError('request_unavailable', 'Turn on cross-device collaboration first.')
-  }
-
   // ── The Router's side ──────────────────────────────────────────────────
 
   active(): { key: string; summary: string } | null {

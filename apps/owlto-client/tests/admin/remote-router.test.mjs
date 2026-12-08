@@ -357,6 +357,42 @@ test('revoking a device closes it out; it cannot reconnect with its old key', as
   assert.equal(host.calls.length, 0)
 })
 
+test('a Mac turned away stays paired but cannot connect until it is let back in', async (t) => {
+  const { host, laptop, remote } = await paired(t)
+  const id = laptop.store.deviceId
+  host.service.setClientAllowed(id, false)
+  assert.equal(host.service.overview().clients[0].allowed, false)
+  await until(() => laptop.service.overview().devices[0].status !== 'online')
+  await assert.rejects(laptop.service.call(remote.deviceId, 'snapshot', undefined))
+  host.service.setClientAllowed(id, true)
+  laptop.service.wake()
+  await until(() => laptop.service.overview().devices[0].status === 'online')
+  await laptop.service.call(remote.deviceId, 'interruptRouter', randomUUID())
+  assert.deepEqual(
+    host.calls.map((c) => c.name),
+    ['interruptRouter']
+  )
+})
+
+test('pairing a Mac on the same network pairs both ways, and only the typed side asks', async (t) => {
+  const net = network()
+  const host = device(t, 'mini', net)
+  const laptop = device(t, 'laptop', net, {
+    addresses: () => [{ host: 'laptop', interface: 'en0', recommended: true }]
+  })
+  await host.service.setAccess(true)
+  await laptop.service.setAccess(true)
+  const { pairing } = host.service.startPairing()
+  await laptop.service.pair({ address: 'mini', code: pairing.code })
+  await until(() => laptop.service.overview().clients.length === 1)
+  await until(() => host.service.overview().devices[0]?.status === 'online')
+  assert.equal(laptop.service.overview().clients[0].deviceId, host.store.deviceId)
+  assert.equal(host.service.overview().devices[0].deviceId, laptop.store.deviceId)
+  assert.equal(host.service.overview().justPaired.deviceId, laptop.store.deviceId)
+  assert.equal(laptop.service.overview().justPaired, null, 'the way back pairs silently')
+  assert.equal(laptop.service.overview().pairing, null, 'and leaves no code open')
+})
+
 test('a host that restarts is reconnected with the stored keys', async (t) => {
   const { host, laptop, remote } = await paired(t)
   await host.service.setAccess(false)
@@ -880,6 +916,39 @@ test('removing a Mac from the relay account cuts it off and ends its sign-in', a
   laptop.service.wake()
   await new Promise((resolve) => setTimeout(resolve, 300))
   assert.equal(laptop.service.overview().relay.state, 'offline')
+})
+
+test('Macs on one relay account pair both ways on their own', async (t) => {
+  const { url } = await localRelay(t, {
+    verifyIdentity: async () => ({ id: 7, login: 'yanlin' })
+  })
+  const signedIn = async (name) => {
+    const mac = device(t, name, network(), {
+      relayUrl: url,
+      relayHttp: relayGitHub(`gho_${name}_0123456789abcdef`, [])
+    })
+    await mac.service.setAccess(true)
+    await Promise.all([mac.service.setRelay(true), mac.service.relaySignIn('github')])
+    await until(() => mac.service.overview().relay.state === 'online')
+    return mac
+  }
+  const mini = await signedIn('mini')
+  const laptop = await signedIn('laptop')
+  const both = (mac, other) => {
+    const overview = mac.service.overview()
+    return (
+      overview.devices.some((d) => d.deviceId === other.store.deviceId) &&
+      overview.clients.some((c) => c.deviceId === other.store.deviceId && c.mailbox)
+    )
+  }
+  await until(() => both(mini, laptop) && both(laptop, mini), 15_000)
+  assert.equal(mini.service.overview().justPaired, null, 'nothing to confirm by hand')
+  assert.equal(laptop.service.overview().justPaired, null)
+  await mini.service.call(laptop.store.deviceId, 'interruptRouter', randomUUID())
+  assert.deepEqual(
+    laptop.calls.map((c) => c.name),
+    ['interruptRouter']
+  )
 })
 
 test('a message sent while the host is away waits on the relay and runs once when it returns', async (t) => {

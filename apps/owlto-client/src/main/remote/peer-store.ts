@@ -3,7 +3,6 @@ import {
   OPEN_PEER_ASK_STATUSES,
   type PeerAskStatus,
   type PeerEnvelope,
-  type PeerLinkState,
   type PeerPermission,
   peerEnvelopeSchema
 } from '../../shared/peers.js'
@@ -13,7 +12,7 @@ import type { OwltoStore } from '../app/store.js'
 export type PeerLinkRecord = {
   deviceId: string
   name: string
-  state: PeerLinkState
+  state: 'outgoing' | 'incoming' | 'active'
   permission: PeerPermission
   threadId: string | null
   mailbox: string | null
