@@ -1,0 +1,1 @@
+- Projects page: with paired devices, the Projects page groups its cards by device and follows the device filter; a card opens its project on its own device, and opening the page no longer switches back to this Mac. (#299)
