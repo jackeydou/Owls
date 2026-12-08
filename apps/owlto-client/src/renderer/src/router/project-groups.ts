@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { Project } from '../../../shared/app'
+import type { Project, Router } from '../../../shared/app'
 import type { RouterWorker } from '../../../shared/router'
 import { workerHome } from '../../../shared/workspace'
 import { useAppStore } from '../app/store'
@@ -21,6 +21,8 @@ export type ProjectGroup = {
   name: string
   online: boolean
   projects: Project[]
+  /** The device's threads. */
+  routers: Router[]
   /** Workers by home (project id or the Workspace's), newest first. */
   workers: ReadonlyMap<string, RouterWorker[]>
 }
@@ -52,6 +54,7 @@ export function useProjectGroups(): ProjectGroup[] {
           name: '',
           online: true,
           projects,
+          routers,
           workers: workersByHome(routers, workers, homes, new Set())
         }
       ]
@@ -67,9 +70,9 @@ export function useProjectGroups(): ProjectGroup[] {
       const owner = device.id === overview.deviceId ? null : device.id
       const base = { device: device.id, owner, name: device.name, online: device.online }
       if (device.id === viewedId)
-        return { ...base, projects, workers: workersByHome(routers, workers, homes, seen) }
+        return { ...base, projects, routers, workers: workersByHome(routers, workers, homes, seen) }
       const threads: DeviceThreads | null | undefined = owner ? remote[owner] : local
-      if (!threads) return { ...base, projects: [], workers: new Map() }
+      if (!threads) return { ...base, projects: [], routers: [], workers: new Map() }
       const deviceRoot = owner ? null : root
       const deviceHomes = new Map(
         threads.workers.map((w) => [w.id, workerHome(w, threads.projects, deviceRoot)])
@@ -77,6 +80,8 @@ export function useProjectGroups(): ProjectGroup[] {
       return {
         ...base,
         projects: threads.projects,
+        // Threads another device only knows of are drawn with the device that runs them.
+        routers: threads.routers.filter((r) => r.deviceId === device.id),
         workers: workersByHome(threads.routers, threads.workers, deviceHomes, seen)
       }
     })

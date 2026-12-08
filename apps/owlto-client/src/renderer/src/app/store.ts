@@ -272,7 +272,7 @@ export const useAppStore = create<State>((set, get) => {
     }
   }
   /**
-   * Notes, automations, pull requests, projects, and Settings belong to this Mac, so
+   * Notes, automations, pull requests, and Settings belong to this Mac, so
    * opening them while another device's Router is shown switches back first.
    */
   function onThisMac() {
@@ -607,8 +607,8 @@ export const useAppStore = create<State>((set, get) => {
       onThisMac()
       set({ view: 'cards', error: null })
     },
+    // Lists every device's projects, so it keeps whichever device the window shows.
     showProjects: () => {
-      onThisMac()
       set({ view: 'projects', error: null })
     },
     showPullRequests: () => {

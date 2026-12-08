@@ -300,7 +300,7 @@ export function Sidebar() {
             type="button"
             className="router-sidebar-item router-sidebar-action"
             aria-current={onProjects || undefined}
-            onClick={() => void onThisMac(showProjects)()}
+            onClick={showProjects}
           >
             <FolderIcon size={17} />
             <span>{t('projectsPage.title')}</span>
