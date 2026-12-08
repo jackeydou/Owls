@@ -11,8 +11,14 @@
  *
  * It prints a pairing code; in the simulator, pair with 127.0.0.1:<port>. Pairings persist in
  * the data directory (default: a folder in the system temp directory).
+ *
+ * To try several Macs, run one dev host per Mac, each with its own --port, --data, and
+ * --name. --peer <deviceId>:<name> (repeatable) adds asks between this host and that
+ * device: give two hosts each other's device id (printed at start) and the phone, paired
+ * with both, sees both sides of the same asks. A peer the phone is not paired with shows
+ * as a device it can pair.
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -28,7 +34,11 @@ const { values: args } = parseArgs({
     port: { type: 'string', default: '47330' },
     data: { type: 'string', default: join(tmpdir(), 'owlto-ios-dev-host') },
     /** A relay to register with, e.g. ws://127.0.0.1:8790 from `pnpm --filter @owlto/relay serve`. */
-    relay: { type: 'string' }
+    relay: { type: 'string' },
+    /** The name the phone lists this Mac under. */
+    name: { type: 'string', default: 'Owlto Dev Host' },
+    /** Another device to have asks with, as <deviceId>:<name>; repeatable. */
+    peer: { type: 'string', multiple: true, default: [] }
   }
 })
 
@@ -315,6 +325,91 @@ function seed() {
     false
   )
   hover.error = { code: 'router_unavailable', message: 'The Router agent stopped responding.' }
+
+  for (const spec of args.peer) seedPeer(spec)
+}
+
+// MARK: Asks between devices
+
+/** Asks this host holds a side of, by id: the shape `peerAsks` summarizes. */
+const asks = new Map()
+
+/** The same id on both hosts for the same ask, so the phone can put the two sides together. */
+function askId(from, to, n) {
+  const hex = createHash('sha256').update(`${from}->${to}#${n}`).digest('hex')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
+
+/**
+ * Two asks with each peer, the same on both hosts: the device with the lower id asks the
+ * other to build and upload the iOS app (at work), and the other asks back to restart the
+ * relay and capture traffic (waiting for approval on the lower one).
+ */
+function seedPeer(spec) {
+  const [deviceId, ...rest] = spec.split(':')
+  const name = rest.join(':') || deviceId
+  const me = db.deviceId
+  const low = me < deviceId ? me : deviceId
+  const high = me < deviceId ? deviceId : me
+  const scripted = [
+    { id: askId(low, high, 1), from: low, status: 'running', text: '打包 iOS 并上传 TestFlight' },
+    {
+      id: askId(high, low, 1),
+      from: high,
+      status: 'approval',
+      text: '重启 relay 并抓包：抓 5 分钟 47320 端口的包，把 pcap 发回来。'
+    }
+  ]
+  for (const ask of scripted) {
+    const direction = ask.from === me ? 'out' : 'in'
+    const title =
+      direction === 'out' ? `请 ${name} 帮忙：${ask.text.split('：')[0]}` : `来自 ${name} 的请求`
+    const router = newRouter(title, 'project-owls', minutesAgo(direction === 'out' ? 25 : 5))
+    const peerItem = item('peer', ask.text, {
+      peer: { deviceId, name, direction, kind: 'ask', askId: ask.id, status: ask.status }
+    })
+    pushItems(
+      router,
+      direction === 'out'
+        ? [
+            item('user', `${ask.text}，这台没有签名证书。`),
+            item('assistant', `这台做不了，我请 ${name} 来。`),
+            peerItem
+          ]
+        : [peerItem],
+      false
+    )
+    asks.set(ask.id, {
+      id: ask.id,
+      direction,
+      deviceId,
+      routerId: router.id,
+      status: ask.status,
+      text: ask.text,
+      projectId: 'project-owls',
+      workers: [],
+      createdAt: router.createdAt,
+      updatedAt: router.updatedAt,
+      itemId: peerItem.id
+    })
+  }
+}
+
+function peerAskSummaries() {
+  return [...asks.values()]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+    .map(({ text, itemId, ...ask }) => ({ ...ask, title: text.split('\n')[0].slice(0, 80) }))
+}
+
+function setAskStatus(ask, status) {
+  ask.status = status
+  ask.updatedAt = now()
+  const entries = items.get(ask.routerId) ?? []
+  const entry = entries.find((e) => e.item.id === ask.itemId)
+  if (!entry) return
+  entry.item = { ...entry.item, peer: { ...entry.item.peer, status } }
+  entry.rev = rev++
+  emit({ type: 'thread-items', routerId: ask.routerId, items: [entry] })
 }
 
 function pushItems(router, added, notify = true) {
@@ -511,6 +606,15 @@ const api = {
     touchSession(found.session)
     if (worker && decision === 'accept') later(2500, () => finishWorker(worker, found.session))
   },
+  peerAsks: () => peerAskSummaries(),
+  resolvePeerAsk: ({ askId, allow }) => {
+    const ask = asks.get(askId)
+    if (!ask || ask.direction !== 'in' || ask.status !== 'approval')
+      throw new Error('That request is no longer waiting.')
+    setAskStatus(ask, allow ? 'running' : 'declined')
+    if (allow) later(4000, () => setAskStatus(ask, 'done'))
+    return null
+  },
   previewFile: ({ ref }) => ({
     status: 'ok',
     preview: {
@@ -570,7 +674,7 @@ const service = new RemoteService({
   toFailure,
   changed: (overview) => report(overview),
   remoteEvent: () => {},
-  deviceName: () => 'Owlto Dev Host',
+  deviceName: () => args.name,
   addresses: () => ['127.0.0.1']
 })
 
@@ -586,6 +690,7 @@ function report(overview) {
 }
 
 seed()
+console.log(`${args.name} · device id ${db.deviceId}`)
 const started = await service.setAccess(true)
 if (!started.listening) {
   console.error(started.listenError ?? `Could not listen on port ${port}.`)

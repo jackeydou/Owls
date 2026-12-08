@@ -1,33 +1,46 @@
 import SwiftUI
 
-/// The owls that are out on one Mac: every worker that is running or waiting on the user.
-/// Those waiting come first, then the most recently active.
+/// The owls that are out on one or more Macs: every worker that is running or waiting on the
+/// user. Those waiting come first, then the most recently active.
 struct Roost {
   struct Owl: Identifiable {
+    /// The Mac the worker runs on.
+    let hostId: String
     let worker: Worker
     let needsYou: Bool
-    var id: String { worker.id }
+    let project: String?
+    var id: String { "\(hostId)/\(worker.id)" }
   }
 
   let owls: [Owl]
   let working: Int
   let waiting: Int
+  /// How many Macs the owls are out on.
+  let devices: Int
 
   @MainActor
   init(store: HostStore) {
-    let all = store.workers.compactMap { worker -> Owl? in
-      guard worker.status != .removed else { return nil }
-      let needsYou = !store.pendingRequests(for: worker).isEmpty
-      guard worker.isWorking || needsYou else { return nil }
-      return Owl(worker: worker, needsYou: needsYou)
+    self.init(stores: [store])
+  }
+
+  @MainActor
+  init(stores: [HostStore]) {
+    let all = stores.flatMap { store in
+      store.workers.compactMap { worker -> Owl? in
+        guard worker.status != .removed else { return nil }
+        let needsYou = !store.pendingRequests(for: worker).isEmpty
+        guard worker.isWorking || needsYou else { return nil }
+        return Owl(hostId: store.deviceId, worker: worker, needsYou: needsYou, project: store.project(worker.projectId)?.name)
+      }
     }
     owls = all.sorted { lhs, rhs in
       if lhs.needsYou != rhs.needsYou { return lhs.needsYou }
       if lhs.worker.updatedAt != rhs.worker.updatedAt { return lhs.worker.updatedAt > rhs.worker.updatedAt }
-      return lhs.worker.id < rhs.worker.id
+      return lhs.id < rhs.id
     }
     working = all.filter { $0.worker.isWorking }.count
     waiting = all.filter(\.needsYou).count
+    devices = Set(all.map(\.hostId)).count
   }
 }
 
@@ -37,7 +50,6 @@ struct Roost {
 /// the list of every owl.
 struct RoostPanel: View {
   let roost: Roost
-  let store: HostStore
   var open: () -> Void
 
   private static let alone = 4
@@ -49,7 +61,8 @@ struct RoostPanel: View {
         Theme.night
         sky
         VStack(alignment: .leading, spacing: 4) {
-          Text("Out tonight").font(OwlFont.mono).tracking(1.2).textCase(.uppercase).foregroundStyle(Theme.onNightMuted)
+          (Text("Out tonight") + (roost.devices > 1 ? Text(verbatim: " · ") + Text("across \(roost.devices) devices") : Text(verbatim: "")))
+            .font(OwlFont.mono).tracking(1.2).textCase(.uppercase).foregroundStyle(Theme.onNightMuted)
           Text(headline).displayFont(.title2.weight(.bold), size: 26, relativeTo: .title2).foregroundStyle(Theme.onNight)
         }
         .padding(.leading, 20)
@@ -100,7 +113,7 @@ struct RoostPanel: View {
       ForEach(roost.owls) { owl in
         VStack(spacing: 11) {
           ringed(owl)
-          Text(verbatim: store.project(owl.worker.projectId)?.name ?? "")
+          Text(verbatim: owl.project ?? "")
             .font(OwlFont.mono)
             .lineLimit(1)
             .foregroundStyle(owl.needsYou ? Theme.moon : Theme.onNightMuted)
@@ -230,10 +243,10 @@ struct NeedsYouStrip: View {
   }
 }
 
-/// Every owl that is out on one Mac. Those waiting on the user stay on top; the rest are
-/// grouped by project.
+/// Every owl that is out on the given Macs. Those waiting on the user stay on top; the rest
+/// are grouped by project, and by Mac where there are several.
 struct AllOwlsView: View {
-  let hostId: String
+  let hostIds: [String]
   @Environment(RemoteHub.self) private var hub
   @Environment(\.dismiss) private var dismiss
   @State private var filter: Filter = .all
@@ -249,9 +262,7 @@ struct AllOwlsView: View {
 
   var body: some View {
     ScrollView {
-      if let store = hub.stores[hostId] {
-        content(store)
-      }
+      content(hostIds.compactMap { hub.stores[$0] })
     }
     .background(Theme.background)
     .toolbar(.hidden, for: .navigationBar)
@@ -259,8 +270,8 @@ struct AllOwlsView: View {
   }
 
   @ViewBuilder
-  private func content(_ store: HostStore) -> some View {
-    let roost = Roost(store: store)
+  private func content(_ stores: [HostStore]) -> some View {
+    let roost = Roost(stores: stores)
     let waiting = roost.owls.filter(\.needsYou)
     // An owl can be running and waiting at once; it then shows under both filters.
     let running = roost.owls.filter { $0.worker.isWorking }
@@ -297,22 +308,22 @@ struct AllOwlsView: View {
         SectionLabel("Needs You", color: Theme.warning).padding(.top, 6).padding(.horizontal, 4)
         ForEach(waiting) { owl in
           Button {
-            attention = store.attention.first { item in
+            attention = hub.stores[owl.hostId]?.attention.first { item in
               if case .request(_, let worker, _, _, _) = item { return worker.id == owl.worker.id }
               return false
             }
           } label: {
-            OwlRow(owl: owl, store: store)
+            OwlRow(owl: owl)
           }
           .buttonStyle(PressStyle())
         }
       }
       if filter != .needsYou {
-        ForEach(groups(filter == .running ? running : roost.owls.filter { !$0.needsYou }, store: store)) { group in
+        ForEach(groups(filter == .running ? running : roost.owls.filter { !$0.needsYou }, devices: roost.devices > 1)) { group in
           SectionLabel(verbatim: group.name).padding(.top, 6).padding(.horizontal, 4)
           ForEach(group.owls) { owl in
-            NavigationLink(value: WorkerRoute(hostId: hostId, workerId: owl.worker.id)) {
-              OwlRow(owl: owl, store: store)
+            NavigationLink(value: WorkerRoute(hostId: owl.hostId, workerId: owl.worker.id)) {
+              OwlRow(owl: owl)
             }
             .buttonStyle(PressStyle())
           }
@@ -324,9 +335,12 @@ struct AllOwlsView: View {
     .padding(.bottom, 24)
   }
 
-  private func groups(_ owls: [Roost.Owl], store: HostStore) -> [ProjectGroup] {
+  private func groups(_ owls: [Roost.Owl], devices: Bool) -> [ProjectGroup] {
     let none = String(localized: "No project")
-    return Dictionary(grouping: owls) { store.project($0.worker.projectId)?.name ?? none }
+    return Dictionary(grouping: owls) { owl in
+      let project = owl.project ?? none
+      return devices ? "\(hub.host(owl.hostId)?.name ?? "") · \(project)" : project
+    }
       .map { ProjectGroup(name: $0.key, owls: $0.value) }
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
@@ -334,10 +348,10 @@ struct AllOwlsView: View {
 
 private struct OwlRow: View {
   let owl: Roost.Owl
-  let store: HostStore
+  @Environment(RemoteHub.self) private var hub
 
   var body: some View {
-    let pending = store.pendingRequests(for: owl.worker)
+    let pending = hub.stores[owl.hostId]?.pendingRequests(for: owl.worker) ?? []
     HStack(spacing: 12) {
       OwlAvatar(speaker: OwlSpeaker(owl.worker.provider), working: owl.worker.isWorking, size: 40)
       VStack(alignment: .leading, spacing: 6) {

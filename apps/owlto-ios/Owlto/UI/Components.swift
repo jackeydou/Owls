@@ -189,6 +189,9 @@ struct Composer: View {
   var quotes: Binding<[DraftQuote]>?
   /// Moves the caret here, such as after the user quotes a message.
   var focusRequest = 0
+  /// Sits at the bottom left, in a row of controls under the text, such as the device a new
+  /// thread starts on.
+  var accessory: AnyView?
   @FocusState private var focused: Bool
   @Environment(\.skin) private var skin
 
@@ -202,22 +205,26 @@ struct Composer: View {
   }
 
   private var field: some View {
-    HStack(alignment: .bottom, spacing: 8) {
-      if let attachments { AttachmentMenu(attachments: attachments, onError: onError) }
-      TextField(placeholder, text: $text, axis: .vertical)
-        .lineLimit(1...6)
-        .focused($focused)
-        .padding(.vertical, 8)
-      AsyncButton(action: {
-        try await send()
-      }, onError: onError) {
-        sendIcon
+    Group {
+      if let accessory {
+        // The text gets the whole width, the controls a row under it, as on the desktop.
+        VStack(alignment: .leading, spacing: 2) {
+          input
+          HStack(spacing: 8) {
+            accessory
+            if let attachments { AttachmentMenu(attachments: attachments, onError: onError) }
+            Spacer(minLength: 0)
+            sendButton
+          }
+        }
+        .padding(.top, 6)
+      } else {
+        HStack(alignment: .bottom, spacing: 8) {
+          if let attachments { AttachmentMenu(attachments: attachments, onError: onError) }
+          input
+          sendButton
+        }
       }
-      .disabled(!canSend)
-      // Return is a new line, as in the desktop thread; with a hardware keyboard Command-Return
-      // sends, the desktop's ⌘↵.
-      .keyboardShortcut(.return, modifiers: .command)
-      .accessibilityLabel(Text(sendLabel))
     }
     .padding(.leading, 14)
     .padding(.trailing, 6)
@@ -227,6 +234,26 @@ struct Composer: View {
     .tint(skin == .doodle ? Theme.doodleAmber : nil)
     .padding(.horizontal, 12)
     .padding(.bottom, 8)
+  }
+
+  private var input: some View {
+    TextField(placeholder, text: $text, axis: .vertical)
+      .lineLimit(1...6)
+      .focused($focused)
+      .padding(.vertical, 8)
+  }
+
+  private var sendButton: some View {
+    AsyncButton(action: {
+      try await send()
+    }, onError: onError) {
+      sendIcon
+    }
+    .disabled(!canSend)
+    // Return is a new line, as in the desktop thread; with a hardware keyboard Command-Return
+    // sends, the desktop's ⌘↵.
+    .keyboardShortcut(.return, modifiers: .command)
+    .accessibilityLabel(Text(sendLabel))
   }
 
   @ViewBuilder

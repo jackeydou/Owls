@@ -1,0 +1,1 @@
+- iOS: with several Macs paired, Threads is one list with a device filter and device icons, asks between devices show as a card with a five-step track and on a Between devices page (lanes split at the hinge on an open iPhone Duo), asks from another device can be allowed or declined from Needs You, and a new thread picks its device from a chip in the composer. (#295)

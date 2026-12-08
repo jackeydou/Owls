@@ -189,8 +189,9 @@ struct ForwardedMessage: View {
 }
 
 /// Cross-device collaboration in a thread: a message, ask, or reply between this Mac's
-/// Router and another Mac's, as the desktop's `PeerMessage` shows it. An ask that waits
-/// for the user carries Allow and Decline.
+/// Router and another Mac's, as the desktop's `PeerMessage` shows it. An ask this Mac sent
+/// is a request card with its track; an ask that waits for the user carries Allow and
+/// Decline.
 struct PeerMessage: View {
   let item: Item
   let hostId: String
@@ -199,34 +200,54 @@ struct PeerMessage: View {
 
   var body: some View {
     if let peer = item.peer {
-      VStack(alignment: .leading, spacing: 6) {
-        Label {
-          Text(verbatim: [Self.label(peer), Self.status(peer)].compactMap { $0 }.joined(separator: " · "))
-        } icon: {
-          Image(systemName: "laptopcomputer")
-        }
-        .font(.caption)
-        .foregroundStyle(Theme.secondary)
-        Text(item.text).font(.subheadline)
-        if peer.kind == "ask", peer.direction == "in", peer.status == "approval", let askId = peer.askId {
-          HStack(spacing: 10) {
-            AsyncButton(action: { try await resolve(askId, allow: false) }, onError: onError) { Text("Decline") }
-              .buttonStyle(OwltoButtonStyle(kind: .secondary, height: 40))
-            AsyncButton(action: { try await resolve(askId, allow: true) }, onError: onError) { Text("Allow") }
-              .buttonStyle(OwltoButtonStyle(height: 40))
-          }
-          .padding(.top, 2)
-        }
+      if peer.kind == "ask", peer.direction == "out" {
+        let link = peer.askId.flatMap { id in hub.askLinks.first { $0.id == id } }
+        PeerRequestCard(
+          toDeviceId: peer.deviceId,
+          text: item.text,
+          status: link?.status ?? PeerAskStatus(item: peer.status) ?? .sent,
+          open: Self.route(link, to: peer.deviceId, hub: hub)
+        )
+      } else {
+        quote(peer)
       }
-      .padding(.leading, 10)
-      .overlay(alignment: .leading) {
-        Rectangle().fill(Theme.connector).frame(width: 3).clipShape(Capsule())
+    }
+  }
+
+  private func quote(_ peer: Item.PeerRef) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 6) {
+        DeviceGlyphView(icon: hub.icon(peer.deviceId), size: 14)
+        Text(verbatim: [Self.label(peer), Self.status(peer)].compactMap { $0 }.joined(separator: " · "))
       }
+      .font(.caption)
+      .foregroundStyle(Theme.secondary)
+      Text(item.text).font(.subheadline)
+      if peer.kind == "ask", peer.direction == "in", peer.status == "approval", let askId = peer.askId {
+        HStack(spacing: 10) {
+          AsyncButton(action: { try await resolve(askId, allow: false) }, onError: onError) { Text("Decline") }
+            .buttonStyle(OwltoButtonStyle(kind: .secondary, height: 40))
+          AsyncButton(action: { try await resolve(askId, allow: true) }, onError: onError) { Text("Allow") }
+            .buttonStyle(OwltoButtonStyle(height: 40))
+        }
+        .padding(.top, 2)
+      }
+    }
+    .padding(.leading, 10)
+    .overlay(alignment: .leading) {
+      Rectangle().fill(hub.icon(peer.deviceId).tone.color.opacity(0.5)).frame(width: 3).clipShape(Capsule())
     }
   }
 
   private func resolve(_ askId: String, allow: Bool) async throws {
     try await hub.perform(hostId, "resolvePeerAsk", ["askId": askId, "allow": allow] as [String: Any])
+  }
+
+  /// The thread that shows the ask on the Mac it went to, when the phone is paired with that
+  /// Mac and has its side of the ask.
+  static func route(_ link: PeerAskLink?, to deviceId: String, hub: RemoteHub) -> ThreadRoute? {
+    guard hub.host(deviceId) != nil, let routerId = link?.toRouterId else { return nil }
+    return ThreadRoute(hostId: deviceId, routerId: routerId)
   }
 
   static func label(_ peer: Item.PeerRef) -> String {
@@ -240,18 +261,8 @@ struct PeerMessage: View {
   }
 
   static func status(_ peer: Item.PeerRef) -> String? {
-    guard peer.kind != "message", let status = peer.status else { return nil }
-    switch status {
-    case "sent": return String(localized: "Waiting for that Mac to come online")
-    case "delivered": return String(localized: "Delivered")
-    case "approval": return String(localized: "Waiting for approval")
-    case "running", "progress": return String(localized: "In progress")
-    case "done": return String(localized: "Done")
-    case "declined": return String(localized: "Declined")
-    case "failed": return String(localized: "Failed")
-    case "cancelled": return String(localized: "Cancelled")
-    default: return nil
-    }
+    guard peer.kind != "message", let status = PeerAskStatus(item: peer.status), !status.label.isEmpty else { return nil }
+    return status.label
   }
 }
 

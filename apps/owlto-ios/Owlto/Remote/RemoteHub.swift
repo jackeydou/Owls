@@ -65,11 +65,27 @@ final class RemoteHub {
   private static let relayHeadStart: TimeInterval = 0.3
   /// The APNs token, hex, once iOS hands it over; sent to each Mac with `registerPush`.
   private var pushToken: String?
+  /// The Macs the thread list shows: nil for all of them. Saved on this phone.
+  var threadDevices: [String]? {
+    didSet { deviceStore.threadDevices = threadDevices }
+  }
+  /// The Mac the last new thread started on. Saved on this phone.
+  var newThreadDevice: String? {
+    didSet { deviceStore.newThreadDevice = newThreadDevice }
+  }
+  /// A pending reload of a Mac's asks, so a burst of events reloads them once.
+  private var askReloads: [String: Task<Void, Never>] = [:]
+  /// Coalesces ask-touching events, as `ASK_RELOAD_MS` does on the desktop.
+  private static let askReloadDelay: UInt64 = 400_000_000
+  /// Threads already read once for the name of a Mac the phone is not paired with.
+  @ObservationIgnored private var peerNameReads: Set<String> = []
 
   init(deviceStore: DeviceStore = DeviceStore()) {
     self.deviceStore = deviceStore
     hosts = deviceStore.hosts()
     selectedHostId = hosts.first?.deviceId
+    threadDevices = deviceStore.threadDevices
+    newThreadDevice = deviceStore.newThreadDevice
     for host in hosts { stores[host.deviceId] = HostStore(deviceId: host.deviceId) }
   }
 
@@ -486,7 +502,11 @@ final class RemoteHub {
       keepalive: path == .relay ? .relay : .direct,
       onEvent: { [weak self] raw in
         let event = HostEvent.decode(raw)
-        Task { @MainActor in self?.stores[deviceId]?.apply(event) }
+        Task { @MainActor in
+          guard let self, let store = self.stores[deviceId] else { return }
+          if store.touchesAsks(event) { self.reloadAsksSoon(deviceId) }
+          store.apply(event)
+        }
       },
       onClose: { [weak self] in
         Task { @MainActor in self?.closed(deviceId, link: link) }
@@ -528,6 +548,7 @@ final class RemoteHub {
       let raw = try await rpc.request(method: "snapshot", params: nil)
       let snapshot = try JSONDecoder().decode(RpcValue<HostSnapshot>.self, from: raw).v
       stores[deviceId]?.load(snapshot)
+      await loadAsks(deviceId)
       for routerId in openThreads[deviceId] ?? [] {
         try? await openThread(deviceId, routerId)
       }
@@ -535,6 +556,40 @@ final class RemoteHub {
       lastError[deviceId] = .protocolViolation("snapshot: \(error)")
     } catch {
       lastError[deviceId] = RemoteError.from(error, pairing: false)
+    }
+  }
+}
+
+extension RemoteHub {
+  /// Loads a Mac's open and recent asks. A Mac that predates `peerAsks` answers it as an
+  /// unknown method and keeps none; a failed reload keeps what was last known.
+  func loadAsks(_ deviceId: String) async {
+    guard let asks: [PeerAskSummary] = try? await request(deviceId, "peerAsks") else { return }
+    stores[deviceId]?.setAsks(asks)
+  }
+
+  /// Learns the names of Macs the phone is not paired with, which asks name only by id:
+  /// reads, once each, the thread that shows such an ask, whose peer items carry the name.
+  func learnPeerNames() async {
+    let paired = Set(hosts.map(\.deviceId))
+    for hostId in stores.keys.sorted() {
+      for ask in stores[hostId]?.asks ?? [] where !paired.contains(ask.deviceId) && deviceName(ask.deviceId) == nil {
+        let key = "\(hostId)/\(ask.routerId)"
+        guard !peerNameReads.contains(key) else { continue }
+        peerNameReads.insert(key)
+        guard let items: [ThreadItem] = try? await request(hostId, "threadItems", ["routerId": ask.routerId, "after": 0]) else { continue }
+        if stores[hostId]?.threadItems[ask.routerId] == nil { stores[hostId]?.setItems(ask.routerId, items) }
+      }
+    }
+  }
+
+  fileprivate func reloadAsksSoon(_ deviceId: String) {
+    askReloads[deviceId]?.cancel()
+    askReloads[deviceId] = Task { [weak self] in
+      try? await Task.sleep(nanoseconds: Self.askReloadDelay)
+      guard !Task.isCancelled, let self else { return }
+      self.askReloads[deviceId] = nil
+      await self.loadAsks(deviceId)
     }
   }
 }

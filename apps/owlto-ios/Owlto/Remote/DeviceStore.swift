@@ -152,6 +152,8 @@ final class DeviceStore {
   private static let deviceIdKey = "remote.deviceId"
   private static let hostsKey = "remote.hosts"
   private static let keyAccount = "remote.identity"
+  private static let threadDevicesKey = "threads.devices"
+  private static let newThreadDeviceKey = "threads.newThreadDevice"
 
   init(defaults: UserDefaults = .standard, keychainService: String = "app.owlto.mobile.remote") {
     self.defaults = defaults
@@ -201,6 +203,18 @@ final class DeviceStore {
 
   func save(_ hosts: [PairedHost]) {
     defaults.set(try? JSONEncoder().encode(hosts), forKey: Self.hostsKey)
+  }
+
+  /// The Macs the thread list shows, as the user filtered it: nil for all of them.
+  var threadDevices: [String]? {
+    get { defaults.stringArray(forKey: Self.threadDevicesKey) }
+    set { defaults.set(newValue, forKey: Self.threadDevicesKey) }
+  }
+
+  /// The Mac the last new thread started on, where the next one starts by default.
+  var newThreadDevice: String? {
+    get { defaults.string(forKey: Self.newThreadDeviceKey) }
+    set { defaults.set(newValue, forKey: Self.newThreadDeviceKey) }
   }
 
   private func baseQuery() -> [String: Any] {

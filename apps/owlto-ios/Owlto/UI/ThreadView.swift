@@ -91,16 +91,20 @@ struct ThreadView: View {
         } else {
           banners
         }
-        Composer(
-          text: $draft,
-          placeholder: "Message the Router…",
-          sendLabel: "Send to the Router",
-          send: send,
-          onError: { error = describe($0) },
-          attachments: $attachments,
-          quotes: $quotes,
-          focusRequest: focusRequest
-        )
+        if hub.status(of: hostId) == .offline && hub.host(hostId)?.relay == nil {
+          OfflineComposerBar(hostId: hostId)
+        } else {
+          Composer(
+            text: $draft,
+            placeholder: placeholder,
+            sendLabel: "Send to the Router",
+            send: send,
+            onError: { error = describe($0) },
+            attachments: $attachments,
+            quotes: $quotes,
+            focusRequest: focusRequest
+          )
+        }
         if fold != nil {
           FoldDeck(hostId: hostId, routerId: routerId, waiting: waiting, open: { attention = $0 }, onError: { error = $0 })
         }
@@ -111,6 +115,7 @@ struct ThreadView: View {
     .background(Theme.background)
     .navigationTitle(titleBinding)
     .navigationBarTitleDisplayMode(.inline)
+    .deviceHeader(hostId: hostId)
     .toolbarTitleMenu {
       // The desktop renames by double-clicking the title; here the title's menu does it.
       RenameButton()
@@ -143,6 +148,12 @@ struct ThreadView: View {
   }
 
   private var displayTitle: String { router?.title ?? String(localized: "New thread") }
+
+  /// Says whose Router the message goes to when several Macs are paired.
+  private var placeholder: LocalizedStringKey {
+    guard hub.isMultiDevice, let name = hub.host(hostId)?.name else { return "Message the Router…" }
+    return "Message the Router on \(name)…"
+  }
 
   /// The title, renamed in place from the title menu; `renameThread` on the Mac.
   private var titleBinding: Binding<String> {
@@ -290,15 +301,9 @@ struct ThreadView: View {
     .accessibilityLabel(Text("Router is working…"))
   }
 
-  @ViewBuilder
-  /// What in this thread waits on the user.
+  /// What in this thread waits on the user, another Mac's ask included.
   private var waiting: [AttentionItem] {
-    (store?.attention ?? []).filter { item in
-      switch item {
-      case .request(_, let worker, _, _, _): return worker.routerId == routerId
-      case .batch(_, let router, _): return router.id == routerId
-      }
-    }
+    (store?.attention ?? []).filter { $0.routerId == routerId }
   }
 
   @ViewBuilder
