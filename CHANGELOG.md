@@ -11,6 +11,31 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.700-beta.1
+
+### Highlights
+
+- Settings → Devices is one My devices list: Macs on the same relay account pair both ways on their own, and the Projects page and sidebar group projects by device.
+- Each Router thread picks its own agent and model, and Cursor and Antigravity can now run the Router.
+
+### Changes
+
+- Devices: Settings → Devices is one My devices list with a This Mac card and per-device details. Macs on the same relay account pair both ways on their own, a Mac on the same network pairs both ways with one code, each device has its own Can use this Mac switch, and Router collaboration links paired Macs automatically (Off / Projects only / Ask me first / Trusted). The relay no longer pairs Macs across accounts. (#294)
+
+- Router: each thread picks its Router agent and model in a floating bar pinned under the thread, fixed once the thread starts; the device picker for new threads moved into the same bar; Settings no longer has a global Router engine. (#296)
+
+- Router: Cursor and Antigravity can now run the Router as well as workers. (#292)
+
+- Projects sidebar: with paired devices, the right sidebar's Projects list groups projects by device and follows the device filter, as the map does; workers open on their own device, settings and the Workspace offer show for this Mac only, and adding a project switches back to this Mac. (#297)
+
+- Projects page: with paired devices, the Projects page groups its cards by device and follows the device filter; a card opens its project on its own device, and opening the page no longer switches back to this Mac. (#299)
+
+- iOS: with several Macs paired, Threads is one list with a device filter and device icons, asks between devices show as a card with a five-step track and on a Between devices page (lanes split at the hinge on an open iPhone Duo), asks from another device can be allowed or declined from Needs You, and a new thread picks its device from a chip in the composer. (#295)
+
+### Fixes
+
+- Devices: messages and asks between Macs travel between paired threads, so a follow-up ask keeps the other Mac's thread and a later message lands in the thread that asked instead of a new one; an ask handed to a worker that already exists stays open until that worker reports instead of ending at once. (#298)
+
 ## 2026.12.600-beta.3
 
 ### Highlights
