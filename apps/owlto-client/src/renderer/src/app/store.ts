@@ -278,8 +278,12 @@ export const useAppStore = create<State>((set, get) => {
   function onThisMac() {
     if (viewingDevice()) void get().viewDevice(null)
   }
-  /** Lists a new or existing project and opens a new thread in it. */
-  function openProject(project: Project) {
+  /**
+   * Lists a new or existing project and opens a new thread in it. Projects are added on this
+   * Mac, so a window showing another device switches back first.
+   */
+  async function openProject(project: Project) {
+    if (viewingDevice()) await get().viewDevice(null)
     set((state) => ({
       projects: [...state.projects.filter((p) => p.id !== project.id), project].sort((a, b) =>
         a.name.localeCompare(b.name)
@@ -292,7 +296,7 @@ export const useAppStore = create<State>((set, get) => {
   }
   async function addProject(fn: () => Promise<Reply<Project>>): Promise<Failure | null> {
     try {
-      openProject(unwrap(await fn()))
+      await openProject(unwrap(await fn()))
       return null
     } catch (error) {
       return uiFailure(error)
@@ -620,7 +624,7 @@ export const useAppStore = create<State>((set, get) => {
     pickProject: async () => {
       const project = await action(() => window.owlto.pickProject())
       if (!project) return null
-      openProject(project)
+      await openProject(project)
       return project.id
     },
     projectsFolder: async () => (await action(() => window.owlto.projectsFolder())) ?? null,

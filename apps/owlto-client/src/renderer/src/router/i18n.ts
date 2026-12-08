@@ -139,6 +139,7 @@ export const routerEn = {
   'router.project.worker': '{{worker}}, {{state}}',
   'router.project.more': 'Load more',
   'router.project.resolve': 'Mark {{worker}} as resolved',
+  'router.project.device': 'Projects on {{device}}',
   'router.useAgent': 'Use {{agent}}',
   'router.workerSetupTitle': 'Connect a coding agent to run workers',
   'router.workerSetupBody':
@@ -502,6 +503,7 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'router.project.more': '加载更多',
   'router.project.worker': '{{worker}}，{{state}}',
   'router.project.resolve': '将「{{worker}}」标记为已解决',
+  'router.project.device': '{{device}} 上的项目',
   'router.useAgent': '使用 {{agent}}',
   'router.workerSetupTitle': '连接一个编码 Agent 以运行 Worker',
   'router.workerSetupBody': '协调者把工作交给编码 Agent，但目前一个都没连接。请在设置中连接。',

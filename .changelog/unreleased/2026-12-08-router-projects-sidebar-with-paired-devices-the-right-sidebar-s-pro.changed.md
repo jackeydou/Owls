@@ -1,0 +1,1 @@
+- Projects sidebar: with paired devices, the right sidebar's Projects list groups projects by device and follows the device filter, as the map does; workers open on their own device, settings and the Workspace offer show for this Mac only, and adding a project switches back to this Mac. (#297)

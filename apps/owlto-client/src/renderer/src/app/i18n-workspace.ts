@@ -3,6 +3,7 @@ export const workspaceEn = {
   'workspace.name': 'Workspace',
   'workspace.settings': 'Workspace settings',
   'workspace.tooltip': 'Tasks outside any project · {{path}}',
+  'workspace.tooltipDevice': 'Tasks outside any project on {{device}}',
   'workspace.page.title': 'Workspace',
   'workspace.page.body':
     'Tasks that belong to no project run here. Make a folder its own project to track it separately; its past tasks, pull requests, and token usage move with it.',
@@ -30,6 +31,7 @@ export const workspaceZh: Record<keyof typeof workspaceEn, string> = {
   'workspace.name': 'Workspace',
   'workspace.settings': 'Workspace 设置',
   'workspace.tooltip': '不属于任何项目的任务 · {{path}}',
+  'workspace.tooltipDevice': '{{device}} 上不属于任何项目的任务',
   'workspace.page.title': 'Workspace',
   'workspace.page.body':
     '不属于任何项目的任务在这里运行。把某个文件夹设为项目后会单独统计，它以前的任务、PR 和 token 用量也会一起迁过去。',
