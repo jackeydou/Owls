@@ -1,0 +1,1 @@
+- Mini apps (experiment): turn on Settings → Experiments → Mini apps, then ask the Router for a small app such as an English grammar helper; a worker builds it in the new Apps project and it opens in its own window from the Mini apps tab or the worker's report, where it can use AI on your agent after you allow it. (#301)
