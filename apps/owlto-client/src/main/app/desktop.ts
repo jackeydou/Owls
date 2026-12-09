@@ -15,6 +15,8 @@ import {
   shell
 } from 'electron'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
+import { dreamingProvider } from '../../shared/memory.js'
+import { MINIAPP_SCHEME } from '../../shared/miniapps.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
 import {
@@ -59,12 +61,21 @@ import { MemoryService } from '../memory/service.js'
 import { MemoryStore } from '../memory/store.js'
 import { MemorySweeper } from '../memory/sweep.js'
 import { DreamingTriggers } from '../memory/triggers.js'
+import { MINIAPP_AI_INSTRUCTIONS, MINIAPP_AI_PROMPT_VERSION, MiniappAi } from '../miniapps/ai.js'
+import { MiniappWindows } from '../miniapps/app-windows.js'
+import { MiniappBridge } from '../miniapps/bridge.js'
+import { miniappResource } from '../miniapps/builder.js'
+import { registerMiniappsIpc } from '../miniapps/ipc.js'
+import { MiniappService } from '../miniapps/service.js'
+import { MiniappStore } from '../miniapps/store.js'
 import {
   analyticsIdentityPath,
   attachmentsHome,
   browserHome,
   getDataRoot,
   memoryDreamingHome,
+  miniappAiHome,
+  miniappsHome,
   notesHome,
   projectsHome,
   routerThreadHome,
@@ -87,7 +98,8 @@ import { CodexRouterServer } from '../router/engines/codex.js'
 import {
   defaultEngineFactory,
   dreamingEngineFactory,
-  type EngineDeps
+  type EngineDeps,
+  ephemeralEngineFactory
 } from '../router/engines/factory.js'
 import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
@@ -111,7 +123,11 @@ import { OwltoHost } from './host.js'
 import { registerIpc } from './ipc.js'
 import { applyAppMenu, type MenuDeps } from './menu.js'
 import { UserProfile } from './profile.js'
-import { SANDBOXED_SCHEMES, sandboxedNavigationAllowed } from './sandboxed-files.js'
+import {
+  SANDBOXED_SCHEMES,
+  sandboxedNavigationAllowed,
+  sandboxedNotFound
+} from './sandboxed-files.js'
 import { guardNoteNetwork } from './sandboxed-network.js'
 import { adoptLoginShellPath } from './shell-path.js'
 import { OwltoStore } from './store.js'
@@ -187,6 +203,8 @@ const codexRouter = new CodexRouterServer()
 const routerTools = new RouterToolServer()
 let quitApproved = false
 let quitPrompt = false
+/** Mini apps' windows, one per open app. */
+const miniappWindows = new MiniappWindows()
 
 function migrationsFolder(): string {
   const candidates = [
@@ -581,6 +599,52 @@ void app
     service.attachCards(cards)
     router.attachNotes(cards)
     protocol.handle(NOTE_ASSET_SCHEME, (request) => cards.serveAsset(request))
+    try {
+      service.attachApps(miniappsHome(root))
+    } catch (error) {
+      console.warn('[apps] could not prepare the Apps project:', (error as Error).message)
+    }
+    const appsHost = service
+    const miniapps = new MiniappService(
+      () => appsHost.appsFolder(),
+      (appId) => {
+        miniappWindows.appBuilt(appId)
+      },
+      () => {
+        if (window && !window.isDestroyed()) window.webContents.send('owlto:miniapps-changed')
+      }
+    )
+    protocol.handle(MINIAPP_SCHEME, (request) =>
+      appsHost.miniappsEnabled() ? miniapps.serve(request) : sandboxedNotFound()
+    )
+    router.attachMiniapps(miniapps, join(miniappResource('miniapp-skill'), 'SKILL.md'))
+    const miniappBridge = new MiniappBridge(
+      new MiniappStore(store.db),
+      new MiniappAi({
+        engine: ephemeralEngineFactory(
+          {
+            ...engineDeps,
+            cwd: () => {
+              const home = miniappAiHome(root)
+              mkdirSync(home, { recursive: true })
+              return home
+            }
+          },
+          {
+            instructions: MINIAPP_AI_INSTRUCTIONS,
+            promptVersion: MINIAPP_AI_PROMPT_VERSION,
+            tag: 'miniapp'
+          }
+        ),
+        choice: () => {
+          const { miniapps, router } = settings()
+          const provider = dreamingProvider(miniapps.aiProvider, router.engine)
+          const model = provider === 'claude-code' ? miniapps.aiClaudeModel : miniapps.aiCodexModel
+          return { provider, model }
+        },
+        recordUsage
+      })
+    )
     // Note pages may reach the web, never this machine or the local network.
     guardNoteNetwork(session.defaultSession)
     cards.watch()
@@ -748,6 +812,10 @@ void app
           attention?.settingsChanged()
         if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
           peers?.settingsChanged()
+        if (saved.experiments.miniapps !== previous.experiments.miniapps) {
+          if (saved.experiments.miniapps) appsHost.miniappsTurnedOn()
+          else miniappWindows.closeAll()
+        }
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
         if (
@@ -787,6 +855,12 @@ void app
         if (!service) throw new Error('Owlto is not ready.')
         return service.saveSettings(next)
       }
+    })
+    registerMiniappsIpc(miniapps, miniappBridge, () => appsHost.miniappsEnabled(), {
+      main: () => (window && !window.isDestroyed() ? window.webContents : null),
+      apps: miniappWindows,
+      // Mini app hotkeys and their Quick Window come with hotkey settings.
+      quick: () => null
     })
     applyAppMenu(store.settings(), menu)
     createWindow()
@@ -834,6 +908,7 @@ app.on('will-quit', (event) => {
     return
   }
   analytics = null
+  miniappWindows.closeAll()
   updater?.dispose()
   updater = null
   attention?.close()

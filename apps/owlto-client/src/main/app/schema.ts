@@ -404,3 +404,27 @@ export const ascAccountsTable = sqliteTable('asc_accounts', {
   appCount: integer('app_count').notNull(),
   createdAt: text('created_at').notNull()
 })
+/**
+ * Each mini app's own saved data (`owlto.storage`), by app id and key; values are JSON text.
+ * Local to this Mac and never synced: the app folders are not synced either.
+ */
+export const miniappKvTable = sqliteTable(
+  'miniapp_kv',
+  {
+    appId: text('app_id').notNull(),
+    key: text('key').notNull(),
+    value: text('value').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [primaryKey({ columns: [table.appId, table.key] })]
+)
+/** What the user allowed a mini app to use, such as `ai`. Only allowed grants are saved. */
+export const miniappGrantsTable = sqliteTable(
+  'miniapp_grants',
+  {
+    appId: text('app_id').notNull(),
+    capability: text('capability', { enum: ['ai'] }).notNull(),
+    grantedAt: text('granted_at').notNull()
+  },
+  (table) => [primaryKey({ columns: [table.appId, table.capability] })]
+)

@@ -33,6 +33,7 @@ import { safeText } from '../app/values.js'
 import { chooseAgent } from './agent-choice.js'
 import type { InboxEvent, InboxEventBody } from './events.js'
 import {
+  appsInstructions,
   notesInstructions,
   previewInstructions,
   projectInstructions,
@@ -110,6 +111,12 @@ export interface TurnProfiles {
 /** The parts of the task host a Router needs to start and observe workers. */
 /** A follow-up for a worker: the Router's, or the user's own with any files. */
 export type WorkerMessage = MessageWorkerInput & { attachments?: Attachment[]; author?: 'user' }
+
+/** What the pool needs from mini apps: the skill to name, and whether an app may be reported. */
+export type WorkerAppsCheck = {
+  skillFile: string
+  reportProblem(appId: string): string | null
+}
 
 /** The previews among a report's artifacts. */
 const previewsIn = (artifacts: readonly WorkerArtifact[]) =>
@@ -247,6 +254,7 @@ export class WorkerPool implements TurnProfiles {
   private closed = false
   /** Where workers keep previews for the user; previews are not offered without it. */
   private artifacts: TaskArtifacts | null = null
+  private miniapps: WorkerAppsCheck | null = null
   /** Settles once startup cleanup of worktrees has run. */
   readonly recovered: Promise<void>
 
@@ -277,6 +285,14 @@ export class WorkerPool implements TurnProfiles {
 
   attachArtifacts(artifacts: TaskArtifacts): void {
     this.artifacts = artifacts
+  }
+
+  /**
+   * Names the mini app skill in Apps workers' instructions, and checks app artifacts: a
+   * report may only point at an app that exists and last built cleanly.
+   */
+  attachMiniapps(miniapps: WorkerAppsCheck): void {
+    this.miniapps = miniapps
   }
 
   /**
@@ -634,6 +650,11 @@ export class WorkerPool implements TurnProfiles {
    * The settings of the project a worker runs in, read afresh each time so a
    * change applies from the worker's next turn. Defaults once the project is gone.
    */
+  /** Whether the worker runs in the Apps project, where mini apps live. */
+  private isAppsWorker(worker: RouterWorker): boolean {
+    return this.host.projects().some((p) => p.id === worker.projectId && p.fixed === 'apps')
+  }
+
   projectSettings(worker: RouterWorker): ProjectSettings {
     const project = this.host.projects().find((p) => p.id === worker.projectId)
     return project?.settings ?? defaultProjectSettings
@@ -731,6 +752,7 @@ export class WorkerPool implements TurnProfiles {
         WORKER_INSTRUCTIONS,
         tree ? worktreeInstructions(tree.branch, settings.git.remote) : null,
         worker.projectId === null ? WORKSPACE_INSTRUCTIONS : null,
+        this.isAppsWorker(worker) ? appsInstructions(this.miniapps?.skillFile ?? null) : null,
         notes ? notesInstructions(notes) : null,
         artifacts ? previewInstructions(artifacts) : null,
         project
@@ -930,6 +952,11 @@ export class WorkerPool implements TurnProfiles {
     worker: RouterWorker,
     report: WorkerReport
   ): { ok: true; report: WorkerReport } | { ok: false; text: string } {
+    for (const [index, artifact] of report.artifacts.entries()) {
+      if (artifact.kind !== 'app') continue
+      const problem = this.appProblem(artifact.ref)
+      if (problem) return { ok: false, text: `Invalid report. artifacts.${index}: ${problem}` }
+    }
     if (this.artifacts) return this.artifacts.checkReport(worker.id, report, true)
     if (!report.artifacts.some((a) => a.kind === 'preview')) return { ok: true, report }
     return {
@@ -940,13 +967,27 @@ export class WorkerPool implements TurnProfiles {
 
   /** A final-message report, which cannot be sent back: a bad preview stays as a file artifact. */
   private keepFinalPreviews(worker: RouterWorker, report: WorkerReport): WorkerReport {
-    if (this.artifacts) return this.artifacts.checkReport(worker.id, report, false).report
-    return {
+    // An app that is missing or did not build becomes a note saying so, for the Router.
+    const apps: WorkerReport = {
       ...report,
-      artifacts: report.artifacts.map((a) =>
+      artifacts: report.artifacts.map((a) => {
+        if (a.kind !== 'app') return a
+        const problem = this.appProblem(a.ref)
+        return problem ? { kind: 'note', ref: problem } : a
+      })
+    }
+    if (this.artifacts) return this.artifacts.checkReport(worker.id, apps, false).report
+    return {
+      ...apps,
+      artifacts: apps.artifacts.map((a) =>
         a.kind === 'preview' ? { kind: 'file', ref: a.ref } : a
       )
     }
+  }
+
+  private appProblem(appId: string): string | null {
+    if (!this.miniapps) return 'This task cannot report mini apps.'
+    return this.miniapps.reportProblem(appId)
   }
 
   close(): void {

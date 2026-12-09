@@ -51,6 +51,7 @@ import {
   workerNoteTools
 } from '../cards/tools.js'
 import type { RouterMemory } from '../memory/service.js'
+import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
 import { batchAgents, withPickedAgents } from './agent-choice.js'
 import type { RouterCredentials } from './credentials.js'
@@ -175,6 +176,7 @@ export class RouterService implements TurnProfiles {
   private closed = false
   private browser: WorkerBrowser | null = null
   private simulator: WorkerSimulator | null = null
+  private miniapps: WorkerMiniapps | null = null
   /** The user's Notes, for the note tools; the tools are left out until attached. */
   private notes: AgentNotes | null = null
   /** Task artifacts folders; workers get no previews until attached. */
@@ -769,6 +771,15 @@ export class RouterService implements TurnProfiles {
     this.simulator = simulator
   }
 
+  /** Gives workers in the Apps project the `app_*` tools and names the skill that explains them. */
+  attachMiniapps(miniapps: WorkerMiniapps, skillFile: string): void {
+    this.miniapps = miniapps
+    this.pool.attachMiniapps({
+      skillFile,
+      reportProblem: (appId) => miniapps.reportProblem(appId)
+    })
+  }
+
   /** Gives agents the note tools. Threads started before this pick it up on their next turn. */
   attachNotes(notes: AgentNotes): void {
     this.notes = notes
@@ -937,9 +948,19 @@ export class RouterService implements TurnProfiles {
       this.simulator && this.host.settings().simulator.enabled
         ? simulatorTools(this.simulator, worker.id)
         : []
-    return [...notes, ...this.workerAutomationTools(worker), ...browser, ...simulator].sort(
-      (a, b) => a.name.localeCompare(b.name)
-    )
+    // Only workers in the Apps project make mini apps; others keep their tool lists as they were.
+    const apps =
+      this.miniapps &&
+      this.host.projects().some((p) => p.id === worker.projectId && p.fixed === 'apps')
+        ? miniappTools(this.miniapps)
+        : []
+    return [
+      ...notes,
+      ...this.workerAutomationTools(worker),
+      ...browser,
+      ...simulator,
+      ...apps
+    ].sort((a, b) => a.name.localeCompare(b.name))
   }
 
   /** The automation tools a worker gets: its runs come back to it unless it asks for the Router. */

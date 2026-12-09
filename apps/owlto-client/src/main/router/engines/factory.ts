@@ -174,16 +174,24 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
   }
 }
 
+/** A one-off engine's request: which of the user's agents, which model, and its only tools. */
+export type EphemeralEngineRequest = {
+  provider: 'claude-code' | 'codex'
+  model: string | null
+  tools: RouterTool[]
+}
+export type EphemeralEngineFactory = (request: EphemeralEngineRequest) => RouterEngine | Failure
+
 /**
- * Builds the engine a Dreaming run uses: the user's Claude Code or Codex with
- * the Dreaming instructions and memory tools only, in a session that is not
- * kept, so it never shows up in the user's own history. A provider that is not
- * connected fails the run instead of falling back to the other account.
+ * Builds engines on the user's Claude Code or Codex with fixed instructions and only the
+ * given tools, in sessions that are not kept, so they never show up in the user's own
+ * history. A provider that is not connected fails instead of falling back to the other one.
  */
-export function dreamingEngineFactory(
-  deps: EngineDeps & { cwd: () => string }
-): DreamingEngineFactory {
-  const dreamingVersion = `${appPackage.version}+dreaming.${DREAMING_PROMPT_VERSION}`
+export function ephemeralEngineFactory(
+  deps: EngineDeps & { cwd: () => string },
+  prompt: { instructions: string; promptVersion: number; tag: string }
+): EphemeralEngineFactory {
+  const version = `${appPackage.version}+${prompt.tag}.${prompt.promptVersion}`
   return (request) => {
     if (request.provider === 'claude-code') {
       const connection = deps.claude.connection()
@@ -194,9 +202,9 @@ export function dreamingEngineFactory(
         executable: connection.executablePath,
         cwd: deps.cwd(),
         model: request.model,
-        instructions: DREAMING_INSTRUCTIONS,
+        instructions: prompt.instructions,
         tools: request.tools,
-        version: dreamingVersion,
+        version,
         ephemeral: true
       })
     }
@@ -212,11 +220,22 @@ export function dreamingEngineFactory(
       executable: connection.executablePath,
       cwd: deps.cwd(),
       model: request.model,
-      instructions: DREAMING_INSTRUCTIONS,
-      promptVersion: DREAMING_PROMPT_VERSION,
+      instructions: prompt.instructions,
+      promptVersion: prompt.promptVersion,
       tools: request.tools,
       state: () => '',
       ephemeral: true
     })
   }
+}
+
+/** The engine a Dreaming run uses: the Dreaming instructions and memory tools only. */
+export function dreamingEngineFactory(
+  deps: EngineDeps & { cwd: () => string }
+): DreamingEngineFactory {
+  return ephemeralEngineFactory(deps, {
+    instructions: DREAMING_INSTRUCTIONS,
+    promptVersion: DREAMING_PROMPT_VERSION,
+    tag: 'dreaming'
+  })
 }

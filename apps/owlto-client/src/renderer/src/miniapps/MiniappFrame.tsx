@@ -1,0 +1,69 @@
+import { type RefObject, useEffect, useRef } from 'react'
+import {
+  MINIAPP_CALL_MESSAGE,
+  MINIAPP_EVENT_MESSAGE,
+  MINIAPP_RESULT_MESSAGE,
+  miniappUrl
+} from '../../../shared/miniapps'
+
+/** Sends an event into the frame, such as `open` when the Quick Window shows. */
+export type MiniappEvents = (name: string, data?: unknown) => void
+
+/**
+ * A mini app in a sandboxed frame (spike). The frame's page is its only caller: a message
+ * counts only when its source is this frame's window, and the app id comes from the frame,
+ * never from the message. Calls go to main; results come back to the same window.
+ */
+export function MiniappFrame({
+  appId,
+  title,
+  className,
+  events
+}: {
+  appId: string
+  title: string
+  className?: string
+  /** Filled with a function that posts events into the frame while it is mounted. */
+  events?: RefObject<MiniappEvents | null>
+}) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    const post = (message: unknown) => frame.current?.contentWindow?.postMessage(message, '*')
+    if (events) {
+      events.current = (name, data) => post({ type: MINIAPP_EVENT_MESSAGE, name, data })
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (!frame.current || event.source !== frame.current.contentWindow) return
+      const data: unknown = event.data
+      if (!data || typeof data !== 'object') return
+      const { type, id, method, args } = data as Record<string, unknown>
+      if (type !== MINIAPP_CALL_MESSAGE || typeof id !== 'number' || typeof method !== 'string') {
+        return
+      }
+      void window.owlto.miniapps
+        .call({ appId, method, args })
+        .then((reply) =>
+          post(
+            reply.ok
+              ? { type: MINIAPP_RESULT_MESSAGE, id, ok: true, value: reply.value }
+              : { type: MINIAPP_RESULT_MESSAGE, id, ok: false, message: reply.error.message }
+          )
+        )
+    }
+    window.addEventListener('message', onMessage)
+    return () => {
+      window.removeEventListener('message', onMessage)
+      if (events) events.current = null
+    }
+  }, [appId, events])
+  return (
+    <iframe
+      ref={frame}
+      className={className}
+      src={miniappUrl(appId)}
+      title={title}
+      sandbox="allow-scripts"
+      referrerPolicy="no-referrer"
+    />
+  )
+}

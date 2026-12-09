@@ -296,6 +296,16 @@ button.worker-artifact-name:hover {
   height: 24px;
   padding: 0 8px;
 }
+.worker-artifact-failure {
+  flex-basis: 100%;
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  color: var(--color-destructive);
+  font-family: var(--font-mono);
+  font-size: var(--owl-text-2xs);
+  white-space: pre-wrap;
+}
 .worker-artifact-folder {
   color: var(--color-muted-foreground);
   font-family: var(--font-mono);

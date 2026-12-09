@@ -1,0 +1,49 @@
+import { join } from 'node:path'
+import { is } from '@electron-toolkit/utils'
+import type { BrowserWindow, WebPreferences } from 'electron'
+import { sandboxedNavigationAllowed } from '../app/sandboxed-files.js'
+
+/** Where a window shows a mini app: its own window, or the hotkey Quick Window. */
+export type MiniappSurface = 'app' | 'quick'
+
+export const miniappWebPreferences = (): WebPreferences => ({
+  preload: join(__dirname, '../preload/index.js'),
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false
+})
+
+/**
+ * Loads Owlto's renderer page for one mini app (`?surface=…&app=…`) and holds the window to
+ * it: no popups, no navigating away, and the app's frame may only move within its own
+ * sandboxed scheme, as in the main window.
+ */
+export function loadMiniappSurface(
+  window: BrowserWindow,
+  surface: MiniappSurface,
+  appId: string
+): void {
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event) => {
+    if (is.dev && event.url === window.webContents.getURL()) return
+    event.preventDefault()
+  })
+  window.webContents.on('will-frame-navigate', (event) => {
+    if (event.isMainFrame) return
+    const main = window.webContents.mainFrame
+    const allowed = sandboxedNavigationAllowed({
+      current: event.frame?.url ?? '',
+      target: event.url,
+      fromApp:
+        event.initiator?.routingId === main.routingId &&
+        event.initiator.processId === main.processId
+    })
+    if (!allowed) event.preventDefault()
+  })
+  const query = { surface, app: appId }
+  if (is.dev && process.env.ELECTRON_RENDERER_URL) {
+    const url = new URL(process.env.ELECTRON_RENDERER_URL)
+    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
+    void window.loadURL(url.toString())
+  } else void window.loadFile(join(__dirname, '../renderer/index.html'), { query })
+}

@@ -99,6 +99,13 @@
       "when": 1796702546244,
       "tag": "0013_peer_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796802580848,
+      "tag": "0014_miniapps",
+      "breakpoints": true
     }
   ]
 }

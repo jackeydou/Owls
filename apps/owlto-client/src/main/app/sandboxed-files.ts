@@ -1,16 +1,18 @@
 import { extname, join } from 'node:path'
+import { MINIAPP_SCHEME } from '../../shared/miniapps.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import { openContained, readOpened } from './contained-file.js'
 
 /**
- * Serving files into sandboxed frames: task previews (`owlto-preview://`) and note assets
- * (`owlto-note-asset://`). Both answer only GET/HEAD for files inside one trusted folder,
- * by known extension, under the same policy. See docs/TASK_PREVIEWS.md.
+ * Serving files into sandboxed frames: task previews (`owlto-preview://`), note assets
+ * (`owlto-note-asset://`), and mini apps (`owlto-miniapp://`). All answer only GET/HEAD for
+ * files inside one trusted folder, by known extension, under the same policy. See
+ * docs/TASK_PREVIEWS.md.
  */
 
 /** The custom schemes whose pages run in sandboxed frames. */
 export const PREVIEW_SCHEME = 'owlto-preview'
-export const SANDBOXED_SCHEMES = [PREVIEW_SCHEME, NOTE_ASSET_SCHEME] as const
+export const SANDBOXED_SCHEMES = [PREVIEW_SCHEME, NOTE_ASSET_SCHEME, MINIAPP_SCHEME] as const
 
 /** What the sandboxed schemes serve, by extension; anything else is refused. */
 export const SANDBOXED_CONTENT_TYPES: Readonly<Record<string, string>> = {

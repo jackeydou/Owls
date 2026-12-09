@@ -1,0 +1,28 @@
+/* Owlto's theme for mini apps (spike): variables an app's own CSS refers to. */
+:root {
+  color-scheme: light dark;
+  --owl-bg: #ffffff;
+  --owl-fg: #1f1f1f;
+  --owl-muted: #6b6b6b;
+  --owl-border: #e4e4e4;
+  --owl-accent: #3b6ef5;
+  --owl-radius: 8px;
+  --owl-space: 8px;
+  --owl-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --owl-bg: #1c1c1c;
+    --owl-fg: #ededed;
+    --owl-muted: #9a9a9a;
+    --owl-border: #333333;
+    --owl-accent: #6d93ff;
+  }
+}
+html,
+body {
+  margin: 0;
+  background: var(--owl-bg);
+  color: var(--owl-fg);
+  font: 14px / 1.5 var(--owl-font);
+}

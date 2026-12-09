@@ -1,0 +1,107 @@
+import { LoaderIcon, SparklesIcon } from '@renderer/components/ui/icons'
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { MiniappSummary } from '../../../shared/miniapps'
+import './miniapps.css'
+
+type Listing =
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; apps: MiniappSummary[] }
+
+/** Why the last open failed, shown under the list until the next open. */
+type OpenFailure = { name: string; log: string }
+
+/**
+ * The right sidebar's mini apps (spike): a list only. Clicking an app builds it and opens it
+ * in its own window; the sidebar never runs an app itself.
+ */
+export function MiniappsPane() {
+  const { t } = useTranslation()
+  const [listing, setListing] = useState<Listing>({ kind: 'loading' })
+  const [opening, setOpening] = useState<string | null>(null)
+  const [failure, setFailure] = useState<OpenFailure | null>(null)
+
+  const load = useCallback(async () => {
+    const reply = await window.owlto.miniapps.list()
+    setListing(
+      reply.ok
+        ? { kind: 'ready', apps: reply.value }
+        : { kind: 'error', message: reply.error.message }
+    )
+  }, [])
+  useEffect(() => {
+    void load()
+    return window.owlto.miniapps.onChanged(() => void load())
+  }, [load])
+
+  const open = async (app: MiniappSummary) => {
+    if (opening) return
+    setOpening(app.id)
+    setFailure(null)
+    try {
+      const reply = await window.owlto.miniapps.open(app.id)
+      if (!reply.ok) setFailure({ name: app.name, log: reply.error.message })
+      else if (!reply.value.opened) setFailure({ name: app.name, log: reply.value.build.log })
+      await load()
+    } finally {
+      setOpening(null)
+    }
+  }
+
+  return (
+    <section className="router-right-pane miniapps-pane" aria-label={t('router.panel.miniapps')}>
+      <header>
+        <h2>{t('router.panel.miniapps')}</h2>
+      </header>
+      {listing.kind === 'loading' ? (
+        <p>{t('miniapps.loading')}</p>
+      ) : listing.kind === 'error' ? (
+        <p role="alert">{listing.message}</p>
+      ) : listing.apps.length === 0 ? (
+        <p>{t('miniapps.empty')}</p>
+      ) : (
+        <ul className="router-right-cards miniapps-list" aria-label={t('router.panel.miniapps')}>
+          {listing.apps.map((app) => {
+            const busy = opening === app.id
+            return (
+              <li key={app.id}>
+                <button
+                  type="button"
+                  aria-label={t('miniapps.open', { name: app.name })}
+                  aria-busy={busy}
+                  disabled={opening !== null}
+                  onClick={() => void open(app)}
+                >
+                  <span className="miniapps-icon" aria-hidden>
+                    {busy ? (
+                      <LoaderIcon size={16} className="animate-spin" />
+                    ) : (
+                      <SparklesIcon size={16} />
+                    )}
+                  </span>
+                  <span className="miniapps-text">
+                    <strong>{app.name}</strong>
+                    <small>
+                      {busy
+                        ? t('miniapps.opening')
+                        : app.builtAt
+                          ? t('miniapps.built')
+                          : t('miniapps.notBuilt')}
+                    </small>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {failure ? (
+        <div className="miniapps-failure" role="alert">
+          <p>{t('miniapps.openFailed', { name: failure.name })}</p>
+          {failure.log ? <pre>{failure.log}</pre> : null}
+        </div>
+      ) : null}
+    </section>
+  )
+}

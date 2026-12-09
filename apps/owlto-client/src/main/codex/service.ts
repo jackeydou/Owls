@@ -15,7 +15,11 @@ import type {
   SessionItem
 } from '../../shared/app.js'
 import { questionSchema } from '../../shared/app.js'
-import { defaultProjectSettings, type SaveProject } from '../../shared/projects.js'
+import {
+  APPS_PROJECT_DESCRIPTION,
+  defaultProjectSettings,
+  type SaveProject
+} from '../../shared/projects.js'
 import type { AgentUsage } from '../../shared/usage.js'
 import {
   type RuntimeSend,
@@ -176,8 +180,36 @@ export class CodexService {
       id: crypto.randomUUID(),
       name: basename(canonical),
       path: canonical,
-      settings: defaultProjectSettings
+      settings: defaultProjectSettings,
+      fixed: null
     }
+    this.store.saveProject(project)
+    return project
+  }
+  /**
+   * Keeps this device's Apps project pointing at `path`: creates it the first time and
+   * moves it when the user picks another folder. Its id stays, so its threads and workers
+   * stay with it. A project the user added at that path becomes the Apps project.
+   */
+  ensureAppsProject(path: string): Project {
+    const canonical = realpathSync(path)
+    const projects = this.store.allProjects()
+    const apps = projects.find((p) => p.fixed === 'apps')
+    if (apps?.path === canonical) return apps
+    const atPath = projects.find((p) => p.path === canonical && p.id !== apps?.id)
+    const project: Project = apps
+      ? { ...apps, path: canonical }
+      : atPath
+        ? { ...atPath, fixed: 'apps' }
+        : {
+            id: crypto.randomUUID(),
+            name: 'Apps',
+            path: canonical,
+            settings: { ...defaultProjectSettings, description: APPS_PROJECT_DESCRIPTION },
+            fixed: 'apps'
+          }
+    // An ordinary project already at the new path would otherwise duplicate it.
+    if (apps && atPath) this.store.deleteProject(atPath.id)
     this.store.saveProject(project)
     return project
   }
@@ -191,8 +223,10 @@ export class CodexService {
   }
   /** Forgets a project. Callers check that nothing still runs in it. */
   removeProject(projectId: string): void {
-    if (!this.store.projects().some((p) => p.id === projectId))
-      throw new OwltoError('project_required', 'This project no longer exists.')
+    const project = this.store.projects().find((p) => p.id === projectId)
+    if (!project) throw new OwltoError('project_required', 'This project no longer exists.')
+    if (project.fixed)
+      throw new OwltoError('project_required', 'Owlto keeps this project; it cannot be removed.')
     this.store.deleteProject(projectId)
   }
   /**

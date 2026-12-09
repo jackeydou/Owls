@@ -102,14 +102,29 @@ export const previewArtifactSchema = z.object({
   format: z.enum(PREVIEW_FORMATS)
 })
 export type PreviewArtifact = z.infer<typeof previewArtifactSchema>
+/**
+ * A mini app the worker made or changed in the Apps folder; `ref` is its id. Owlto checks
+ * the app exists and its last build passed before it takes a report tool call with one.
+ */
+export const appArtifactSchema = z.object({
+  kind: z.literal('app'),
+  ref: z.string().max(64),
+  title: z.string().trim().min(1).max(PREVIEW_TITLE_LIMIT)
+})
+export type AppArtifact = z.infer<typeof appArtifactSchema>
 /** How many of a worker's previews it keeps; the oldest go first. */
 export const PREVIEW_HISTORY_LIMIT = 100
 /** Most artifacts one report carries. */
 export const WORKER_ARTIFACT_LIMIT = 20
-export const workerArtifactSchema = z.union([referenceArtifactSchema, previewArtifactSchema])
+export const workerArtifactSchema = z.union([
+  referenceArtifactSchema,
+  previewArtifactSchema,
+  appArtifactSchema
+])
 export type WorkerArtifact = z.infer<typeof workerArtifactSchema>
-/** One artifact as a batch or memory line shows it: `kind:ref`, with a preview's title and format. */
+/** One artifact as a batch or memory line shows it: `kind:ref`, with a preview's or app's title. */
 export function artifactLine(artifact: WorkerArtifact): string {
+  if (artifact.kind === 'app') return `app:${JSON.stringify(artifact.title)} ${artifact.ref}`
   if (artifact.kind !== 'preview') return `${artifact.kind}:${artifact.ref}`
   return `preview:${JSON.stringify(artifact.title)} (${artifact.format}) ${artifact.ref}`
 }

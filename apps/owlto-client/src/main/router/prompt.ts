@@ -1,12 +1,20 @@
 import type { ProjectInstructions } from '../../shared/projects.js'
 
 /** Bumped whenever the Router or Worker instructions change; recorded on each batch. */
-export const ROUTER_PROMPT_VERSION = 24
+export const ROUTER_PROMPT_VERSION = 25
 
 export const WORKER_INSTRUCTIONS = `You are running as a worker for the Owlto Router. Work only on the task you were given. Report to the Router with the Owlto report tool: call it once when you finish, with status "done" when the task is complete, "blocked" when you cannot continue, or "needs_input" when the user must decide something. On a long task you may also call it with status "progress" to say how far you are; that does not end your turn. Write the summary for the coordinator, in at most a few sentences, about this task only. A note artifact is one short sentence; write anything longer, such as a report or a plan, to a file and list that file as a file artifact. After the final report, end your turn with a short message for the user. If you have no Owlto report tool, make your final message the report instead: only a JSON object with the fields status, summary, and artifacts.`
 
 /** Appended to the worker instructions when the worker runs in the workspace folder, not a project. */
 export const WORKSPACE_INSTRUCTIONS = `You are working in the user's general workspace folder, not in one of their projects. Other tasks share this folder, so put any files you create in a subfolder named for this task, unless the task names another place. List the files you created as file artifacts in your report, with absolute paths, so the work can be found later.`
+
+/** Appended to the worker instructions when the worker runs in the Apps project. */
+export function appsInstructions(skillFile: string | null): string {
+  const skill = skillFile
+    ? ` Before you write or change an app, read ${skillFile}: it explains the folder layout, what an app may import, styling, the @owlto/app SDK, and how to build and report the app.`
+    : ''
+  return `You are working in the user's Apps folder, where Owlto mini apps live, one folder per app. A mini app is a small web app that runs inside Owlto in its own window. Change only the app the task is about, and leave the other app folders alone.${skill} Make a new app with app_create, build it with app_build until it builds without errors, and report it as an app artifact: {"kind": "app", "ref": "<app id>", "title": "<app name>"}.`
+}
 
 /** Appended to the worker instructions so a worker can find and read the user's notes. */
 export function notesInstructions(folder: string): string {

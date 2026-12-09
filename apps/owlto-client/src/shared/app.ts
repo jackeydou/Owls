@@ -49,6 +49,7 @@ import {
 } from './memory.js'
 import { mentionChipSchema } from './mentions.js'
 import type { MenuCommand } from './menu.js'
+import { defaultMiniappSettings, type MiniappsAPI, miniappSettingsSchema } from './miniapps.js'
 import { type OpenInApp, type OpenWorkerIn, openInAppIdSchema } from './open-in.js'
 import { peerItemSchema } from './peers.js'
 import { defaultProfile, type Profile, type ProfileUpdate, profileSchema } from './profile.js'
@@ -56,6 +57,7 @@ import {
   type CloneProject,
   type CreateProject,
   defaultProjectSettings,
+  fixedProjectSchema,
   type ProjectGitRefs,
   projectSettingsSchema,
   type SaveProject
@@ -308,7 +310,8 @@ export const rightPanelSchema = z.enum([
   'files',
   'browser',
   'simulator',
-  'appStore'
+  'appStore',
+  'miniapps'
 ])
 export type RightPanel = z.infer<typeof rightPanelSchema>
 export const layoutSettingsSchema = z.object({
@@ -334,12 +337,15 @@ export const experimentsSettingsSchema = z.object({
   /** A thread bar button that starts Dreaming on that thread right away. */
   manualDreaming: z.boolean().catch(false),
   /** Routers on paired Macs message each other and read each other's projects. */
-  crossDevice: z.boolean().catch(false)
+  crossDevice: z.boolean().catch(false),
+  /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
+  miniapps: z.boolean().catch(false).default(false)
 })
 export type ExperimentsSettings = z.infer<typeof experimentsSettingsSchema>
 export const defaultExperimentsSettings: ExperimentsSettings = {
   manualDreaming: false,
-  crossDevice: false
+  crossDevice: false,
+  miniapps: false
 }
 export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
@@ -384,6 +390,8 @@ export const settingsSchema = z.object({
   router: routerSettingsSchema,
   /** Added after the first release of settings, so older rows get the defaults. */
   memory: memorySettingsSchema.default(defaultMemorySettings),
+  /** Added with mini apps, so older rows get the defaults. */
+  miniapps: miniappSettingsSchema.default(defaultMiniappSettings),
   /** Pane widths and the Projects sidebar; also added after the first release. */
   layout: layoutSettingsSchema.default(defaultLayoutSettings),
   /** Experimental features; added later, so older rows have them all off. */
@@ -418,6 +426,11 @@ export const settingsSchema = z.object({
    * dismissed, by path; added later. Saved only through `dismissWorkspaceFolder`.
    */
   workspaceDismissed: z.array(z.string()).catch([]).default([]),
+  /**
+   * Where mini apps live, one folder each: the Apps project. Null uses the default,
+   * `~/Owlto/Apps`; added later, so older rows get it. Saved only through `setAppsFolder`.
+   */
+  appsPath: z.string().nullable().catch(null).default(null),
   /**
    * Which coding agents and models tasks in the Workspace use, in the user's order, like a
    * project's `settings.agents`. Added later, so older rows leave both to the defaults.
@@ -489,7 +502,9 @@ export const projectSchema = z.object({
   name: z.string(),
   path: z.string(),
   /** Added after projects were first stored, so older rows get the defaults. */
-  settings: projectSettingsSchema.default(defaultProjectSettings)
+  settings: projectSettingsSchema.default(defaultProjectSettings),
+  /** Set on a project Owlto keeps itself; added later, so older rows are ordinary projects. */
+  fixed: fixedProjectSchema.nullable().catch(null).default(null)
 })
 export const settingsUpdateSchema = settingsSchema
   .omit({
@@ -499,6 +514,7 @@ export const settingsUpdateSchema = settingsSchema
     antigravityExecutablePath: true,
     workspacePath: true,
     workspaceDismissed: true,
+    appsPath: true,
     connectedAgents: true,
     profile: true,
     remoteAccess: true,
@@ -694,6 +710,12 @@ export interface OwltoAPI {
   selectWorkspaceFolder(): Promise<Reply<AppSettings | null>>
   /** Goes back to the default workspace folder. */
   resetWorkspaceFolder(): Promise<Reply<AppSettings>>
+  /** Where mini apps live, one folder each: the Apps project's folder. */
+  appsFolder(): Promise<Reply<string>>
+  /** Opens the folder picker and moves the Apps project there; null when canceled. */
+  selectAppsFolder(): Promise<Reply<AppSettings | null>>
+  /** Moves the Apps project back to the default folder. */
+  resetAppsFolder(): Promise<Reply<AppSettings>>
   /** The workspace's real path and top-level folders. */
   workspaceListing(): Promise<Reply<WorkspaceListing>>
   /** Registers a top-level workspace folder as its own project. */
@@ -781,6 +803,7 @@ export interface OwltoAPI {
   browser: BrowserAPI
   simulator: SimulatorAPI
   appStore: AppStoreAPI
+  miniapps: MiniappsAPI
 }
 /** `window.owlto.automations`: tasks that wake the Router or a worker on a schedule. */
 export interface AutomationsAPI {

@@ -88,7 +88,7 @@ test('reports keep old artifacts readable and take typed previews', () => {
   ])
     assert.equal(parseToolReport({ status: 'done', summary: 'x', artifacts: [bad] }).ok, false)
 
-  // A final message may carry a preview too; the output schema lists both shapes.
+  // A final message may carry a preview or an app too; the output schema lists every shape.
   const final = parseReport(
     null,
     JSON.stringify({ status: 'done', summary: 'Ok.', artifacts: [preview] })
@@ -96,7 +96,10 @@ test('reports keep old artifacts readable and take typed previews', () => {
   assert.equal(final.degraded, false)
   assert.equal(final.report.artifacts[0].kind, 'preview')
   const items = WORKER_REPORT_JSON_SCHEMA.properties.artifacts.items
-  assert.equal(items.anyOf.length, 2)
+  assert.deepEqual(
+    items.anyOf.map((shape) => shape.properties.kind.enum ?? [shape.properties.kind.const]),
+    [['file', 'url', 'note'], ['preview'], ['app']]
+  )
   for (const shape of items.anyOf) assert.equal(shape.additionalProperties, false)
 
   assert.equal(artifactLine({ kind: 'file', ref: 'a.md' }), 'file:a.md')

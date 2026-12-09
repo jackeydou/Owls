@@ -155,7 +155,14 @@ async function withPage(session, timeout, action) {
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${session.cdpPort}`)
   try {
     const context = browser.contexts()[0]
-    const page = context?.pages().find((candidate) => !candidate.url().startsWith('devtools://'))
+    // The main window, not DevTools or a mini app's window (`?surface=app|quick`).
+    const page = context
+      ?.pages()
+      .find(
+        (candidate) =>
+          !candidate.url().startsWith('devtools://') &&
+          new URL(candidate.url()).searchParams.get('surface') === null
+      )
     if (!page) throw new Error('The app has no open window.')
     page.setDefaultTimeout(timeout)
     return await action({ browser, context, page })
