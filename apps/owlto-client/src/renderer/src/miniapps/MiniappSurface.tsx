@@ -1,7 +1,8 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
+import { Button } from '@renderer/components/ui/button'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MiniappAsk } from '../../../shared/miniapps'
+import type { MiniappAsk, MiniappMacAccess } from '../../../shared/miniapps'
 import { type MiniappEvents, MiniappFrame } from './MiniappFrame'
 import './miniapps.css'
 
@@ -17,10 +18,18 @@ export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSu
   const events = useRef<MiniappEvents | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const [asks, setAsks] = useState<MiniappAsk[]>([])
+  const [access, setAccess] = useState<MiniappMacAccess | null>(null)
   useEffect(
     () =>
       window.owlto.miniapps.onAsk((ask) => {
         if (ask.appId === appId) setAsks((waiting) => [...waiting, ask])
+      }),
+    [appId]
+  )
+  useEffect(
+    () =>
+      window.owlto.miniapps.onAccessNeeded((needed) => {
+        if (needed.appId === appId) setAccess(needed.access)
       }),
     [appId]
   )
@@ -49,7 +58,11 @@ export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSu
       className="miniapp-surface"
       aria-label={kind === 'panel' ? t('miniapps.panel') : t('miniapps.appWindow')}
     >
-      {asks[0] ? <AskStrip ask={asks[0]} answer={answer} /> : null}
+      {asks[0] ? (
+        <AskStrip ask={asks[0]} answer={answer} />
+      ) : access ? (
+        <AccessStrip access={access} onDismiss={() => setAccess(null)} />
+      ) : null}
       <MiniappFrame
         appId={appId}
         title={appId}
@@ -83,6 +96,38 @@ function AskStrip({
         </ActionButton>
         <ActionButton size="sm" onAction={() => answer(ask, true)}>
           {t('miniapps.ask.allow')}
+        </ActionButton>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Says macOS does not give Owlto what a system call needed, with a way to the setting. Opening
+ * System Settings moves focus away, which hides a panel; the strip is gone once it reloads.
+ */
+function AccessStrip({ access, onDismiss }: { access: MiniappMacAccess; onDismiss: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="miniapp-ask" role="alert">
+      <p>
+        <strong>{t(`miniapps.access.${access}`)}</strong>
+        <span>{t(`miniapps.access.${access}Hint`)}</span>
+      </p>
+      <div className="miniapp-ask-actions">
+        <Button variant="ghost" size="sm" onClick={onDismiss}>
+          {t('miniapps.access.dismiss')}
+        </Button>
+        <ActionButton
+          size="sm"
+          onAction={async () => {
+            const reply = await window.owlto.miniapps.openSystemSettings(access)
+            if (!reply.ok) throw new Error(reply.error.message)
+            onDismiss()
+            return 'quiet'
+          }}
+        >
+          {t('miniapps.access.open')}
         </ActionButton>
       </div>
     </div>

@@ -418,12 +418,15 @@ export const miniappKvTable = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.appId, table.key] })]
 )
-/** What the user allowed a mini app to use, such as `ai`. Only allowed grants are saved. */
+/**
+ * What the user allowed a mini app to use, such as `ai` or `selection`. Only allowed grants are
+ * saved.
+ */
 export const miniappGrantsTable = sqliteTable(
   'miniapp_grants',
   {
     appId: text('app_id').notNull(),
-    capability: text('capability', { enum: ['ai'] }).notNull(),
+    capability: text('capability', { enum: ['ai', 'insert', 'screen', 'selection'] }).notNull(),
     grantedAt: text('granted_at').notNull()
   },
   (table) => [primaryKey({ columns: [table.appId, table.capability] })]

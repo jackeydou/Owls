@@ -84,7 +84,10 @@ function probeRuntime(archive) {
   if (process.platform === 'darwin' && process.arch === 'arm64') {
     const helper = appRequire('@owlto/mac-icloud')
     assert.equal(typeof helper.identityAvailable, 'function', 'iCloud helper has no binding')
-    icloud = ', iCloud helper'
+    // Mini apps' system calls (selection, write-back) load this one the same way.
+    const system = appRequire('@owlto/mac-system')
+    assert.equal(typeof system.frontmostApp, 'function', 'mini app system helper has no binding')
+    icloud = ', iCloud and system helpers'
   }
   for (const filename of Object.keys(require.cache)) {
     if (before.has(filename)) continue

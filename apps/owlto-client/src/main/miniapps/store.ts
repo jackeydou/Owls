@@ -91,6 +91,17 @@ export class MiniappStore {
     )
   }
 
+  /** Everything the user allowed the app, sorted. */
+  grants(appId: string): MiniappCapability[] {
+    return this.db
+      .select({ capability: miniappGrantsTable.capability })
+      .from(miniappGrantsTable)
+      .where(eq(miniappGrantsTable.appId, appId))
+      .all()
+      .map((row) => row.capability)
+      .sort()
+  }
+
   grant(appId: string, capability: MiniappCapability): void {
     this.db
       .insert(miniappGrantsTable)

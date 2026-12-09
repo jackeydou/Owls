@@ -1,0 +1,1 @@
+- Mini apps (experiment): apps can read the text selected in the app you were in, write text back into it, see its name, and capture the screen, each after you allow it; Owlto needs macOS Accessibility or Screen Recording access for these and offers to open System Settings. App settings show and take back these permissions. (#302)

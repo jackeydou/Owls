@@ -102,6 +102,25 @@ function aiFor(t, kv, engine, choice = () => ({ provider: 'claude-code', model: 
 }
 
 const declaresAi = () => ['ai']
+/** Stands in for MiniappSystem: records what the bridge asked of it. */
+function fakeSystem(seen = {}) {
+  return {
+    source: (appId) =>
+      appId === 'none' ? null : { name: 'TextEdit', bundleId: 'com.apple.TextEdit' },
+    selection: async (appId) => {
+      seen.selection = appId
+      return 'The cat sat.'
+    },
+    insertText: async (appId, text, hidePanel) => {
+      seen.inserted = { appId, text }
+      hidePanel()
+    },
+    captureScreen: async (window) => {
+      seen.window = window
+      return { image: 'data:image/jpeg;base64,AA==', width: 2, height: 1 }
+    }
+  }
+}
 const ONE_PIXEL_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
@@ -158,6 +177,9 @@ test('mini app storage keeps each app to its own keys and limits', (t) => {
   kv.grant('one', 'ai')
   kv.grant('one', 'ai')
   assert.equal(kv.granted('one', 'ai'), true)
+  kv.grant('one', 'selection')
+  assert.deepEqual(kv.grants('one'), ['ai', 'selection'])
+  assert.deepEqual(kv.grants('two'), [])
   assert.equal(kv.granted('two', 'ai'), false)
 })
 
@@ -165,7 +187,7 @@ test('AI asks once per app, remembers a yes, and stops asking after a no', async
   const { store } = tempStore(t)
   const kv = new MiniappStore(store.db)
   const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['hi there friend'] }))
-  const bridge = new MiniappBridge(kv, ai, declaresAi)
+  const bridge = new MiniappBridge(kv, ai, declaresAi, fakeSystem())
   let asked = 0
   const yes = async () => {
     asked += 1
@@ -205,11 +227,66 @@ test('AI asks once per app, remembers a yes, and stops asking after a no', async
   assert.equal(await bridge.call('allowed', 'storage.get', { key: 'k' }, yes), 3)
 })
 
+test('system calls need their declared permission and a yes, except naming the source app', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['x'] }))
+  const seen = {}
+  const declared = (appId) => (appId === 'bare' ? [] : ['insert', 'screen', 'selection'])
+  const bridge = new MiniappBridge(kv, ai, declared, fakeSystem(seen))
+  const asked = []
+  const answer = (allow) => async (capability) => {
+    asked.push(capability)
+    return allow
+  }
+  assert.deepEqual(await bridge.call('bare', 'system.frontmostApp', {}, answer(true)), {
+    name: 'TextEdit',
+    bundleId: 'com.apple.TextEdit'
+  })
+  assert.equal(await bridge.call('none', 'system.frontmostApp', {}, answer(true)), null)
+  await assert.rejects(
+    bridge.call('bare', 'system.selection', {}, answer(true)),
+    /does not declare the "selection" permission/
+  )
+  assert.deepEqual(asked, [])
+  assert.equal(await bridge.call('app', 'system.selection', {}, answer(true)), 'The cat sat.')
+  assert.equal(await bridge.call('app', 'system.selection', {}, answer(false)), 'The cat sat.')
+  assert.deepEqual(asked, ['selection'])
+  let hidden = 0
+  await assert.rejects(
+    bridge.call('app', 'system.insertText', { text: 'Hi' }, answer(false), {
+      hidePanel: () => hidden++
+    }),
+    /did not allow this app to write into other apps/
+  )
+  assert.equal(seen.inserted, undefined)
+  await assert.rejects(
+    bridge.call('app', 'system.insertText', { text: '' }, answer(true)),
+    /Invalid arguments/
+  )
+  await assert.rejects(
+    bridge.call('app', 'system.captureScreen', {}, answer(false)),
+    /did not allow this app to capture the screen/
+  )
+  kv.grant('other', 'insert')
+  kv.grant('other', 'screen')
+  await bridge.call('other', 'system.insertText', { text: 'Hi' }, answer(false), {
+    hidePanel: () => hidden++
+  })
+  assert.deepEqual(seen.inserted, { appId: 'other', text: 'Hi' })
+  assert.equal(hidden, 1)
+  const window = { id: 7 }
+  const shot = await bridge.call('other', 'system.captureScreen', {}, answer(false), { window })
+  assert.equal(shot.width, 2)
+  assert.equal(seen.window, window)
+  assert.deepEqual(kv.grants('app'), ['selection'])
+})
+
 test('an app that does not declare ai is refused before the user is asked', async (t) => {
   const { store } = tempStore(t)
   const kv = new MiniappStore(store.db)
   const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['x'] }))
-  const bridge = new MiniappBridge(kv, ai, () => ['network'])
+  const bridge = new MiniappBridge(kv, ai, () => ['network'], fakeSystem())
   let asked = 0
   await assert.rejects(
     bridge.call('quiet', 'ai.complete', { prompt: 'x' }, async () => {
@@ -296,7 +373,7 @@ test('images reach the engine as files and are removed after the request', async
   const kv = new MiniappStore(store.db)
   const seen = {}
   const { ai, scratch } = aiFor(t, kv, fakeEngine([], seen, { texts: ['A dot.'] }))
-  const bridge = new MiniappBridge(kv, ai, declaresAi)
+  const bridge = new MiniappBridge(kv, ai, declaresAi, fakeSystem())
   kv.grant('app', 'ai')
   const answer = await bridge.call(
     'app',
@@ -462,6 +539,18 @@ test('two apps cannot share a hotkey, and saved hotkeys are listed for registeri
   ])
   saveMiniappSettings(service, kv, 'one', settings(null))
   assert.deepEqual(kv.hotkeys(), [{ appId: 'two', hotkey: 'Command+Shift+G' }])
+})
+
+test('manifests may declare the system permissions', () => {
+  const parsed = miniappManifestSchema.parse({
+    name: 'Grammar',
+    permissions: ['selection', 'insert', 'screen', 'selection']
+  })
+  assert.deepEqual(parsed.permissions, ['insert', 'screen', 'selection'])
+  assert.equal(
+    miniappManifestSchema.safeParse({ name: 'x', permissions: ['accessibility'] }).success,
+    false
+  )
 })
 
 test('manifests declare known permissions, and hosts only with network', () => {

@@ -94,11 +94,16 @@ module.exports = {
     '!{.env,.env.*,.npmrc,pnpm-lock.yaml}',
     '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}',
     // electron-builder leaves pnpm workspace packages out of the app, and drops them from the
-    // packaged package.json. The iCloud helper is loaded at runtime, so copy it in by hand;
-    // asarUnpack below unpacks its .node.
+    // packaged package.json. The iCloud and mini app system helpers are loaded at runtime, so
+    // copy them in by hand; asarUnpack below unpacks their .node files.
     {
       from: '../../packages/mac-icloud',
       to: 'node_modules/@owlto/mac-icloud',
+      filter: ['package.json', 'index.js', '*.node']
+    },
+    {
+      from: '../../packages/mac-system',
+      to: 'node_modules/@owlto/mac-system',
       filter: ['package.json', 'index.js', '*.node']
     }
   ],

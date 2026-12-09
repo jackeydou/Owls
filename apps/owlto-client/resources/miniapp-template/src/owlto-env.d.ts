@@ -21,6 +21,12 @@ declare module '@owlto/app' {
     onText?: (text: string) => void
   }
 
+  /** The app the user was in when Owlto showed this mini app. */
+  export type SourceApp = { name: string | null; bundleId: string | null }
+
+  /** What `owlto.on('open')` hears each time a floating panel shows. */
+  export type OpenEvent = { appId: string; app: SourceApp | null }
+
   export const owlto: {
     /** Needs "ai" in permissions in owlto.app.json. Rejects with a reason to show the user. */
     ai: {
@@ -36,7 +42,30 @@ declare module '@owlto/app' {
       delete(key: string): Promise<void>
       keys(): Promise<string[]>
     }
+    /**
+     * The Mac outside Owlto. Each call acts on the app the user was in when Owlto showed this
+     * mini app (with its hotkey); opened from Owlto's own list, there is none.
+     */
+    system: {
+      /** That app's name and bundle id, or null. Needs no permission. */
+      frontmostApp(): Promise<SourceApp | null>
+      /**
+       * The text selected in that app, or null when there is none or the app does not report
+       * it. Needs "selection" in permissions.
+       */
+      selection(): Promise<string | null>
+      /**
+       * Writes text into that app where its cursor is, hiding the panel first. Needs "insert"
+       * in permissions.
+       */
+      insertText(text: string): Promise<void>
+      /**
+       * Captures the screen under the pointer as a JPEG data URL, leaving this app out. Needs
+       * "screen" in permissions.
+       */
+      captureScreen(): Promise<{ image: string; width: number; height: number }>
+    }
     /** Listens for Owlto's events; returns a function that stops listening. */
-    on(name: 'open', listener: (data: unknown) => void): () => void
+    on(name: 'open', listener: (data: OpenEvent) => void): () => void
   }
 }

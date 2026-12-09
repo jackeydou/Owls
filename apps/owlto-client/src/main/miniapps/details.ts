@@ -1,4 +1,4 @@
-import type { MiniappAppSettings, MiniappDetail } from '../../shared/miniapps.js'
+import type { MiniappAppSettings, MiniappDetail, MiniappMacAccess } from '../../shared/miniapps.js'
 import type { MiniappHotkeyStatus } from './hotkeys.js'
 import type { MiniappService } from './service.js'
 import type { MiniappStore } from './store.js'
@@ -6,11 +6,17 @@ import type { MiniappStore } from './store.js'
 /** Calls the app settings dialog lists. */
 const CALL_LOG_SHOWN = 50
 
-/** One app's manifest, settings, AI permission, and call log, for its settings dialog. */
+/** What the settings dialog asks main besides the store: hotkeys and macOS access. */
+export type MiniappDetailState = {
+  hotkeyStatus: (appId: string) => MiniappHotkeyStatus
+  macAccess: () => Record<MiniappMacAccess, boolean>
+}
+
+/** One app's manifest, settings, grants, and call log, for its settings dialog. */
 export function miniappDetail(
   service: MiniappService,
   store: MiniappStore,
-  hotkeyStatus: (appId: string) => MiniappHotkeyStatus,
+  state: MiniappDetailState,
   appId: string
 ): MiniappDetail {
   const summary = service.list().find((app) => app.id === appId)
@@ -29,8 +35,9 @@ export function miniappDetail(
     manifestProblem: read.ok ? null : read.problem,
     surface: service.surface(appId).kind,
     settings: store.settings(appId),
-    hotkeyStatus: hotkeyStatus(appId),
-    aiAllowed: store.granted(appId, 'ai'),
+    hotkeyStatus: state.hotkeyStatus(appId),
+    granted: store.grants(appId),
+    macAccess: state.macAccess(),
     usage: {
       lastMinute: store.callsSince(appId, 60_000),
       lastDay: store.callsSince(appId, 86_400_000)

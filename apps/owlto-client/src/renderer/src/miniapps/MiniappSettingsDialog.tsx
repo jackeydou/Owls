@@ -11,7 +11,13 @@ import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type AgentProvider, providerSchema } from '../../../shared/agents'
 import { dreamingProvider } from '../../../shared/memory'
-import type { MiniappAiCall, MiniappAppSettings, MiniappDetail } from '../../../shared/miniapps'
+import type {
+  MiniappAiCall,
+  MiniappAppSettings,
+  MiniappCapability,
+  MiniappDetail
+} from '../../../shared/miniapps'
+import { SystemSection } from './MiniappSystemSection'
 import './miniapp-settings.css'
 
 const PER_MINUTE = [5, 10, 20, 50, 100]
@@ -68,8 +74,8 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
     show(reply.value)
     return 'done'
   }
-  const revoke = async () => {
-    const reply = await window.owlto.miniapps.revokeAi(appId)
+  const revoke = async (capability: MiniappCapability) => {
+    const reply = await window.owlto.miniapps.revoke({ appId, capability })
     if (!reply.ok) throw new Error(reply.error.message)
     // Unsaved edits stay; only the permission line changes.
     setLoaded({ kind: 'ready', detail: reply.value })
@@ -112,8 +118,9 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
             detail={detail}
             draft={draft}
             onChange={(next) => setDraft({ ...draft, ...next })}
-            onRevoke={revoke}
+            onRevoke={() => revoke('ai')}
           />
+          <SystemSection detail={detail} onRevoke={revoke} />
           <NetworkSection
             detail={detail}
             draft={draft}
@@ -227,11 +234,11 @@ function AiSection({
         <span>
           {!declared
             ? t('miniapps.settings.aiUndeclared')
-            : detail.aiAllowed
+            : detail.granted.includes('ai')
               ? t('miniapps.settings.aiAllowed')
               : t('miniapps.settings.aiAsks')}
         </span>
-        {declared && detail.aiAllowed ? (
+        {declared && detail.granted.includes('ai') ? (
           <ActionButton variant="danger" size="sm" onAction={onRevoke}>
             {t('miniapps.settings.revoke')}
           </ActionButton>

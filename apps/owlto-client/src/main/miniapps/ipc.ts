@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { ipcMain, type WebContents } from 'electron'
+import { BrowserWindow, ipcMain, type WebContents } from 'electron'
 import { z } from 'zod'
 import type { Reply } from '../../shared/app.js'
 import {
+  MINIAPP_ACCESS_CHANNEL,
   MINIAPP_ASK_CHANNEL,
   MINIAPP_STREAM_CHANNEL,
+  type MiniappAccessNeeded,
   type MiniappAsk,
   type MiniappCapability,
   type MiniappDetail,
@@ -12,7 +14,9 @@ import {
   miniappAnswerSchema,
   miniappAppSettingsUpdateSchema,
   miniappCallSchema,
-  miniappIdSchema
+  miniappIdSchema,
+  miniappMacAccessSchema,
+  miniappRevokeSchema
 } from '../../shared/miniapps.js'
 import { toFailure } from '../app/errors.js'
 import type { MiniappWindows } from './app-windows.js'
@@ -23,6 +27,7 @@ import type { MiniappOpener } from './open.js'
 import type { MiniappPanels } from './panels.js'
 import type { MiniappService } from './service.js'
 import type { MiniappStore } from './store.js'
+import { MiniappAccessError, type MiniappSystem } from './system.js'
 
 /**
  * The `miniapps-*` channels behind `window.owlto.miniapps`. The app's shared `handle` answers
@@ -41,7 +46,8 @@ export function registerMiniappsIpc(
     panels: MiniappPanels
   },
   opener: MiniappOpener,
-  hotkeys: MiniappHotkeys
+  hotkeys: MiniappHotkeys,
+  system: MiniappSystem
 ): void {
   const handle = <T>(
     channel: string,
@@ -91,7 +97,7 @@ export function registerMiniappsIpc(
       sender.once('did-start-loading', decline)
       sender.send(MINIAPP_ASK_CHANNEL, { askId, appId, capability } satisfies MiniappAsk)
     })
-  handle('miniapps-call', (input, sender) => {
+  handle('miniapps-call', async (input, sender) => {
     const { appId, method, args, streamId } = miniappCallSchema.parse(input)
     // Only a window that shows this app may call for it; the main window shows none.
     const owner = windows.apps.appOf(sender) ?? windows.panels.appOf(sender)
@@ -104,14 +110,42 @@ export function registerMiniappsIpc(
             sender.send(MINIAPP_STREAM_CHANNEL, { streamId, text } satisfies MiniappStreamText)
         }
       : undefined
-    return bridge.call(appId, method, args, (capability) => ask(sender, appId, capability), onText)
+    const panel = windows.panels.appOf(sender) === appId
+    try {
+      return await bridge.call(
+        appId,
+        method,
+        args,
+        (capability) => ask(sender, appId, capability),
+        {
+          onText,
+          window: BrowserWindow.fromWebContents(sender),
+          hidePanel: () => {
+            if (panel) windows.panels.hide(appId)
+          }
+        }
+      )
+    } catch (error) {
+      // The window offers to open the macOS setting; the app still gets the error.
+      if (error instanceof MiniappAccessError && !sender.isDestroyed())
+        sender.send(MINIAPP_ACCESS_CHANNEL, {
+          appId,
+          access: error.access
+        } satisfies MiniappAccessNeeded)
+      throw error
+    }
   })
   // App settings live in the main window's sidebar; app windows cannot change their own.
   const fromMain = (sender: WebContents) => {
     if (sender !== windows.main()) throw new z.ZodError([])
   }
   const detail = (appId: string) =>
-    miniappDetail(miniapps, store, (id) => hotkeys.status(id), appId)
+    miniappDetail(
+      miniapps,
+      store,
+      { hotkeyStatus: (id) => hotkeys.status(id), macAccess: () => system.macAccess() },
+      appId
+    )
   handle('miniapps-detail', (input, sender): MiniappDetail => {
     fromMain(sender)
     return detail(miniappIdSchema.parse(input))
@@ -128,13 +162,17 @@ export function registerMiniappsIpc(
     if (hotkeyChanged) hotkeys.sync(store.hotkeys())
     return detail(appId)
   })
-  handle('miniapps-revoke-ai', (input, sender): MiniappDetail => {
+  handle('miniapps-revoke', (input, sender): MiniappDetail => {
     fromMain(sender)
-    const appId = miniappIdSchema.parse(input)
-    store.revoke(appId, 'ai')
-    bridge.forgetDecline(appId, 'ai')
+    const { appId, capability } = miniappRevokeSchema.parse(input)
+    store.revoke(appId, capability)
+    bridge.forgetDecline(appId, capability)
     return detail(appId)
   })
+  // From the settings dialog, or an app's window after a system call needed the access.
+  handle('miniapps-open-system-settings', (input) =>
+    system.openSettings(miniappMacAccessSchema.parse(input))
+  )
   handle('miniapps-answer', (input, sender) => {
     const { askId, allow } = miniappAnswerSchema.parse(input)
     const waiting = asks.get(askId)
