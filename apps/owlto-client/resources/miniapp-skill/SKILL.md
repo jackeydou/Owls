@@ -1,11 +1,12 @@
 ---
 name: owlto-mini-app
-description: Make or change an Owlto mini app, a small web app that runs inside Owlto in its own window. Covers the folder layout, the manifest and its permissions, what an app may import, styling with Owlto's theme, the @owlto/app SDK (AI, storage), building, and reporting the app.
+description: Make or change an Owlto mini app, a small web app that runs inside Owlto in its own window or a floating panel. Covers the folder layout, the manifest and its permissions, what an app may import, styling with Owlto's theme, the @owlto/app SDK (AI, storage), building, and reporting the app.
 ---
 
 # Owlto mini apps
 
-A mini app is a small web app that runs inside Owlto, in its own window. Owlto builds it with
+A mini app is a small web app that runs inside Owlto, in its own window or in a floating panel.
+Owlto builds it with
 its own bundler and runs it in a sandboxed frame. Each app is one folder in the Apps folder;
 the folder name is the app id.
 
@@ -44,6 +45,13 @@ Change only the app the task is about. Never edit `.owlto/` (build output) or
 
 - `name` is required. `size` is the window's content size in points, 320 to 1600; leave it out
   for 420 × 600.
+- `surfaces.panel` instead of `surfaces.window` makes the app a floating panel, like a launcher:
+  `{ "panel": { "size": { "width": 680, "height": 420 } } }` (width 320 to 1200, height 320 to
+  900; 680 × 420 if left out). A panel shows over every app, centered on the user's screen, with
+  no title bar, and hides when the user clicks elsewhere or presses Escape. Choose it for quick
+  tools the user calls up, uses, and dismisses: a lookup, a converter, a quick note. Choose a
+  window for anything the user works in for a while. The user can give either kind a global
+  hotkey in the app's settings; the app does not choose one.
 - `permissions` lists what the app needs from Owlto: `"ai"` for `owlto.ai`, and `"network"` to
   reach the hosts in `network.hosts`. Declare only what the app uses. Without `"ai"`, every
   `owlto.ai` call is refused.
@@ -118,7 +126,10 @@ const saved = await owlto.storage.get<Entry[]>('history')
 - `images` takes up to 4 `data:image/...;base64,` URLs (PNG, JPEG, GIF, or WebP, 5 MB each),
   for example from a file input read with `FileReader.readAsDataURL`.
 - `owlto.storage.get / set / delete / keys` keep this app's data; values are any JSON.
-- `owlto.on('open', listener)` fires when Owlto shows the app from a hotkey.
+- `owlto.on('open', listener)` fires each time Owlto shows a panel app. A panel keeps its state
+  while hidden, so use it to focus the main input and select its text, or to refresh data.
+  Panels give keyboard focus to the app when they show. An app that uses Escape itself (to
+  close a menu, say) calls `event.preventDefault()` on that keydown, so the panel stays open.
 
 The first AI call asks the user to allow it, so any SDK call can reject: the app does not
 declare `"ai"`, the user declined, no agent is connected, the app reached the user's limit of

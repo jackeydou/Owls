@@ -9,6 +9,16 @@ export const miniappsEn = {
   'miniapps.settings.loadFailed': 'Could not read this app’s settings.',
   'miniapps.settings.manifestProblem':
     'owlto.app.json has a problem, so the app will not build until it is fixed: {{problem}}',
+  'miniapps.settings.opening': 'Opening',
+  'miniapps.settings.opensPanel':
+    'Opens as a floating panel over every app. It hides when you click elsewhere or press Esc.',
+  'miniapps.settings.opensWindow': 'Opens in its own window.',
+  'miniapps.settings.hotkey': 'Hotkey',
+  'miniapps.settings.hotkeyPanel': 'Shows and hides the panel from any app.',
+  'miniapps.settings.hotkeyWindow': 'Opens the app’s window from any app.',
+  'miniapps.settings.hotkeyTaken':
+    'macOS or another app already uses this hotkey, so it does nothing. Choose another one.',
+  'miniapps.settings.saveFailed': 'Could not save the settings.',
   'miniapps.settings.ai': 'AI',
   'miniapps.settings.aiUndeclared': 'This app does not ask to use AI.',
   'miniapps.settings.aiAllowed': 'Allowed to use AI.',
@@ -52,6 +62,15 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.settings.loading': '正在读取…',
   'miniapps.settings.loadFailed': '读取这个小应用的设置失败。',
   'miniapps.settings.manifestProblem': 'owlto.app.json 有问题，修好之前无法构建：{{problem}}',
+  'miniapps.settings.opening': '打开方式',
+  'miniapps.settings.opensPanel': '以浮窗打开，悬浮在所有应用之上。点击其他地方或按 Esc 会收起。',
+  'miniapps.settings.opensWindow': '在独立窗口中打开。',
+  'miniapps.settings.hotkey': '快捷键',
+  'miniapps.settings.hotkeyPanel': '在任何应用中都能用它呼出或收起浮窗。',
+  'miniapps.settings.hotkeyWindow': '在任何应用中都能用它打开小应用窗口。',
+  'miniapps.settings.hotkeyTaken':
+    'macOS 或其他应用已经占用了这个快捷键，按下不会有反应。请换一个。',
+  'miniapps.settings.saveFailed': '保存设置失败。',
   'miniapps.settings.ai': 'AI',
   'miniapps.settings.aiUndeclared': '这个小应用没有申请使用 AI。',
   'miniapps.settings.aiAllowed': '已允许使用 AI。',

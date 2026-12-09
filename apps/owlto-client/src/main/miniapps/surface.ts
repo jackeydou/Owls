@@ -3,8 +3,8 @@ import { is } from '@electron-toolkit/utils'
 import type { BrowserWindow, WebPreferences } from 'electron'
 import { sandboxedNavigationAllowed } from '../app/sandboxed-files.js'
 
-/** Where a window shows a mini app: its own window, or the hotkey Quick Window. */
-export type MiniappSurface = 'app' | 'quick'
+/** Where a window shows a mini app: its own window, or a floating panel. */
+export type MiniappSurface = 'app' | 'panel'
 
 export const miniappWebPreferences = (): WebPreferences => ({
   preload: join(__dirname, '../preload/index.js'),

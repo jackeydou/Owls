@@ -1,0 +1,52 @@
+import { app } from 'electron'
+import type { MiniappOpen } from '../../shared/miniapps.js'
+import type { MiniappWindows } from './app-windows.js'
+import type { MiniappPanels } from './panels.js'
+import type { MiniappService } from './service.js'
+
+/**
+ * Opens mini apps in the surface their manifest asks for: their own window, or a floating
+ * panel. An app is built first, since the agent may have changed it, except a panel that is
+ * already made: it shows at once with its state, and every build reloads it anyway. A hotkey
+ * toggles a panel.
+ */
+export function miniappOpener(deps: {
+  miniapps: MiniappService
+  windows: MiniappWindows
+  panels: MiniappPanels
+}) {
+  const { miniapps, windows, panels } = deps
+  const open = async (appId: string): Promise<MiniappOpen> => {
+    const summary = miniapps.list().find((candidate) => candidate.id === appId)
+    if (!summary) throw new Error('That mini app does not exist.')
+    const surface = miniapps.surface(appId)
+    if (!(surface.kind === 'panel' && panels.has(appId))) {
+      const built = await miniapps.build(appId)
+      if (!built.ok) return { opened: false, build: built }
+    }
+    if (surface.kind === 'panel') panels.show({ id: appId, name: summary.name, size: surface.size })
+    else windows.open({ id: appId, name: summary.name, size: surface.size })
+    return { opened: true }
+  }
+  return {
+    /** From Owlto's list or a Router card. */
+    open,
+    /** From the app's global hotkey, whatever app is in front. */
+    pressed: (appId: string) => {
+      if (panels.isVisible(appId)) {
+        panels.hide(appId)
+        return
+      }
+      void open(appId)
+        .then((result) => {
+          // A panel floats without taking Owlto forward; a window comes forward with Owlto.
+          if (result.opened && miniapps.surface(appId).kind === 'window') {
+            app.focus({ steal: true })
+          }
+        })
+        .catch(() => {})
+    }
+  }
+}
+
+export type MiniappOpener = ReturnType<typeof miniappOpener>

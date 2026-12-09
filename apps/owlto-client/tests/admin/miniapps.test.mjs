@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -12,13 +20,16 @@ const {
   CodexService,
   MiniappAi,
   MiniappBridge,
+  MiniappService,
   MiniappStore,
   OwltoStore,
   artifactLine,
+  isMiniappHotkey,
   miniappHostSchema,
   miniappImage,
   miniappManifestSchema,
   miniappTools,
+  saveMiniappSettings,
   sandboxedCsp,
   workerReportSchema
 } = require('../../out/main/app/runtime.js')
@@ -354,24 +365,103 @@ test('app settings save, keep their model only with an agent, and default otherw
     aiModel: null,
     perMinute: 10,
     perDay: 200,
-    hosts: []
+    hosts: [],
+    hotkey: null
   })
   kv.saveSettings('app', {
     aiProvider: 'cursor',
     aiModel: 'auto',
     perMinute: 20,
     perDay: 500,
-    hosts: ['b.example.com', 'a.example.com', 'a.example.com']
+    hosts: ['b.example.com', 'a.example.com', 'a.example.com'],
+    hotkey: 'Alt+Space'
   })
   assert.deepEqual(kv.settings('app'), {
     aiProvider: 'cursor',
     aiModel: 'auto',
     perMinute: 20,
     perDay: 500,
-    hosts: ['a.example.com', 'b.example.com']
+    hosts: ['a.example.com', 'b.example.com'],
+    hotkey: 'Alt+Space'
   })
   kv.saveSettings('app', { ...kv.settings('app'), aiProvider: null })
   assert.equal(kv.settings('app').aiModel, null)
+})
+
+test('hotkeys are modifiers in a fixed order and one key, or a function key alone', () => {
+  for (const ok of [
+    'Alt+Space',
+    'Command+Shift+G',
+    'Command+Control+Alt+Shift+K',
+    'F5',
+    'Control+/'
+  ])
+    assert.equal(isMiniappHotkey(ok), true, ok)
+  for (const bad of [
+    'G',
+    'Space',
+    'Shift+Command+G',
+    'Alt+Alt+K',
+    'Cmd+K',
+    'Alt+',
+    'Alt+Plus',
+    'Hyper+K'
+  ])
+    assert.equal(isMiniappHotkey(bad), false, bad)
+})
+
+function appsHome(t, apps) {
+  const home = mkdtempSync(join(tmpdir(), 'owlto-apps-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  for (const [id, manifest] of Object.entries(apps)) {
+    mkdirSync(join(home, id))
+    writeFileSync(join(home, id, 'owlto.app.json'), JSON.stringify(manifest))
+  }
+  return new MiniappService(() => home)
+}
+
+test('an app opens as a panel when its manifest declares one, within size limits', (t) => {
+  const service = appsHome(t, {
+    plain: { name: 'Plain' },
+    sized: { name: 'Sized', surfaces: { window: { size: { width: 2000, height: 100 } } } },
+    launcher: { name: 'Launcher', surfaces: { panel: { size: { width: 720 } } } },
+    bare: { name: 'Bare', surfaces: { panel: {} } }
+  })
+  assert.deepEqual(service.surface('plain'), { kind: 'window', size: { width: 420, height: 600 } })
+  assert.deepEqual(service.surface('sized'), { kind: 'window', size: { width: 1600, height: 320 } })
+  assert.deepEqual(service.surface('launcher'), {
+    kind: 'panel',
+    size: { width: 720, height: 420 }
+  })
+  assert.deepEqual(service.surface('bare'), { kind: 'panel', size: { width: 680, height: 420 } })
+  assert.equal(
+    miniappManifestSchema.safeParse({ name: 'x', surfaces: { panel: { size: { width: 'wide' } } } })
+      .success,
+    false
+  )
+})
+
+test('two apps cannot share a hotkey, and saved hotkeys are listed for registering', (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const service = appsHome(t, { one: { name: 'One' }, two: { name: 'Two' } })
+  const settings = (hotkey) => ({ ...kv.settings('x'), hotkey })
+  assert.deepEqual(saveMiniappSettings(service, kv, 'one', settings('Alt+Space')), {
+    hostsChanged: false,
+    hotkeyChanged: true
+  })
+  assert.throws(
+    () => saveMiniappSettings(service, kv, 'two', settings('Alt+Space')),
+    /“One” already uses/
+  )
+  assert.equal(saveMiniappSettings(service, kv, 'one', settings('Alt+Space')).hotkeyChanged, false)
+  saveMiniappSettings(service, kv, 'two', settings('Command+Shift+G'))
+  assert.deepEqual(kv.hotkeys(), [
+    { appId: 'one', hotkey: 'Alt+Space' },
+    { appId: 'two', hotkey: 'Command+Shift+G' }
+  ])
+  saveMiniappSettings(service, kv, 'one', settings(null))
+  assert.deepEqual(kv.hotkeys(), [{ appId: 'two', hotkey: 'Command+Shift+G' }])
 })
 
 test('manifests declare known permissions, and hosts only with network', () => {

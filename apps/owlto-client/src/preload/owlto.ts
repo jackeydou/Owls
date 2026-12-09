@@ -3,7 +3,7 @@ import type { AppEvent, OpenWorkerTarget, OwltoAPI } from '../shared/app.js'
 import type { AscChanged } from '../shared/app-store.js'
 import type { BrowserSnapshot } from '../shared/browser-panel.js'
 import type { MenuCommand } from '../shared/menu.js'
-import type { MiniappAsk, MiniappStreamText, QuickWindowOpen } from '../shared/miniapps.js'
+import type { MiniappAsk, MiniappPanelOpen, MiniappStreamText } from '../shared/miniapps.js'
 import type { RemoteEventEnvelope, RemoteOverview } from '../shared/remote.js'
 import type { SimulatorSnapshot } from '../shared/simulator.js'
 import {
@@ -280,11 +280,11 @@ const api: OwltoAPI = {
     detail: (appId) => ipcRenderer.invoke('owlto:miniapps-detail', appId),
     saveSettings: (update) => ipcRenderer.invoke('owlto:miniapps-save-settings', update),
     revokeAi: (appId) => ipcRenderer.invoke('owlto:miniapps-revoke-ai', appId),
-    hideQuickWindow: () => ipcRenderer.invoke('owlto:miniapps-hide-quick'),
-    onQuickWindowOpen: (listener) => {
-      const handler = (_: Electron.IpcRendererEvent, open: QuickWindowOpen) => listener(open)
-      ipcRenderer.on('owlto:miniapps-quick-open', handler)
-      return () => ipcRenderer.removeListener('owlto:miniapps-quick-open', handler)
+    hidePanel: () => ipcRenderer.invoke('owlto:miniapps-hide-panel'),
+    onPanelOpen: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, open: MiniappPanelOpen) => listener(open)
+      ipcRenderer.on('owlto:miniapps-panel-open', handler)
+      return () => ipcRenderer.removeListener('owlto:miniapps-panel-open', handler)
     }
   }
 }

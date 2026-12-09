@@ -113,6 +113,13 @@
       "when": 1796854071340,
       "tag": "0015_miniapp_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796856236469,
+      "tag": "0016_miniapp_hotkeys",
+      "breakpoints": true
     }
   ]
 }

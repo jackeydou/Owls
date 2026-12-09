@@ -5,6 +5,7 @@ import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { XIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
+import { ShortcutRecorder } from '@renderer/components/ui/shortcut-recorder'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,15 +23,16 @@ type Loaded =
   | { kind: 'ready'; detail: MiniappDetail }
 
 /**
- * One mini app's settings, opened from the sidebar's list: which agent and model answer its
- * AI calls, how many it may make, which of its declared hosts it may reach, whether it may
- * use AI at all, and its recent calls. Changes save together.
+ * One mini app's settings, opened from the sidebar's list: its global hotkey, which agent and
+ * model answer its AI calls, how many it may make, which of its declared hosts it may reach,
+ * whether it may use AI at all, and its recent calls. Changes save together.
  */
 export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClose: () => void }) {
   const { t } = useTranslation()
   const titleId = useId()
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' })
   const [draft, setDraft] = useState<MiniappAppSettings | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const show = (detail: MiniappDetail) => {
     setLoaded({ kind: 'ready', detail })
@@ -57,8 +59,12 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
 
   const save = async () => {
     if (!draft) return 'quiet'
+    setSaveError(null)
     const reply = await window.owlto.miniapps.saveSettings({ appId, ...draft })
-    if (!reply.ok) throw new Error(reply.error.message)
+    if (!reply.ok) {
+      setSaveError(reply.error.message || t('miniapps.settings.saveFailed'))
+      throw new Error(reply.error.message)
+    }
     show(reply.value)
     return 'done'
   }
@@ -97,6 +103,11 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
               {t('miniapps.settings.manifestProblem', { problem: detail.manifestProblem })}
             </p>
           ) : null}
+          <OpenSection
+            detail={detail}
+            draft={draft}
+            onChange={(hotkey) => setDraft({ ...draft, hotkey })}
+          />
           <AiSection
             detail={detail}
             draft={draft}
@@ -109,6 +120,11 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
             onChange={(hosts) => setDraft({ ...draft, hosts })}
           />
           <CallLog detail={detail} />
+          {saveError ? (
+            <p className="miniapp-settings-problem" role="alert">
+              {saveError}
+            </p>
+          ) : null}
           <footer className="miniapp-settings-foot">
             <Button variant="outline" size="sm" onClick={onClose}>
               {t('miniapps.settings.cancel')}
@@ -125,6 +141,48 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
         </>
       ) : null}
     </Dialog>
+  )
+}
+
+function OpenSection({
+  detail,
+  draft,
+  onChange
+}: {
+  detail: MiniappDetail
+  draft: MiniappAppSettings
+  onChange: (hotkey: string | null) => void
+}) {
+  const { t } = useTranslation()
+  const id = useId()
+  const panel = detail.surface === 'panel'
+  // The status is for the saved hotkey; an unsaved one has not been tried yet.
+  const taken = detail.hotkeyStatus === 'taken' && draft.hotkey === detail.settings.hotkey
+  return (
+    <section className="miniapp-settings-section" aria-labelledby={`${id}-open`}>
+      <h3 id={`${id}-open`}>{t('miniapps.settings.opening')}</h3>
+      <p className="miniapp-settings-note">
+        {panel ? t('miniapps.settings.opensPanel') : t('miniapps.settings.opensWindow')}
+      </p>
+      <div className="miniapp-settings-field">
+        <span id={`${id}-hotkey`}>{t('miniapps.settings.hotkey')}</span>
+        <ShortcutRecorder
+          id={`${id}-recorder`}
+          aria-labelledby={`${id}-hotkey`}
+          value={draft.hotkey}
+          onChange={onChange}
+        />
+      </div>
+      {taken ? (
+        <p className="miniapp-settings-problem" role="alert">
+          {t('miniapps.settings.hotkeyTaken')}
+        </p>
+      ) : (
+        <p className="miniapp-settings-note">
+          {panel ? t('miniapps.settings.hotkeyPanel') : t('miniapps.settings.hotkeyWindow')}
+        </p>
+      )}
+    </section>
   )
 }
 

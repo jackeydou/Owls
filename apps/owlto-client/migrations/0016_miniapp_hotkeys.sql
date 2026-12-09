@@ -1,0 +1,1 @@
+ALTER TABLE `miniapp_settings` ADD `hotkey` text;

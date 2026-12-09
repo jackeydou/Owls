@@ -14,6 +14,7 @@ import {
   type MiniappBuild,
   type MiniappManifest,
   type MiniappSummary,
+  type MiniappSurfaceKind,
   miniappIdSchema,
   miniappManifestSchema
 } from '../../shared/miniapps.js'
@@ -33,7 +34,10 @@ export type ManifestRead = { ok: true; manifest: MiniappManifest } | { ok: false
 /** `owlto.app.json` before checking; anything may be missing or mistyped. */
 type RawManifest = {
   name?: unknown
-  surfaces?: { window?: { size?: { width?: unknown; height?: unknown } } }
+  surfaces?: {
+    window?: { size?: { width?: unknown; height?: unknown } }
+    panel?: { size?: { width?: unknown; height?: unknown } }
+  }
 }
 
 /** The largest built file the scheme serves. */
@@ -47,8 +51,6 @@ const MAX_FILE_BYTES = 8 * 1024 * 1024
 export class MiniappService {
   private readonly builds = new Map<string, Promise<MiniappBuild>>()
   private readonly lastBuilds = new Map<string, MiniappBuild>()
-  /** When main last saw the Quick Window hotkey, for timing the first call after it. */
-  private pressedAt: number | null = null
 
   constructor(
     /** The Apps folder, read on each use: the user can move it. */
@@ -136,17 +138,10 @@ export class MiniappService {
     return next
   }
 
-  hotkeyPressed(at: number): void {
-    this.pressedAt = at
-  }
-
   /** One call from an app's frame; the renderer already checked which frame sent it. */
   call(appId: string, method: string, args: unknown): unknown {
     miniappIdSchema.parse(appId)
-    if (method === 'ping') {
-      const at = Date.now()
-      return { pong: true, at, sincePress: this.pressedAt === null ? null : at - this.pressedAt }
-    }
+    if (method === 'ping') return { pong: true, at: Date.now() }
     if (method === 'echo') return args ?? null
     throw new Error(`Unknown method: ${method}`)
   }
@@ -215,14 +210,28 @@ export class MiniappService {
     return { ok: false, problem: `${where}${issue?.message ?? 'not a valid manifest.'}` }
   }
 
-  /** The app's window size from `surfaces.window.size` in its manifest, within limits. */
-  windowSize(appId: string): MiniappWindowSize {
-    const size = this.manifest(miniappIdSchema.parse(appId))?.surfaces?.window?.size
-    const clamp = (value: unknown, fallback: number) =>
+  /**
+   * How the app opens, from `surfaces` in its manifest: as a floating panel when it declares
+   * `panel`, otherwise in a window; with that surface's size, within limits.
+   */
+  surface(appId: string): { kind: MiniappSurfaceKind; size: MiniappWindowSize } {
+    const surfaces = this.manifest(miniappIdSchema.parse(appId))?.surfaces
+    const clamp = (value: unknown, fallback: number, max: number) =>
       typeof value === 'number' && Number.isFinite(value)
-        ? Math.round(Math.min(Math.max(value, 320), 1600))
+        ? Math.round(Math.min(Math.max(value, 320), max))
         : fallback
-    return { width: clamp(size?.width, 420), height: clamp(size?.height, 600) }
+    if (surfaces?.panel && typeof surfaces.panel === 'object') {
+      const size = surfaces.panel.size
+      return {
+        kind: 'panel',
+        size: { width: clamp(size?.width, 680, 1200), height: clamp(size?.height, 420, 900) }
+      }
+    }
+    const size = surfaces?.window?.size
+    return {
+      kind: 'window',
+      size: { width: clamp(size?.width, 420, 1600), height: clamp(size?.height, 600, 1600) }
+    }
   }
 
   /**

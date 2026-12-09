@@ -5,16 +5,17 @@ import type { MiniappAsk } from '../../../shared/miniapps'
 import { type MiniappEvents, MiniappFrame } from './MiniappFrame'
 import './miniapps.css'
 
-export type MiniappSurfaceKind = 'app' | 'quick'
+export type MiniappSurfaceKind = 'app' | 'panel'
 
 /**
- * The page of a window that shows one mini app (spike): the app's own window, or the Quick
- * Window. Main shows the Quick Window on the hotkey and tells this page, which passes `open`
- * on to the app; Escape hides it again.
+ * The page of a window that shows one mini app: the app's own window, or its floating panel.
+ * Each time main shows a panel it tells this page, which passes `open` on to the app; Escape
+ * hides the panel again.
  */
 export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSurfaceKind }) {
   const { t } = useTranslation()
   const events = useRef<MiniappEvents | null>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
   const [asks, setAsks] = useState<MiniappAsk[]>([])
   useEffect(
     () =>
@@ -28,12 +29,14 @@ export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSu
     setAsks((waiting) => waiting.filter((other) => other.askId !== ask.askId))
   }
   useEffect(() => {
-    if (kind !== 'quick') return
-    const stopOpen = window.owlto.miniapps.onQuickWindowOpen((open) =>
+    if (kind !== 'panel') return
+    const stopOpen = window.owlto.miniapps.onPanelOpen((open) => {
+      // Keys go to the app as soon as the panel shows, as in a launcher.
+      frame.current?.focus()
       events.current?.('open', open)
-    )
+    })
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') void window.owlto.miniapps.hideQuickWindow()
+      if (event.key === 'Escape') void window.owlto.miniapps.hidePanel()
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -44,10 +47,17 @@ export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSu
   return (
     <main
       className="miniapp-surface"
-      aria-label={kind === 'quick' ? t('miniapps.quickWindow') : t('miniapps.appWindow')}
+      aria-label={kind === 'panel' ? t('miniapps.panel') : t('miniapps.appWindow')}
     >
       {asks[0] ? <AskStrip ask={asks[0]} answer={answer} /> : null}
-      <MiniappFrame appId={appId} title={appId} className="miniapp-surface-frame" events={events} />
+      <MiniappFrame
+        appId={appId}
+        title={appId}
+        className="miniapp-surface-frame"
+        events={events}
+        frameRef={frame}
+        onEscape={kind === 'panel' ? () => void window.owlto.miniapps.hidePanel() : undefined}
+      />
     </main>
   )
 }

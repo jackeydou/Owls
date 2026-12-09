@@ -15,6 +15,7 @@ const CALL = 'owlto-miniapp:call'
 const RESULT = 'owlto-miniapp:result'
 const EVENT = 'owlto-miniapp:event'
 const PARTIAL = 'owlto-miniapp:partial'
+const ESCAPE = 'owlto-miniapp:escape'
 
 const pending = new Map<number, Pending>()
 const listeners = new Map<string, Set<Listener>>()
@@ -35,6 +36,15 @@ window.addEventListener('message', (event) => {
     if (typeof message.text === 'string') pending.get(message.id)?.onText?.(message.text)
   } else if (message.type === EVENT && typeof message.name === 'string') {
     for (const listener of listeners.get(message.name) ?? []) listener(message.data)
+  }
+})
+
+// Keys pressed in the frame never reach Owlto's page, so an Escape the app leaves alone is
+// passed on: it hides a floating panel. An app that handles Escape itself calls
+// `preventDefault()`.
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !event.defaultPrevented) {
+    window.parent.postMessage({ type: ESCAPE }, '*')
   }
 })
 
@@ -100,5 +110,5 @@ export const owlto = {
     keys: () => call<string[]>('storage.keys', {})
   },
   on,
-  ping: () => call<{ pong: true; at: number; sincePress: number | null }>('ping')
+  ping: () => call<{ pong: true; at: number }>('ping')
 }

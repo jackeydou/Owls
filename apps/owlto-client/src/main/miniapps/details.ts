@@ -1,4 +1,5 @@
 import type { MiniappAppSettings, MiniappDetail } from '../../shared/miniapps.js'
+import type { MiniappHotkeyStatus } from './hotkeys.js'
 import type { MiniappService } from './service.js'
 import type { MiniappStore } from './store.js'
 
@@ -9,6 +10,7 @@ const CALL_LOG_SHOWN = 50
 export function miniappDetail(
   service: MiniappService,
   store: MiniappStore,
+  hotkeyStatus: (appId: string) => MiniappHotkeyStatus,
   appId: string
 ): MiniappDetail {
   const summary = service.list().find((app) => app.id === appId)
@@ -25,7 +27,9 @@ export function miniappDetail(
         }
       : null,
     manifestProblem: read.ok ? null : read.problem,
+    surface: service.surface(appId).kind,
     settings: store.settings(appId),
+    hotkeyStatus: hotkeyStatus(appId),
     aiAllowed: store.granted(appId, 'ai'),
     usage: {
       lastMinute: store.callsSince(appId, 60_000),
@@ -36,17 +40,26 @@ export function miniappDetail(
 }
 
 /**
- * Saves an app's settings. Only hosts the app declares are kept. Returns whether the hosts
- * its page may reach changed, so an open window can reload under the new policy.
+ * Saves an app's settings. Only hosts the app declares are kept, and a hotkey another app
+ * has is refused. Returns whether the hosts its page may reach changed, so an open window
+ * can reload under the new policy, and whether the hotkey changed.
  */
 export function saveMiniappSettings(
   service: MiniappService,
   store: MiniappStore,
   appId: string,
   settings: MiniappAppSettings
-): { hostsChanged: boolean } {
-  if (!service.list().some((app) => app.id === appId))
-    throw new Error('That mini app does not exist.')
+): { hostsChanged: boolean; hotkeyChanged: boolean } {
+  const apps = service.list()
+  if (!apps.some((app) => app.id === appId)) throw new Error('That mini app does not exist.')
+  const other = settings.hotkey
+    ? store.hotkeys().find((entry) => entry.hotkey === settings.hotkey && entry.appId !== appId)
+    : undefined
+  if (other) {
+    const name = apps.find((app) => app.id === other.appId)?.name ?? other.appId
+    throw new Error(`“${name}” already uses that hotkey.`)
+  }
+  const hotkeyBefore = store.settings(appId).hotkey
   const read = service.readManifest(appId)
   const declared = new Set(read.ok ? (read.manifest.network?.hosts ?? []) : [])
   const before = service.allowedHosts(appId).join('\n')
@@ -54,5 +67,8 @@ export function saveMiniappSettings(
     ...settings,
     hosts: settings.hosts.filter((host) => declared.has(host))
   })
-  return { hostsChanged: service.allowedHosts(appId).join('\n') !== before }
+  return {
+    hostsChanged: service.allowedHosts(appId).join('\n') !== before,
+    hotkeyChanged: settings.hotkey !== hotkeyBefore
+  }
 }

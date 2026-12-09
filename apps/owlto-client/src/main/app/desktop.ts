@@ -65,7 +65,10 @@ import { MINIAPP_AI_INSTRUCTIONS, MINIAPP_AI_PROMPT_VERSION, MiniappAi } from '.
 import { MiniappWindows } from '../miniapps/app-windows.js'
 import { MiniappBridge } from '../miniapps/bridge.js'
 import { miniappResource } from '../miniapps/builder.js'
+import { MiniappHotkeys } from '../miniapps/hotkeys.js'
 import { registerMiniappsIpc } from '../miniapps/ipc.js'
+import { miniappOpener } from '../miniapps/open.js'
+import { MiniappPanels } from '../miniapps/panels.js'
 import { MiniappService } from '../miniapps/service.js'
 import { MiniappStore } from '../miniapps/store.js'
 import {
@@ -205,6 +208,10 @@ let quitApproved = false
 let quitPrompt = false
 /** Mini apps' windows, one per open app. */
 const miniappWindows = new MiniappWindows()
+/** Mini apps' floating panels, one per app that declares one, kept once made. */
+const miniappPanels = new MiniappPanels()
+/** The global hotkeys users give mini apps; registered while the experiment is on. */
+let miniappHotkeys: MiniappHotkeys | null = null
 
 function migrationsFolder(): string {
   const candidates = [
@@ -610,6 +617,7 @@ void app
       () => appsHost.appsFolder(),
       (appId) => {
         miniappWindows.appBuilt(appId)
+        miniappPanels.appBuilt(appId)
       },
       () => {
         if (window && !window.isDestroyed()) window.webContents.send('owlto:miniapps-changed')
@@ -823,8 +831,14 @@ void app
         if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
           peers?.settingsChanged()
         if (saved.experiments.miniapps !== previous.experiments.miniapps) {
-          if (saved.experiments.miniapps) appsHost.miniappsTurnedOn()
-          else miniappWindows.closeAll()
+          if (saved.experiments.miniapps) {
+            appsHost.miniappsTurnedOn()
+            miniappHotkeys?.sync(miniappStore.hotkeys())
+          } else {
+            miniappHotkeys?.stop()
+            miniappWindows.closeAll()
+            miniappPanels.closeAll()
+          }
         }
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
@@ -866,12 +880,29 @@ void app
         return service.saveSettings(next)
       }
     })
-    registerMiniappsIpc(miniapps, miniappBridge, miniappStore, () => appsHost.miniappsEnabled(), {
-      main: () => (window && !window.isDestroyed() ? window.webContents : null),
-      apps: miniappWindows,
-      // Mini app hotkeys and their Quick Window come with hotkey settings.
-      quick: () => null
+    const miniappOpen = miniappOpener({
+      miniapps,
+      windows: miniappWindows,
+      panels: miniappPanels
     })
+    const hotkeys = new MiniappHotkeys((appId) => {
+      if (appsHost.miniappsEnabled()) miniappOpen.pressed(appId)
+    })
+    miniappHotkeys = hotkeys
+    registerMiniappsIpc(
+      miniapps,
+      miniappBridge,
+      miniappStore,
+      () => appsHost.miniappsEnabled(),
+      {
+        main: () => (window && !window.isDestroyed() ? window.webContents : null),
+        apps: miniappWindows,
+        panels: miniappPanels
+      },
+      miniappOpen,
+      hotkeys
+    )
+    if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())
     applyAppMenu(store.settings(), menu)
     createWindow()
     startRemote(store.settings().updateChannel)
@@ -918,7 +949,9 @@ app.on('will-quit', (event) => {
     return
   }
   analytics = null
+  miniappHotkeys?.stop()
   miniappWindows.closeAll()
+  miniappPanels.closeAll()
   updater?.dispose()
   updater = null
   attention?.close()

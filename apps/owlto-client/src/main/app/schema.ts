@@ -437,6 +437,8 @@ export const miniappSettingsTable = sqliteTable('miniapp_settings', {
   perDay: integer('per_day').notNull(),
   /** JSON array of the declared hosts the user approved. */
   hosts: text('hosts').notNull(),
+  /** The global hotkey, as an Electron accelerator; null for none. */
+  hotkey: text('hotkey'),
   updatedAt: text('updated_at').notNull()
 })
 /** Finished `owlto.ai` calls, for each app's call log and its rate limits. */

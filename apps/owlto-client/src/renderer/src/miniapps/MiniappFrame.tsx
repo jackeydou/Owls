@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react'
 import {
   MINIAPP_CALL_MESSAGE,
+  MINIAPP_ESCAPE_MESSAGE,
   MINIAPP_EVENT_MESSAGE,
   MINIAPP_PARTIAL_MESSAGE,
   MINIAPP_RESULT_MESSAGE,
@@ -19,15 +20,24 @@ export function MiniappFrame({
   appId,
   title,
   className,
-  events
+  events,
+  frameRef,
+  onEscape
 }: {
   appId: string
   title: string
   className?: string
   /** Filled with a function that posts events into the frame while it is mounted. */
   events?: RefObject<MiniappEvents | null>
+  /** The frame element, such as to move keyboard focus into the app. */
+  frameRef?: RefObject<HTMLIFrameElement | null>
+  /** The user pressed Escape in the app and the app left it alone. */
+  onEscape?: () => void
 }) {
-  const frame = useRef<HTMLIFrameElement>(null)
+  const own = useRef<HTMLIFrameElement>(null)
+  const frame = frameRef ?? own
+  const escaped = useRef(onEscape)
+  escaped.current = onEscape
   useEffect(() => {
     const post = (message: unknown) => frame.current?.contentWindow?.postMessage(message, '*')
     if (events) {
@@ -44,6 +54,10 @@ export function MiniappFrame({
       const data: unknown = event.data
       if (!data || typeof data !== 'object') return
       const { type, id, method, args, stream } = data as Record<string, unknown>
+      if (type === MINIAPP_ESCAPE_MESSAGE) {
+        escaped.current?.()
+        return
+      }
       if (type !== MINIAPP_CALL_MESSAGE || typeof id !== 'number' || typeof method !== 'string') {
         return
       }
@@ -68,7 +82,7 @@ export function MiniappFrame({
       stopStreams()
       if (events) events.current = null
     }
-  }, [appId, events])
+  }, [appId, events, frame])
   return (
     <iframe
       ref={frame}

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, isNotNull, lt } from 'drizzle-orm'
 import {
   defaultMiniappAppSettings,
   type MiniappAiCall,
@@ -125,7 +125,8 @@ export class MiniappStore {
       aiModel: row.aiModel ?? null,
       perMinute: row.perMinute,
       perDay: row.perDay,
-      hosts
+      hosts,
+      hotkey: row.hotkey ?? null
     })
     return parsed.success ? parsed.data : defaultMiniappAppSettings
   }
@@ -139,6 +140,7 @@ export class MiniappStore {
       perMinute: settings.perMinute,
       perDay: settings.perDay,
       hosts: JSON.stringify([...new Set(settings.hosts)].sort()),
+      hotkey: settings.hotkey,
       updatedAt: this.now().toISOString()
     }
     this.db
@@ -146,6 +148,17 @@ export class MiniappStore {
       .values(row)
       .onConflictDoUpdate({ target: miniappSettingsTable.appId, set: row })
       .run()
+  }
+
+  /** Every saved hotkey and its app, sorted by app id. */
+  hotkeys(): { appId: string; hotkey: string }[] {
+    return this.db
+      .select({ appId: miniappSettingsTable.appId, hotkey: miniappSettingsTable.hotkey })
+      .from(miniappSettingsTable)
+      .where(isNotNull(miniappSettingsTable.hotkey))
+      .orderBy(asc(miniappSettingsTable.appId))
+      .all()
+      .flatMap((row) => (row.hotkey ? [{ appId: row.appId, hotkey: row.hotkey }] : []))
   }
 
   /** Records a finished AI call and drops calls older than the log keeps. */
