@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { type AgentProvider, providerSchema } from './agents.js'
 import type { Reply } from './app.js'
 import { memoryProviderSchema } from './memory.js'
 
@@ -19,7 +20,9 @@ export const miniappIdSchema = z
 export const miniappCallSchema = z.object({
   appId: miniappIdSchema,
   method: z.string().min(1).max(64),
-  args: z.unknown().optional()
+  args: z.unknown().optional(),
+  /** Set by the framing page when the app asked to see the answer as it is written. */
+  streamId: z.string().uuid().optional()
 })
 export type MiniappCall = z.infer<typeof miniappCallSchema>
 
@@ -43,6 +46,13 @@ export type MiniappBuild = {
 export const MINIAPP_CALL_MESSAGE = 'owlto-miniapp:call'
 export const MINIAPP_RESULT_MESSAGE = 'owlto-miniapp:result'
 export const MINIAPP_EVENT_MESSAGE = 'owlto-miniapp:event'
+/** The answer so far of a streamed call, to the frame that made it. */
+export const MINIAPP_PARTIAL_MESSAGE = 'owlto-miniapp:partial'
+
+/** The event channel main sends `MiniappStreamText` on; spelled out in the preload. */
+export const MINIAPP_STREAM_CHANNEL = 'owlto:miniapps-stream'
+/** The whole answer so far of a streamed call, sent to the window that made it. */
+export type MiniappStreamText = { streamId: string; text: string }
 
 /** The event channel main sends `QuickWindowOpen` on; the preload spells it out, as it
  * cannot load this file (zod). */
@@ -74,6 +84,141 @@ export const defaultMiniappSettings: MiniappSettings = {
 export const miniappCapabilitySchema = z.enum(['ai'])
 export type MiniappCapability = z.infer<typeof miniappCapabilitySchema>
 
+/**
+ * What an app may declare in `permissions` in its `owlto.app.json`. An app can only use what
+ * it declares: `ai` for `owlto.ai`, and `network` for the hosts under `network.hosts`, each of
+ * which the user approves in the app's settings.
+ */
+export const miniappPermissionSchema = z.enum(['ai', 'network'])
+export type MiniappPermission = z.infer<typeof miniappPermissionSchema>
+
+/**
+ * A host an app may reach over HTTPS: a domain name, optionally with a leading `*.` for its
+ * subdomains. No scheme, port, or path, and no IP addresses or single-label names such as
+ * localhost, so an app cannot reach the user's own machine or network by address.
+ */
+export const miniappHostSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(
+    /^(\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
+    'Use a domain name such as api.example.com or *.example.com, without https:// or a path.'
+  )
+/** Most hosts one app may declare. */
+export const MINIAPP_HOST_LIMIT = 20
+
+/** `owlto.app.json`. Owlto checks it before each build; other keys are left for later use. */
+export const miniappManifestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    permissions: z
+      .array(miniappPermissionSchema)
+      .max(10)
+      .default([])
+      .transform((list) => [...new Set(list)].sort()),
+    network: z
+      .object({ hosts: z.array(miniappHostSchema).max(MINIAPP_HOST_LIMIT).default([]) })
+      .optional(),
+    ai: z
+      .object({
+        /** The agent and model the app was written for; the user decides what it runs on. */
+        suggested: z
+          .object({
+            agent: providerSchema,
+            model: z.string().trim().min(1).max(200).nullable().default(null)
+          })
+          .optional()
+      })
+      .optional(),
+    surfaces: z
+      .object({
+        window: z
+          .object({
+            size: z
+              .object({ width: z.number().optional(), height: z.number().optional() })
+              .optional()
+          })
+          .optional()
+      })
+      .optional()
+  })
+  .superRefine((manifest, context) => {
+    const hosts = manifest.network?.hosts ?? []
+    if (hosts.length > 0 && !manifest.permissions.includes('network'))
+      context.addIssue({
+        code: 'custom',
+        path: ['permissions'],
+        message: 'Add "network" to permissions to reach the hosts under network.hosts.'
+      })
+  })
+export type MiniappManifest = z.infer<typeof miniappManifestSchema>
+
+/** Default AI call limits for one app. */
+export const MINIAPP_PER_MINUTE_DEFAULT = 10
+export const MINIAPP_PER_DAY_DEFAULT = 200
+
+/** One app's own settings, kept by Owlto; the app cannot read or change them. */
+export const miniappAppSettingsSchema = z.object({
+  /** null follows the Apps project's agent and model. */
+  aiProvider: providerSchema.nullable(),
+  /** The model on `aiProvider`; null is that agent's default. Ignored when following. */
+  aiModel: z.string().trim().min(1).max(200).nullable(),
+  /** Most AI calls in any 60 seconds, and in any 24 hours. */
+  perMinute: z.number().int().min(1).max(100),
+  perDay: z.number().int().min(1).max(5000),
+  /** The declared hosts the user lets the app reach. */
+  hosts: z.array(miniappHostSchema).max(MINIAPP_HOST_LIMIT)
+})
+export type MiniappAppSettings = z.infer<typeof miniappAppSettingsSchema>
+export const defaultMiniappAppSettings: MiniappAppSettings = {
+  aiProvider: null,
+  aiModel: null,
+  perMinute: MINIAPP_PER_MINUTE_DEFAULT,
+  perDay: MINIAPP_PER_DAY_DEFAULT,
+  hosts: []
+}
+export const miniappAppSettingsUpdateSchema = miniappAppSettingsSchema.extend({
+  appId: miniappIdSchema
+})
+export type MiniappAppSettingsUpdate = z.infer<typeof miniappAppSettingsUpdateSchema>
+
+/** One finished `owlto.ai` call, for the app's call log. */
+export type MiniappAiCall = {
+  id: string
+  method: 'ai.complete' | 'ai.json'
+  agent: AgentProvider
+  model: string | null
+  startedAt: string
+  durationMs: number
+  status: 'ok' | 'error'
+  /** Why it failed, as the app was told; null when it succeeded. */
+  error: string | null
+  inputTokens: number
+  outputTokens: number
+  costUsd: number | null
+}
+
+/** Everything the app settings dialog shows. */
+export type MiniappDetail = {
+  id: string
+  name: string
+  /** What the app declares, or null with `manifestProblem` when its manifest does not parse. */
+  manifest: {
+    permissions: MiniappPermission[]
+    hosts: string[]
+    suggested: { agent: AgentProvider; model: string | null } | null
+  } | null
+  manifestProblem: string | null
+  settings: MiniappAppSettings
+  aiAllowed: boolean
+  /** AI calls in the last 60 seconds and the last 24 hours. */
+  usage: { lastMinute: number; lastDay: number }
+  /** The latest calls, newest first. */
+  calls: MiniappAiCall[]
+}
+
 /** The event channel main sends `MiniappAsk` on; spelled out in the preload, like the one above. */
 export const MINIAPP_ASK_CHANNEL = 'owlto:miniapps-ask'
 
@@ -96,6 +241,13 @@ export interface MiniappsAPI {
   /** The user's answer to a `MiniappAsk`. */
   answerAsk(answer: MiniappAnswer): Promise<Reply<void>>
   onAsk(listener: (ask: MiniappAsk) => void): () => void
+  /** The answer so far of streamed calls this window made. */
+  onStream(listener: (text: MiniappStreamText) => void): () => void
+  /** One app's manifest, settings, AI permission, and call log. */
+  detail(appId: string): Promise<Reply<MiniappDetail>>
+  saveSettings(update: MiniappAppSettingsUpdate): Promise<Reply<MiniappDetail>>
+  /** Takes back the app's AI permission; it asks again on its next AI call. */
+  revokeAi(appId: string): Promise<Reply<MiniappDetail>>
   /** Fires when apps were added or rebuilt, so a list can read them again. */
   onChanged(listener: () => void): () => void
   /** Hides the Quick Window, such as on Escape. */

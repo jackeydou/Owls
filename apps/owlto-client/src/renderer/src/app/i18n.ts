@@ -9,6 +9,7 @@ import { cardsEn, cardsZh } from '../cards/i18n'
 import { feedbackEn, feedbackZh } from '../feedback/i18n'
 import { filesEn, filesZh } from '../files/i18n'
 import { memoryEn, memoryZh } from '../memory/i18n'
+import { miniappsEn, miniappsZh } from '../miniapps/i18n'
 import { onboardingEn, onboardingZh } from '../onboarding/i18n'
 import { projectsPageEn, projectsPageZh } from '../projects/i18n'
 import { pullsEn, pullsZh } from '../pulls/i18n'
@@ -432,6 +433,7 @@ void i18next.use(initReactI18next).init({
         ...profileEn,
         ...onboardingEn,
         ...experimentsEn,
+        ...miniappsEn,
         ...updatesEn,
         ...usageEn,
         ...usageStatsEn,
@@ -462,6 +464,7 @@ void i18next.use(initReactI18next).init({
         ...profileZh,
         ...onboardingZh,
         ...experimentsZh,
+        ...miniappsZh,
         ...updatesZh,
         ...usageZh,
         ...usageStatsZh,

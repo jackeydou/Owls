@@ -1,9 +1,31 @@
 /* Rows reuse the notes list (`.router-right-cards`); these only lay out the icon beside the
    text. */
+.router-right-cards.miniapps-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 .router-right-cards.miniapps-list button {
   flex-direction: row;
   align-items: center;
   gap: 10px;
+}
+/* The row's settings button sits over its right end; the open button keeps the whole row. */
+.router-right-cards.miniapps-list li > button:first-child {
+  padding-right: 40px;
+}
+.router-right-cards.miniapps-list .miniapps-settings {
+  position: absolute;
+  right: 6px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  opacity: 0;
+}
+.router-right-cards.miniapps-list li:hover .miniapps-settings,
+.router-right-cards.miniapps-list .miniapps-settings:focus-visible {
+  opacity: 1;
 }
 .router-right-cards.miniapps-list button:disabled {
   cursor: default;

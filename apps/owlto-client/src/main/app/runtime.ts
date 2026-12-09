@@ -14,6 +14,7 @@ export {
   parseFileRef
 } from '../../shared/file-preview.js'
 export { mapAsks } from '../../shared/map-asks.js'
+export { miniappHostSchema, miniappManifestSchema } from '../../shared/miniapps.js'
 export {
   NOTE_ASSET_SCHEME,
   noteAssetSegments,
@@ -107,7 +108,7 @@ export { DreamingStage } from '../memory/stage.js'
 export { MemoryStore } from '../memory/store.js'
 export { MemorySweeper } from '../memory/sweep.js'
 export { DreamingTriggers } from '../memory/triggers.js'
-export { MiniappAi } from '../miniapps/ai.js'
+export { MiniappAi, miniappImage } from '../miniapps/ai.js'
 export { MiniappBridge } from '../miniapps/bridge.js'
 export { MiniappStore } from '../miniapps/store.js'
 export { miniappTools } from '../miniapps/tool.js'

@@ -605,6 +605,7 @@ void app
       console.warn('[apps] could not prepare the Apps project:', (error as Error).message)
     }
     const appsHost = service
+    const miniappStore = new MiniappStore(store.db)
     const miniapps = new MiniappService(
       () => appsHost.appsFolder(),
       (appId) => {
@@ -612,38 +613,47 @@ void app
       },
       () => {
         if (window && !window.isDestroyed()) window.webContents.send('owlto:miniapps-changed')
-      }
+      },
+      (appId) => miniappStore.settings(appId).hosts
     )
     protocol.handle(MINIAPP_SCHEME, (request) =>
       appsHost.miniappsEnabled() ? miniapps.serve(request) : sandboxedNotFound()
     )
     router.attachMiniapps(miniapps, join(miniappResource('miniapp-skill'), 'SKILL.md'))
+    const miniappAiFolder = () => {
+      const home = miniappAiHome(root)
+      mkdirSync(home, { recursive: true })
+      return home
+    }
     const miniappBridge = new MiniappBridge(
-      new MiniappStore(store.db),
+      miniappStore,
       new MiniappAi({
         engine: ephemeralEngineFactory(
-          {
-            ...engineDeps,
-            cwd: () => {
-              const home = miniappAiHome(root)
-              mkdirSync(home, { recursive: true })
-              return home
-            }
-          },
+          { ...engineDeps, cwd: miniappAiFolder },
           {
             instructions: MINIAPP_AI_INSTRUCTIONS,
             promptVersion: MINIAPP_AI_PROMPT_VERSION,
             tag: 'miniapp'
           }
         ),
-        choice: () => {
+        // The app's own choice, or the Apps project's agent and model.
+        choice: (appId) => {
+          const own = miniappStore.settings(appId)
+          if (own.aiProvider) return { provider: own.aiProvider, model: own.aiModel }
           const { miniapps, router } = settings()
           const provider = dreamingProvider(miniapps.aiProvider, router.engine)
           const model = provider === 'claude-code' ? miniapps.aiClaudeModel : miniapps.aiCodexModel
           return { provider, model }
         },
+        limits: (appId) => miniappStore.settings(appId),
+        log: miniappStore,
+        scratch: () => join(miniappAiFolder(), 'images'),
         recordUsage
-      })
+      }),
+      (appId) => {
+        const read = miniapps.readManifest(appId)
+        return read.ok ? read.manifest.permissions : []
+      }
     )
     // Note pages may reach the web, never this machine or the local network.
     guardNoteNetwork(session.defaultSession)
@@ -856,7 +866,7 @@ void app
         return service.saveSettings(next)
       }
     })
-    registerMiniappsIpc(miniapps, miniappBridge, () => appsHost.miniappsEnabled(), {
+    registerMiniappsIpc(miniapps, miniappBridge, miniappStore, () => appsHost.miniappsEnabled(), {
       main: () => (window && !window.isDestroyed() ? window.webContents : null),
       apps: miniappWindows,
       // Mini app hotkeys and their Quick Window come with hotkey settings.

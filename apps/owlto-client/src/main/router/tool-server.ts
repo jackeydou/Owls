@@ -39,6 +39,12 @@ export class RouterToolServer {
     return () => this.server.endpoint(routerId)
   }
 
+  /** Takes a thread's tools and endpoint away; its URL stops working. */
+  release(routerId: string): void {
+    this.toolsets.delete(routerId)
+    this.server.forget(routerId)
+  }
+
   close(): void {
     this.toolsets.clear()
     this.server.close()

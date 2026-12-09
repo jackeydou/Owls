@@ -1,0 +1,58 @@
+import type { MiniappAppSettings, MiniappDetail } from '../../shared/miniapps.js'
+import type { MiniappService } from './service.js'
+import type { MiniappStore } from './store.js'
+
+/** Calls the app settings dialog lists. */
+const CALL_LOG_SHOWN = 50
+
+/** One app's manifest, settings, AI permission, and call log, for its settings dialog. */
+export function miniappDetail(
+  service: MiniappService,
+  store: MiniappStore,
+  appId: string
+): MiniappDetail {
+  const summary = service.list().find((app) => app.id === appId)
+  if (!summary) throw new Error('That mini app does not exist.')
+  const read = service.readManifest(appId)
+  return {
+    id: summary.id,
+    name: summary.name,
+    manifest: read.ok
+      ? {
+          permissions: read.manifest.permissions,
+          hosts: [...new Set(read.manifest.network?.hosts ?? [])].sort(),
+          suggested: read.manifest.ai?.suggested ?? null
+        }
+      : null,
+    manifestProblem: read.ok ? null : read.problem,
+    settings: store.settings(appId),
+    aiAllowed: store.granted(appId, 'ai'),
+    usage: {
+      lastMinute: store.callsSince(appId, 60_000),
+      lastDay: store.callsSince(appId, 86_400_000)
+    },
+    calls: store.calls(appId, CALL_LOG_SHOWN)
+  }
+}
+
+/**
+ * Saves an app's settings. Only hosts the app declares are kept. Returns whether the hosts
+ * its page may reach changed, so an open window can reload under the new policy.
+ */
+export function saveMiniappSettings(
+  service: MiniappService,
+  store: MiniappStore,
+  appId: string,
+  settings: MiniappAppSettings
+): { hostsChanged: boolean } {
+  if (!service.list().some((app) => app.id === appId))
+    throw new Error('That mini app does not exist.')
+  const read = service.readManifest(appId)
+  const declared = new Set(read.ok ? (read.manifest.network?.hosts ?? []) : [])
+  const before = service.allowedHosts(appId).join('\n')
+  store.saveSettings(appId, {
+    ...settings,
+    hosts: settings.hosts.filter((host) => declared.has(host))
+  })
+  return { hostsChanged: service.allowedHosts(appId).join('\n') !== before }
+}

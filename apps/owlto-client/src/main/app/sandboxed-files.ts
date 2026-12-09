@@ -59,17 +59,30 @@ const COMMON_HEADERS = {
  * sandboxed document. A host source naming that URL does not work: Chromium 156
  * (Electron 45) matches no host source on a custom scheme, so every subresource failed.
  */
-export function sandboxedCsp(options: { network?: boolean } = {}): string {
+export function sandboxedCsp(
+  options: {
+    network?: boolean
+    /** HTTPS hosts the page may fetch from and load images from, when `network` is off. */
+    hosts?: readonly string[]
+  } = {}
+): string {
   const self = "'self'"
   const web = options.network ? ' https:' : ''
+  const hosts = options.network ? [] : (options.hosts ?? []).map((host) => `https://${host}`)
+  const listed = hosts.length ? ` ${hosts.join(' ')}` : ''
+  const connect = options.network
+    ? 'connect-src https: wss:'
+    : hosts.length
+      ? `connect-src ${hosts.join(' ')}`
+      : "connect-src 'none'"
   return [
     "default-src 'none'",
     `script-src ${self} 'unsafe-inline'${web}`,
     `style-src ${self} 'unsafe-inline'${web}`,
-    `img-src ${self} data: blob:${web}`,
+    `img-src ${self} data: blob:${web}${listed}`,
     `font-src ${self} data:${web}`,
     `media-src ${self} data: blob:${web}`,
-    options.network ? 'connect-src https: wss:' : "connect-src 'none'",
+    connect,
     "frame-src 'none'",
     "worker-src 'none'",
     "object-src 'none'",

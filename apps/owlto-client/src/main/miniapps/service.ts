@@ -12,8 +12,10 @@ import { extname, join, relative } from 'node:path'
 import {
   MINIAPP_SCHEME,
   type MiniappBuild,
+  type MiniappManifest,
   type MiniappSummary,
-  miniappIdSchema
+  miniappIdSchema,
+  miniappManifestSchema
 } from '../../shared/miniapps.js'
 import {
   SANDBOXED_CONTENT_TYPES,
@@ -25,8 +27,11 @@ import {
 import type { MiniappWindowSize } from './app-windows.js'
 import { buildMiniapp, esbuildBinary, miniappResource, miniappRuntimeDir } from './builder.js'
 
-/** The parts of `owlto.app.json` the spike reads; anything may be missing or mistyped. */
-type Manifest = {
+/** `owlto.app.json` as read: checked, or why it does not parse. */
+export type ManifestRead = { ok: true; manifest: MiniappManifest } | { ok: false; problem: string }
+
+/** `owlto.app.json` before checking; anything may be missing or mistyped. */
+type RawManifest = {
   name?: unknown
   surfaces?: { window?: { size?: { width?: unknown; height?: unknown } } }
 }
@@ -35,9 +40,9 @@ type Manifest = {
 const MAX_FILE_BYTES = 8 * 1024 * 1024
 
 /**
- * Mini apps (spike): finds them under `home`, builds them, serves their built files and the
- * shared runtime on `owlto-miniapp://`, and answers their calls. The only calls are fakes
- * that measure the round trip.
+ * Mini apps: finds them under `home`, checks their manifests and builds them, and serves
+ * their built files and the shared runtime on `owlto-miniapp://`. Calls that reach Owlto's
+ * capabilities go to `MiniappBridge`; only `ping` is answered here.
  */
 export class MiniappService {
   private readonly builds = new Map<string, Promise<MiniappBuild>>()
@@ -51,7 +56,9 @@ export class MiniappService {
     /** Told after each successful build, so open surfaces can load the new files. */
     private readonly built: (appId: string) => void = () => {},
     /** Told whenever the list of apps or their build state may have changed. */
-    private readonly changed: () => void = () => {}
+    private readonly changed: () => void = () => {},
+    /** The hosts the user approved for an app; only declared ones reach its page. */
+    private readonly approvedHosts: (appId: string) => string[] = () => []
   ) {}
 
   private home(): string {
@@ -68,7 +75,7 @@ export class MiniappService {
     if (existsSync(folder)) throw new Error(`An app with the id "${id}" already exists.`)
     mkdirSync(this.home(), { recursive: true })
     cpSync(miniappResource('miniapp-template'), folder, { recursive: true })
-    const manifest = { name: name.trim().slice(0, 80), surfaces: { window: {} } }
+    const manifest = { name: name.trim().slice(0, 80), permissions: [], surfaces: { window: {} } }
     writeFileSync(join(folder, 'owlto.app.json'), `${JSON.stringify(manifest, null, 2)}\n`)
     this.changed()
     return { appId: id, folder, files: listFiles(folder) }
@@ -107,7 +114,17 @@ export class MiniappService {
     const id = miniappIdSchema.parse(appId)
     const running = this.builds.get(id)
     if (running) return running
-    const next = buildMiniapp({ appId: id, appDir: this.dir(id), binary: esbuildBinary() })
+    const started = performance.now()
+    const read = this.readManifest(id)
+    const building: Promise<MiniappBuild> = read.ok
+      ? buildMiniapp({ appId: id, appDir: this.dir(id), binary: esbuildBinary() })
+      : Promise.resolve({
+          appId: id,
+          ok: false,
+          durationMs: Math.round(performance.now() - started),
+          log: `owlto.app.json: ${read.problem}`
+        })
+    const next = building
       .then((result) => {
         this.lastBuilds.set(id, result)
         if (result.ok) this.built(id)
@@ -146,7 +163,8 @@ export class MiniappService {
       parts: read.parts,
       type: read.type,
       method: request.method,
-      limit: MAX_FILE_BYTES
+      limit: MAX_FILE_BYTES,
+      csp: sandboxedCsp({ hosts: this.allowedHosts(read.host) })
     })
   }
 
@@ -175,6 +193,28 @@ export class MiniappService {
     return join(this.home(), appId)
   }
 
+  /**
+   * The hosts the app's page may reach: those it declares under `network.hosts`, with the
+   * `network` permission, that the user approved. Sorted, for a stable policy.
+   */
+  allowedHosts(appId: string): string[] {
+    const read = this.readManifest(appId)
+    if (!read.ok || !read.manifest.permissions.includes('network')) return []
+    const declared = new Set(read.manifest.network?.hosts ?? [])
+    return [...new Set(this.approvedHosts(appId))].filter((host) => declared.has(host)).sort()
+  }
+
+  /** `owlto.app.json`, checked against the manifest schema. */
+  readManifest(appId: string): ManifestRead {
+    const raw = this.manifest(appId)
+    if (!raw) return { ok: false, problem: 'missing, or not valid JSON.' }
+    const parsed = miniappManifestSchema.safeParse(raw)
+    if (parsed.success) return { ok: true, manifest: parsed.data }
+    const issue = parsed.error.issues[0]
+    const where = issue?.path.length ? `${issue.path.join('.')}: ` : ''
+    return { ok: false, problem: `${where}${issue?.message ?? 'not a valid manifest.'}` }
+  }
+
   /** The app's window size from `surfaces.window.size` in its manifest, within limits. */
   windowSize(appId: string): MiniappWindowSize {
     const size = this.manifest(miniappIdSchema.parse(appId))?.surfaces?.window?.size
@@ -185,13 +225,16 @@ export class MiniappService {
     return { width: clamp(size?.width, 420), height: clamp(size?.height, 600) }
   }
 
-  /** `owlto.app.json`, or null when it is missing or not JSON. Fields are checked by readers. */
-  private manifest(appId: string): Manifest | null {
+  /**
+   * `owlto.app.json` as raw JSON, or null when it is missing or not an object. The list and
+   * the window size read it leniently, so an app with a broken manifest still shows up.
+   */
+  private manifest(appId: string): RawManifest | null {
     try {
       const parsed: unknown = JSON.parse(
         readFileSync(join(this.dir(appId), 'owlto.app.json'), 'utf8')
       )
-      return parsed && typeof parsed === 'object' ? (parsed as Manifest) : null
+      return parsed && typeof parsed === 'object' ? (parsed as RawManifest) : null
     } catch {
       return null
     }

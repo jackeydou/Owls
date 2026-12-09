@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useRef } from 'react'
 import {
   MINIAPP_CALL_MESSAGE,
   MINIAPP_EVENT_MESSAGE,
+  MINIAPP_PARTIAL_MESSAGE,
   MINIAPP_RESULT_MESSAGE,
   miniappUrl
 } from '../../../shared/miniapps'
@@ -32,16 +33,24 @@ export function MiniappFrame({
     if (events) {
       events.current = (name, data) => post({ type: MINIAPP_EVENT_MESSAGE, name, data })
     }
+    // Streamed calls in flight: main's stream id, to the frame's own call id.
+    const streams = new Map<string, number>()
+    const stopStreams = window.owlto.miniapps.onStream(({ streamId, text }) => {
+      const id = streams.get(streamId)
+      if (id !== undefined) post({ type: MINIAPP_PARTIAL_MESSAGE, id, text })
+    })
     const onMessage = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return
       const data: unknown = event.data
       if (!data || typeof data !== 'object') return
-      const { type, id, method, args } = data as Record<string, unknown>
+      const { type, id, method, args, stream } = data as Record<string, unknown>
       if (type !== MINIAPP_CALL_MESSAGE || typeof id !== 'number' || typeof method !== 'string') {
         return
       }
+      const streamId = stream === true ? crypto.randomUUID() : undefined
+      if (streamId) streams.set(streamId, id)
       void window.owlto.miniapps
-        .call({ appId, method, args })
+        .call({ appId, method, args, streamId })
         .then((reply) =>
           post(
             reply.ok
@@ -49,10 +58,14 @@ export function MiniappFrame({
               : { type: MINIAPP_RESULT_MESSAGE, id, ok: false, message: reply.error.message }
           )
         )
+        .finally(() => {
+          if (streamId) streams.delete(streamId)
+        })
     }
     window.addEventListener('message', onMessage)
     return () => {
       window.removeEventListener('message', onMessage)
+      stopStreams()
       if (events) events.current = null
     }
   }, [appId, events])

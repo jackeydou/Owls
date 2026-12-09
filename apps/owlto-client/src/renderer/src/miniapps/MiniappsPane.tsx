@@ -1,7 +1,9 @@
-import { LoaderIcon, SparklesIcon } from '@renderer/components/ui/icons'
+import { IconButton } from '@renderer/components/ui/icon-button'
+import { LoaderIcon, SlidersIcon, SparklesIcon } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MiniappSummary } from '../../../shared/miniapps'
+import { MiniappSettingsDialog } from './MiniappSettingsDialog'
 import './miniapps.css'
 
 type Listing =
@@ -13,14 +15,15 @@ type Listing =
 type OpenFailure = { name: string; log: string }
 
 /**
- * The right sidebar's mini apps (spike): a list only. Clicking an app builds it and opens it
- * in its own window; the sidebar never runs an app itself.
+ * The right sidebar's mini apps: a list only. Clicking an app builds it and opens it in its
+ * own window; the sidebar never runs an app itself. Each row also opens the app's settings.
  */
 export function MiniappsPane() {
   const { t } = useTranslation()
   const [listing, setListing] = useState<Listing>({ kind: 'loading' })
   const [opening, setOpening] = useState<string | null>(null)
   const [failure, setFailure] = useState<OpenFailure | null>(null)
+  const [settingsFor, setSettingsFor] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     const reply = await window.owlto.miniapps.list()
@@ -91,11 +94,21 @@ export function MiniappsPane() {
                     </small>
                   </span>
                 </button>
+                <IconButton
+                  className="miniapps-settings"
+                  icon={<SlidersIcon size={15} />}
+                  label={t('miniapps.settings.open', { name: app.name })}
+                  tooltip={t('miniapps.settings.openShort')}
+                  onClick={() => setSettingsFor(app.id)}
+                />
               </li>
             )
           })}
         </ul>
       )}
+      {settingsFor ? (
+        <MiniappSettingsDialog appId={settingsFor} onClose={() => setSettingsFor(null)} />
+      ) : null}
       {failure ? (
         <div className="miniapps-failure" role="alert">
           <p>{t('miniapps.openFailed', { name: failure.name })}</p>

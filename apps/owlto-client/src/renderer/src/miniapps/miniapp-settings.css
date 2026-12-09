@@ -1,0 +1,110 @@
+/* A mini app's settings dialog. */
+.miniapp-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(520px, calc(100vw - 48px));
+  max-height: min(720px, calc(100vh - 48px));
+  overflow-y: auto;
+}
+.miniapp-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.miniapp-settings-head h2 {
+  margin: 0;
+  font-size: var(--owl-text-base);
+  font-weight: 600;
+}
+.miniapp-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.miniapp-settings-section h3 {
+  margin: 0;
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.miniapp-settings-note {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.miniapp-settings-problem {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--owl-radius-xs);
+  background: color-mix(in srgb, var(--color-destructive) 10%, transparent);
+  color: var(--color-destructive);
+  font-size: var(--owl-text-xs);
+}
+.miniapp-settings-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--owl-text-sm);
+}
+.miniapp-settings-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 12px;
+  font-size: var(--owl-text-sm);
+}
+.miniapp-settings-hosts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.miniapp-settings-hosts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--owl-text-sm);
+}
+.miniapp-settings-calls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.miniapp-settings-calls li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--owl-radius-xs);
+  background: var(--color-card-muted);
+}
+.miniapp-settings-calls li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--owl-text-xs);
+}
+.miniapp-settings-calls li[data-status="error"] > div span,
+.miniapp-settings-error {
+  color: var(--color-destructive);
+}
+.miniapp-settings-calls small {
+  overflow-wrap: anywhere;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.miniapp-settings-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

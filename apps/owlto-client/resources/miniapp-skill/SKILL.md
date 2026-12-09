@@ -1,6 +1,6 @@
 ---
 name: owlto-mini-app
-description: Make or change an Owlto mini app, a small web app that runs inside Owlto in its own window. Covers the folder layout, what an app may import, styling with Owlto's theme, the @owlto/app SDK (AI, storage), building, and reporting the app.
+description: Make or change an Owlto mini app, a small web app that runs inside Owlto in its own window. Covers the folder layout, the manifest and its permissions, what an app may import, styling with Owlto's theme, the @owlto/app SDK (AI, storage), building, and reporting the app.
 ---
 
 # Owlto mini apps
@@ -35,18 +35,37 @@ Change only the app the task is about. Never edit `.owlto/` (build output) or
 `owlto.app.json`:
 
 ```json
-{ "name": "English Grammar", "surfaces": { "window": { "size": { "width": 420, "height": 600 } } } }
+{
+  "name": "English Grammar",
+  "permissions": ["ai"],
+  "surfaces": { "window": { "size": { "width": 420, "height": 600 } } }
+}
 ```
 
-`size` is the window's content size in points, 320 to 1600; leave it out for 420 × 600.
+- `name` is required. `size` is the window's content size in points, 320 to 1600; leave it out
+  for 420 × 600.
+- `permissions` lists what the app needs from Owlto: `"ai"` for `owlto.ai`, and `"network"` to
+  reach the hosts in `network.hosts`. Declare only what the app uses. Without `"ai"`, every
+  `owlto.ai` call is refused.
+- `network.hosts` (with `"network"`) names up to 20 HTTPS hosts the app may `fetch` from or load
+  images from, such as `"api.example.com"` or `"*.example.com"`. Hostnames only: no scheme,
+  path, port, IP address, or localhost. The user turns on each host in the app's settings, so
+  the app must still work, with a clear message, while a host is off.
+- `ai.suggested` (optional) suggests an agent and model, such as
+  `{ "agent": "claude-code", "model": "haiku" }`. Agents: `claude-code`, `codex`, `cursor`,
+  `antigravity`. Owlto only shows it to the user as a suggestion; it never switches by itself.
+
+A manifest Owlto cannot read fails the build, and the log names the field.
 
 ## What an app can use
 
 - Imports: `react`, `react-dom/client`, `@owlto/app`, and the app's own files. Nothing else:
   there is no npm install and no node_modules. Write small helpers yourself instead of adding a
   package.
-- No network: `fetch`, WebSockets, CDNs, and remote images or fonts are blocked. Put images and
-  data in the app's files, and use `owlto.ai` for anything that needs a model.
+- No network by default: `fetch`, WebSockets, CDNs, and remote images or fonts are blocked.
+  Only HTTPS hosts declared in the manifest and allowed by the user are reachable, and only
+  with `fetch` and images. Put other assets and data in the app's files, and use `owlto.ai` for
+  anything that needs a model.
 - No `localStorage` or cookies (the frame has no origin); use `owlto.storage`.
 - TypeScript and TSX are fine; the bundler strips types without checking them.
 
@@ -91,11 +110,17 @@ await owlto.storage.set('history', [...history, entry])
 const saved = await owlto.storage.get<Entry[]>('history')
 ```
 
-- `owlto.ai.complete(prompt, { system })` resolves to the model's text.
-- `owlto.ai.json(prompt, schema, { system })` resolves to a value matching the JSON Schema.
+- `owlto.ai.complete(prompt, { system, images, onText })` resolves to the model's text. With
+  `onText`, the answer streams: it is called with the whole text so far as the model writes it.
+  Use it for long answers so the user sees progress.
+- `owlto.ai.json(prompt, schema, { system, images })` resolves to a value matching the JSON
+  Schema. It does not stream.
+- `images` takes up to 4 `data:image/...;base64,` URLs (PNG, JPEG, GIF, or WebP, 5 MB each),
+  for example from a file input read with `FileReader.readAsDataURL`.
 - `owlto.storage.get / set / delete / keys` keep this app's data; values are any JSON.
 - `owlto.on('open', listener)` fires when Owlto shows the app from a hotkey.
 
-The first AI call asks the user to allow it, so any SDK call can reject: the user declined, no
-agent is connected, or the model's answer did not fit the schema. Catch errors and show them in
+The first AI call asks the user to allow it, so any SDK call can reject: the app does not
+declare `"ai"`, the user declined, no agent is connected, the app reached the user's limit of
+AI requests per minute or per day, or the model's answer did not fit the schema. Catch errors and show them in
 the app, with a way to try again. AI calls take seconds; show progress while one runs.

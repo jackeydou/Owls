@@ -428,3 +428,33 @@ export const miniappGrantsTable = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.appId, table.capability] })]
 )
+/** One mini app's own settings: its agent and model, AI limits, and approved hosts. */
+export const miniappSettingsTable = sqliteTable('miniapp_settings', {
+  appId: text('app_id').primaryKey(),
+  aiProvider: text('ai_provider', { enum: ['codex', 'claude-code', 'cursor', 'antigravity'] }),
+  aiModel: text('ai_model'),
+  perMinute: integer('per_minute').notNull(),
+  perDay: integer('per_day').notNull(),
+  /** JSON array of the declared hosts the user approved. */
+  hosts: text('hosts').notNull(),
+  updatedAt: text('updated_at').notNull()
+})
+/** Finished `owlto.ai` calls, for each app's call log and its rate limits. */
+export const miniappAiCallsTable = sqliteTable(
+  'miniapp_ai_calls',
+  {
+    id: text('id').primaryKey(),
+    appId: text('app_id').notNull(),
+    method: text('method', { enum: ['ai.complete', 'ai.json'] }).notNull(),
+    agent: text('agent', { enum: ['codex', 'claude-code', 'cursor', 'antigravity'] }).notNull(),
+    model: text('model'),
+    startedAt: text('started_at').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    status: text('status', { enum: ['ok', 'error'] }).notNull(),
+    error: text('error'),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    costUsd: real('cost_usd')
+  },
+  (table) => [index('miniapp_ai_calls_app_started').on(table.appId, table.startedAt)]
+)

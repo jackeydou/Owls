@@ -4,18 +4,24 @@ import { z } from 'zod'
 import type { Reply } from '../../shared/app.js'
 import {
   MINIAPP_ASK_CHANNEL,
+  MINIAPP_STREAM_CHANNEL,
   type MiniappAsk,
   type MiniappCapability,
+  type MiniappDetail,
   type MiniappOpen,
+  type MiniappStreamText,
   miniappAnswerSchema,
+  miniappAppSettingsUpdateSchema,
   miniappCallSchema,
   miniappIdSchema
 } from '../../shared/miniapps.js'
 import { toFailure } from '../app/errors.js'
 import type { MiniappWindows } from './app-windows.js'
 import type { MiniappBridge } from './bridge.js'
+import { miniappDetail, saveMiniappSettings } from './details.js'
 import type { QuickWindow } from './quick-window.js'
 import type { MiniappService } from './service.js'
+import type { MiniappStore } from './store.js'
 
 /**
  * The `miniapps-*` channels behind `window.owlto.miniapps`. The app's shared `handle` answers
@@ -25,6 +31,7 @@ import type { MiniappService } from './service.js'
 export function registerMiniappsIpc(
   miniapps: MiniappService,
   bridge: MiniappBridge,
+  store: MiniappStore,
   /** The mini apps experiment; every channel refuses while it is off. */
   enabled: () => boolean,
   windows: {
@@ -96,12 +103,42 @@ export function registerMiniappsIpc(
       sender.send(MINIAPP_ASK_CHANNEL, { askId, appId, capability } satisfies MiniappAsk)
     })
   handle('miniapps-call', (input, sender) => {
-    const { appId, method, args } = miniappCallSchema.parse(input)
+    const { appId, method, args, streamId } = miniappCallSchema.parse(input)
     // Only a window that shows this app may call for it; the main window shows none.
     const owner = windows.apps.appOf(sender) ?? windows.quick()?.appFor(sender) ?? null
     if (owner !== appId) throw new z.ZodError([])
     if (method === 'ping') return miniapps.call(appId, method, args)
-    return bridge.call(appId, method, args, (capability) => ask(sender, appId, capability))
+    // A streamed answer goes back to the window that asked, under the page's own id.
+    const onText = streamId
+      ? (text: string) => {
+          if (!sender.isDestroyed())
+            sender.send(MINIAPP_STREAM_CHANNEL, { streamId, text } satisfies MiniappStreamText)
+        }
+      : undefined
+    return bridge.call(appId, method, args, (capability) => ask(sender, appId, capability), onText)
+  })
+  // App settings live in the main window's sidebar; app windows cannot change their own.
+  const fromMain = (sender: WebContents) => {
+    if (sender !== windows.main()) throw new z.ZodError([])
+  }
+  handle('miniapps-detail', (input, sender): MiniappDetail => {
+    fromMain(sender)
+    return miniappDetail(miniapps, store, miniappIdSchema.parse(input))
+  })
+  handle('miniapps-save-settings', (input, sender): MiniappDetail => {
+    fromMain(sender)
+    const { appId, ...settings } = miniappAppSettingsUpdateSchema.parse(input)
+    const { hostsChanged } = saveMiniappSettings(miniapps, store, appId, settings)
+    // The page's policy is fixed when it loads, so new hosts need a reload to apply.
+    if (hostsChanged) windows.apps.appBuilt(appId)
+    return miniappDetail(miniapps, store, appId)
+  })
+  handle('miniapps-revoke-ai', (input, sender): MiniappDetail => {
+    fromMain(sender)
+    const appId = miniappIdSchema.parse(input)
+    store.revoke(appId, 'ai')
+    bridge.forgetDecline(appId, 'ai')
+    return miniappDetail(miniapps, store, appId)
   })
   handle('miniapps-answer', (input, sender) => {
     const { askId, allow } = miniappAnswerSchema.parse(input)
