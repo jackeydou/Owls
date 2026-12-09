@@ -45,6 +45,8 @@ console.log(
 for (const command of [
   ['pnpm', ['run', 'build:workspace-deps']],
   ['electron-vite', ['build']],
+  // Mini apps load React and the SDK from resources/miniapp-runtime, which is not checked in.
+  ['pnpm', ['run', 'build:miniapp-runtime']],
   // The release workflow uploads artifacts after signature and notarization verification.
   [
     'electron-builder',
