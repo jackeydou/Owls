@@ -3,7 +3,7 @@ import { z } from 'zod'
 /** Who ran a model call: a worker provider, or the Owlto Router engine with the user's API key. */
 export const usageAgentSchema = z.enum(['claude-code', 'codex', 'cursor', 'antigravity', 'owlto'])
 /** What the call was for. */
-export const usageRoleSchema = z.enum(['router', 'worker', 'dreaming'])
+export const usageRoleSchema = z.enum(['router', 'worker', 'dreaming', 'miniapp'])
 export const usageRangeSchema = z.enum(['7d', '30d', '90d', 'all'])
 
 export type UsageAgent = z.infer<typeof usageAgentSchema>
@@ -35,7 +35,7 @@ export type UsageEntry = TurnUsage & {
   agent: UsageAgent
   role: UsageRole
   projectId: string | null
-  /** The worker whose turn this was; null for the Router and Dreaming. */
+  /** The worker whose turn this was; null for the Router, Dreaming, and mini apps. */
   workerId: string | null
 }
 

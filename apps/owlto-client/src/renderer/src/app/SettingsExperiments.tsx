@@ -9,6 +9,7 @@ export function ExperimentsSettingsPane() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
+  const initialize = useAppStore((s) => s.initialize)
   const { experiments } = settings
   return (
     <section className="owlto-settings-section">
@@ -29,6 +30,21 @@ export function ExperimentsSettingsPane() {
           onCheckedChange={(manualDreaming) =>
             void saveSettings({ ...settings, experiments: { ...experiments, manualDreaming } })
           }
+        />
+      </SettingRow>
+      <SettingRow
+        label={t('experiments.miniapps')}
+        htmlFor="experiments-miniapps"
+        description={t('experiments.miniappsHelp')}
+      >
+        <Switch
+          id="experiments-miniapps"
+          checked={experiments.miniapps}
+          onCheckedChange={async (miniapps) => {
+            await saveSettings({ ...settings, experiments: { ...experiments, miniapps } })
+            // The Apps project appears or goes away with the switch.
+            await initialize()
+          }}
         />
       </SettingRow>
       <NotesICloudSetting />

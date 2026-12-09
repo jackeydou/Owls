@@ -1,0 +1,528 @@
+import assert from 'node:assert/strict'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { openSqlite } from '../fixtures/sqlite.mjs'
+
+const require = createRequire(import.meta.url)
+const {
+  CodexService,
+  MiniappAi,
+  MiniappBridge,
+  MiniappService,
+  MiniappStore,
+  OwltoStore,
+  artifactLine,
+  isMiniappHotkey,
+  miniappHostSchema,
+  miniappImage,
+  miniappManifestSchema,
+  miniappTools,
+  saveMiniappSettings,
+  sandboxedCsp,
+  workerReportSchema
+} = require('../../out/main/app/runtime.js')
+
+const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+
+function tempStore(t) {
+  const root = mkdtempSync(join(tmpdir(), 'owlto-miniapps-'))
+  const client = openSqlite(join(root, 'owlto.db'))
+  t.after(() => {
+    client.close()
+    rmSync(root, { recursive: true, force: true })
+  })
+  return { root, store: new OwltoStore(client, MIGRATIONS) }
+}
+
+/**
+ * An engine that calls its first tool with `answers`, in order, and writes `texts` as its
+ * reply, each first half-written and then whole. It reports `usage` once.
+ */
+function fakeEngine(answers, seen = {}, { texts = [], usage = null } = {}) {
+  return (request) => {
+    seen.request = request
+    return {
+      async run(input, sink) {
+        seen.text = input.text
+        seen.attachments = input.attachments.map((file) => ({
+          ...file,
+          existed: existsSync(file.path)
+        }))
+        seen.errors = []
+        for (const answer of answers) {
+          try {
+            await request.tools[0].execute(answer)
+          } catch (error) {
+            seen.errors.push(error.message)
+          }
+        }
+        for (const [index, text] of texts.entries()) {
+          const id = `item-${index}`
+          const base = { id, kind: 'assistant', detail: '', turnId: input.batchId }
+          sink.item({ ...base, status: 'running', text: text.slice(0, Math.ceil(text.length / 2)) })
+          sink.item({ ...base, status: 'completed', text })
+        }
+        if (usage) sink.usage(usage)
+        return { status: 'completed', error: null, native: { kind: 'none' } }
+      },
+      async steer() {
+        return 'not_running'
+      },
+      abort() {}
+    }
+  }
+}
+
+/** A MiniappAi on `kv`'s settings and call log, with a scratch folder that is cleaned up. */
+function aiFor(t, kv, engine, choice = () => ({ provider: 'claude-code', model: null })) {
+  const scratch = mkdtempSync(join(tmpdir(), 'owlto-miniapp-ai-'))
+  t.after(() => rmSync(scratch, { recursive: true, force: true }))
+  return {
+    scratch,
+    ai: new MiniappAi({
+      engine,
+      choice,
+      limits: (appId) => kv.settings(appId),
+      log: kv,
+      scratch: () => scratch
+    })
+  }
+}
+
+const declaresAi = () => ['ai']
+const ONE_PIXEL_PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+test('app artifacts parse and show their title and id', () => {
+  const report = workerReportSchema.parse({
+    status: 'done',
+    summary: 'Made it.',
+    artifacts: [{ kind: 'app', ref: 'english-grammar', title: 'English Grammar' }]
+  })
+  assert.equal(artifactLine(report.artifacts[0]), 'app:"English Grammar" english-grammar')
+})
+
+test('the app tools pass ids through and trim long build logs', async () => {
+  const calls = []
+  const tools = miniappTools({
+    list: () => [{ id: 'a', name: 'A', builtAt: null }],
+    create: (appId, name) => {
+      calls.push(['create', appId, name])
+      return { appId, folder: `/apps/${appId}`, files: ['owlto.app.json'] }
+    },
+    build: async (appId) => ({ appId, ok: false, durationMs: 5, log: 'x'.repeat(20_000) }),
+    reportProblem: () => null
+  })
+  assert.deepEqual(
+    tools.map((tool) => tool.name),
+    ['app_build', 'app_create', 'app_list']
+  )
+  const [build, create, list] = tools
+  const created = await create.call({ appId: 'english-grammar', name: '  English Grammar ' })
+  assert.equal(created.ok, true)
+  assert.deepEqual(calls, [['create', 'english-grammar', 'English Grammar']])
+  const bad = await create.call({ appId: 'Not Kebab', name: 'x' })
+  assert.equal(bad.ok, false)
+  const built = JSON.parse((await build.call({ appId: 'a' })).text)
+  assert.equal(built.ok, false)
+  assert.equal(built.log.length, 8_000)
+  assert.deepEqual(JSON.parse((await list.call({})).text), [{ id: 'a', name: 'A', builtAt: null }])
+})
+
+test('mini app storage keeps each app to its own keys and limits', (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  kv.set('one', 'b', { n: 1 })
+  kv.set('one', 'a', [1, 2])
+  kv.set('two', 'a', 'other')
+  assert.deepEqual(kv.get('one', 'b'), { n: 1 })
+  assert.deepEqual(kv.keys('one'), ['a', 'b'])
+  assert.equal(kv.get('one', 'missing'), null)
+  kv.delete('one', 'b')
+  assert.deepEqual(kv.keys('one'), ['a'])
+  assert.equal(kv.get('two', 'a'), 'other')
+  assert.throws(() => kv.set('one', 'big', 'x'.repeat(1_000_001)), /at most 1 MB/)
+  assert.equal(kv.granted('one', 'ai'), false)
+  kv.grant('one', 'ai')
+  kv.grant('one', 'ai')
+  assert.equal(kv.granted('one', 'ai'), true)
+  assert.equal(kv.granted('two', 'ai'), false)
+})
+
+test('AI asks once per app, remembers a yes, and stops asking after a no', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['hi there friend'] }))
+  const bridge = new MiniappBridge(kv, ai, declaresAi)
+  let asked = 0
+  const yes = async () => {
+    asked += 1
+    return true
+  }
+  const no = async () => {
+    asked += 1
+    return false
+  }
+  // Two calls while the question is up share one question.
+  const both = await Promise.all([
+    bridge.call('allowed', 'ai.complete', { prompt: 'Say hi' }, yes),
+    bridge.call('allowed', 'ai.complete', { prompt: 'Say hi' }, yes)
+  ])
+  assert.deepEqual(both, ['hi there friend', 'hi there friend'])
+  assert.equal(asked, 1)
+  await bridge.call('allowed', 'ai.complete', { prompt: 'Again' }, yes)
+  assert.equal(asked, 1)
+  assert.equal(kv.granted('allowed', 'ai'), true)
+
+  await assert.rejects(bridge.call('declined', 'ai.complete', { prompt: 'x' }, no), /did not allow/)
+  await assert.rejects(
+    bridge.call('declined', 'ai.complete', { prompt: 'x' }, yes),
+    /did not allow/
+  )
+  assert.equal(asked, 2)
+  // Taking it back, or forgetting a no, makes the app ask again.
+  kv.revoke('allowed', 'ai')
+  bridge.forgetDecline('declined', 'ai')
+  await bridge.call('allowed', 'ai.complete', { prompt: 'x' }, yes)
+  await bridge.call('declined', 'ai.complete', { prompt: 'x' }, yes)
+  assert.equal(asked, 4)
+
+  await assert.rejects(bridge.call('allowed', 'fs.read', {}, yes), /no method/)
+  await assert.rejects(bridge.call('allowed', 'storage.get', { key: '' }, yes), /Invalid arguments/)
+  await bridge.call('allowed', 'storage.set', { key: 'k', value: 3 }, yes)
+  assert.equal(await bridge.call('allowed', 'storage.get', { key: 'k' }, yes), 3)
+})
+
+test('an app that does not declare ai is refused before the user is asked', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['x'] }))
+  const bridge = new MiniappBridge(kv, ai, () => ['network'])
+  let asked = 0
+  await assert.rejects(
+    bridge.call('quiet', 'ai.complete', { prompt: 'x' }, async () => {
+      asked += 1
+      return true
+    }),
+    /does not declare the "ai" permission/
+  )
+  assert.equal(asked, 0)
+})
+
+test('ai.json sends bad answers back to the model and returns the fixed one', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const seen = {}
+  const schema = {
+    type: 'object',
+    properties: { subject: { type: 'string' }, verb: { type: 'string' } },
+    required: ['subject', 'verb']
+  }
+  const { ai } = aiFor(
+    t,
+    kv,
+    fakeEngine([{ value: { subject: 'She' } }, { value: { subject: 'She', verb: 'runs' } }], seen),
+    () => ({ provider: 'codex', model: 'gpt-fast' })
+  )
+  const value = await ai.json({
+    appId: 'app',
+    prompt: 'Parse: She runs.',
+    schema,
+    system: 'You teach grammar.',
+    images: []
+  })
+  assert.deepEqual(value, { subject: 'She', verb: 'runs' })
+  assert.equal(seen.errors.length, 1)
+  assert.match(seen.errors[0], /Invalid answer/)
+  assert.equal(seen.request.provider, 'codex')
+  assert.equal(seen.request.model, 'gpt-fast')
+  assert.deepEqual(
+    seen.request.tools.map((tool) => tool.name),
+    ['answer']
+  )
+  assert.match(seen.text, /Instructions from the app:\nYou teach grammar\./)
+  const request = { appId: 'app', prompt: 'x', system: null, images: [] }
+  await assert.rejects(aiFor(t, kv, fakeEngine([])).ai.complete(request), /without an answer/)
+  await assert.rejects(
+    aiFor(
+      t,
+      kv,
+      () => ({ code: 'cursor_not_connected', message: '' }),
+      () => ({
+        provider: 'cursor',
+        model: null
+      })
+    ).ai.complete(request),
+    /Cursor is not connected/
+  )
+})
+
+test('ai.complete streams the reply as it is written and takes no tools', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const seen = {}
+  const { ai } = aiFor(t, kv, fakeEngine([], seen, { texts: ['Hello world', 'Second part'] }))
+  const heard = []
+  const text = await ai.complete({
+    appId: 'app',
+    prompt: 'Greet',
+    system: null,
+    images: [],
+    onText: (so) => heard.push(so)
+  })
+  assert.equal(text, 'Hello world\n\nSecond part')
+  assert.deepEqual(seen.request.tools, [])
+  assert.ok(heard.length >= 1)
+  assert.equal(heard.at(-1), 'Hello world\n\nSecond part')
+  // Each update is the whole text so far, so it only grows.
+  for (const [index, so] of heard.entries())
+    if (index > 0) assert.ok(so.startsWith(heard[index - 1].slice(0, 5)))
+})
+
+test('images reach the engine as files and are removed after the request', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const seen = {}
+  const { ai, scratch } = aiFor(t, kv, fakeEngine([], seen, { texts: ['A dot.'] }))
+  const bridge = new MiniappBridge(kv, ai, declaresAi)
+  kv.grant('app', 'ai')
+  const answer = await bridge.call(
+    'app',
+    'ai.complete',
+    { prompt: 'What is this?', images: [ONE_PIXEL_PNG] },
+    async () => true
+  )
+  assert.equal(answer, 'A dot.')
+  assert.equal(seen.attachments.length, 1)
+  assert.equal(seen.attachments[0].mimeType, 'image/png')
+  assert.equal(seen.attachments[0].existed, true)
+  assert.deepEqual(readdirSync(scratch), [])
+  assert.throws(() => miniappImage('data:image/svg+xml;base64,PHN2Zz4='), /PNG, JPEG, GIF, or WebP/)
+  assert.throws(() => miniappImage('https://example.com/a.png'), /data: URLs/)
+  await assert.rejects(
+    bridge.call('app', 'ai.complete', { prompt: 'x', images: ['nope'] }, async () => true),
+    /data: URLs/
+  )
+})
+
+test("AI calls go in the call log and stop at the app's limits", async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  kv.saveSettings('app', { ...kv.settings('app'), perMinute: 2 })
+  const usage = {
+    model: 'm',
+    input: 10,
+    output: 5,
+    cacheRead: 2,
+    cacheWrite: 1,
+    reasoning: 0,
+    costUsd: 0.01
+  }
+  const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['ok'], usage }), () => ({
+    provider: 'codex',
+    model: 'gpt-fast'
+  }))
+  const request = { appId: 'app', prompt: 'x', system: null, images: [] }
+  await ai.complete(request)
+  await ai.complete(request)
+  await assert.rejects(ai.complete(request), /2 AI requests a minute/)
+  const calls = kv.calls('app', 10)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].status, 'ok')
+  assert.equal(calls[0].method, 'ai.complete')
+  assert.equal(calls[0].agent, 'codex')
+  assert.equal(calls[0].model, 'gpt-fast')
+  assert.equal(calls[0].inputTokens, 13)
+  assert.equal(calls[0].outputTokens, 5)
+  assert.equal(calls[0].costUsd, 0.01)
+  assert.equal(kv.callsSince('app', 60_000), 2)
+  assert.equal(kv.callsSince('other', 60_000), 0)
+  // A failed call is logged with its reason.
+  const failing = aiFor(t, kv, fakeEngine([])).ai
+  await assert.rejects(failing.complete({ ...request, appId: 'flaky' }), /without an answer/)
+  const [failed] = kv.calls('flaky', 10)
+  assert.equal(failed.status, 'error')
+  assert.match(failed.error, /without an answer/)
+})
+
+test('app settings save, keep their model only with an agent, and default otherwise', (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  assert.deepEqual(kv.settings('app'), {
+    aiProvider: null,
+    aiModel: null,
+    perMinute: 10,
+    perDay: 200,
+    hosts: [],
+    hotkey: null
+  })
+  kv.saveSettings('app', {
+    aiProvider: 'cursor',
+    aiModel: 'auto',
+    perMinute: 20,
+    perDay: 500,
+    hosts: ['b.example.com', 'a.example.com', 'a.example.com'],
+    hotkey: 'Alt+Space'
+  })
+  assert.deepEqual(kv.settings('app'), {
+    aiProvider: 'cursor',
+    aiModel: 'auto',
+    perMinute: 20,
+    perDay: 500,
+    hosts: ['a.example.com', 'b.example.com'],
+    hotkey: 'Alt+Space'
+  })
+  kv.saveSettings('app', { ...kv.settings('app'), aiProvider: null })
+  assert.equal(kv.settings('app').aiModel, null)
+})
+
+test('hotkeys are modifiers in a fixed order and one key, or a function key alone', () => {
+  for (const ok of [
+    'Alt+Space',
+    'Command+Shift+G',
+    'Command+Control+Alt+Shift+K',
+    'F5',
+    'Control+/'
+  ])
+    assert.equal(isMiniappHotkey(ok), true, ok)
+  for (const bad of [
+    'G',
+    'Space',
+    'Shift+Command+G',
+    'Alt+Alt+K',
+    'Cmd+K',
+    'Alt+',
+    'Alt+Plus',
+    'Hyper+K'
+  ])
+    assert.equal(isMiniappHotkey(bad), false, bad)
+})
+
+function appsHome(t, apps) {
+  const home = mkdtempSync(join(tmpdir(), 'owlto-apps-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  for (const [id, manifest] of Object.entries(apps)) {
+    mkdirSync(join(home, id))
+    writeFileSync(join(home, id, 'owlto.app.json'), JSON.stringify(manifest))
+  }
+  return new MiniappService(() => home)
+}
+
+test('an app opens as a panel when its manifest declares one, within size limits', (t) => {
+  const service = appsHome(t, {
+    plain: { name: 'Plain' },
+    sized: { name: 'Sized', surfaces: { window: { size: { width: 2000, height: 100 } } } },
+    launcher: { name: 'Launcher', surfaces: { panel: { size: { width: 720 } } } },
+    bare: { name: 'Bare', surfaces: { panel: {} } }
+  })
+  assert.deepEqual(service.surface('plain'), { kind: 'window', size: { width: 420, height: 600 } })
+  assert.deepEqual(service.surface('sized'), { kind: 'window', size: { width: 1600, height: 320 } })
+  assert.deepEqual(service.surface('launcher'), {
+    kind: 'panel',
+    size: { width: 720, height: 420 }
+  })
+  assert.deepEqual(service.surface('bare'), { kind: 'panel', size: { width: 680, height: 420 } })
+  assert.equal(
+    miniappManifestSchema.safeParse({ name: 'x', surfaces: { panel: { size: { width: 'wide' } } } })
+      .success,
+    false
+  )
+})
+
+test('two apps cannot share a hotkey, and saved hotkeys are listed for registering', (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const service = appsHome(t, { one: { name: 'One' }, two: { name: 'Two' } })
+  const settings = (hotkey) => ({ ...kv.settings('x'), hotkey })
+  assert.deepEqual(saveMiniappSettings(service, kv, 'one', settings('Alt+Space')), {
+    hostsChanged: false,
+    hotkeyChanged: true
+  })
+  assert.throws(
+    () => saveMiniappSettings(service, kv, 'two', settings('Alt+Space')),
+    /“One” already uses/
+  )
+  assert.equal(saveMiniappSettings(service, kv, 'one', settings('Alt+Space')).hotkeyChanged, false)
+  saveMiniappSettings(service, kv, 'two', settings('Command+Shift+G'))
+  assert.deepEqual(kv.hotkeys(), [
+    { appId: 'one', hotkey: 'Alt+Space' },
+    { appId: 'two', hotkey: 'Command+Shift+G' }
+  ])
+  saveMiniappSettings(service, kv, 'one', settings(null))
+  assert.deepEqual(kv.hotkeys(), [{ appId: 'two', hotkey: 'Command+Shift+G' }])
+})
+
+test('manifests declare known permissions, and hosts only with network', () => {
+  const ok = miniappManifestSchema.parse({
+    name: ' Weather ',
+    permissions: ['network', 'ai', 'ai'],
+    network: { hosts: ['API.Example.com', '*.example.org'] },
+    ai: { suggested: { agent: 'claude-code', model: 'sonnet' } },
+    extra: true
+  })
+  assert.equal(ok.name, 'Weather')
+  assert.deepEqual(ok.permissions, ['ai', 'network'])
+  assert.deepEqual(ok.network.hosts, ['api.example.com', '*.example.org'])
+  assert.equal(miniappManifestSchema.parse({ name: 'Plain' }).permissions.length, 0)
+  assert.equal(
+    miniappManifestSchema.safeParse({ name: 'x', permissions: ['camera'] }).success,
+    false
+  )
+  const noNetwork = miniappManifestSchema.safeParse({
+    name: 'x',
+    network: { hosts: ['api.example.com'] }
+  })
+  assert.equal(noNetwork.success, false)
+  assert.match(noNetwork.error.issues[0].message, /Add "network" to permissions/)
+  for (const host of ['localhost', '127.0.0.1', 'https://a.com', 'a.com/path', 'a.com:8080'])
+    assert.equal(miniappHostSchema.safeParse(host).success, false, host)
+})
+
+test('an app page may reach only its allowed hosts', () => {
+  assert.match(sandboxedCsp(), /connect-src 'none'/)
+  const csp = sandboxedCsp({ hosts: ['api.example.com', '*.example.org'] })
+  assert.match(csp, /connect-src https:\/\/api\.example\.com https:\/\/\*\.example\.org(;|$)/)
+  assert.match(csp, /img-src 'self' data: blob: https:\/\/api\.example\.com/)
+  assert.doesNotMatch(csp, /connect-src[^;]*https:(;| )/)
+})
+
+test('the Apps project is created once, moves with its folder, cannot be removed, and hides with its experiment', (t) => {
+  const { root, store } = tempStore(t)
+  const codex = new CodexService(store, () => {})
+  const first = join(root, 'apps')
+  const second = join(root, 'elsewhere')
+  mkdirSync(first)
+  mkdirSync(second)
+  const apps = codex.ensureAppsProject(first)
+  assert.equal(apps.fixed, 'apps')
+  assert.equal(apps.path, realpathSync(first))
+  assert.equal(codex.ensureAppsProject(first).id, apps.id)
+  const moved = codex.ensureAppsProject(second)
+  assert.equal(moved.id, apps.id)
+  assert.equal(moved.path, realpathSync(second))
+  assert.equal(store.allProjects().filter((p) => p.fixed === 'apps').length, 1)
+  assert.throws(() => codex.removeProject(apps.id))
+  // Hidden while the experiment is off; the row and its id stay for when it comes back on.
+  assert.equal(
+    store.projects().some((p) => p.id === apps.id),
+    false
+  )
+  const settings = store.settings()
+  store.saveSettings({ ...settings, experiments: { ...settings.experiments, miniapps: true } })
+  assert.equal(
+    store.projects().some((p) => p.id === apps.id),
+    true
+  )
+})

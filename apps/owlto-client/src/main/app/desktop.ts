@@ -15,6 +15,8 @@ import {
   shell
 } from 'electron'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
+import { dreamingProvider } from '../../shared/memory.js'
+import { MINIAPP_SCHEME } from '../../shared/miniapps.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
 import {
@@ -59,12 +61,24 @@ import { MemoryService } from '../memory/service.js'
 import { MemoryStore } from '../memory/store.js'
 import { MemorySweeper } from '../memory/sweep.js'
 import { DreamingTriggers } from '../memory/triggers.js'
+import { MINIAPP_AI_INSTRUCTIONS, MINIAPP_AI_PROMPT_VERSION, MiniappAi } from '../miniapps/ai.js'
+import { MiniappWindows } from '../miniapps/app-windows.js'
+import { MiniappBridge } from '../miniapps/bridge.js'
+import { miniappResource } from '../miniapps/builder.js'
+import { MiniappHotkeys } from '../miniapps/hotkeys.js'
+import { registerMiniappsIpc } from '../miniapps/ipc.js'
+import { miniappOpener } from '../miniapps/open.js'
+import { MiniappPanels } from '../miniapps/panels.js'
+import { MiniappService } from '../miniapps/service.js'
+import { MiniappStore } from '../miniapps/store.js'
 import {
   analyticsIdentityPath,
   attachmentsHome,
   browserHome,
   getDataRoot,
   memoryDreamingHome,
+  miniappAiHome,
+  miniappsHome,
   notesHome,
   projectsHome,
   routerThreadHome,
@@ -87,7 +101,8 @@ import { CodexRouterServer } from '../router/engines/codex.js'
 import {
   defaultEngineFactory,
   dreamingEngineFactory,
-  type EngineDeps
+  type EngineDeps,
+  ephemeralEngineFactory
 } from '../router/engines/factory.js'
 import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
@@ -111,7 +126,11 @@ import { OwltoHost } from './host.js'
 import { registerIpc } from './ipc.js'
 import { applyAppMenu, type MenuDeps } from './menu.js'
 import { UserProfile } from './profile.js'
-import { SANDBOXED_SCHEMES, sandboxedNavigationAllowed } from './sandboxed-files.js'
+import {
+  SANDBOXED_SCHEMES,
+  sandboxedNavigationAllowed,
+  sandboxedNotFound
+} from './sandboxed-files.js'
 import { guardNoteNetwork } from './sandboxed-network.js'
 import { adoptLoginShellPath } from './shell-path.js'
 import { OwltoStore } from './store.js'
@@ -187,6 +206,12 @@ const codexRouter = new CodexRouterServer()
 const routerTools = new RouterToolServer()
 let quitApproved = false
 let quitPrompt = false
+/** Mini apps' windows, one per open app. */
+const miniappWindows = new MiniappWindows()
+/** Mini apps' floating panels, one per app that declares one, kept once made. */
+const miniappPanels = new MiniappPanels()
+/** The global hotkeys users give mini apps; registered while the experiment is on. */
+let miniappHotkeys: MiniappHotkeys | null = null
 
 function migrationsFolder(): string {
   const candidates = [
@@ -581,6 +606,63 @@ void app
     service.attachCards(cards)
     router.attachNotes(cards)
     protocol.handle(NOTE_ASSET_SCHEME, (request) => cards.serveAsset(request))
+    try {
+      service.attachApps(miniappsHome(root))
+    } catch (error) {
+      console.warn('[apps] could not prepare the Apps project:', (error as Error).message)
+    }
+    const appsHost = service
+    const miniappStore = new MiniappStore(store.db)
+    const miniapps = new MiniappService(
+      () => appsHost.appsFolder(),
+      (appId) => {
+        miniappWindows.appBuilt(appId)
+        miniappPanels.appBuilt(appId)
+      },
+      () => {
+        if (window && !window.isDestroyed()) window.webContents.send('owlto:miniapps-changed')
+      },
+      (appId) => miniappStore.settings(appId).hosts
+    )
+    protocol.handle(MINIAPP_SCHEME, (request) =>
+      appsHost.miniappsEnabled() ? miniapps.serve(request) : sandboxedNotFound()
+    )
+    router.attachMiniapps(miniapps, join(miniappResource('miniapp-skill'), 'SKILL.md'))
+    const miniappAiFolder = () => {
+      const home = miniappAiHome(root)
+      mkdirSync(home, { recursive: true })
+      return home
+    }
+    const miniappBridge = new MiniappBridge(
+      miniappStore,
+      new MiniappAi({
+        engine: ephemeralEngineFactory(
+          { ...engineDeps, cwd: miniappAiFolder },
+          {
+            instructions: MINIAPP_AI_INSTRUCTIONS,
+            promptVersion: MINIAPP_AI_PROMPT_VERSION,
+            tag: 'miniapp'
+          }
+        ),
+        // The app's own choice, or the Apps project's agent and model.
+        choice: (appId) => {
+          const own = miniappStore.settings(appId)
+          if (own.aiProvider) return { provider: own.aiProvider, model: own.aiModel }
+          const { miniapps, router } = settings()
+          const provider = dreamingProvider(miniapps.aiProvider, router.engine)
+          const model = provider === 'claude-code' ? miniapps.aiClaudeModel : miniapps.aiCodexModel
+          return { provider, model }
+        },
+        limits: (appId) => miniappStore.settings(appId),
+        log: miniappStore,
+        scratch: () => join(miniappAiFolder(), 'images'),
+        recordUsage
+      }),
+      (appId) => {
+        const read = miniapps.readManifest(appId)
+        return read.ok ? read.manifest.permissions : []
+      }
+    )
     // Note pages may reach the web, never this machine or the local network.
     guardNoteNetwork(session.defaultSession)
     cards.watch()
@@ -748,6 +830,16 @@ void app
           attention?.settingsChanged()
         if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
           peers?.settingsChanged()
+        if (saved.experiments.miniapps !== previous.experiments.miniapps) {
+          if (saved.experiments.miniapps) {
+            appsHost.miniappsTurnedOn()
+            miniappHotkeys?.sync(miniappStore.hotkeys())
+          } else {
+            miniappHotkeys?.stop()
+            miniappWindows.closeAll()
+            miniappPanels.closeAll()
+          }
+        }
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
         if (
@@ -788,6 +880,29 @@ void app
         return service.saveSettings(next)
       }
     })
+    const miniappOpen = miniappOpener({
+      miniapps,
+      windows: miniappWindows,
+      panels: miniappPanels
+    })
+    const hotkeys = new MiniappHotkeys((appId) => {
+      if (appsHost.miniappsEnabled()) miniappOpen.pressed(appId)
+    })
+    miniappHotkeys = hotkeys
+    registerMiniappsIpc(
+      miniapps,
+      miniappBridge,
+      miniappStore,
+      () => appsHost.miniappsEnabled(),
+      {
+        main: () => (window && !window.isDestroyed() ? window.webContents : null),
+        apps: miniappWindows,
+        panels: miniappPanels
+      },
+      miniappOpen,
+      hotkeys
+    )
+    if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())
     applyAppMenu(store.settings(), menu)
     createWindow()
     startRemote(store.settings().updateChannel)
@@ -834,6 +949,9 @@ app.on('will-quit', (event) => {
     return
   }
   analytics = null
+  miniappHotkeys?.stop()
+  miniappWindows.closeAll()
+  miniappPanels.closeAll()
   updater?.dispose()
   updater = null
   attention?.close()

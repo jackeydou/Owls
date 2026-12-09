@@ -129,6 +129,8 @@ export class OwltoHost {
   private automations: AutomationService | null = null
   private profile: UserProfile | null = null
   private ledger: UsageLedger | null = null
+  /** The default Apps folder, set by `attachApps`. */
+  private appsHome: string | null = null
   private readonly runtimes: Record<AgentProvider, AgentRuntime>
   private readonly attachments: AttachmentStore
   private usageCache: { at: number; value: Promise<UsageOverview>; pending: boolean } | null = null
@@ -642,6 +644,41 @@ export class OwltoHost {
   /** Saves the workspace folder; null goes back to the default. */
   setWorkspaceFolder(path: string | null): AppSettings {
     return this.saveSettings({ ...this.codex.snapshot().settings, workspacePath: path })
+  }
+  /** Gives the host the default Apps folder, and keeps the Apps project at the current one. */
+  /** Mini apps run only while their experiment is on. */
+  miniappsEnabled(): boolean {
+    return this.codex.snapshot().settings.experiments.miniapps
+  }
+  /** Sets the default Apps folder, and makes the Apps project if mini apps are on. */
+  attachApps(defaultHome: string): void {
+    this.appsHome = defaultHome
+    if (this.miniappsEnabled()) this.ensureAppsProject()
+  }
+  /** Called when the experiment turns on: the Apps project may not exist yet. */
+  miniappsTurnedOn(): void {
+    if (this.appsHome) this.ensureAppsProject()
+  }
+  /** Where mini apps live, one folder each: the user's pick, else the default. */
+  appsFolder(): string {
+    const picked = this.codex.snapshot().settings.appsPath
+    if (picked) return picked
+    if (!this.appsHome) throw new OwltoError('request_unavailable', 'Mini apps are not ready.')
+    return this.appsHome
+  }
+  /**
+   * Saves the Apps folder (null goes back to the default) and moves the Apps project there.
+   * The old folder's apps stay where they are, as a Workspace folder change leaves its files.
+   */
+  setAppsFolder(path: string | null): AppSettings {
+    const saved = this.saveSettings({ ...this.codex.snapshot().settings, appsPath: path })
+    if (this.miniappsEnabled()) this.ensureAppsProject()
+    return saved
+  }
+  private ensureAppsProject(): Project {
+    const folder = this.appsFolder()
+    mkdirSync(folder, { recursive: true })
+    return this.codex.ensureAppsProject(folder)
   }
   /** The workspace's top-level folders, for the Workspace page and the promote prompt. */
   async workspaceListing(): Promise<WorkspaceListing> {

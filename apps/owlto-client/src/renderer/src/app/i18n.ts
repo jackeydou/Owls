@@ -9,6 +9,7 @@ import { cardsEn, cardsZh } from '../cards/i18n'
 import { feedbackEn, feedbackZh } from '../feedback/i18n'
 import { filesEn, filesZh } from '../files/i18n'
 import { memoryEn, memoryZh } from '../memory/i18n'
+import { miniappsEn, miniappsZh } from '../miniapps/i18n'
 import { onboardingEn, onboardingZh } from '../onboarding/i18n'
 import { projectsPageEn, projectsPageZh } from '../projects/i18n'
 import { pullsEn, pullsZh } from '../pulls/i18n'
@@ -172,6 +173,10 @@ const en = {
   dismissError: 'Dismiss error',
   'action.done': 'Done',
   'action.failed': 'Failed',
+  'shortcut.record': 'Record hotkey',
+  'shortcut.recording': 'Press keys…',
+  'shortcut.clear': 'Remove hotkey',
+  'shortcut.needsModifier': 'Add ⌘, ⌃, ⌥, or ⇧ to the key.',
   loading: 'Loading workspace…',
   copy: 'Copy',
   'link.title': 'Open external link?',
@@ -371,6 +376,10 @@ const zh: Record<keyof typeof en, string> = {
   dismissError: '关闭错误提示',
   'action.done': '已完成',
   'action.failed': '操作失败',
+  'shortcut.record': '录制快捷键',
+  'shortcut.recording': '请按下按键…',
+  'shortcut.clear': '移除快捷键',
+  'shortcut.needsModifier': '请同时按住 ⌘、⌃、⌥ 或 ⇧。',
   loading: '正在加载工作空间…',
   copy: '复制',
   'link.title': '打开外部链接？',
@@ -432,6 +441,7 @@ void i18next.use(initReactI18next).init({
         ...profileEn,
         ...onboardingEn,
         ...experimentsEn,
+        ...miniappsEn,
         ...updatesEn,
         ...usageEn,
         ...usageStatsEn,
@@ -462,6 +472,7 @@ void i18next.use(initReactI18next).init({
         ...profileZh,
         ...onboardingZh,
         ...experimentsZh,
+        ...miniappsZh,
         ...updatesZh,
         ...usageZh,
         ...usageStatsZh,

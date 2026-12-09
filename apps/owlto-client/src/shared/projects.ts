@@ -122,6 +122,15 @@ export const projectIconSchema = z.discriminatedUnion('kind', [
   })
 ])
 export type ProjectIcon = z.infer<typeof projectIconSchema>
+/**
+ * A project Owlto keeps itself rather than one the user added: `apps` is the Apps folder,
+ * where mini apps live one folder each. Each device keeps its own.
+ */
+export const fixedProjectSchema = z.enum(['apps'])
+export type FixedProject = z.infer<typeof fixedProjectSchema>
+/** The Apps project's description, which the Router reads when it picks where a task goes. */
+export const APPS_PROJECT_DESCRIPTION =
+  'Owlto mini apps: small web apps that run inside Owlto, one folder per app. Make, change, or fix mini apps here.'
 export const projectSettingsSchema = z.object({
   /** What the project is, for the Router choosing where a task belongs. */
   description: z.string().max(500),

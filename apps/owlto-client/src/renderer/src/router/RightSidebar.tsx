@@ -7,7 +7,8 @@ import {
   GlobeIcon,
   PlusIcon,
   SidebarRightIcon,
-  SmartphoneIcon
+  SmartphoneIcon,
+  SparklesIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { type ReactNode, useMemo } from 'react'
@@ -22,6 +23,7 @@ import { CardEditor, NEW_CARD } from '../cards/CardEditor'
 import { plainExcerpt } from '../cards/list-groups'
 import { useCardsStore } from '../cards/store'
 import { FileViewerPane } from '../files/FileViewer'
+import { MiniappsPane } from '../miniapps/MiniappsPane'
 import { SimulatorPane } from '../simulator/SimulatorPane'
 import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
@@ -139,7 +141,10 @@ export function RightSidebar() {
   const editorSession = useCardsStore((s) => s.editorSession)
   // An open worker covers the lists until the user goes back or picks a tab; an open note
   // covers them the same way, under the Notes tab.
-  const panel = worker ? null : openCardId ? 'cards' : tab
+  const miniapps = useAppStore((s) => s.settings.experiments.miniapps)
+  // A saved Mini apps tab falls back to Projects while the experiment is off.
+  const shown = tab === 'miniapps' && !miniapps ? 'projects' : tab
+  const panel = worker ? null : openCardId ? 'cards' : shown
   // One width for every tab and an open worker, so switching never resizes the sidebar.
   const { width, handle } = usePaneWidth('right', 'left')
   const appStoreTab = useAppStoreTabVisible() || panel === 'appStore'
@@ -158,6 +163,9 @@ export function RightSidebar() {
           <PanelTab panel="files" current={panel} icon={<FileCodeIcon size={18} />} />
           <PanelTab panel="browser" current={panel} icon={<GlobeIcon size={18} />} />
           <PanelTab panel="simulator" current={panel} icon={<SmartphoneIcon size={18} />} />
+          {miniapps ? (
+            <PanelTab panel="miniapps" current={panel} icon={<SparklesIcon size={18} />} />
+          ) : null}
           {appStoreTab ? (
             <PanelTab panel="appStore" current={panel} icon={<AppStoreTabIcon />} />
           ) : null}
@@ -169,6 +177,8 @@ export function RightSidebar() {
         <CardEditor key={editorSession} cardId={openCardId} />
       ) : panel === 'appStore' ? (
         <AppStorePane />
+      ) : panel === 'miniapps' ? (
+        <MiniappsPane />
       ) : panel === 'simulator' ? (
         <SimulatorPane />
       ) : panel === 'browser' ? (

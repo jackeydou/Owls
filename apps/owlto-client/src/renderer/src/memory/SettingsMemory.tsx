@@ -1,12 +1,11 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { BrainIcon, SlidersIcon, SparklesIcon, XIcon } from '@renderer/components/ui/icons'
-import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MemoryRun, MemorySettings } from '../../../shared/memory'
-import { dreamingProvider, memoryProviderSchema } from '../../../shared/memory'
+import { AgentModelRows } from '../app/AgentModelRows'
 import { SettingRow } from '../app/SettingRow'
 import { SettingsTabs } from '../app/SettingsTabs'
 import { useAppStore } from '../app/store'
@@ -35,13 +34,9 @@ function MemorySettingsRows() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
-  const claude = useAppStore((s) => s.claude)
-  const codex = useAppStore((s) => s.connection)
   const memory = settings.memory
   const save = (next: Partial<MemorySettings>) =>
     void saveSettings({ ...settings, memory: { ...memory, ...next } })
-  const provider = dreamingProvider(memory.provider, settings.router.engine)
-  const connection = provider === 'claude-code' ? claude : codex
   return (
     <>
       <SettingRow
@@ -66,59 +61,16 @@ function MemorySettingsRows() {
           onCheckedChange={(inject) => save({ inject })}
         />
       </SettingRow>
-      <SettingRow label={t('memory.provider')} htmlFor="memory-provider">
-        <Select
-          id="memory-provider"
-          value={memory.provider ?? ''}
-          onChange={(event) =>
-            save({
-              provider: event.target.value ? memoryProviderSchema.parse(event.target.value) : null
-            })
-          }
-        >
-          <option value="">
-            {t('memory.provider.default', {
-              agent: t(`agent.${dreamingProvider(null, settings.router.engine)}`)
-            })}
-          </option>
-          {memoryProviderSchema.options.map((option) => (
-            <option value={option} key={option}>
-              {t(`agent.${option}`)}
-            </option>
-          ))}
-        </Select>
-      </SettingRow>
-      <SettingRow
-        label={t('memory.model')}
-        htmlFor="memory-model"
-        description={
-          connection.status === 'ready'
-            ? null
-            : t(
-                provider === 'claude-code'
-                  ? 'memory.claudeDisconnected'
-                  : 'memory.codexDisconnected'
-              )
-        }
-      >
-        <Select
-          id="memory-model"
-          value={(provider === 'claude-code' ? memory.claudeModel : memory.codexModel) ?? ''}
-          onChange={(event) => {
-            const model = event.target.value || null
-            save(provider === 'claude-code' ? { claudeModel: model } : { codexModel: model })
-          }}
-        >
-          <option value="">{t('memory.model.default')}</option>
-          {connection.models
-            .filter((m) => provider !== 'claude-code' || !m.isDefault)
-            .map((m) => (
-              <option value={m.id} key={m.id}>
-                {m.name}
-              </option>
-            ))}
-        </Select>
-      </SettingRow>
+      <AgentModelRows
+        id="memory"
+        value={memory}
+        onChange={save}
+        labels={{
+          provider: t('memory.provider'),
+          providerDefault: 'memory.provider.default',
+          model: t('memory.model')
+        }}
+      />
     </>
   )
 }

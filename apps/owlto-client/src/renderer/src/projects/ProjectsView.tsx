@@ -3,6 +3,7 @@ import { FolderPlusIcon, SettingsIcon } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useTranslation } from 'react-i18next'
 import type { Project } from '../../../shared/app'
+import { APPS_PROJECT_DESCRIPTION } from '../../../shared/projects'
 import { isInPlay } from '../../../shared/worker-map'
 import { WORKSPACE_ID } from '../../../shared/workspace'
 import { useAppStore } from '../app/store'
@@ -148,7 +149,11 @@ function GroupGrid({ group }: { group: ProjectGroup }) {
     id: project.id,
     name: project.name,
     path: project.path,
-    description: project.settings.description.trim() || null,
+    // The Apps project's built-in description is for the Router; people read it in their language.
+    description:
+      project.fixed === 'apps' && project.settings.description === APPS_PROJECT_DESCRIPTION
+        ? t('projectsPage.appsHint')
+        : project.settings.description.trim() || null,
     icon: <ProjectIcon project={project} />,
     hue: projectHue(project.id, project.settings.color),
     isDefault: false,
@@ -165,7 +170,8 @@ function GroupGrid({ group }: { group: ProjectGroup }) {
       {group.projects.map((project) => (
         <ProjectCard key={project.id} entry={entry(project)} group={group} />
       ))}
-      {group.projects.length || !thisMac ? null : (
+      {/* The Apps project is always there, so only a project the user added hides the offer. */}
+      {group.projects.some((project) => !project.fixed) || !thisMac ? null : (
         <li className="projects-empty">
           <FolderPlusIcon size={22} aria-hidden />
           <strong>{t('projectsPage.emptyTitle')}</strong>

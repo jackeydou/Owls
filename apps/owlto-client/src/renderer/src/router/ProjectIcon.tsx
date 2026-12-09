@@ -1,10 +1,16 @@
+import { GridIcon } from '@renderer/components/ui/icons'
 import type { Project } from '../../../shared/app'
 
 /**
  * A project's icon tile: its initial, an emoji, or an image. Decorative, since the
- * project's name always sits beside it. The tile picks up `--owl-c` from its row.
+ * project's name always sits beside it. The tile picks up `--owl-c` from its row. The Apps
+ * project shows a grid instead of its initial until the user picks another icon.
  */
-export function ProjectIcon({ project }: { project: Pick<Project, 'name' | 'settings'> }) {
+export function ProjectIcon({
+  project
+}: {
+  project: Pick<Project, 'name' | 'settings'> & Partial<Pick<Project, 'fixed'>>
+}) {
   const icon = project.settings?.icon ?? { kind: 'letter' }
   const colored = project.settings?.color ? ' colored' : ''
   if (icon.kind === 'image')
@@ -17,6 +23,12 @@ export function ProjectIcon({ project }: { project: Pick<Project, 'name' | 'sett
     return (
       <b className={`owlto-project-icon emoji${colored}`} aria-hidden="true">
         {icon.value}
+      </b>
+    )
+  if (project.fixed === 'apps')
+    return (
+      <b className={`owlto-project-icon apps${colored}`} aria-hidden="true">
+        <GridIcon size={12} />
       </b>
     )
   return (

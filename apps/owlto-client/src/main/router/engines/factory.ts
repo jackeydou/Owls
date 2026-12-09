@@ -1,6 +1,7 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { AgentMessage } from '@earendil-works/pi-agent-core'
 import appPackage from '../../../../package.json'
+import type { AgentProvider } from '../../../shared/agents.js'
 import type {
   AcpAgentConnection,
   ClaudeConnection,
@@ -174,16 +175,25 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
   }
 }
 
+/** A one-off engine's request: which of the user's agents, which model, and its only tools. */
+export type EphemeralEngineRequest = {
+  provider: AgentProvider
+  model: string | null
+  tools: RouterTool[]
+}
+export type EphemeralEngineFactory = (request: EphemeralEngineRequest) => RouterEngine | Failure
+
 /**
- * Builds the engine a Dreaming run uses: the user's Claude Code or Codex with
- * the Dreaming instructions and memory tools only, in a session that is not
- * kept, so it never shows up in the user's own history. A provider that is not
- * connected fails the run instead of falling back to the other account.
+ * Builds engines on one of the user's agents with fixed instructions and only the given
+ * tools. Claude Code and Codex sessions are not kept, so they never show up in the user's own
+ * history; ACP has no such option, so Cursor and Antigravity keep theirs, in `cwd`. A
+ * provider that is not connected fails instead of falling back to another one.
  */
-export function dreamingEngineFactory(
-  deps: EngineDeps & { cwd: () => string }
-): DreamingEngineFactory {
-  const dreamingVersion = `${appPackage.version}+dreaming.${DREAMING_PROMPT_VERSION}`
+export function ephemeralEngineFactory(
+  deps: EngineDeps & { cwd: () => string },
+  prompt: { instructions: string; promptVersion: number; tag: string }
+): EphemeralEngineFactory {
+  const version = `${appPackage.version}+${prompt.tag}.${prompt.promptVersion}`
   return (request) => {
     if (request.provider === 'claude-code') {
       const connection = deps.claude.connection()
@@ -194,11 +204,44 @@ export function dreamingEngineFactory(
         executable: connection.executablePath,
         cwd: deps.cwd(),
         model: request.model,
-        instructions: DREAMING_INSTRUCTIONS,
+        instructions: prompt.instructions,
         tools: request.tools,
-        version: dreamingVersion,
+        version,
         ephemeral: true
       })
+    }
+    if (isAcpRouterEngine(request.provider)) {
+      const acp = deps.acp
+      const notConnected =
+        request.provider === 'cursor' ? 'cursor_not_connected' : 'antigravity_not_connected'
+      if (!acp) return { code: notConnected, message: '' }
+      const { agent, connection: current } = acp.agents[request.provider]
+      const connection = current()
+      if (
+        connection.status !== 'ready' ||
+        !connection.executablePath ||
+        connection.account.kind === 'signed-out'
+      )
+        return { code: notConnected, message: '' }
+      // Each engine gets its own endpoint, dropped when its one run ends.
+      const id = `${prompt.tag}:${randomUUID()}`
+      const engine = new AcpRouterEngine({
+        agent,
+        executable: connection.executablePath,
+        cwd: deps.cwd(),
+        model: request.model,
+        instructions: prompt.instructions,
+        promptVersion: prompt.promptVersion,
+        customInstructions: null,
+        toolsEndpoint: acp.tools.serve(id, request.tools),
+        toolNames: request.tools.map((tool) => tool.name),
+        state: () => ''
+      })
+      return {
+        run: (input, sink) => engine.run(input, sink).finally(() => acp.tools.release(id)),
+        steer: () => engine.steer(),
+        abort: () => engine.abort()
+      }
     }
     const connection = deps.codex.connection()
     if (
@@ -212,11 +255,22 @@ export function dreamingEngineFactory(
       executable: connection.executablePath,
       cwd: deps.cwd(),
       model: request.model,
-      instructions: DREAMING_INSTRUCTIONS,
-      promptVersion: DREAMING_PROMPT_VERSION,
+      instructions: prompt.instructions,
+      promptVersion: prompt.promptVersion,
       tools: request.tools,
       state: () => '',
       ephemeral: true
     })
   }
+}
+
+/** The engine a Dreaming run uses: the Dreaming instructions and memory tools only. */
+export function dreamingEngineFactory(
+  deps: EngineDeps & { cwd: () => string }
+): DreamingEngineFactory {
+  return ephemeralEngineFactory(deps, {
+    instructions: DREAMING_INSTRUCTIONS,
+    promptVersion: DREAMING_PROMPT_VERSION,
+    tag: 'dreaming'
+  })
 }

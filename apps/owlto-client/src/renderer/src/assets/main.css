@@ -299,6 +299,22 @@
       transform: none;
     }
   }
+  /* Shared hotkey recorder (components/ui/shortcut-recorder.tsx). */
+  .owlto-shortcut-recorder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .owlto-shortcut-recorder [aria-pressed="true"] {
+    border-color: var(--owl-field-focus-border);
+    box-shadow: var(--owl-field-focus-shadow);
+  }
+  .owlto-shortcut-hint {
+    flex-basis: 100%;
+    color: var(--color-muted-foreground);
+    font-size: var(--owl-text-xs);
+  }
   /*
    * Shared switch (components/ui/switch.tsx) for on/off settings. The track fills with the
    * foreground color when on, and the thumb slides across.

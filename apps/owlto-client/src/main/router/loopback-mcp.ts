@@ -53,6 +53,14 @@ export class LoopbackMcpServer {
     return `http://${HOST}:${port}/mcp/${token}`
   }
 
+  /** Retires a key's endpoint, so its URL stops working. */
+  forget(key: string): void {
+    const token = this.tokens.get(key)
+    if (!token) return
+    this.tokens.delete(key)
+    this.keys.delete(token)
+  }
+
   close(): void {
     this.closed = true
     this.server?.close()

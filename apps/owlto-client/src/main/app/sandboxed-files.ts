@@ -1,16 +1,18 @@
 import { extname, join } from 'node:path'
+import { MINIAPP_SCHEME } from '../../shared/miniapps.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import { openContained, readOpened } from './contained-file.js'
 
 /**
- * Serving files into sandboxed frames: task previews (`owlto-preview://`) and note assets
- * (`owlto-note-asset://`). Both answer only GET/HEAD for files inside one trusted folder,
- * by known extension, under the same policy. See docs/TASK_PREVIEWS.md.
+ * Serving files into sandboxed frames: task previews (`owlto-preview://`), note assets
+ * (`owlto-note-asset://`), and mini apps (`owlto-miniapp://`). All answer only GET/HEAD for
+ * files inside one trusted folder, by known extension, under the same policy. See
+ * docs/TASK_PREVIEWS.md.
  */
 
 /** The custom schemes whose pages run in sandboxed frames. */
 export const PREVIEW_SCHEME = 'owlto-preview'
-export const SANDBOXED_SCHEMES = [PREVIEW_SCHEME, NOTE_ASSET_SCHEME] as const
+export const SANDBOXED_SCHEMES = [PREVIEW_SCHEME, NOTE_ASSET_SCHEME, MINIAPP_SCHEME] as const
 
 /** What the sandboxed schemes serve, by extension; anything else is refused. */
 export const SANDBOXED_CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -57,17 +59,30 @@ const COMMON_HEADERS = {
  * sandboxed document. A host source naming that URL does not work: Chromium 156
  * (Electron 45) matches no host source on a custom scheme, so every subresource failed.
  */
-export function sandboxedCsp(options: { network?: boolean } = {}): string {
+export function sandboxedCsp(
+  options: {
+    network?: boolean
+    /** HTTPS hosts the page may fetch from and load images from, when `network` is off. */
+    hosts?: readonly string[]
+  } = {}
+): string {
   const self = "'self'"
   const web = options.network ? ' https:' : ''
+  const hosts = options.network ? [] : (options.hosts ?? []).map((host) => `https://${host}`)
+  const listed = hosts.length ? ` ${hosts.join(' ')}` : ''
+  const connect = options.network
+    ? 'connect-src https: wss:'
+    : hosts.length
+      ? `connect-src ${hosts.join(' ')}`
+      : "connect-src 'none'"
   return [
     "default-src 'none'",
     `script-src ${self} 'unsafe-inline'${web}`,
     `style-src ${self} 'unsafe-inline'${web}`,
-    `img-src ${self} data: blob:${web}`,
+    `img-src ${self} data: blob:${web}${listed}`,
     `font-src ${self} data:${web}`,
     `media-src ${self} data: blob:${web}`,
-    options.network ? 'connect-src https: wss:' : "connect-src 'none'",
+    connect,
     "frame-src 'none'",
     "worker-src 'none'",
     "object-src 'none'",

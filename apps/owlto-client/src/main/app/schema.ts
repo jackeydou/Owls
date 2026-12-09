@@ -404,3 +404,59 @@ export const ascAccountsTable = sqliteTable('asc_accounts', {
   appCount: integer('app_count').notNull(),
   createdAt: text('created_at').notNull()
 })
+/**
+ * Each mini app's own saved data (`owlto.storage`), by app id and key; values are JSON text.
+ * Local to this Mac and never synced: the app folders are not synced either.
+ */
+export const miniappKvTable = sqliteTable(
+  'miniapp_kv',
+  {
+    appId: text('app_id').notNull(),
+    key: text('key').notNull(),
+    value: text('value').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  (table) => [primaryKey({ columns: [table.appId, table.key] })]
+)
+/** What the user allowed a mini app to use, such as `ai`. Only allowed grants are saved. */
+export const miniappGrantsTable = sqliteTable(
+  'miniapp_grants',
+  {
+    appId: text('app_id').notNull(),
+    capability: text('capability', { enum: ['ai'] }).notNull(),
+    grantedAt: text('granted_at').notNull()
+  },
+  (table) => [primaryKey({ columns: [table.appId, table.capability] })]
+)
+/** One mini app's own settings: its agent and model, AI limits, and approved hosts. */
+export const miniappSettingsTable = sqliteTable('miniapp_settings', {
+  appId: text('app_id').primaryKey(),
+  aiProvider: text('ai_provider', { enum: ['codex', 'claude-code', 'cursor', 'antigravity'] }),
+  aiModel: text('ai_model'),
+  perMinute: integer('per_minute').notNull(),
+  perDay: integer('per_day').notNull(),
+  /** JSON array of the declared hosts the user approved. */
+  hosts: text('hosts').notNull(),
+  /** The global hotkey, as an Electron accelerator; null for none. */
+  hotkey: text('hotkey'),
+  updatedAt: text('updated_at').notNull()
+})
+/** Finished `owlto.ai` calls, for each app's call log and its rate limits. */
+export const miniappAiCallsTable = sqliteTable(
+  'miniapp_ai_calls',
+  {
+    id: text('id').primaryKey(),
+    appId: text('app_id').notNull(),
+    method: text('method', { enum: ['ai.complete', 'ai.json'] }).notNull(),
+    agent: text('agent', { enum: ['codex', 'claude-code', 'cursor', 'antigravity'] }).notNull(),
+    model: text('model'),
+    startedAt: text('started_at').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    status: text('status', { enum: ['ok', 'error'] }).notNull(),
+    error: text('error'),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    costUsd: real('cost_usd')
+  },
+  (table) => [index('miniapp_ai_calls_app_started').on(table.appId, table.startedAt)]
+)

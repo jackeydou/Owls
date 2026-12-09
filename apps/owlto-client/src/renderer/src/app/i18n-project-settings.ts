@@ -61,6 +61,18 @@ export const projectSettingsEn = {
   'projectSettings.color.option': 'Color {{number}}',
   'projectSettings.location': 'Location',
   'projectSettings.locationHelp': 'The project folder.',
+  'projectSettings.appsFolder': 'Apps folder',
+  'projectSettings.appsFolderHelp':
+    'Where Owlto keeps mini apps, one folder each. Apps already in the old folder stay there when you pick another.',
+  'projectSettings.appsFolderChoose': 'Change…',
+  'projectSettings.appsFolderReset': 'Use default',
+  'projectSettings.miniappAiProvider': 'Agent for mini app AI',
+  'projectSettings.miniappAiProviderDefault': 'Router’s agent ({{agent}})',
+  'projectSettings.miniappAiProviderHelp':
+    'Answers the AI requests mini apps make, such as explaining a sentence.',
+  'projectSettings.miniappAiModel': 'Model for mini app AI',
+  'projectSettings.miniappAiModelHelp':
+    'A smaller model answers in seconds and costs less; the default is the agent’s own.',
   'projectSettings.description': 'Description',
   'projectSettings.descriptionHelp': 'Helps the Router pick the right project for a task.',
   'projectSettings.descriptionPlaceholder': 'For example: the marketing site, built with Astro.',
@@ -154,6 +166,17 @@ export const projectSettingsZh: Record<keyof typeof projectSettingsEn, string> =
   'projectSettings.color.option': '颜色 {{number}}',
   'projectSettings.location': '位置',
   'projectSettings.locationHelp': '项目所在的文件夹。',
+  'projectSettings.appsFolder': '小应用文件夹',
+  'projectSettings.appsFolderHelp':
+    'Owlto 存放小应用的地方，每个小应用一个文件夹。换成别的文件夹后，旧文件夹里已有的小应用会留在原处。',
+  'projectSettings.appsFolderChoose': '更换…',
+  'projectSettings.appsFolderReset': '恢复默认',
+  'projectSettings.miniappAiProvider': '小应用 AI 使用的 agent',
+  'projectSettings.miniappAiProviderDefault': '跟随 Router 的 agent（{{agent}}）',
+  'projectSettings.miniappAiProviderHelp': '回答小应用发出的 AI 请求，比如解释一个句子。',
+  'projectSettings.miniappAiModel': '小应用 AI 使用的模型',
+  'projectSettings.miniappAiModelHelp':
+    '小一些的模型几秒就能回答，花费也更少；默认使用该 agent 自己的默认模型。',
   'projectSettings.description': '描述',
   'projectSettings.descriptionHelp': '帮助协调者为任务选择合适的项目。',
   'projectSettings.descriptionPlaceholder': '例如：公司官网，使用 Astro 构建。',

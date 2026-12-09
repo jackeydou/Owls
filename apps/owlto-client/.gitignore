@@ -8,3 +8,6 @@ out
 .env
 .env.*
 !.env.example
+
+# Built by scripts/build-miniapp-runtime.mjs
+resources/miniapp-runtime

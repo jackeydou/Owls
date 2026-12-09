@@ -22,7 +22,8 @@ const { $schema: _draft, ...reportJsonSchema } = z.toJSONSchema(
               title: z.string(),
               format: z.enum(PREVIEW_FORMATS)
             })
-            .strict()
+            .strict(),
+          z.object({ kind: z.literal('app'), ref: z.string(), title: z.string() }).strict()
         ])
       )
     })
@@ -81,13 +82,24 @@ export const REPORT_TOOL_SCHEMA = z
               .max(PREVIEW_TITLE_LIMIT)
               .describe("A short name for the preview, in the user's language."),
             format: z.enum(PREVIEW_FORMATS)
+          }),
+          z.object({
+            kind: z.literal('app'),
+            ref: z
+              .string()
+              .max(64)
+              .describe('The mini app id: its folder name in the Apps folder.'),
+            title: z
+              .string()
+              .max(PREVIEW_TITLE_LIMIT)
+              .describe('The app name from its owlto.app.json.')
           })
         ])
       )
       .max(20)
       .optional()
       .describe(
-        `Files, URLs, notes, or previews the coordinator should know about. A note is one sentence of at most ${WORKER_NOTE_LIMIT} characters, such as "Tests were not run." Write anything longer, such as a report or a plan, to a file and list that file as a file artifact instead. A preview is an HTML page or image you made for the user to look at, saved in your task artifacts folder; Owlto opens it in the app.`
+        `Files, URLs, notes, or previews the coordinator should know about. A note is one sentence of at most ${WORKER_NOTE_LIMIT} characters, such as "Tests were not run." Write anything longer, such as a report or a plan, to a file and list that file as a file artifact instead. A preview is an HTML page or image you made for the user to look at, saved in your task artifacts folder; Owlto opens it in the app. An app is an Owlto mini app you made or changed in the Apps folder; build it with app_build first.`
       )
   })
   .strict()

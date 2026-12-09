@@ -73,6 +73,11 @@ export function notesHome(dataRoot = getDataRoot()): string {
   return isMainDataRoot(dataRoot) ? join(homedir(), 'Owlto', 'Notes') : join(dataRoot, 'notes')
 }
 
+/** Where mini apps live, one folder each; laid out like notes. */
+export function miniappsHome(dataRoot = getDataRoot()): string {
+  return isMainDataRoot(dataRoot) ? join(homedir(), 'Owlto', 'Apps') : join(dataRoot, 'apps')
+}
+
 /** The working directory of Router engines in threads with no default project. */
 export function routerThreadHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'router-threads')
@@ -105,6 +110,11 @@ export function simulatorHome(dataRoot = getDataRoot()): string {
 /** The empty working directory Dreaming runs in; it has no project to read. */
 export function memoryDreamingHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'memory-dreaming')
+}
+
+/** The empty working directory mini app AI requests run in; they read no project either. */
+export function miniappAiHome(dataRoot = getDataRoot()): string {
+  return join(dataRoot, 'miniapp-ai')
 }
 
 function bootstrapPath(): string {

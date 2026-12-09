@@ -7,6 +7,7 @@ export const projectsPageEn = {
   'projectsPage.default': 'Default',
   'projectsPage.workspaceHint':
     'Your default working folder. Tasks that belong to no project run here.',
+  'projectsPage.appsHint': 'Where Owlto mini apps live, one folder per app.',
   'projectsPage.noDescription': 'No description',
   'projectsPage.open': 'Open {{project}}',
   'projectsPage.edit': 'Edit {{project}}',
@@ -29,6 +30,7 @@ export const projectsPageZh: Record<keyof typeof projectsPageEn, string> = {
   'projectsPage.deviceList': '{{device}} 上的项目',
   'projectsPage.default': '默认',
   'projectsPage.workspaceHint': '默认的工作目录，不属于任何项目的任务都在这里运行。',
+  'projectsPage.appsHint': 'Owlto 小应用放在这里，每个小应用一个文件夹。',
   'projectsPage.noDescription': '暂无描述',
   'projectsPage.open': '打开 {{project}}',
   'projectsPage.edit': '编辑 {{project}}',

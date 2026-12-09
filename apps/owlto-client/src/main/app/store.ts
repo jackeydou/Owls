@@ -16,6 +16,7 @@ import {
 } from '../../shared/app.js'
 import { defaultBrowserSettings } from '../../shared/browser-panel.js'
 import { defaultMemorySettings } from '../../shared/memory.js'
+import { defaultMiniappSettings } from '../../shared/miniapps.js'
 import { defaultProfile } from '../../shared/profile.js'
 import { defaultRouterSettings } from '../../shared/router.js'
 import { defaultSimulatorSettings } from '../../shared/simulator.js'
@@ -55,6 +56,7 @@ export class OwltoStore {
           antigravityExecutablePath: null,
           router: defaultRouterSettings,
           memory: defaultMemorySettings,
+          miniapps: defaultMiniappSettings,
           layout: defaultLayoutSettings,
           experiments: defaultExperimentsSettings,
           updateChannel: null,
@@ -63,6 +65,7 @@ export class OwltoStore {
           requestNotifications: true,
           usageData: true,
           workspacePath: null,
+          appsPath: null,
           workspaceDismissed: [],
           workspaceAgents: defaultProjectAgents,
           connectedAgents: [],
@@ -121,7 +124,16 @@ export class OwltoStore {
       logChange(tx, 'session', id)
     })
   }
+  /**
+   * The projects Owlto shows and dispatches to. The Apps project is left out while the mini
+   * apps experiment is off; its row stays, so turning it back on brings its threads back.
+   */
   projects(): Project[] {
+    const miniapps = this.settings().experiments.miniapps
+    return this.allProjects().filter((project) => miniapps || project.fixed !== 'apps')
+  }
+  /** Every project row, hidden ones included. */
+  allProjects(): Project[] {
     return this.db
       .select()
       .from(projectsTable)

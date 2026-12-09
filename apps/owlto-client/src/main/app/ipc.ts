@@ -313,6 +313,16 @@ export function registerIpc(
     return host.setWorkspaceFolder(result.filePaths[0])
   })
   handle('reset-workspace-folder', () => host.setWorkspaceFolder(null))
+  handle('apps-folder', () => host.appsFolder())
+  handle('select-apps-folder', async () => {
+    const result = await dialog.showOpenDialog({
+      defaultPath: host.appsFolder(),
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (result.canceled || !result.filePaths[0]) return null
+    return host.setAppsFolder(result.filePaths[0])
+  })
+  handle('reset-apps-folder', () => host.setAppsFolder(null))
   handle('workspace-listing', () => host.workspaceListing())
   handle('promote-workspace-folder', (input) =>
     host.promoteWorkspaceFolder(workspacePathSchema.parse(input))

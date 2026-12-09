@@ -1,0 +1,112 @@
+/* Rows reuse the notes list (`.router-right-cards`); these only lay out the icon beside the
+   text. */
+.router-right-cards.miniapps-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.router-right-cards.miniapps-list button {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+/* The row's settings button sits over its right end; the open button keeps the whole row. */
+.router-right-cards.miniapps-list li > button:first-child {
+  padding-right: 40px;
+}
+.router-right-cards.miniapps-list .miniapps-settings {
+  position: absolute;
+  right: 6px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  opacity: 0;
+}
+.router-right-cards.miniapps-list li:hover .miniapps-settings,
+.router-right-cards.miniapps-list .miniapps-settings:focus-visible {
+  opacity: 1;
+}
+.router-right-cards.miniapps-list button:disabled {
+  cursor: default;
+}
+.router-right-cards.miniapps-list button:disabled:not([aria-busy="true"]) {
+  opacity: 0.6;
+}
+.miniapps-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--owl-radius-xs);
+  background: var(--color-card-muted);
+}
+/* The notes list mutes `button > span` for its excerpts; here the span holds the title, so it
+   inherits the row's color instead. */
+.router-right-cards.miniapps-list .miniapps-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.router-right-cards.miniapps-list .miniapps-text small {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.miniapps-failure {
+  padding: 8px;
+  color: var(--color-destructive);
+  font-size: var(--owl-text-xs);
+}
+.miniapps-failure p {
+  margin: 0 0 4px;
+}
+.miniapps-failure pre {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+/* A mini app's own window and the Quick Window: the app's frame fills the page. */
+.miniapp-surface {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  -webkit-app-region: no-drag;
+}
+.miniapp-surface-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+.miniapp-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-card-muted);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
+}
+.miniapp-ask p {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.miniapp-ask span {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.miniapp-ask-actions {
+  display: flex;
+  gap: 6px;
+}

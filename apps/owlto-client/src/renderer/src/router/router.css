@@ -2025,7 +2025,8 @@ html[data-theme="dark"] .router-automation-run a {
   height: 100%;
   object-fit: cover;
 }
-.owlto-project-icon.workspace {
+.owlto-project-icon.workspace,
+.owlto-project-icon.apps {
   display: inline-grid;
   place-items: center;
 }

@@ -37,6 +37,14 @@ const unusedMacPermissionInfoKeys = [
   'NSMicrophoneUsageDescription'
 ]
 
+/** This platform's esbuild binary, resolved through the esbuild dev dependency. */
+function esbuildBinary() {
+  const esbuildDir = path.dirname(require.resolve('esbuild/package.json'))
+  return require.resolve(`@esbuild/${process.platform}-${process.arch}/bin/esbuild`, {
+    paths: [esbuildDir]
+  })
+}
+
 function removePlistKeyIfPresent(plistPath, key) {
   try {
     execFileSync('/usr/bin/plutil', ['-remove', key, plistPath])
@@ -102,6 +110,12 @@ module.exports = {
     {
       from: 'migrations',
       to: 'migrations'
+    },
+    // Mini apps are built with esbuild's CLI binary (src/main/miniapps/builder.ts): its npm
+    // API spawns the binary from inside app.asar, which the OS cannot execute.
+    {
+      from: esbuildBinary(),
+      to: 'esbuild/esbuild'
     }
   ],
   win: {

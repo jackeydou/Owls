@@ -1,10 +1,12 @@
+import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import {
   ChevronRightIcon,
   FileIcon,
   GlobeIcon,
   PaletteIcon,
-  ScrollTextIcon
+  ScrollTextIcon,
+  SparklesIcon
 } from '@renderer/components/ui/icons'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -108,8 +110,47 @@ function PreviewArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'pre
   )
 }
 
+/**
+ * A mini app the worker made: its name and a button that builds it and opens its window. A
+ * failed build shows its log under the entry until the next try.
+ */
+function AppArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'app' }> }) {
+  const { t } = useTranslation()
+  const [failure, setFailure] = useState<string | null>(null)
+  const open = async () => {
+    setFailure(null)
+    const reply = await window.owlto.miniapps.open(entry.ref)
+    if (!reply.ok) setFailure(reply.error.message)
+    else if (!reply.value.opened)
+      setFailure(reply.value.build.log || t('miniapps.openFailed', { name: entry.title }))
+    // The window itself is the result; a failure shows its reason below.
+    return reply.ok && reply.value.opened ? 'done' : 'quiet'
+  }
+  return (
+    <span className="worker-artifact-ref worker-artifact-preview">
+      <span className="worker-artifact-name">{entry.title}</span>
+      <span className="worker-artifact-format">{t('worker.appFormat')}</span>
+      <ActionButton
+        variant="outline"
+        size="sm"
+        className="worker-artifact-open"
+        aria-label={t('worker.openAppLabel', { title: entry.title })}
+        onAction={open}
+      >
+        {t('worker.openApp')}
+      </ActionButton>
+      {failure ? (
+        <pre className="worker-artifact-failure" role="alert">
+          {failure}
+        </pre>
+      ) : null}
+    </span>
+  )
+}
+
 function ArtifactBody({ entry, projectPath }: { entry: Artifact; projectPath: string }) {
   if (entry.kind === 'preview') return <PreviewArtifactEntry entry={entry} />
+  if (entry.kind === 'app') return <AppArtifactEntry entry={entry} />
   if (entry.kind === 'note') return <NoteArtifact text={entry.ref} />
   if (entry.kind === 'url')
     return (
@@ -124,7 +165,8 @@ const ICONS = {
   file: FileIcon,
   url: GlobeIcon,
   note: ScrollTextIcon,
-  preview: PaletteIcon
+  preview: PaletteIcon,
+  app: SparklesIcon
 } as const
 
 /**

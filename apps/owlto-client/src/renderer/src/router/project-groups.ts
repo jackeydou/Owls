@@ -33,6 +33,11 @@ export type ProjectGroup = {
  * the viewed device from its live stores, the others from the fleet. Only this Mac's
  * Workspace folder is known, so other devices' Workspace workers count by project alone.
  */
+/** The Apps project leads a device's projects, right after the Workspace; the rest keep their order. */
+export function appsFirst(projects: Project[]): Project[] {
+  return [...projects].sort((a, b) => Number(b.fixed === 'apps') - Number(a.fixed === 'apps'))
+}
+
 export function useProjectGroups(): ProjectGroup[] {
   const fleet = useFleetMode()
   const viewing = useViewingStore((s) => s.deviceId)
@@ -53,7 +58,7 @@ export function useProjectGroups(): ProjectGroup[] {
           owner: viewing,
           name: '',
           online: true,
-          projects,
+          projects: appsFirst(projects),
           routers,
           workers: workersByHome(routers, workers, homes, new Set())
         }
@@ -70,7 +75,12 @@ export function useProjectGroups(): ProjectGroup[] {
       const owner = device.id === overview.deviceId ? null : device.id
       const base = { device: device.id, owner, name: device.name, online: device.online }
       if (device.id === viewedId)
-        return { ...base, projects, routers, workers: workersByHome(routers, workers, homes, seen) }
+        return {
+          ...base,
+          projects: appsFirst(projects),
+          routers,
+          workers: workersByHome(routers, workers, homes, seen)
+        }
       const threads: DeviceThreads | null | undefined = owner ? remote[owner] : local
       if (!threads) return { ...base, projects: [], routers: [], workers: new Map() }
       const deviceRoot = owner ? null : root
@@ -79,7 +89,7 @@ export function useProjectGroups(): ProjectGroup[] {
       )
       return {
         ...base,
-        projects: threads.projects,
+        projects: appsFirst(threads.projects),
         // Threads another device only knows of are drawn with the device that runs them.
         routers: threads.routers.filter((r) => r.deviceId === device.id),
         workers: workersByHome(threads.routers, threads.workers, deviceHomes, seen)

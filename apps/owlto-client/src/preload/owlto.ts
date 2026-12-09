@@ -3,6 +3,7 @@ import type { AppEvent, OpenWorkerTarget, OwltoAPI } from '../shared/app.js'
 import type { AscChanged } from '../shared/app-store.js'
 import type { BrowserSnapshot } from '../shared/browser-panel.js'
 import type { MenuCommand } from '../shared/menu.js'
+import type { MiniappAsk, MiniappPanelOpen, MiniappStreamText } from '../shared/miniapps.js'
 import type { RemoteEventEnvelope, RemoteOverview } from '../shared/remote.js'
 import type { SimulatorSnapshot } from '../shared/simulator.js'
 import {
@@ -34,6 +35,9 @@ const api: OwltoAPI = {
   workspaceFolder: () => ipcRenderer.invoke('owlto:workspace-folder'),
   selectWorkspaceFolder: () => ipcRenderer.invoke('owlto:select-workspace-folder'),
   resetWorkspaceFolder: () => ipcRenderer.invoke('owlto:reset-workspace-folder'),
+  appsFolder: () => ipcRenderer.invoke('owlto:apps-folder'),
+  selectAppsFolder: () => ipcRenderer.invoke('owlto:select-apps-folder'),
+  resetAppsFolder: () => ipcRenderer.invoke('owlto:reset-apps-folder'),
   workspaceListing: () => ipcRenderer.invoke('owlto:workspace-listing'),
   promoteWorkspaceFolder: (path) => ipcRenderer.invoke('owlto:promote-workspace-folder', path),
   dismissWorkspaceFolder: (path) => ipcRenderer.invoke('owlto:dismiss-workspace-folder', path),
@@ -250,6 +254,37 @@ const api: OwltoAPI = {
       const handler = (_: Electron.IpcRendererEvent, payload: AscChanged) => listener(payload)
       ipcRenderer.on('owlto:asc-open', handler)
       return () => ipcRenderer.removeListener('owlto:asc-open', handler)
+    }
+  },
+  miniapps: {
+    list: () => ipcRenderer.invoke('owlto:miniapps-list'),
+    build: (appId) => ipcRenderer.invoke('owlto:miniapps-build', appId),
+    open: (appId) => ipcRenderer.invoke('owlto:miniapps-open', appId),
+    call: (input) => ipcRenderer.invoke('owlto:miniapps-call', input),
+    answerAsk: (answer) => ipcRenderer.invoke('owlto:miniapps-answer', answer),
+    onAsk: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, ask: MiniappAsk) => listener(ask)
+      ipcRenderer.on('owlto:miniapps-ask', handler)
+      return () => ipcRenderer.removeListener('owlto:miniapps-ask', handler)
+    },
+    onChanged: (listener) => {
+      const handler = () => listener()
+      ipcRenderer.on('owlto:miniapps-changed', handler)
+      return () => ipcRenderer.removeListener('owlto:miniapps-changed', handler)
+    },
+    onStream: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, text: MiniappStreamText) => listener(text)
+      ipcRenderer.on('owlto:miniapps-stream', handler)
+      return () => ipcRenderer.removeListener('owlto:miniapps-stream', handler)
+    },
+    detail: (appId) => ipcRenderer.invoke('owlto:miniapps-detail', appId),
+    saveSettings: (update) => ipcRenderer.invoke('owlto:miniapps-save-settings', update),
+    revokeAi: (appId) => ipcRenderer.invoke('owlto:miniapps-revoke-ai', appId),
+    hidePanel: () => ipcRenderer.invoke('owlto:miniapps-hide-panel'),
+    onPanelOpen: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, open: MiniappPanelOpen) => listener(open)
+      ipcRenderer.on('owlto:miniapps-panel-open', handler)
+      return () => ipcRenderer.removeListener('owlto:miniapps-panel-open', handler)
     }
   }
 }

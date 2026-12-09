@@ -28,6 +28,7 @@ import {
 import { defaultBrowserSettings } from '../../../shared/browser-panel'
 import type { GitHubAccount } from '../../../shared/github'
 import { defaultMemorySettings } from '../../../shared/memory'
+import { defaultMiniappSettings } from '../../../shared/miniapps'
 import { defaultProfile, type ProfileUpdate } from '../../../shared/profile'
 import type {
   CloneProject,
@@ -196,6 +197,11 @@ type State = {
   /** Picks and saves another workspace folder; resolves to whether one was saved. */
   selectWorkspaceFolder(): Promise<boolean>
   resetWorkspaceFolder(): Promise<void>
+  /** Where mini apps live: the Apps project's folder; null when it could not be read. */
+  appsFolder(): Promise<string | null>
+  /** Picks another Apps folder and moves the Apps project there; resolves to whether it moved. */
+  selectAppsFolder(): Promise<boolean>
+  resetAppsFolder(): Promise<void>
   /**
    * Clones or creates a project and opens a new thread in it. Resolves to the
    * failure, for the form to show, or null once the project is open.
@@ -330,6 +336,7 @@ export const useAppStore = create<State>((set, get) => {
       antigravityExecutablePath: null,
       router: defaultRouterSettings,
       memory: defaultMemorySettings,
+      miniapps: defaultMiniappSettings,
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,
       updateChannel: null,
@@ -338,6 +345,7 @@ export const useAppStore = create<State>((set, get) => {
       requestNotifications: true,
       usageData: true,
       workspacePath: null,
+      appsPath: null,
       workspaceDismissed: [],
       workspaceAgents: defaultProjectAgents,
       connectedAgents: [],
@@ -640,6 +648,21 @@ export const useAppStore = create<State>((set, get) => {
       const settings = await action(() => window.owlto.resetWorkspaceFolder())
       if (settings) set({ settings })
     },
+    appsFolder: async () => (await action(() => window.owlto.appsFolder())) ?? null,
+    // Moving the folder changes the Apps project's path, so the projects load again.
+    selectAppsFolder: async () => {
+      const settings = await action(() => window.owlto.selectAppsFolder())
+      if (!settings) return false
+      set({ settings })
+      await get().initialize()
+      return true
+    },
+    resetAppsFolder: async () => {
+      const settings = await action(() => window.owlto.resetAppsFolder())
+      if (!settings) return
+      set({ settings })
+      await get().initialize()
+    },
     cloneProject: (input) => addProject(() => window.owlto.cloneProject(input)),
     createProject: (input) => addProject(() => window.owlto.createProject(input)),
     saveProject: async (input) => {
@@ -770,6 +793,7 @@ export const useAppStore = create<State>((set, get) => {
           sidebarCollapsed: settings.sidebarCollapsed,
           router: settings.router,
           memory: settings.memory,
+          miniapps: settings.miniapps,
           layout: settings.layout,
           experiments: settings.experiments,
           updateChannel: settings.updateChannel,
