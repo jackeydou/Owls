@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk/core'
 import { is } from '@electron-toolkit/utils'
@@ -69,12 +70,13 @@ import { DreamingTriggers } from '../memory/triggers.js'
 import { MINIAPP_AI_INSTRUCTIONS, MINIAPP_AI_PROMPT_VERSION, MiniappAi } from '../miniapps/ai.js'
 import { MiniappWindows } from '../miniapps/app-windows.js'
 import { MiniappBridge } from '../miniapps/bridge.js'
-import { miniappResource } from '../miniapps/builder.js'
+import { esbuildBinary, miniappResource } from '../miniapps/builder.js'
 import { MiniappHotkeys } from '../miniapps/hotkeys.js'
 import { registerMiniappsIpc } from '../miniapps/ipc.js'
 import { miniappOpener } from '../miniapps/open.js'
 import { MiniappPanels } from '../miniapps/panels.js'
 import { MiniappService } from '../miniapps/service.js'
+import { MiniappSkillInstaller } from '../miniapps/skill.js'
 import { MiniappStore } from '../miniapps/store.js'
 import { MiniappSystem } from '../miniapps/system.js'
 import {
@@ -926,7 +928,14 @@ void app
       miniappOpen,
       hotkeys,
       miniappSystem,
-      currentMiniappAppearance
+      currentMiniappAppearance,
+      new MiniappSkillInstaller({
+        home: () => homedir(),
+        appsFolder: () => appsHost.appsFolder(),
+        esbuild: esbuildBinary,
+        skillFile: join(miniappResource('miniapp-skill'), 'SKILL.md'),
+        templateDir: miniappResource('miniapp-template')
+      })
     )
     if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())
     applyAppMenu(store.settings(), menu)

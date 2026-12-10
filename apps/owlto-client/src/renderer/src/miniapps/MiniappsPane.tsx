@@ -1,9 +1,10 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { LoaderIcon, SlidersIcon, SparklesIcon } from '@renderer/components/ui/icons'
+import { BrainIcon, LoaderIcon, SlidersIcon, SparklesIcon } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MiniappSummary } from '../../../shared/miniapps'
 import { MiniappSettingsDialog } from './MiniappSettingsDialog'
+import { MiniappSkillDialog } from './MiniappSkillDialog'
 import './miniapps.css'
 
 type Listing =
@@ -24,6 +25,7 @@ export function MiniappsPane() {
   const [opening, setOpening] = useState<string | null>(null)
   const [failure, setFailure] = useState<OpenFailure | null>(null)
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
+  const [skillOpen, setSkillOpen] = useState(false)
 
   const load = useCallback(async () => {
     const reply = await window.owlto.miniapps.list()
@@ -35,7 +37,14 @@ export function MiniappsPane() {
   }, [])
   useEffect(() => {
     void load()
-    return window.owlto.miniapps.onChanged(() => void load())
+    // Agents outside Owlto add apps without telling it; coming back to Owlto reads them.
+    const refresh = () => void load()
+    window.addEventListener('focus', refresh)
+    const stop = window.owlto.miniapps.onChanged(refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      stop()
+    }
   }, [load])
 
   const open = async (app: MiniappSummary) => {
@@ -56,6 +65,14 @@ export function MiniappsPane() {
     <section className="router-right-pane miniapps-pane" aria-label={t('router.panel.miniapps')}>
       <header>
         <h2>{t('router.panel.miniapps')}</h2>
+        <IconButton
+          size="sm"
+          label={t('miniapps.skill.openLabel')}
+          tooltip={t('miniapps.skill.open')}
+          tooltipSide="left"
+          icon={<BrainIcon size={16} />}
+          onClick={() => setSkillOpen(true)}
+        />
       </header>
       {listing.kind === 'loading' ? (
         <p>{t('miniapps.loading')}</p>
@@ -109,6 +126,7 @@ export function MiniappsPane() {
       {settingsFor ? (
         <MiniappSettingsDialog appId={settingsFor} onClose={() => setSettingsFor(null)} />
       ) : null}
+      {skillOpen ? <MiniappSkillDialog onClose={() => setSkillOpen(false)} /> : null}
       {failure ? (
         <div className="miniapps-failure" role="alert">
           <p>{t('miniapps.openFailed', { name: failure.name })}</p>
