@@ -11,6 +11,24 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.900-beta.1
+
+### Highlights
+
+- Mini apps (experiment): ask the Router for a small app, a worker builds it, and it opens in its own window or as a floating panel with a global hotkey.
+
+### Changes
+
+- Mini apps (experiment): turn on Settings → Experiments → Mini apps, then ask the Router for a small app such as an English grammar helper; a worker builds it in the new Apps project and it opens in its own window from the Mini apps tab or the worker's report, where it can use AI on your agent after you allow it. Each app's settings choose its agent and model, cap its AI requests per minute and per day, show its recent requests, and turn on the websites its manifest asks to reach; apps can stream AI answers and send images. An app can also open as a floating panel over every app that hides when you click elsewhere or press Esc, and any app can get a global hotkey in its settings. (#301)
+
+- Mini apps (experiment): apps can read the text selected in the app you were in, write text back into it, see its name, and capture the screen, each after you allow it; Owlto needs macOS Accessibility or Screen Recording access for these and offers to open System Settings. App settings show and take back these permissions. (#302)
+
+- Mini apps (experiment): apps follow Owlto's own theme and language instead of only macOS's, and update as soon as you change them; the app window's permission prompts are in Owlto's language too. (#303)
+
+- Mini apps (experiment): a line such as ::app{id="english-grammar"} in a note or a Router reply shows the app as a card with an Open button that opens its window; the Router uses it for apps workers report. On iPhone the card names the app and says it opens on the Mac. (#304)
+
+### Fixes
+
 ## 2026.12.700-beta.1
 
 ### Highlights
