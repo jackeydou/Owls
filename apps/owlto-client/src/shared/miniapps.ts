@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type AgentProvider, providerSchema } from './agents.js'
-import type { Reply } from './app.js'
+import type { AppSettings, Reply } from './app.js'
 import { memoryProviderSchema } from './memory.js'
 
 /**
@@ -53,6 +53,24 @@ export const MINIAPP_ESCAPE_MESSAGE = 'owlto-miniapp:escape'
 export const MINIAPP_STREAM_CHANNEL = 'owlto:miniapps-stream'
 /** The whole answer so far of a streamed call, sent to the window that made it. */
 export type MiniappStreamText = { streamId: string; text: string }
+
+/** The event channel main sends `MiniappAppearance` on; spelled out in the preload. */
+export const MINIAPP_APPEARANCE_CHANNEL = 'owlto:miniapps-appearance'
+
+/**
+ * Owlto's theme, resolved to light or dark, and its language. Main sends it to every app window
+ * and panel, whose page passes it on to the app as the `theme` and `locale` events.
+ */
+export type MiniappAppearance = { theme: 'light' | 'dark'; locale: AppSettings['language'] }
+
+/** The appearance for Owlto's settings; `system` follows macOS. */
+export function miniappAppearance(
+  settings: Pick<AppSettings, 'theme' | 'language'>,
+  systemDark: boolean
+): MiniappAppearance {
+  const theme = settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme
+  return { theme, locale: settings.language }
+}
 
 /** The event channel main sends `MiniappPanelOpen` on; the preload spells it out, as it
  * cannot load this file (zod). */
@@ -333,6 +351,10 @@ export interface MiniappsAPI {
   onAccessNeeded(listener: (needed: MiniappAccessNeeded) => void): () => void
   /** Fires when apps were added or rebuilt, so a list can read them again. */
   onChanged(listener: () => void): () => void
+  /** Owlto's theme and language, for an app window or panel to show its app in. */
+  appearance(): Promise<Reply<MiniappAppearance>>
+  /** Fires in app windows and panels when Owlto's theme or language changes. */
+  onAppearance(listener: (appearance: MiniappAppearance) => void): () => void
   /** Hides the floating panel that calls it, such as on Escape. */
   hidePanel(): Promise<Reply<void>>
   /** Fires in a panel's page each time the panel shows. */

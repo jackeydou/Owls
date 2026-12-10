@@ -25,12 +25,14 @@ const {
   OwltoStore,
   artifactLine,
   isMiniappHotkey,
+  miniappAppearance,
   miniappHostSchema,
   miniappImage,
   miniappManifestSchema,
   miniappTools,
   saveMiniappSettings,
   sandboxedCsp,
+  withMiniappAppearance,
   workerReportSchema
 } = require('../../out/main/app/runtime.js')
 
@@ -496,6 +498,58 @@ function appsHome(t, apps) {
   }
   return new MiniappService(() => home)
 }
+
+test("app pages follow Owlto's theme and language, with system following macOS", () => {
+  assert.deepEqual(miniappAppearance({ theme: 'system', language: 'zh-CN' }, true), {
+    theme: 'dark',
+    locale: 'zh-CN'
+  })
+  assert.deepEqual(miniappAppearance({ theme: 'system', language: 'en' }, false), {
+    theme: 'light',
+    locale: 'en'
+  })
+  assert.deepEqual(miniappAppearance({ theme: 'light', language: 'en' }, true), {
+    theme: 'light',
+    locale: 'en'
+  })
+  const page = Buffer.from('<!doctype html>\n<html>\n<head></head>\n</html>\n')
+  assert.equal(
+    withMiniappAppearance(page, { theme: 'dark', locale: 'zh-CN' }).toString(),
+    '<!doctype html>\n<html lang="zh-CN" data-theme="dark">\n<head></head>\n</html>\n'
+  )
+  const other = Buffer.from('<html lang="fr"><body></body></html>')
+  assert.equal(withMiniappAppearance(other, { theme: 'dark', locale: 'en' }), other)
+})
+
+test('served app pages are marked with the current appearance, other files are not', async (t) => {
+  // The real path: files are served only from inside it, and macOS's temp folder is a link.
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-apps-')))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const build = join(home, 'notes', '.owlto', 'build')
+  mkdirSync(build, { recursive: true })
+  writeFileSync(join(home, 'notes', 'owlto.app.json'), JSON.stringify({ name: 'Notes' }))
+  writeFileSync(join(build, 'index.html'), '<!doctype html>\n<html>\n</html>\n')
+  writeFileSync(join(build, 'bundle.js'), 'console.log("<html>")\n')
+  let appearance = { theme: 'light', locale: 'en' }
+  const service = new MiniappService(
+    () => home,
+    () => {},
+    () => {},
+    () => [],
+    () => appearance
+  )
+  const get = async (path) =>
+    (await service.serve({ url: `owlto-miniapp://notes/${path}`, method: 'GET' })).text()
+  assert.match(await get('index.html'), /<html lang="en" data-theme="light">/)
+  appearance = { theme: 'dark', locale: 'zh-CN' }
+  assert.match(await get('index.html'), /<html lang="zh-CN" data-theme="dark">/)
+  assert.equal(await get('bundle.js'), 'console.log("<html>")\n')
+  const unmarked = new MiniappService(() => home)
+  assert.match(
+    await (await unmarked.serve({ url: 'owlto-miniapp://notes/index.html', method: 'GET' })).text(),
+    /<html>/
+  )
+})
 
 test('an app opens as a panel when its manifest declares one, within size limits', (t) => {
   const service = appsHome(t, {

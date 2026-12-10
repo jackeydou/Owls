@@ -1,0 +1,1 @@
+- Mini apps (experiment): apps follow Owlto's own theme and language instead of only macOS's, and update as soon as you change them; the app window's permission prompts are in Owlto's language too. (#303)

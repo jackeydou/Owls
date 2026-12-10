@@ -9,6 +9,9 @@ import { loadMiniappSurface, miniappWebPreferences } from './surface.js'
 
 type PanelApp = { id: string; name: string; size: MiniappWindowSize }
 
+/** The page color `miniapp-runtime/base.css` gives each theme, shown until the app paints. */
+const PAGE_COLORS = { light: '#ffffff', dark: '#1c1c1c' } as const
+
 /**
  * Floating panels: mini apps that declare `surfaces.panel`. A panel floats above every app,
  * the full-screen ones too, shows centered on the display under the pointer, and hides when
@@ -18,6 +21,14 @@ type PanelApp = { id: string; name: string; size: MiniappWindowSize }
  */
 export class MiniappPanels {
   private readonly panels = new Map<string, BrowserWindow>()
+  private theme: 'light' | 'dark' = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+
+  /** Owlto's theme changed: panels kept and made from now on take its page color. */
+  setTheme(theme: 'light' | 'dark'): void {
+    this.theme = theme
+    for (const panel of this.panels.values())
+      if (!panel.isDestroyed()) panel.setBackgroundColor(PAGE_COLORS[theme])
+  }
 
   /** Whether the app's panel is already made, so showing it needs no build. */
   has(appId: string): boolean {
@@ -110,8 +121,7 @@ export class MiniappPanels {
       skipTaskbar: true,
       hasShadow: true,
       roundedCorners: true,
-      // The theme's page color (see miniapp-runtime/base.css) until the app paints.
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1c1c' : '#ffffff',
+      backgroundColor: PAGE_COLORS[this.theme],
       webPreferences: miniappWebPreferences()
     })
     panel.setAlwaysOnTop(true, 'floating')
