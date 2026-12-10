@@ -16,6 +16,7 @@ export {
 export { mapAsks } from '../../shared/map-asks.js'
 export {
   isMiniappHotkey,
+  miniappAppearance,
   miniappHostSchema,
   miniappManifestSchema
 } from '../../shared/miniapps.js'
@@ -114,6 +115,7 @@ export { MemorySweeper } from '../memory/sweep.js'
 export { DreamingTriggers } from '../memory/triggers.js'
 export { MiniappAi, miniappImage } from '../miniapps/ai.js'
 export { MiniappBridge } from '../miniapps/bridge.js'
+export { withMiniappAppearance } from '../miniapps/builder.js'
 export { saveMiniappSettings } from '../miniapps/details.js'
 export { MiniappService } from '../miniapps/service.js'
 export { MiniappStore } from '../miniapps/store.js'

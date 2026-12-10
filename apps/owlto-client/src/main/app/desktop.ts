@@ -7,6 +7,7 @@ import {
   BrowserWindow,
   dialog,
   Notification,
+  nativeTheme,
   powerMonitor,
   powerSaveBlocker,
   protocol,
@@ -16,7 +17,11 @@ import {
 } from 'electron'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
 import { dreamingProvider } from '../../shared/memory.js'
-import { MINIAPP_SCHEME } from '../../shared/miniapps.js'
+import {
+  MINIAPP_APPEARANCE_CHANNEL,
+  MINIAPP_SCHEME,
+  miniappAppearance
+} from '../../shared/miniapps.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
 import {
@@ -616,6 +621,17 @@ void app
     }
     const appsHost = service
     const miniappStore = new MiniappStore(store.db)
+    const currentMiniappAppearance = () =>
+      miniappAppearance(settings(), nativeTheme.shouldUseDarkColors)
+    // Open app windows and panels follow Owlto's theme and language as they change.
+    const sendMiniappAppearance = () => {
+      const appearance = currentMiniappAppearance()
+      miniappPanels.setTheme(appearance.theme)
+      for (const contents of [...miniappWindows.contents(), ...miniappPanels.contents()])
+        contents.send(MINIAPP_APPEARANCE_CHANNEL, appearance)
+    }
+    miniappPanels.setTheme(currentMiniappAppearance().theme)
+    nativeTheme.on('updated', sendMiniappAppearance)
     const miniapps = new MiniappService(
       () => appsHost.appsFolder(),
       (appId) => {
@@ -625,7 +641,8 @@ void app
       () => {
         if (window && !window.isDestroyed()) window.webContents.send('owlto:miniapps-changed')
       },
-      (appId) => miniappStore.settings(appId).hosts
+      (appId) => miniappStore.settings(appId).hosts,
+      currentMiniappAppearance
     )
     protocol.handle(MINIAPP_SCHEME, (request) =>
       appsHost.miniappsEnabled() ? miniapps.serve(request) : sandboxedNotFound()
@@ -844,6 +861,8 @@ void app
             miniappPanels.closeAll()
           }
         }
+        if (saved.theme !== previous.theme || saved.language !== previous.language)
+          sendMiniappAppearance()
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
         if (
@@ -906,7 +925,8 @@ void app
       },
       miniappOpen,
       hotkeys,
-      miniappSystem
+      miniappSystem,
+      currentMiniappAppearance
     )
     if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())
     applyAppMenu(store.settings(), menu)

@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
 import {
   MINIAPP_SCHEME,
+  type MiniappAppearance,
   type MiniappBuild,
   type MiniappManifest,
   type MiniappSummary,
@@ -26,7 +27,13 @@ import {
   serveSandboxedFile
 } from '../app/sandboxed-files.js'
 import type { MiniappWindowSize } from './app-windows.js'
-import { buildMiniapp, esbuildBinary, miniappResource, miniappRuntimeDir } from './builder.js'
+import {
+  buildMiniapp,
+  esbuildBinary,
+  miniappResource,
+  miniappRuntimeDir,
+  withMiniappAppearance
+} from './builder.js'
 
 /** `owlto.app.json` as read: checked, or why it does not parse. */
 export type ManifestRead = { ok: true; manifest: MiniappManifest } | { ok: false; problem: string }
@@ -60,7 +67,9 @@ export class MiniappService {
     /** Told whenever the list of apps or their build state may have changed. */
     private readonly changed: () => void = () => {},
     /** The hosts the user approved for an app; only declared ones reach its page. */
-    private readonly approvedHosts: (appId: string) => string[] = () => []
+    private readonly approvedHosts: (appId: string) => string[] = () => [],
+    /** Owlto's theme and language, marked on each app page it serves; null leaves pages as built. */
+    private readonly appearance: () => MiniappAppearance | null = () => null
   ) {}
 
   private home(): string {
@@ -159,6 +168,10 @@ export class MiniappService {
       type: read.type,
       method: request.method,
       limit: MAX_FILE_BYTES,
+      page: (html) => {
+        const appearance = this.appearance()
+        return appearance ? withMiniappAppearance(html, appearance) : html
+      },
       csp: sandboxedCsp({ hosts: this.allowedHosts(read.host) })
     })
   }

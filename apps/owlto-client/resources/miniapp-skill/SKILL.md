@@ -95,6 +95,10 @@ the app matches Owlto in light and dark mode:
 | `--owl-space` | base spacing unit (8px) |
 | `--owl-font` | the system font |
 
+These follow Owlto's own theme setting, not only macOS's, and change while the app runs, so
+use the variables rather than `prefers-color-scheme`. Colors of your own that differ by theme go
+under `:root[data-theme="dark"]` (Owlto marks the page with `data-theme`).
+
 Keep layouts simple and readable at the window's size. Buttons need visible hover and pressed
 states, and async work needs a visible busy state.
 
@@ -144,6 +148,10 @@ const saved = await owlto.storage.get<Entry[]>('history')
     insert) or Screen Recording (screen) access; without it the call rejects with a reason and
     Owlto offers System Settings. A panel app that reads the selection usually does it in its
     `open` listener.
+- `owlto.theme()` returns Owlto's theme, `'light'` or `'dark'`, and `owlto.locale()` its
+  language, `'en'` or `'zh-CN'`. `owlto.on('theme', listener)` and `owlto.on('locale', listener)`
+  fire when the user changes them. Write the app's own text in the language the user asked for;
+  use `locale()` for what should follow Owlto, such as the language AI answers are written in.
 - `owlto.on('open', listener)` fires each time Owlto shows a panel app, with
   `{ appId, app }`, where `app` is the same as `frontmostApp()`. A panel keeps its state
   while hidden, so use it to focus the main input and select its text, or to refresh data.

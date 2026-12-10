@@ -4,7 +4,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
-import type { MiniappBuild } from '../../shared/miniapps.js'
+import type { MiniappAppearance, MiniappBuild } from '../../shared/miniapps.js'
 
 /**
  * Building a mini app (spike): esbuild bundles the app's `src/main.tsx` into
@@ -69,6 +69,20 @@ const page = (hasCss: boolean) =>
   ]
     .filter(Boolean)
     .join('\n')
+
+/**
+ * Marks a built page with Owlto's theme and language as it is served, so the app's first paint
+ * already uses them and `base.css` picks the matching colors. Later changes reach the app as
+ * events. Pages that do not start the way `page` writes them are served as they are.
+ */
+export function withMiniappAppearance(html: Buffer, appearance: MiniappAppearance): Buffer {
+  const text = html.toString('utf8')
+  const tag = '<html>'
+  const at = text.indexOf(tag)
+  if (at < 0) return html
+  const marked = `<html lang="${appearance.locale}" data-theme="${appearance.theme}">`
+  return Buffer.from(text.slice(0, at) + marked + text.slice(at + tag.length), 'utf8')
+}
 
 const run = (binary: string, args: string[], cwd: string) =>
   new Promise<{ ok: boolean; log: string }>((resolve) => {

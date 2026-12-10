@@ -22,7 +22,8 @@ export function MiniappFrame({
   className,
   events,
   frameRef,
-  onEscape
+  onEscape,
+  onLoad
 }: {
   appId: string
   title: string
@@ -33,6 +34,8 @@ export function MiniappFrame({
   frameRef?: RefObject<HTMLIFrameElement | null>
   /** The user pressed Escape in the app and the app left it alone. */
   onEscape?: () => void
+  /** The app's page finished loading, as after a rebuild. */
+  onLoad?: () => void
 }) {
   const own = useRef<HTMLIFrameElement>(null)
   const frame = frameRef ?? own
@@ -91,6 +94,7 @@ export function MiniappFrame({
       title={title}
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
+      onLoad={onLoad}
     />
   )
 }

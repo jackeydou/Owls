@@ -35,9 +35,43 @@ window.addEventListener('message', (event) => {
   } else if (message.type === PARTIAL && typeof message.id === 'number') {
     if (typeof message.text === 'string') pending.get(message.id)?.onText?.(message.text)
   } else if (message.type === EVENT && typeof message.name === 'string') {
+    if (message.name === 'theme' || message.name === 'locale') {
+      if (!applyAppearance(message.name, message.data)) return
+    }
     for (const listener of listeners.get(message.name) ?? []) listener(message.data)
   }
 })
+
+export type Theme = 'light' | 'dark'
+export type Locale = 'en' | 'zh-CN'
+
+/**
+ * Owlto marks the page with its theme and language when it serves it; base.css colors follow
+ * `data-theme`. Returns whether the value changed, so listeners hear only real changes.
+ */
+function applyAppearance(name: 'theme' | 'locale', value: unknown): boolean {
+  const root = document.documentElement
+  if (name === 'theme') {
+    if ((value !== 'light' && value !== 'dark') || root.dataset.theme === value) return false
+    root.dataset.theme = value
+    return true
+  }
+  if ((value !== 'en' && value !== 'zh-CN') || root.lang === value) return false
+  root.lang = value
+  return true
+}
+
+/** Owlto's theme: the page's mark, or the system's before Owlto marked it. */
+function theme(): Theme {
+  const marked = document.documentElement.dataset.theme
+  if (marked === 'light' || marked === 'dark') return marked
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+/** Owlto's language. */
+function locale(): Locale {
+  return document.documentElement.lang === 'zh-CN' ? 'zh-CN' : 'en'
+}
 
 // Keys pressed in the frame never reach Owlto's page, so an Escape the app leaves alone is
 // passed on: it hides a floating panel. An app that handles Escape itself calls
@@ -118,5 +152,7 @@ export const owlto = {
     keys: () => call<string[]>('storage.keys', {})
   },
   on,
+  theme,
+  locale,
   ping: () => call<{ pong: true; at: number }>('ping')
 }

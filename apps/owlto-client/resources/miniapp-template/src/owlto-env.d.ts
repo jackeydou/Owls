@@ -27,6 +27,11 @@ declare module '@owlto/app' {
   /** What `owlto.on('open')` hears each time a floating panel shows. */
   export type OpenEvent = { appId: string; app: SourceApp | null }
 
+  /** Owlto's theme, resolved to light or dark. */
+  export type Theme = 'light' | 'dark'
+  /** Owlto's language. */
+  export type Locale = 'en' | 'zh-CN'
+
   export const owlto: {
     /** Needs "ai" in permissions in owlto.app.json. Rejects with a reason to show the user. */
     ai: {
@@ -65,7 +70,15 @@ declare module '@owlto/app' {
        */
       captureScreen(): Promise<{ image: string; width: number; height: number }>
     }
+    /** Owlto's theme now; Owlto's theme variables in base.css already follow it. */
+    theme(): Theme
+    /** Owlto's language now, such as for the language of AI answers. */
+    locale(): Locale
     /** Listens for Owlto's events; returns a function that stops listening. */
     on(name: 'open', listener: (data: OpenEvent) => void): () => void
+    /** Fires when the user changes Owlto's theme, or macOS's while Owlto follows it. */
+    on(name: 'theme', listener: (theme: Theme) => void): () => void
+    /** Fires when the user changes Owlto's language. */
+    on(name: 'locale', listener: (locale: Locale) => void): () => void
   }
 }

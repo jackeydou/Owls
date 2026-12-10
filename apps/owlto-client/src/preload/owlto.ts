@@ -5,6 +5,7 @@ import type { BrowserSnapshot } from '../shared/browser-panel.js'
 import type { MenuCommand } from '../shared/menu.js'
 import type {
   MiniappAccessNeeded,
+  MiniappAppearance,
   MiniappAsk,
   MiniappPanelOpen,
   MiniappStreamText
@@ -292,6 +293,13 @@ const api: OwltoAPI = {
         listener(needed)
       ipcRenderer.on('owlto:miniapps-access-needed', handler)
       return () => ipcRenderer.removeListener('owlto:miniapps-access-needed', handler)
+    },
+    appearance: () => ipcRenderer.invoke('owlto:miniapps-appearance'),
+    onAppearance: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, appearance: MiniappAppearance) =>
+        listener(appearance)
+      ipcRenderer.on('owlto:miniapps-appearance', handler)
+      return () => ipcRenderer.removeListener('owlto:miniapps-appearance', handler)
     },
     hidePanel: () => ipcRenderer.invoke('owlto:miniapps-hide-panel'),
     onPanelOpen: (listener) => {
