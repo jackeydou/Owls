@@ -58,8 +58,11 @@ export type MiniappStreamText = { streamId: string; text: string }
  * cannot load this file (zod). */
 export const MINIAPP_PANEL_OPEN_CHANNEL = 'owlto:miniapps-panel-open'
 
-/** What a floating panel's page hears each time the panel shows. */
-export type MiniappPanelOpen = { appId: string }
+/**
+ * What a floating panel's page hears each time the panel shows, and passes on to the app:
+ * the app the user was in, or null when the panel opened from Owlto.
+ */
+export type MiniappPanelOpen = { appId: string; app: MiniappSourceApp | null }
 
 /**
  * How an app opens: in its own `window`, or as a floating `panel` that shows over every app,
@@ -111,17 +114,30 @@ export const defaultMiniappSettings: MiniappSettings = {
   aiCodexModel: null
 }
 
-/** What a mini app must ask the user for before it may use it. */
-export const miniappCapabilitySchema = z.enum(['ai'])
+/**
+ * What a mini app must ask the user for before it may use it: AI, and the system calls that
+ * read the selected text (`selection`), write into the app the user was in (`insert`), and
+ * capture the screen (`screen`).
+ */
+export const miniappCapabilitySchema = z.enum(['ai', 'insert', 'screen', 'selection'])
 export type MiniappCapability = z.infer<typeof miniappCapabilitySchema>
+/** The capabilities that act on the rest of the Mac, which macOS must also allow Owlto. */
+export const MINIAPP_SYSTEM_CAPABILITIES = ['selection', 'insert', 'screen'] as const
 
 /**
  * What an app may declare in `permissions` in its `owlto.app.json`. An app can only use what
- * it declares: `ai` for `owlto.ai`, and `network` for the hosts under `network.hosts`, each of
- * which the user approves in the app's settings.
+ * it declares: each capability above, and `network` for the hosts under `network.hosts`, each
+ * of which the user approves in the app's settings.
  */
-export const miniappPermissionSchema = z.enum(['ai', 'network'])
+export const miniappPermissionSchema = z.enum(['ai', 'insert', 'network', 'screen', 'selection'])
 export type MiniappPermission = z.infer<typeof miniappPermissionSchema>
+
+/** The macOS privacy settings Owlto needs for system calls: Accessibility and Screen Recording. */
+export type MiniappMacAccess = 'accessibility' | 'screen'
+export const miniappMacAccessSchema = z.enum(['accessibility', 'screen'])
+
+/** The app the user was in when Owlto showed a mini app; its system calls act on it. */
+export type MiniappSourceApp = { name: string | null; bundleId: string | null }
 
 /**
  * A host an app may reach over HTTPS: a domain name, optionally with a leading `*.` for its
@@ -261,7 +277,10 @@ export type MiniappDetail = {
    * already holds that combination.
    */
   hotkeyStatus: 'off' | 'on' | 'taken'
-  aiAllowed: boolean
+  /** What the user allowed the app, sorted. */
+  granted: MiniappCapability[]
+  /** Whether macOS gives Owlto the access system calls need. */
+  macAccess: Record<MiniappMacAccess, boolean>
   /** AI calls in the last 60 seconds and the last 24 hours. */
   usage: { lastMinute: number; lastDay: number }
   /** The latest calls, newest first. */
@@ -275,6 +294,17 @@ export const MINIAPP_ASK_CHANNEL = 'owlto:miniapps-ask'
 export type MiniappAsk = { askId: string; appId: string; capability: MiniappCapability }
 export const miniappAnswerSchema = z.object({ askId: z.string().uuid(), allow: z.boolean() })
 export type MiniappAnswer = z.infer<typeof miniappAnswerSchema>
+
+/** The event channel main sends `MiniappAccessNeeded` on. */
+export const MINIAPP_ACCESS_CHANNEL = 'owlto:miniapps-access-needed'
+/** A system call failed because macOS does not give Owlto `access`; the window offers Settings. */
+export type MiniappAccessNeeded = { appId: string; access: MiniappMacAccess }
+
+export const miniappRevokeSchema = z.object({
+  appId: miniappIdSchema,
+  capability: miniappCapabilitySchema
+})
+export type MiniappRevoke = z.infer<typeof miniappRevokeSchema>
 
 /** Opening an app builds it first; a failed build leaves the window or panel closed. */
 export type MiniappOpen = { opened: true } | { opened: false; build: MiniappBuild }
@@ -295,8 +325,12 @@ export interface MiniappsAPI {
   /** One app's manifest, settings, AI permission, and call log. */
   detail(appId: string): Promise<Reply<MiniappDetail>>
   saveSettings(update: MiniappAppSettingsUpdate): Promise<Reply<MiniappDetail>>
-  /** Takes back the app's AI permission; it asks again on its next AI call. */
-  revokeAi(appId: string): Promise<Reply<MiniappDetail>>
+  /** Takes back what the user allowed the app; it asks again the next time it needs it. */
+  revoke(input: MiniappRevoke): Promise<Reply<MiniappDetail>>
+  /** Opens the macOS privacy setting for `access`, first asking macOS to list Owlto there. */
+  openSystemSettings(access: MiniappMacAccess): Promise<Reply<void>>
+  /** Fires in an app's window or panel when a system call needs macOS access Owlto lacks. */
+  onAccessNeeded(listener: (needed: MiniappAccessNeeded) => void): () => void
   /** Fires when apps were added or rebuilt, so a list can read them again. */
   onChanged(listener: () => void): () => void
   /** Hides the floating panel that calls it, such as on Escape. */

@@ -3,6 +3,7 @@ import type { MiniappOpen } from '../../shared/miniapps.js'
 import type { MiniappWindows } from './app-windows.js'
 import type { MiniappPanels } from './panels.js'
 import type { MiniappService } from './service.js'
+import type { MiniappSystem } from './system.js'
 
 /**
  * Opens mini apps in the surface their manifest asks for: their own window, or a floating
@@ -14,17 +15,21 @@ export function miniappOpener(deps: {
   miniapps: MiniappService
   windows: MiniappWindows
   panels: MiniappPanels
+  system: MiniappSystem
 }) {
-  const { miniapps, windows, panels } = deps
+  const { miniapps, windows, panels, system } = deps
   const open = async (appId: string): Promise<MiniappOpen> => {
     const summary = miniapps.list().find((candidate) => candidate.id === appId)
     if (!summary) throw new Error('That mini app does not exist.')
+    // Before anything takes focus: the app in front is the one system calls act on.
+    system.remember(appId)
     const surface = miniapps.surface(appId)
     if (!(surface.kind === 'panel' && panels.has(appId))) {
       const built = await miniapps.build(appId)
       if (!built.ok) return { opened: false, build: built }
     }
-    if (surface.kind === 'panel') panels.show({ id: appId, name: summary.name, size: surface.size })
+    if (surface.kind === 'panel')
+      panels.show({ id: appId, name: summary.name, size: surface.size }, system.source(appId))
     else windows.open({ id: appId, name: summary.name, size: surface.size })
     return { opened: true }
   }

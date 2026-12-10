@@ -103,6 +103,14 @@ export const owlto = {
         images: options?.images ?? null
       })
   },
+  system: {
+    frontmostApp: () =>
+      call<{ name: string | null; bundleId: string | null } | null>('system.frontmostApp', {}),
+    selection: () => call<string | null>('system.selection', {}),
+    insertText: (text: string) => call<null>('system.insertText', { text }).then(() => {}),
+    captureScreen: () =>
+      call<{ image: string; width: number; height: number }>('system.captureScreen', {})
+  },
   storage: {
     get: <T = unknown>(key: string) => call<T | null>('storage.get', { key }),
     set: (key: string, value: unknown) => call<null>('storage.set', { key, value }).then(() => {}),

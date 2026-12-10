@@ -7,7 +7,7 @@
   "main": "./out/main/index.js",
   "author": "Owlto",
   "scripts": {
-    "build:workspace-deps": "pnpm --filter @owlto/mac-process-limits --filter @owlto/mac-icloud build",
+    "build:workspace-deps": "pnpm --filter @owlto/mac-process-limits --filter @owlto/mac-icloud --filter @owlto/mac-system build",
     "build:miniapp-runtime": "node scripts/build-miniapp-runtime.mjs",
     "generate:menu-bar-icons": "node scripts/generate-menu-bar-icons.mjs",
     "lint": "cd ../.. && biome check apps/owlto-client packages",
@@ -71,6 +71,7 @@
     "@floating-ui/react-dom": "^2.1.8",
     "@lezer/common": "^1.5.7",
     "@owlto/mac-icloud": "workspace:*",
+    "@owlto/mac-system": "workspace:*",
     "@owlto/mac-process-limits": "workspace:*",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
     "@react-scan/vite-plugin-react-scan": "^0.2.7",

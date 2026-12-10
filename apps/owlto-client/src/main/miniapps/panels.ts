@@ -1,5 +1,9 @@
 import { BrowserWindow, nativeTheme, screen, type WebContents } from 'electron'
-import { MINIAPP_PANEL_OPEN_CHANNEL, type MiniappPanelOpen } from '../../shared/miniapps.js'
+import {
+  MINIAPP_PANEL_OPEN_CHANNEL,
+  type MiniappPanelOpen,
+  type MiniappSourceApp
+} from '../../shared/miniapps.js'
 import type { MiniappWindowSize } from './app-windows.js'
 import { loadMiniappSurface, miniappWebPreferences } from './surface.js'
 
@@ -26,8 +30,11 @@ export class MiniappPanels {
     return Boolean(panel && !panel.isDestroyed() && panel.isVisible())
   }
 
-  /** Shows the app's panel where the pointer is, making it first if needed. */
-  show(app: PanelApp): void {
+  /**
+   * Shows the app's panel where the pointer is, making it first if needed, and tells the page
+   * which app the user was in.
+   */
+  show(app: PanelApp, source: MiniappSourceApp | null): void {
     const made = this.panels.get(app.id)
     const panel = made && !made.isDestroyed() ? made : this.create(app)
     this.place(panel, app.size)
@@ -35,7 +42,7 @@ export class MiniappPanels {
       if (panel.isDestroyed()) return
       panel.show()
       panel.focus()
-      const open: MiniappPanelOpen = { appId: app.id }
+      const open: MiniappPanelOpen = { appId: app.id, app: source }
       panel.webContents.send(MINIAPP_PANEL_OPEN_CHANNEL, open)
     }
     // A new panel waits for its first paint, so it never shows blank.

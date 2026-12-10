@@ -71,6 +71,7 @@ import { miniappOpener } from '../miniapps/open.js'
 import { MiniappPanels } from '../miniapps/panels.js'
 import { MiniappService } from '../miniapps/service.js'
 import { MiniappStore } from '../miniapps/store.js'
+import { MiniappSystem } from '../miniapps/system.js'
 import {
   analyticsIdentityPath,
   attachmentsHome,
@@ -208,6 +209,8 @@ let quitApproved = false
 let quitPrompt = false
 /** Mini apps' windows, one per open app. */
 const miniappWindows = new MiniappWindows()
+/** Mini apps' system calls: the app the user was in, its selection, writing into it. */
+const miniappSystem = new MiniappSystem()
 /** Mini apps' floating panels, one per app that declares one, kept once made. */
 const miniappPanels = new MiniappPanels()
 /** The global hotkeys users give mini apps; registered while the experiment is on. */
@@ -661,7 +664,8 @@ void app
       (appId) => {
         const read = miniapps.readManifest(appId)
         return read.ok ? read.manifest.permissions : []
-      }
+      },
+      miniappSystem
     )
     // Note pages may reach the web, never this machine or the local network.
     guardNoteNetwork(session.defaultSession)
@@ -883,7 +887,8 @@ void app
     const miniappOpen = miniappOpener({
       miniapps,
       windows: miniappWindows,
-      panels: miniappPanels
+      panels: miniappPanels,
+      system: miniappSystem
     })
     const hotkeys = new MiniappHotkeys((appId) => {
       if (appsHost.miniappsEnabled()) miniappOpen.pressed(appId)
@@ -900,7 +905,8 @@ void app
         panels: miniappPanels
       },
       miniappOpen,
-      hotkeys
+      hotkeys,
+      miniappSystem
     )
     if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())
     applyAppMenu(store.settings(), menu)

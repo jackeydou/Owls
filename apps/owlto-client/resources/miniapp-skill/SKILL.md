@@ -1,6 +1,6 @@
 ---
 name: owlto-mini-app
-description: Make or change an Owlto mini app, a small web app that runs inside Owlto in its own window or a floating panel. Covers the folder layout, the manifest and its permissions, what an app may import, styling with Owlto's theme, the @owlto/app SDK (AI, storage), building, and reporting the app.
+description: Make or change an Owlto mini app, a small web app that runs inside Owlto in its own window or a floating panel. Covers the folder layout, the manifest and its permissions, what an app may import, styling with Owlto's theme, the @owlto/app SDK (AI, storage, system access), building, and reporting the app.
 ---
 
 # Owlto mini apps
@@ -52,9 +52,10 @@ Change only the app the task is about. Never edit `.owlto/` (build output) or
   tools the user calls up, uses, and dismisses: a lookup, a converter, a quick note. Choose a
   window for anything the user works in for a while. The user can give either kind a global
   hotkey in the app's settings; the app does not choose one.
-- `permissions` lists what the app needs from Owlto: `"ai"` for `owlto.ai`, and `"network"` to
-  reach the hosts in `network.hosts`. Declare only what the app uses. Without `"ai"`, every
-  `owlto.ai` call is refused.
+- `permissions` lists what the app needs from Owlto: `"ai"` for `owlto.ai`, `"network"` to
+  reach the hosts in `network.hosts`, and for `owlto.system`: `"selection"` to read the selected
+  text, `"insert"` to write into another app, and `"screen"` to capture the screen. Declare only
+  what the app uses; a call whose permission is missing is refused.
 - `network.hosts` (with `"network"`) names up to 20 HTTPS hosts the app may `fetch` from or load
   images from, such as `"api.example.com"` or `"*.example.com"`. Hostnames only: no scheme,
   path, port, IP address, or localhost. The user turns on each host in the app's settings, so
@@ -126,7 +127,25 @@ const saved = await owlto.storage.get<Entry[]>('history')
 - `images` takes up to 4 `data:image/...;base64,` URLs (PNG, JPEG, GIF, or WebP, 5 MB each),
   for example from a file input read with `FileReader.readAsDataURL`.
 - `owlto.storage.get / set / delete / keys` keep this app's data; values are any JSON.
-- `owlto.on('open', listener)` fires each time Owlto shows a panel app. A panel keeps its state
+- `owlto.system` acts on the app the user was in when they opened this one with its hotkey.
+  Opened from Owlto's own list there is none: `frontmostApp()` and `selection()` resolve to
+  null and `insertText()` rejects, so say what to do instead (select text, then press the
+  hotkey).
+  - `frontmostApp()` resolves to `{ name, bundleId }` of that app, or null. No permission.
+  - `selection()` resolves to the text selected there, or null when nothing is selected or the
+    app does not report it (Chrome pages and many Electron apps don't). Always offer a text
+    field as the fallback. Needs `"selection"`.
+  - `insertText(text)` hides the panel and types `text` at the cursor in that app, through the
+    clipboard, which Owlto restores. Needs `"insert"`. Use it for a "Replace" or "Insert"
+    button, after the user has seen the text.
+  - `captureScreen()` resolves to `{ image, width, height }`, a JPEG data URL of the screen
+    under the pointer without this app, ready for `owlto.ai` `images`. Needs `"screen"`.
+  - The first call of each asks the user, and Owlto itself needs macOS Accessibility (selection,
+    insert) or Screen Recording (screen) access; without it the call rejects with a reason and
+    Owlto offers System Settings. A panel app that reads the selection usually does it in its
+    `open` listener.
+- `owlto.on('open', listener)` fires each time Owlto shows a panel app, with
+  `{ appId, app }`, where `app` is the same as `frontmostApp()`. A panel keeps its state
   while hidden, so use it to focus the main input and select its text, or to refresh data.
   Panels give keyboard focus to the app when they show. An app that uses Escape itself (to
   close a menu, say) calls `event.preventDefault()` on that keydown, so the panel stays open.

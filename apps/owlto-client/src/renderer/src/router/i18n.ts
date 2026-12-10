@@ -138,8 +138,25 @@ export const routerEn = {
   'miniapps.ask.ai': 'Let this app use AI?',
   'miniapps.ask.aiHint':
     'It sends prompts to your Router’s agent, which counts toward that account’s usage. Owlto remembers your yes.',
+  'miniapps.ask.selection': 'Let this app read the text you select?',
+  'miniapps.ask.selectionHint':
+    'It reads the selection in the app you were in when you opened it. Owlto remembers your yes.',
+  'miniapps.ask.insert': 'Let this app write into other apps?',
+  'miniapps.ask.insertHint':
+    'It types text where your cursor is in the app you were in, using the clipboard. Owlto remembers your yes.',
+  'miniapps.ask.screen': 'Let this app capture your screen?',
+  'miniapps.ask.screenHint':
+    'It sees everything on the screen under the pointer, other than itself. Owlto remembers your yes.',
   'miniapps.ask.allow': 'Allow',
   'miniapps.ask.deny': 'Don’t allow',
+  'miniapps.access.accessibility': 'Owlto needs Accessibility access for this.',
+  'miniapps.access.accessibilityHint':
+    'Turn on Owlto in Privacy & Security → Accessibility. Mini apps still ask you before they use it.',
+  'miniapps.access.screen': 'Owlto needs Screen Recording access for this.',
+  'miniapps.access.screenHint':
+    'Turn on Owlto in Privacy & Security → Screen Recording, then reopen Owlto.',
+  'miniapps.access.open': 'Open System Settings',
+  'miniapps.access.dismiss': 'Dismiss',
   'miniapps.appWindow': 'Mini app',
   'miniapps.panel': 'Mini app panel',
   'router.panel.noCards': 'No notes yet',
@@ -523,8 +540,23 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'miniapps.ask.ai': '允许这个小应用使用 AI 吗？',
   'miniapps.ask.aiHint':
     '它会把提示发给你的 Router 所用的 agent，并计入该账号的用量。允许后 Owlto 会记住。',
+  'miniapps.ask.selection': '允许这个小应用读取你选中的文字吗？',
+  'miniapps.ask.selectionHint': '它会读取你打开它时所在 app 里的选中内容。允许后 Owlto 会记住。',
+  'miniapps.ask.insert': '允许这个小应用往其他 app 里写入吗？',
+  'miniapps.ask.insertHint':
+    '它会借助剪贴板，在你之前所在 app 的光标处输入文字。允许后 Owlto 会记住。',
+  'miniapps.ask.screen': '允许这个小应用截取你的屏幕吗？',
+  'miniapps.ask.screenHint': '它能看到指针所在屏幕上除自己之外的全部内容。允许后 Owlto 会记住。',
   'miniapps.ask.allow': '允许',
   'miniapps.ask.deny': '不允许',
+  'miniapps.access.accessibility': 'Owlto 需要辅助功能权限才能这样做。',
+  'miniapps.access.accessibilityHint':
+    '在 隐私与安全性 → 辅助功能 中打开 Owlto。小应用使用前仍会先问你。',
+  'miniapps.access.screen': 'Owlto 需要录屏权限才能这样做。',
+  'miniapps.access.screenHint':
+    '在 隐私与安全性 → 录屏与系统录音 中打开 Owlto，然后重新打开 Owlto。',
+  'miniapps.access.open': '打开系统设置',
+  'miniapps.access.dismiss': '关闭',
   'miniapps.appWindow': '小应用',
   'miniapps.panel': '小应用浮窗',
   'router.panel.noCards': '还没有笔记',
