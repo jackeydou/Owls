@@ -16,6 +16,7 @@ import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
 import { FileBaseContext, FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { useFilesStore } from '../files/store'
+import { useMiniappOpen } from '../miniapps/use-miniapps'
 
 type Artifact = WorkerReport['artifacts'][number]
 
@@ -116,16 +117,10 @@ function PreviewArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'pre
  */
 function AppArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'app' }> }) {
   const { t } = useTranslation()
-  const [failure, setFailure] = useState<string | null>(null)
-  const open = async () => {
-    setFailure(null)
-    const reply = await window.owlto.miniapps.open(entry.ref)
-    if (!reply.ok) setFailure(reply.error.message)
-    else if (!reply.value.opened)
-      setFailure(reply.value.build.log || t('miniapps.openFailed', { name: entry.title }))
-    // The window itself is the result; a failure shows its reason below.
-    return reply.ok && reply.value.opened ? 'done' : 'quiet'
-  }
+  const { failure, open } = useMiniappOpen(
+    entry.ref,
+    t('miniapps.openFailed', { name: entry.title })
+  )
   return (
     <span className="worker-artifact-ref worker-artifact-preview">
       <span className="worker-artifact-name">{entry.title}</span>

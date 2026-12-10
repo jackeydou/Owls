@@ -17,7 +17,9 @@ the folder name is the app id.
 2. Write the app (see below).
 3. Call `app_build`. Fix every error in its log and build again until `ok` is true.
 4. Report it with an app artifact: `{"kind": "app", "ref": "<app id>", "title": "<name>"}`.
-   The user opens it from that card or from the Mini apps list in Owlto's sidebar.
+   The user opens it from that card or from the Mini apps list in Owlto's sidebar. To point
+   at an app in a note or a message, write `::app{id="<app id>"}` on a line of its own; Owlto
+   shows it as a card that opens the app.
 
 Change only the app the task is about. Never edit `.owlto/` (build output) or
 `src/owlto-env.d.ts` (types Owlto provides).

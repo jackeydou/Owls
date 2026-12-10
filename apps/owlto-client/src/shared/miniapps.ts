@@ -11,10 +11,10 @@ import { memoryProviderSchema } from './memory.js'
 
 export const MINIAPP_SCHEME = 'owlto-miniapp'
 
-export const miniappIdSchema = z
-  .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  .max(64)
+/** A mini app's id: its folder name in the Apps folder, lowercase words joined by hyphens. */
+export const MINIAPP_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const MINIAPP_ID_MAX_LENGTH = 64
+export const miniappIdSchema = z.string().regex(MINIAPP_ID_PATTERN).max(MINIAPP_ID_MAX_LENGTH)
 export const miniappCallSchema = z.object({
   appId: miniappIdSchema,
   method: z.string().min(1).max(64),
