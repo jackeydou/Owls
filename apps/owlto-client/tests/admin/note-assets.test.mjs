@@ -22,6 +22,8 @@ const {
   CardService,
   CardStore,
   checkNoteAssetFiles,
+  directiveAppId,
+  MESSAGE_DIRECTIVE_NAMES,
   noteAssetCsp,
   noteAssetSegments,
   noteAssetUrl,
@@ -74,6 +76,23 @@ function setup(t) {
 const agentNote = (service, files, body = '::html{src="chart.html" height=400}') =>
   service.addFromAgent({ title: 'Chart', body, tags: [], projectId: null, source: SOURCE, files })
 const get = (service, url) => service.serveAsset({ url, method: 'GET' })
+
+test('an app directive names a mini app by id, and only it reaches messages', () => {
+  const app = parseNoteDirective('::app{id="english-grammar" title="英语语法"}')
+  assert.deepEqual(app, { name: 'app', attrs: { id: 'english-grammar', title: '英语语法' } })
+  assert.equal(directiveAppId(app), 'english-grammar')
+  for (const line of [
+    '::app{}',
+    '::app{id=""}',
+    '::app{id="English"}',
+    '::app{id="../notes"}',
+    '::app{id="a--b"}',
+    `::app{id="${'a'.repeat(65)}"}`
+  ])
+    assert.equal(directiveAppId(parseNoteDirective(line)), null, line)
+  assert.equal(directiveAppId(parseNoteDirective('::html{id="hello"}')), null)
+  assert.deepEqual([...MESSAGE_DIRECTIVE_NAMES], ['app'])
+})
 
 test('a note directive line reads as a name and attributes, and nothing else does', () => {
   assert.deepEqual(parseNoteDirective('::html{src="chart.html" height=400}'), {

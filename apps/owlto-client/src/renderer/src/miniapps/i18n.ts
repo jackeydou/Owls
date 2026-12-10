@@ -61,7 +61,13 @@ export const miniappsEn = {
   'miniapps.settings.tokens': '{{input}} in / {{output}} out',
   'miniapps.settings.cancel': 'Cancel',
   'miniapps.settings.save': 'Save',
-  'miniapps.settings.saved': 'Saved'
+  'miniapps.settings.saved': 'Saved',
+  'miniapps.card.label': 'Mini app',
+  'miniapps.card.open': 'Open',
+  'miniapps.card.openLabel': 'Open mini app {{name}}',
+  'miniapps.card.missing': 'There is no mini app “{{id}}” in the Apps folder.',
+  'miniapps.card.off': 'Turn on Mini apps in Settings → Experiments to open it.',
+  'miniapps.card.badId': 'Add id="app-id", the folder name of a mini app in the Apps folder.'
 } as const
 
 export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
@@ -123,5 +129,11 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.settings.tokens': '输入 {{input}} / 输出 {{output}}',
   'miniapps.settings.cancel': '取消',
   'miniapps.settings.save': '保存',
-  'miniapps.settings.saved': '已保存'
+  'miniapps.settings.saved': '已保存',
+  'miniapps.card.label': '小应用',
+  'miniapps.card.open': '打开',
+  'miniapps.card.openLabel': '打开小应用 {{name}}',
+  'miniapps.card.missing': 'Apps 文件夹里没有小应用「{{id}}」。',
+  'miniapps.card.off': '在 设置 → 实验功能 里打开「小应用」后才能打开。',
+  'miniapps.card.badId': '加上 id="app-id"，写 Apps 文件夹里某个小应用的文件夹名。'
 }

@@ -43,7 +43,7 @@ struct MarkdownTable: Equatable {
 /// the same subset the Mac app reads (`shared/note-directives.ts`). Only known names count;
 /// anything else stays an ordinary paragraph.
 struct NoteDirective: Equatable {
-  static let names: Set<String> = ["html"]
+  static let names: Set<String> = ["app", "html"]
 
   let name: String
   let attributes: [String: String]

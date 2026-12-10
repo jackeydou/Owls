@@ -1049,6 +1049,16 @@
         }
       }
     },
+    "Mini app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小应用"
+          }
+        }
+      }
+    },
     "More": {
       "extractionState": "stale",
       "localizations": {
@@ -1376,6 +1386,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Mac 上打开这条笔记查看页面。"
+          }
+        }
+      }
+    },
+    "Opens in Owlto on your Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上的 Owlto 里打开。"
           }
         }
       }

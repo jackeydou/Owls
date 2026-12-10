@@ -1,0 +1,1 @@
+- Mini apps (experiment): a line such as ::app{id="english-grammar"} in a note or a Router reply shows the app as a card with an Open button that opens its window; the Router uses it for apps workers report. On iPhone the card names the app and says it opens on the Mac. (#304)

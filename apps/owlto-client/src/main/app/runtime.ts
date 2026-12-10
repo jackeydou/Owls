@@ -20,6 +20,8 @@ export {
   miniappManifestSchema
 } from '../../shared/miniapps.js'
 export {
+  directiveAppId,
+  MESSAGE_DIRECTIVE_NAMES,
   NOTE_ASSET_SCHEME,
   noteAssetSegments,
   noteAssetUrl,
