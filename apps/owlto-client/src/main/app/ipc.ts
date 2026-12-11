@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { featureFlagKeySchema } from '../../shared/analytics.js'
 import {
   type AppSettings,
+  folderTargetSchema,
   providerSchema,
   type Reply,
   respondSchema,
@@ -293,6 +294,11 @@ export function registerIpc(
     if (result.canceled || !result.filePaths[0]) return null
     lastProjectParent = dirname(result.filePaths[0])
     return host.addProject(result.filePaths[0])
+  })
+  handle('home-folder', () => app.getPath('home'))
+  handle('reveal-folder', async (input) => {
+    const failure = await shell.openPath(host.folderFor(folderTargetSchema.parse(input)))
+    if (failure) throw new OwltoError('request_unavailable', failure)
   })
   handle('projects-folder', () => host.projectsFolder())
   handle('choose-projects-folder', async () => {

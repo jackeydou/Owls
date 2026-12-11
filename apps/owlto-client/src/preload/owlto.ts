@@ -36,6 +36,8 @@ const api: OwltoAPI = {
   saveProfile: (update) => ipcRenderer.invoke('owlto:profile', update),
   applyGitHubAvatar: () => ipcRenderer.invoke('owlto:profile-github-avatar'),
   pickProject: () => ipcRenderer.invoke('owlto:pick-project'),
+  homeFolder: () => ipcRenderer.invoke('owlto:home-folder'),
+  revealFolder: (target) => ipcRenderer.invoke('owlto:reveal-folder', target),
   projectsFolder: () => ipcRenderer.invoke('owlto:projects-folder'),
   chooseProjectsFolder: () => ipcRenderer.invoke('owlto:choose-projects-folder'),
   workspaceFolder: () => ipcRenderer.invoke('owlto:workspace-folder'),
@@ -132,6 +134,7 @@ const api: OwltoAPI = {
     removeBoard: (boardId) => ipcRenderer.invoke('owlto:cards-remove-board', boardId),
     reveal: (cardId) => ipcRenderer.invoke('owlto:cards-reveal', cardId),
     storage: () => ipcRenderer.invoke('owlto:cards-storage'),
+    revealStorage: () => ipcRenderer.invoke('owlto:cards-reveal-storage'),
     setStorage: (location) => ipcRenderer.invoke('owlto:cards-set-storage', location),
     onChanged: (listener) => {
       const handler = () => listener()

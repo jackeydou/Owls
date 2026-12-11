@@ -11,6 +11,7 @@ import type {
   AppSnapshot,
   ClaudeConnection,
   CodexConnection,
+  FolderTarget,
   Project,
   RespondRequest,
   Router,
@@ -628,6 +629,14 @@ export class OwltoHost {
     const project = this.codex.snapshot().projects.find((p) => p.id === projectId)
     if (!project) throw new OwltoError('project_required', 'This project no longer exists.')
     return this.router ? this.router.gitRefs(project.path) : null
+  }
+  /** The folder behind a Settings path row; a project must still exist. */
+  folderFor(target: FolderTarget): string {
+    if (target.kind === 'workspace') return this.workspaceFolder()
+    if (target.kind === 'apps') return this.appsFolder()
+    const project = this.codex.snapshot().projects.find((p) => p.id === target.projectId)
+    if (!project) throw new OwltoError('request_unavailable', 'That project no longer exists.')
+    return project.path
   }
   projectsFolder(): string {
     return this.projectsHome

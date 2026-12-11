@@ -1,6 +1,6 @@
 import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { FolderOpenIcon, PlusIcon, TrashIcon } from '@renderer/components/ui/icons'
+import { PlusIcon, TrashIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { type FormEvent, useEffect, useState } from 'react'
@@ -12,6 +12,7 @@ import {
   siteHost
 } from '../../../shared/browser-panel'
 import { browserActions } from '../browser/store'
+import { PathChangeButton, PathField } from './PathField'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
 
@@ -135,36 +136,19 @@ function DownloadsRow() {
     <SettingRow
       label={t('browserSettings.downloads')}
       description={t('browserSettings.downloadsHelp')}
-      detail={folder ? <code className="owlto-path">{folder}</code> : null}
     >
-      <div className="owlto-settings-actions">
-        <ActionButton
-          size="sm"
-          variant="ghost"
-          onAction={async () => {
-            await browserActions.revealDownloadsFolder()
-            return 'quiet'
-          }}
-        >
-          {t('browserSettings.reveal')}
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant="outline"
-          icon={<FolderOpenIcon size={16} />}
+      <PathField path={folder} onReveal={browserActions.revealDownloadsFolder}>
+        <PathChangeButton
           onAction={async () => {
             const path = await browserActions.pickDownloadsFolder()
-            if (!path) return 'quiet'
+            if (!path) return
             setFolder(path)
             useAppStore.setState((s) => ({
               settings: { ...s.settings, browserDownloadsPath: path }
             }))
-            return 'done'
           }}
-        >
-          {t('browserSettings.choose')}
-        </ActionButton>
-      </div>
+        />
+      </PathField>
     </SettingRow>
   )
 }

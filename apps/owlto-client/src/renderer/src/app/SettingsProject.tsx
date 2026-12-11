@@ -16,6 +16,7 @@ import {
 import { isWithin, normalizePath } from '../../../shared/workspace'
 import { ProjectAppStorePage } from '../app-store/SettingsAppStore'
 import { DraftText } from './DraftText'
+import { PathField } from './PathField'
 import { ProjectIconSetting } from './ProjectIconSetting'
 import { SettingRow } from './SettingRow'
 import { ProjectAgentsPage } from './SettingsProjectAgents'
@@ -36,6 +37,7 @@ function useProjectSaver(project: Project) {
 function GeneralPage({ project }: { project: Project }) {
   const { t } = useTranslation()
   const save = useProjectSaver(project)
+  const revealFolder = useAppStore((s) => s.revealFolder)
   const descriptionLabel = useId()
   return (
     <section className="owlto-settings-section">
@@ -56,11 +58,12 @@ function GeneralPage({ project }: { project: Project }) {
         />
       </SettingRow>
       <ProjectIconSetting project={project} onSave={(settings) => void save({ settings })} />
-      <SettingRow
-        label={t('projectSettings.location')}
-        description={t('projectSettings.locationHelp')}
-        detail={<code className="owlto-path">{project.path}</code>}
-      />
+      <SettingRow label={t('projectSettings.location')}>
+        <PathField
+          path={project.path}
+          onReveal={() => revealFolder({ kind: 'project', projectId: project.id })}
+        />
+      </SettingRow>
       <SettingRow
         label={t('projectSettings.description')}
         labelId={descriptionLabel}

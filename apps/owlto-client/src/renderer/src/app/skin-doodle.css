@@ -528,11 +528,22 @@ html[data-skin="doodle"] .cards-tags > button[aria-pressed="true"] {
   box-shadow: var(--doodle-shadow-sm);
   color: var(--doodle-ink);
 }
-html[data-skin="doodle"] :is(.owlto-setting-textarea, .owlto-path, .memory-search, .cards-search) {
+html[data-skin="doodle"] :is(.owlto-setting-textarea, .memory-search, .cards-search) {
   border-color: var(--doodle-line);
 }
 html[data-skin="doodle"] :is(.router-forward textarea, .cards-dialog form > label input) {
   border-color: var(--doodle-line);
+}
+/* Settings path lines: an inked field like the website's inputs; its buttons stay flat. */
+html[data-skin="doodle"] .owlto-path-field {
+  border: var(--doodle-border-thin);
+  background: var(--doodle-card);
+}
+html[data-skin="doodle"] .owlto-path-field-reveal:hover {
+  background: var(--doodle-tint);
+}
+html[data-skin="doodle"] .owlto-path-field-actions::before {
+  background: var(--doodle-line);
 }
 html[data-skin="doodle"] input:is([type="radio"], [type="checkbox"]) {
   accent-color: var(--doodle-amber);
