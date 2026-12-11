@@ -143,7 +143,7 @@ function ExecutableRow({
   return (
     <SettingRow label={t('agentLocation')} description={version}>
       <PathField path={path} kind="file">
-        <PathChangeButton disabled={disabled} onAction={onBrowse} />
+        <PathChangeButton kind="file" disabled={disabled} onAction={onBrowse} />
       </PathField>
     </SettingRow>
   )

@@ -1,8 +1,9 @@
-import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
+import { ActionIconButton } from '@renderer/components/ui/action-button'
 import {
   AlertCircleIcon,
   FileIcon,
   FolderIcon,
+  FolderPenIcon,
   LoaderIcon,
   RotateCcwIcon
 } from '@renderer/components/ui/icons'
@@ -117,9 +118,7 @@ export function PathField({
               </button>
             ) : (
               // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users reach the full path in the tooltip.
-              <span tabIndex={0}>
-                {text}
-              </span>
+              <span tabIndex={0}>{text}</span>
             )}
           </TooltipTrigger>
           <TooltipContent side="bottom" className="owlto-path-field-tooltip">
@@ -137,25 +136,26 @@ export function PathField({
 
 /** Picks another folder or file; the new path shows in the field, so it only needs to spin. */
 export function PathChangeButton({
-  label,
+  kind = 'folder',
   disabled,
   onAction
 }: {
-  label?: string
+  kind?: 'folder' | 'file'
   disabled?: boolean
   onAction: () => Promise<unknown>
 }) {
   const { t } = useTranslation()
+  const label = kind === 'file' ? t('pathField.changeFile') : t('pathField.changeFolder')
   return (
-    <ActionButton
+    <ActionIconButton
       size="custom"
-      variant="ghost"
-      className="owlto-path-field-button"
+      className="owlto-path-field-icon"
+      icon={<FolderPenIcon size={15} />}
+      label={label}
+      tooltip={label}
       disabled={disabled}
       onAction={async () => void (await onAction())}
-    >
-      {label ?? t('pathField.change')}
-    </ActionButton>
+    />
   )
 }
 
