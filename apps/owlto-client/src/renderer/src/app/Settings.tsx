@@ -9,7 +9,6 @@ import {
   ChevronRightIcon,
   FileCodeIcon,
   GitBranchIcon,
-  GitPullRequestIcon,
   type IconComponent,
   InfoIcon,
   LaptopIcon,
@@ -34,7 +33,6 @@ import { ArchivesSettingsPane } from './SettingsArchives'
 import { DevToolsSettingsPane } from './SettingsDevTools'
 import { FeaturesSettingsPane } from './SettingsFeatures'
 import { GeneralSettingsPane } from './SettingsGeneral'
-import { GitHubSettingsPane } from './SettingsGitHub'
 import { ProjectSettingsPane } from './SettingsProject'
 import { WorkspaceSettingsPane } from './SettingsWorkspace'
 import {
@@ -57,7 +55,6 @@ const TABS: TabEntry[] = [
   { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
   { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
   { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
-  { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
   { id: 'devices', label: 'remote.title', icon: LaptopIcon },
   { id: 'features', label: 'features.title', icon: ToggleIcon }
 ]
@@ -208,7 +205,6 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   archives: ArchivesSettingsPane,
   devTools: DevToolsSettingsPane,
   features: FeaturesSettingsPane,
-  github: GitHubSettingsPane,
   project: ProjectSettingsPane,
   workspace: WorkspaceSettingsPane,
   devices: DevicesSettingsPane

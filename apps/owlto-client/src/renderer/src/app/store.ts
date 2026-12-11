@@ -91,20 +91,19 @@ export type SettingsTab =
   /** Threads the user archived out of the sidebar. */
   | 'archives'
   /**
-   * Tools workers use while building apps (Owlto's browser, the iOS Simulator, App Store
+   * Tools for building apps (GitHub, Owlto's browser, the iOS Simulator, App Store
    * Connect), one tab each; `settingsDevToolsTab` says which tab is open.
    */
   | 'devTools'
-  /** Switches for experimental features. */
+  /** Switches that turn features on or off. */
   | 'features'
-  | 'github'
   /** One project's settings; `settingsProject` says which project and page. */
   | 'project'
   /** The workspace folder and its top-level folders. */
   | 'workspace'
   /** Remote Router: paired devices and remote access. */
   | 'devices'
-export type DevToolsSettingsTab = 'browser' | 'simulator' | 'appStore'
+export type DevToolsSettingsTab = 'github' | 'browser' | 'simulator' | 'appStore'
 export const projectSettingsPages = [
   'general',
   'agents',
@@ -305,7 +304,7 @@ export const useAppStore = create<State>((set, get) => {
     lastView: 'chat',
     settingsTab: 'general',
     settingsAgent: null,
-    settingsDevToolsTab: 'browser',
+    settingsDevToolsTab: 'github',
     settingsProject: null,
     threadId: null,
     github: { status: 'signed-out', failure: null },

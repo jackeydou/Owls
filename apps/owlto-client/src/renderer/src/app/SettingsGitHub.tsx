@@ -198,7 +198,7 @@ function FollowUpsSetting() {
   )
 }
 
-export function GitHubSettingsPane() {
+export function GitHubSettings() {
   const { t } = useTranslation()
   const account = useAppStore((s) => s.github)
   const active = account.status === 'signed-in' ? account.method : null
@@ -207,9 +207,8 @@ export function GitHubSettingsPane() {
     if (active) setSelected(active)
   }, [active])
   return (
-    <section className="owlto-settings-section">
-      <h2>{t('github.title')}</h2>
-      <p>{t('github.body')}</p>
+    <>
+      <p className="owlto-settings-tab-body">{t('github.body')}</p>
       <div className="github-methods" role="radiogroup" aria-label={t('github.methods')}>
         {METHODS.map((method) => {
           const Body = METHOD_BODIES[method]
@@ -239,6 +238,6 @@ export function GitHubSettingsPane() {
         })}
       </div>
       <FollowUpsSetting />
-    </section>
+    </>
   )
 }
