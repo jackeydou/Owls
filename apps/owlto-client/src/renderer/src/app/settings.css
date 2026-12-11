@@ -1040,7 +1040,7 @@ button.owlto-workspace-folder-name:hover {
 }
 /* Agent, model, effort, remove. */
 .owlto-agent-columns.tiers {
-  grid-template-columns: minmax(0, 1fr) 184px 132px 36px;
+  grid-template-columns: minmax(0, 1fr) 184px 184px 36px;
 }
 .owlto-agent-list-header {
   min-height: 0;
@@ -1292,6 +1292,8 @@ button.owlto-workspace-folder-name:hover {
 .owlto-agent-select {
   width: 100%;
   min-width: 0;
+  /* A choice longer than its column is clipped inside the field, never drawn over the next. */
+  overflow: hidden;
 }
 .owlto-agent-cell-none {
   color: var(--color-muted-foreground);
