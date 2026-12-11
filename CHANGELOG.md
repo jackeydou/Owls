@@ -11,6 +11,22 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1100-beta.2
+
+### Highlights
+
+- Settings: a Features page with grouped switches for Memory, Notes and Mini apps, and Agents now holds Workspace and Usage stats as sub-pages.
+
+### Changes
+
+- Settings: Experiments is now Features, grouped into Memory, Notes and Mini apps with Beta badges on switches that may still change. The Memory page and Notes are off until turned on there (Notes off also removes the agents' note tools); Mini apps are on by default. GitHub moved into Developer Tools as its first tab. (#314)
+
+- Settings: Workspace settings and Usage stats moved under Agents, which folds open in the sidebar. (#315)
+
+### Fixes
+
+- Settings: the reasoning effort select in the model tiers is wider and no longer runs over the remove button. (#313)
+
 ## 2026.12.1100-beta.1
 
 ### Highlights
