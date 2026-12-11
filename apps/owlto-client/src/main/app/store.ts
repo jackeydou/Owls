@@ -67,7 +67,7 @@ export class OwltoStore {
           workspacePath: null,
           appsPath: null,
           workspaceDismissed: [],
-          agentOrder: [],
+          agentTiers: [],
           connectedAgents: [],
           openInApp: null,
           profile: defaultProfile,

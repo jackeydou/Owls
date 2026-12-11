@@ -155,13 +155,3 @@ export function Ladder({
     </div>
   )
 }
-
-/** The cards not in the ladder, in a dashed tray under it. */
-export function LadderShelf({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="owlto-ladder-shelf">
-      <span className="owlto-ladder-rank empty" aria-hidden="true" />
-      <ul aria-label={label}>{children}</ul>
-    </div>
-  )
-}

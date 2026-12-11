@@ -6,10 +6,11 @@ export const effortSchema = z.string().min(1).max(64)
 export type AgentProvider = z.infer<typeof providerSchema>
 export type Permission = z.infer<typeof permissionSchema>
 
-/** How new workers run on one coding agent. A null model or effort uses the agent's own default. */
+/**
+ * How new workers run on one coding agent. Its permission is the most a worker on it gets;
+ * the model and effort come from the model tiers.
+ */
 export const agentConfigSchema = z.object({
-  model: z.string().min(1).max(200).nullable(),
-  effort: effortSchema.nullable(),
   permission: permissionSchema
 })
 export type AgentConfig = z.infer<typeof agentConfigSchema>
@@ -50,12 +51,7 @@ export const agentConfigsSchema = z
     'claude-code': claudeAgentConfigSchema,
     cursor: browserAgentConfigSchema,
     /** Added with the Antigravity agent, so older rows get its defaults. */
-    antigravity: browserAgentConfigSchema.default({
-      model: null,
-      effort: null,
-      permission: 'full-access',
-      browser: true
-    })
+    antigravity: browserAgentConfigSchema.default({ permission: 'full-access', browser: true })
   })
   // Settings saved before Cursor dropped workspace access move to its agent mode.
   .transform((configs) =>
@@ -64,11 +60,7 @@ export const agentConfigsSchema = z
       : configs
   )
 export type AgentConfigs = z.infer<typeof agentConfigsSchema>
-export const defaultAgentConfig: AgentConfig = {
-  model: null,
-  effort: null,
-  permission: 'workspace-write'
-}
+export const defaultAgentConfig: AgentConfig = { permission: 'workspace-write' }
 export const defaultAgentConfigs: AgentConfigs = {
   codex: { ...defaultAgentConfig, browser: true },
   'claude-code': { ...defaultAgentConfig, browser: true, chrome: false },
@@ -76,105 +68,51 @@ export const defaultAgentConfigs: AgentConfigs = {
   antigravity: { ...defaultAgentConfig, permission: 'full-access', browser: true }
 }
 
-const agentOrderEntrySchema = z.object({ id: providerSchema, on: z.boolean() })
+/** Most rows a model tier list holds. */
+export const TIER_LIMIT = 16
 /**
- * The order coding agents take tasks in: the first ready agent that is on takes a task. Off
- * entries stay in the list so an agent the user set aside keeps its place.
+ * One row of the model tiers: an agent with a model and effort. A null model or effort uses
+ * the agent's own default.
  */
-export const agentOrderSchema = z
-  .array(agentOrderEntrySchema)
-  .max(providerSchema.options.length)
-  .refine((list) => new Set(list.map((a) => a.id)).size === list.length, 'Duplicate agent')
-export type AgentOrder = z.infer<typeof agentOrderSchema>
-
-/** One project's own model and effort for an agent; null keeps the agent's setting. */
-/** Most models a project lists for one agent. */
-export const PROJECT_MODEL_LIMIT = 8
-/**
- * One agent's models and effort in a project. `models` is in the user's order of preference;
- * the Router picks among them by the task, and the first is the default. Empty and null keep
- * the agent's own settings.
- */
-export const agentPickSchema = z.object({
-  models: z
-    .array(z.string().min(1).max(200))
-    .max(PROJECT_MODEL_LIMIT)
-    .refine((ids) => new Set(ids).size === ids.length, 'Each model once'),
+export const agentTierSchema = z.object({
+  provider: providerSchema,
+  model: z.string().min(1).max(200).nullable(),
   effort: effortSchema.nullable()
 })
-export type AgentPick = z.infer<typeof agentPickSchema>
-const noPick: AgentPick = { models: [], effort: null }
+export type AgentTier = z.infer<typeof agentTierSchema>
+/**
+ * The model tiers, from the hardest tasks to the easiest. The Router picks a row by how hard
+ * the task is: harder tasks take rows nearer the top. An agent may appear in several rows.
+ */
+export const agentTiersSchema = z.array(agentTierSchema).max(TIER_LIMIT)
+export type AgentTiers = z.infer<typeof agentTiersSchema>
 
 /**
  * Which coding agents one project's tasks use. Off (`custom` false) it follows the app's
- * agent order and each agent's settings; on, its own order and its own model and effort.
+ * model tiers; on, its own.
  */
 export const projectAgentsSchema = z.object({
   custom: z.boolean(),
-  order: agentOrderSchema,
-  picks: z.object({
-    codex: agentPickSchema.default(noPick),
-    'claude-code': agentPickSchema.default(noPick),
-    cursor: agentPickSchema.default(noPick),
-    antigravity: agentPickSchema.default(noPick)
-  })
+  tiers: agentTiersSchema
 })
 export type ProjectAgents = z.infer<typeof projectAgentsSchema>
-export const defaultProjectAgents: ProjectAgents = {
-  custom: false,
-  order: [],
-  picks: { codex: noPick, 'claude-code': noPick, cursor: noPick, antigravity: noPick }
-}
+export const defaultProjectAgents: ProjectAgents = { custom: false, tiers: [] }
 
-/**
- * Every agent in order: the saved entries first, then agents the order does not name yet,
- * which are on, so an agent added to Owlto later takes tasks without the user listing it.
- */
-export function fullOrder(order: AgentOrder): AgentOrder {
-  const known = new Set(order.map((a) => a.id))
-  return [
-    ...order,
-    ...providerSchema.options.filter((id) => !known.has(id)).map((id) => ({ id, on: true }))
-  ]
+/** One row per agent on its own defaults: the tiers before the user sets any. */
+export function defaultTiers(): AgentTiers {
+  return providerSchema.options.map((provider) => ({ provider, model: null, effort: null }))
 }
-/** The agents an order lets take tasks, first preferred first; every agent when none is on. */
-export function usableAgents(order: AgentOrder): AgentProvider[] {
-  const on = fullOrder(order)
-    .filter((a) => a.on)
-    .map((a) => a.id)
-  return on.length ? on : [...providerSchema.options]
+/** The tiers tasks use: the saved ones, or one row per agent when none are saved. */
+export function effectiveTiers(tiers: AgentTiers): AgentTiers {
+  return tiers.length ? tiers : defaultTiers()
 }
-/** The order a project's tasks follow: its own when it sets one, else the app's. */
-export function projectOrder(project: ProjectAgents | null, defaults: AgentOrder): AgentOrder {
-  return project?.custom ? project.order : defaults
+/** The tiers a project's tasks follow: its own when it sets them, else the app's. */
+export function projectTiers(project: ProjectAgents | null, defaults: AgentTiers): AgentTiers {
+  return effectiveTiers(project?.custom ? project.tiers : defaults)
 }
-/** The model and effort a project sets for one agent; nulls keep the agent's settings. */
-export function projectPick(project: ProjectAgents | null, provider: AgentProvider): AgentPick {
-  return project?.custom ? project.picks[provider] : noPick
-}
-/**
- * Puts `visible` (some of the order's ids, in their new order) back into the full order:
- * each slot that held one of them takes the next one, and every other entry keeps its place.
- */
-export function reorderVisible(order: AgentOrder, visible: readonly AgentProvider[]): AgentOrder {
-  const full = fullOrder(order)
-  const shown = new Set(visible)
-  const next = [...visible]
-  return full.map((entry) => {
-    if (!shown.has(entry.id)) return entry
-    const id = next.shift() ?? entry.id
-    return { id, on: full.find((a) => a.id === id)?.on ?? true }
-  })
-}
-/** Turns an agent on or off; one turned on goes after the agents already on. */
-export function setAgentOn(order: AgentOrder, id: AgentProvider, on: boolean): AgentOrder {
-  const rest = fullOrder(order).filter((a) => a.id !== id)
-  if (!on) {
-    const at = fullOrder(order).findIndex((a) => a.id === id)
-    return [...rest.slice(0, at), { id, on: false }, ...rest.slice(at)]
-  }
-  const lastOn = rest.reduce((last, a, i) => (a.on ? i : last), -1)
-  return [...rest.slice(0, lastOn + 1), { id, on: true }, ...rest.slice(lastOn + 1)]
+/** The agents the tiers use, in the order they first appear. */
+export function tierAgents(tiers: AgentTiers): AgentProvider[] {
+  return [...new Set(effectiveTiers(tiers).map((t) => t.provider))]
 }
 
 /**

@@ -1,10 +1,10 @@
 import {
-  type AgentOrder,
   type AgentProvider,
+  type AgentTiers,
+  effectiveTiers,
   type ProjectAgents,
   pickedAgents,
-  providerSchema,
-  usableAgents
+  providerSchema
 } from '../../shared/agents.js'
 import type { Project } from '../../shared/app.js'
 import type { AttachedCard } from '../../shared/cards.js'
@@ -188,43 +188,37 @@ export function renderBatch(
   return parts.join('\n')
 }
 
-/** An agent order as the Router reads it: the agents that take tasks, first preferred first. */
-function orderText(order: AgentOrder): string {
-  return usableAgents(order).join(', ')
+/** Model tiers as the Router reads them: numbered rows, hardest tasks first. */
+function tiersText(tiers: AgentTiers): string {
+  return effectiveTiers(tiers)
+    .map((t, i) => {
+      const effort = t.effort ? ` · effort ${t.effort}` : ''
+      return `${i + 1}. ${t.provider} ${t.model ?? '(its default model)'}${effort}`
+    })
+    .join('; ')
 }
 
-/** A project's own agents, models, and efforts, or null when it follows the app's settings. */
+/** A project's own model tiers, or null when it follows the app's. */
 function projectAgentsLine(agents: ProjectAgents | undefined): string | null {
   if (!agents?.custom) return null
-  const listed = usableAgents(agents.order).map((provider) => {
-    const pick = agents.picks[provider]
-    const parts = [
-      pick.models.length ? `models: ${pick.models.join(', ')}` : null,
-      pick.effort ? `effort ${pick.effort}` : null
-    ].filter(Boolean)
-    return parts.length ? `${provider} (${parts.join('; ')})` : provider
-  })
-  return `  agents, in order: ${listed.join(', ')}`
+  return `  model tiers: ${tiersText(agents.tiers)}`
 }
 
 /**
  * The coding agents the user connected and the projects a Router can dispatch to, sorted
  * so the text only changes when they do. A single project is listed too, so the Router can
- * tell whether a task is about it. The app's agent order comes first; a project that sets
- * its own names its agents, most preferred first, with its models and efforts.
+ * tell whether a task is about it. The app's model tiers come first, numbered for
+ * `dispatch_task`'s tier; a project that sets its own lists them under it.
  */
 export function renderProjects(
   projects: Project[],
   defaultId: string | null,
   connected: readonly AgentProvider[],
-  order: AgentOrder = []
+  tiers: AgentTiers = []
 ): string {
   const ready = providerSchema.options.filter((p) => connected.includes(p))
   const connectedLine = `Coding agents connected: ${ready.length ? ready.join(', ') : 'none'}`
-  // Only once the user set an order; until then agents go in their listed order.
-  const agents = order.length
-    ? `${connectedLine}\nAgent order for the Workspace and projects without their own: ${orderText(order)}`
-    : connectedLine
+  const agents = `${connectedLine}\nModel tiers, hardest tasks first (pass the number as tier), for the Workspace and projects without their own: ${tiersText(tiers)}`
   if (!projects.length) return agents
   const lines = [...projects]
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))

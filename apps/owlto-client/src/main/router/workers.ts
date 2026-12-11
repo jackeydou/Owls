@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { projectOrder, projectPick } from '../../shared/agents.js'
+import { projectTiers } from '../../shared/agents.js'
 import type {
   AgentModel,
   AgentProvider,
@@ -349,11 +349,16 @@ export class WorkerPool implements TurnProfiles {
     const settings = this.host.settings()
     const project = this.projectFor(request.defaultProjectId, input)
     const { provider, permission, ...selection } = chooseAgent(
-      { ...input, permission: request.permission, selection: request.selection },
       {
-        // Tasks in no project follow the app's agent order and each agent's settings.
-        order: projectOrder(project?.settings?.agents ?? null, settings.agentOrder),
-        pick: (p) => projectPick(project?.settings?.agents ?? null, p),
+        provider: input.provider,
+        tier: input.tier,
+        permission: request.permission,
+        picked: request.picked,
+        selection: request.selection
+      },
+      {
+        // Tasks in no project follow the app's model tiers.
+        tiers: projectTiers(project?.settings?.agents ?? null, settings.agentTiers),
         agents: settings.agents,
         ready: (p) => this.host.providerReady(p),
         models: (p) => this.host.agentModels(p)

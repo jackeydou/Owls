@@ -337,7 +337,7 @@ export const useAppStore = create<State>((set, get) => {
       workspacePath: null,
       appsPath: null,
       workspaceDismissed: [],
-      agentOrder: [],
+      agentTiers: [],
       connectedAgents: [],
       openInApp: null,
       profile: defaultProfile,
@@ -786,7 +786,7 @@ export const useAppStore = create<State>((set, get) => {
           browser: settings.browser,
           simulator: settings.simulator,
           deviceIcons: settings.deviceIcons,
-          agentOrder: settings.agentOrder
+          agentTiers: settings.agentTiers
         })
       )
       if (saved) set({ settings: saved })

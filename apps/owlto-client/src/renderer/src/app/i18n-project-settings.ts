@@ -7,8 +7,6 @@ export const projectSettingsEn = {
   'projectSettings.page.git': 'Git',
   'projectSettings.page.agents': 'Coding agents',
   'projectAgents.custom': 'Set for this project',
-  'projectAgents.followDefault': 'Default · {{value}}',
-  'projectAgents.followAgent': 'Default',
   'projectAgents.openAgents': 'Open Agents settings',
   'rankedList.reorder': 'Reorder {{name}}',
   'rankedList.instructions':
@@ -102,8 +100,6 @@ export const projectSettingsZh: Record<keyof typeof projectSettingsEn, string> =
   'projectSettings.page.instructions': '指令',
   'projectSettings.page.agents': '编码 Agent',
   'projectAgents.custom': '单独设置',
-  'projectAgents.followDefault': '跟随默认 · {{value}}',
-  'projectAgents.followAgent': '跟随默认',
   'projectAgents.openAgents': '打开 Agents 设置',
   'rankedList.reorder': '调整 {{name}} 的顺序',
   'rankedList.instructions': '按空格或回车拿起，用方向键移动，再按空格或回车放下。按 Esc 取消。',

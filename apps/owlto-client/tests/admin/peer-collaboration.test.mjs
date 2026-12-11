@@ -60,13 +60,7 @@ function twoMacs(t) {
             instructions: { general: 'secret rules', codeReview: '', pullRequest: '' },
             agents: {
               custom: true,
-              order: [{ id: 'codex', on: true }],
-              picks: {
-                codex: { models: ['gpt-6'], effort: null },
-                'claude-code': { models: [], effort: null },
-                cursor: { models: [], effort: null },
-                antigravity: { models: [], effort: null }
-              }
+              tiers: [{ provider: 'codex', model: 'gpt-6', effort: null }]
             }
           }
         }

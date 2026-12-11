@@ -1,25 +1,18 @@
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon, XIcon } from '@renderer/components/ui/icons'
-import { Ladder, LadderShelf } from '@renderer/components/ui/ladder'
+import { ChevronDownIcon, ChevronRightIcon } from '@renderer/components/ui/icons'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import routerOwl from '../../../../resources/owl-avatars/router.svg'
-import {
-  type AgentProvider,
-  fullOrder,
-  providerSchema,
-  reorderVisible,
-  setAgentOn
-} from '../../../shared/agents'
+import { type AgentProvider, effectiveTiers, providerSchema } from '../../../shared/agents'
 import { AgentIcon } from '../router/AgentIcon'
 import { RouterInstructionsDialog, useInstructionsPreview } from '../router/RouterInstructions'
 import { BuiltinEngineRows } from '../router/RouterSettings'
 import { AGENT_ACCOUNT_PANES, AgentConnectButton, useAgentSummary } from './AgentAccounts'
-import { AgentDefaultCells, AgentToolRows } from './AgentDefaults'
+import { AgentPermissionSelect, AgentToolRows } from './AgentDefaults'
+import { TierList } from './AgentTiers'
 import { useDetectAgents } from './agent-detection'
-import { useRankedCopy } from './ranked-copy'
 import { agentConnection, isAgentReady, useAppStore } from './store'
 
 /** The agents that are connected and signed in, in no particular order. */
@@ -29,7 +22,7 @@ export function useReadyAgents(): AgentProvider[] {
   )
 }
 
-/** An agent's name and account line, shared by ladder cards and shelf rows. */
+/** An agent's name and account line. */
 export function AgentName({ provider }: { provider: AgentProvider }) {
   const { t } = useTranslation()
   const summary = useAgentSummary(provider)
@@ -79,103 +72,69 @@ function AgentDetails({ provider, tools }: { provider: AgentProvider; tools: boo
 }
 
 /**
- * The coding agents that take tasks, numbered in the order they take them, and under them
- * the ones set aside or not connected. Each card holds the agent's settings for new workers.
+ * Every coding agent, connected or not: its account and the most access its workers get.
+ * A row opens to the account, location, and tools.
  */
 function CodingAgents() {
   const { t } = useTranslation()
-  const copy = useRankedCopy()
-  const order = useAppStore((s) => s.settings.agentOrder)
-  const saveSettings = useAppStore((s) => s.saveSettings)
   const ready = useReadyAgents()
   const expanded = useAppStore((s) => s.settingsAgent)
   const [open, setOpen] = useState<AgentProvider | null>(expanded)
-  const full = fullOrder(order)
-  const ladder = full.filter((a) => a.on && ready.includes(a.id)).map((a) => a.id)
-  const shelf = full.filter((a) => !ladder.includes(a.id)).map((a) => a.id)
-  function save(agentOrder: typeof order) {
-    const settings = useAppStore.getState().settings
-    void saveSettings({ ...settings, agentOrder })
-  }
-  const toggle = (provider: AgentProvider) => setOpen(open === provider ? null : provider)
   return (
     <>
       <h3 className="owlto-settings-heading">{t('agentsPage.coding')}</h3>
-      <Ladder
-        label={t('agentsPage.order')}
-        copy={copy}
-        header={
-          <div className="owlto-agent-columns">
-            <span />
-            <span>{t('model')}</span>
-            <span>{t('effort')}</span>
-            <span>{t('permission')}</span>
-            <span />
-          </div>
-        }
-        items={ladder.map((provider) => ({
-          id: provider,
-          label: t(`agent.${provider}`),
-          content: (
-            <>
-              <div className="owlto-agent-columns">
-                <AgentName provider={provider} />
-                <AgentDefaultCells provider={provider} />
-                <span className="owlto-agent-actions">
-                  <IconButton
-                    size="icon"
-                    icon={<XIcon size={15} />}
-                    label={t('agentsPage.remove', { agent: t(`agent.${provider}`) })}
-                    tooltip={t('agentsPage.remove', { agent: t(`agent.${provider}`) })}
-                    disabled={ladder.length === 1}
-                    onClick={() => save(setAgentOn(order, provider, false))}
-                  />
-                  <DetailsToggle
-                    provider={provider}
-                    open={open === provider}
-                    onToggle={() => toggle(provider)}
-                  />
+      <div className="owlto-agent-list-header owlto-agent-columns connections">
+        <span />
+        <span>{t('permission')}</span>
+        <span />
+      </div>
+      <ul className="owlto-agent-list" aria-label={t('agentsPage.coding')}>
+        {providerSchema.options.map((provider) => (
+          <li key={provider}>
+            <div className="owlto-agent-columns connections">
+              <AgentName provider={provider} />
+              {ready.includes(provider) ? (
+                <AgentPermissionSelect provider={provider} />
+              ) : (
+                <span className="owlto-agent-connect">
+                  <AgentConnectButton provider={provider} />
                 </span>
-              </div>
-              {open === provider ? <AgentDetails provider={provider} tools /> : null}
-            </>
-          )
-        }))}
-        onReorder={(ids) => save(reorderVisible(order, ids as AgentProvider[]))}
+              )}
+              <span className="owlto-agent-actions">
+                <DetailsToggle
+                  provider={provider}
+                  open={open === provider}
+                  onToggle={() => setOpen(open === provider ? null : provider)}
+                />
+              </span>
+            </div>
+            {open === provider ? (
+              <AgentDetails provider={provider} tools={ready.includes(provider)} />
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** The app's model tiers, which the Workspace and projects without their own use. */
+function ModelTiers() {
+  const { t } = useTranslation()
+  const saved = useAppStore((s) => s.settings.agentTiers)
+  const saveSettings = useAppStore((s) => s.saveSettings)
+  const ready = useReadyAgents()
+  return (
+    <>
+      <h3 className="owlto-settings-heading">{t('agentsPage.tiers')}</h3>
+      <TierList
+        tiers={effectiveTiers(saved)}
+        ready={ready}
+        onChange={(agentTiers) => {
+          const settings = useAppStore.getState().settings
+          void saveSettings({ ...settings, agentTiers })
+        }}
       />
-      {shelf.length ? (
-        <LadderShelf label={t('agentsPage.unused')}>
-          {shelf.map((provider) => (
-            <li key={provider} className="owlto-ladder-shelf-row">
-              <div className="owlto-agent-shelf-head">
-                <AgentName provider={provider} />
-                <span className="owlto-agent-actions">
-                  {ready.includes(provider) ? (
-                    <IconButton
-                      size="icon"
-                      variant="outline"
-                      icon={<PlusIcon size={15} />}
-                      label={t('agentsPage.add', { agent: t(`agent.${provider}`) })}
-                      tooltip={t('agentsPage.add', { agent: t(`agent.${provider}`) })}
-                      onClick={() => save(setAgentOn(order, provider, true))}
-                    />
-                  ) : (
-                    <AgentConnectButton provider={provider} />
-                  )}
-                  <DetailsToggle
-                    provider={provider}
-                    open={open === provider}
-                    onToggle={() => toggle(provider)}
-                  />
-                </span>
-              </div>
-              {open === provider ? (
-                <AgentDetails provider={provider} tools={ready.includes(provider)} />
-              ) : null}
-            </li>
-          ))}
-        </LadderShelf>
-      ) : null}
     </>
   )
 }
@@ -209,6 +168,7 @@ export function AgentsSettingsPane() {
     <section className="owlto-settings-section owlto-agents-page">
       <h2>{t('agents.title')}</h2>
       <CodingAgents />
+      <ModelTiers />
       <RouterCard />
     </section>
   )

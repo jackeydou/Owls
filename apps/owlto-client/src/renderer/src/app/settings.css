@@ -905,14 +905,14 @@ button.owlto-workspace-folder-name:hover {
   border-top: 0;
 }
 /*
- * Agents: the agents that take tasks form a numbered ladder, first at the top, joined by a
- * line; the rest sit in a dashed tray under it. Every card shares the same columns.
+ * Agents: one bordered list of every coding agent, then the model tiers as a numbered
+ * ladder, hardest tasks at the top, joined by a line, with a dashed row that adds one.
  */
 .owlto-agents-page .owlto-settings-heading:first-of-type {
   margin-top: 8px;
 }
 .owlto-ladder,
-.owlto-ladder-shelf {
+.owlto-tiers {
   --owl-ladder-gutter: 40px;
 }
 .owlto-ladder {
@@ -969,11 +969,6 @@ button.owlto-workspace-folder-name:hover {
   font-size: var(--owl-text-xs);
   font-weight: 600;
 }
-.owlto-ladder-rank.empty {
-  box-sizing: border-box;
-  border: 2px dashed var(--color-border-strong, var(--color-border));
-  background: transparent;
-}
 .owlto-ladder-card {
   display: flex;
   align-items: flex-start;
@@ -1016,46 +1011,218 @@ button.owlto-workspace-folder-name:hover {
 .owlto-ladder.disabled .owlto-ladder-row {
   opacity: 0.6;
 }
-.owlto-ladder-shelf {
-  display: grid;
-  grid-template-columns: var(--owl-ladder-gutter) minmax(0, 1fr);
-  align-items: start;
-  margin-top: 18px;
-}
-.owlto-ladder-shelf ul {
-  margin: 0;
-  padding: 0;
-  border: 1px dashed var(--color-border-strong, var(--color-border));
-  border-radius: var(--owl-radius-md);
-  background: var(--color-card-muted);
-  list-style: none;
-}
-.owlto-ladder-shelf-row {
-  padding: 0 8px 0 12px;
-}
-.owlto-ladder-shelf-row + .owlto-ladder-shelf-row {
-  border-top: 1px dashed var(--color-border-strong, var(--color-border));
-}
-.owlto-agent-shelf-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-}
-.owlto-agent-shelf-head > .owlto-agent-name {
-  flex: 1;
-  opacity: 0.65;
-}
-/* Name, model, effort, permission, actions: the same columns on every card and the header. */
+/* The same columns on every row and its header. */
 .owlto-agent-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 148px 112px 148px 72px;
   gap: 12px;
   align-items: center;
   min-height: 56px;
 }
-.owlto-agent-columns.project {
-  grid-template-columns: minmax(0, 1fr) 184px 150px 36px;
+/* Agent, permission (or connect), details toggle. */
+.owlto-agent-columns.connections {
+  grid-template-columns: minmax(0, 1fr) 148px 36px;
+}
+/* Agent, model, effort, remove. */
+.owlto-agent-columns.tiers {
+  grid-template-columns: minmax(0, 1fr) 184px 132px 36px;
+}
+.owlto-agent-list-header {
+  min-height: 0;
+  margin-top: 12px;
+  padding: 0 8px 6px 12px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.owlto-agent-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-md);
+  background: var(--color-card);
+  list-style: none;
+}
+.owlto-agent-list > li {
+  padding: 0 8px 0 12px;
+}
+.owlto-agent-list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+.owlto-agent-connect {
+  display: flex;
+  justify-content: flex-end;
+}
+.owlto-tiers {
+  position: relative;
+}
+/* "Hard" over the first number and "Easy" under the last. */
+.owlto-tier-end {
+  display: block;
+  width: 26px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  text-align: center;
+}
+.owlto-tier-end.harder {
+  position: absolute;
+  top: 12px;
+  left: 0;
+}
+.owlto-tier-end.easier {
+  margin-top: 6px;
+}
+.owlto-tier-add {
+  display: grid;
+  grid-template-columns: var(--owl-ladder-gutter) minmax(0, 1fr);
+  margin-top: 6px;
+}
+.owlto-tier-add-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  border: 1px dashed var(--color-border-strong, var(--color-border));
+  border-radius: var(--owl-radius-md);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.owlto-tier-add-button:hover:not(:disabled),
+.owlto-tier-add-button[data-state="open"] {
+  background: var(--color-card-muted);
+  color: var(--color-foreground);
+}
+.owlto-tier-add-button:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.owlto-tier-add-button:disabled {
+  opacity: 0.5;
+}
+.owlto-tier-add-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--owl-radius-xs);
+  outline: none;
+  cursor: default;
+  user-select: none;
+}
+.owlto-tier-add-option .router-agent-icon {
+  width: 20px;
+  height: 20px;
+}
+.owlto-tier-add-option[data-highlighted] {
+  background: var(--color-card-muted);
+}
+.owlto-tier-add-option[data-disabled] {
+  opacity: 0.45;
+}
+/* Picks one model: search on top, the models as chips grouped by family. */
+.owlto-model-picker {
+  min-width: 0;
+}
+.owlto-model-picker-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.owlto-model-picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+  padding: 12px;
+}
+.owlto-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card);
+  color: var(--color-muted-foreground);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.owlto-picker-search:focus-within {
+  border-color: var(--owl-field-focus-border);
+  box-shadow: var(--owl-field-focus-shadow);
+}
+.owlto-picker-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-xs);
+  outline: none;
+}
+.owlto-picker-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.owlto-picker-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.owlto-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.owlto-picker-family {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.owlto-picker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.owlto-picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-xs);
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.owlto-picker-chip:hover {
+  background: var(--color-card-muted);
+}
+.owlto-picker-chip:active {
+  transform: scale(0.97);
+}
+.owlto-picker-chip.on {
+  padding-left: 7px;
+  border-color: var(--color-foreground);
+}
+.owlto-picker-note {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
 }
 .owlto-ladder-header .owlto-agent-columns {
   min-height: 0;
@@ -1113,9 +1280,6 @@ button.owlto-workspace-folder-name:hover {
   padding: 0 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--owl-radius-sm);
-}
-.owlto-ladder-shelf .owlto-agent-details {
-  background: var(--color-card);
 }
 .owlto-settings-section .owlto-agent-details > .owlto-setting-row:first-child {
   border-top: 0;
@@ -1203,63 +1367,4 @@ button.owlto-workspace-folder-name:hover {
   margin-top: 10px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
-}
-
-/* A model list in order: the trigger names the first pick; the menu numbers each pick. */
-.owlto-ranked-select {
-  min-width: 0;
-  justify-content: space-between;
-}
-.owlto-ranked-select-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.owlto-ranked-select-more {
-  flex-shrink: 0;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--color-card-muted);
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-  line-height: 18px;
-}
-.owlto-ranked-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--owl-radius-xs);
-  outline: none;
-  cursor: default;
-  user-select: none;
-}
-.owlto-ranked-option[data-highlighted] {
-  background: var(--color-card-muted);
-}
-.owlto-ranked-option[data-disabled] {
-  opacity: 0.5;
-}
-.owlto-ranked-option-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.owlto-ranked-mark {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.owlto-ranked-mark.on {
-  border-color: var(--color-foreground);
-  background: var(--color-foreground);
-  color: var(--color-background);
 }

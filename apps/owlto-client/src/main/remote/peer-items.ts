@@ -1,4 +1,3 @@
-import { fullOrder } from '../../shared/agents.js'
 import type { Project, SessionItem } from '../../shared/app.js'
 import type { PeerAskStatus, PeerEnvelope, PeerItem, PeerPermission } from '../../shared/peers.js'
 import { OwltoError } from '../app/errors.js'
@@ -87,11 +86,7 @@ export async function peerProjectDetail(
     repository: repo ? `${repo.owner}/${repo.name}` : null,
     baseBranch: project.settings.git.baseBranch,
     // Null when the project follows that Mac's app-wide agent settings.
-    agents: project.settings.agents.custom
-      ? fullOrder(project.settings.agents.order)
-          .filter((a) => a.on)
-          .map((a) => ({ id: a.id, ...project.settings.agents.picks[a.id] }))
-      : null
+    agents: project.settings.agents.custom ? project.settings.agents.tiers : null
   }
 }
 

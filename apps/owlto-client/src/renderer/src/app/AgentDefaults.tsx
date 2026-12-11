@@ -30,52 +30,6 @@ export function useAgentModels(provider: AgentProvider): AgentModel[] {
   return useAppStore((s) => agentConnection(s, provider).models)
 }
 
-/** A model's display name, or the id while the agent has not listed it. */
-export function modelName(models: AgentModel[], id: string): string {
-  return models.find((m) => m.id === id)?.name ?? id
-}
-
-/**
- * A model picker. Its null choice reads `nullLabel`: the agent's own default on the Agents
- * page, or the Agents setting on a project.
- */
-export function ModelSelect({
-  provider,
-  value,
-  nullLabel,
-  label,
-  disabled,
-  onChange
-}: {
-  provider: AgentProvider
-  value: string | null
-  nullLabel: string
-  label: string
-  disabled?: boolean
-  onChange(model: string | null): void
-}) {
-  const models = pickableModels(provider, useAgentModels(provider))
-  // A saved model the agent no longer lists stays visible, so the choice is not lost silently.
-  const listed = value && !models.some((m) => m.id === value)
-  return (
-    <Select
-      className="owlto-agent-select"
-      aria-label={label}
-      value={value ?? DEFAULT}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.value === DEFAULT ? null : event.target.value)}
-    >
-      <option value={DEFAULT}>{nullLabel}</option>
-      {listed ? <option value={value}>{value}</option> : null}
-      {models.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.name}
-        </option>
-      ))}
-    </Select>
-  )
-}
-
 /** A reasoning effort picker for one model; empty while the model offers no choice. */
 export function EffortSelect({
   provider,
@@ -138,46 +92,17 @@ export function useAgentConfig(provider: AgentProvider) {
   return { config, settings, update }
 }
 
-/** The model, effort, and permission cells of an agent's card on the Agents page. */
-export function AgentDefaultCells({ provider }: { provider: AgentProvider }) {
+/** The most access a worker on this agent gets. */
+export function AgentPermissionSelect({ provider }: { provider: AgentProvider }) {
   const { t } = useTranslation()
-  const models = useAgentModels(provider)
   const { config, update } = useAgentConfig(provider)
-  const agent = t(`agent.${provider}`)
-  const nativeDefault = t('nativeDefault', { agent })
   return (
-    <>
-      <ModelSelect
-        provider={provider}
-        value={config.model}
-        nullLabel={nativeDefault}
-        label={t('agentsPage.modelOf', { agent })}
-        onChange={(model) =>
-          update({
-            model,
-            effort: model ? (models.find((m) => m.id === model)?.defaultEffort ?? null) : null
-          })
-        }
-      />
-      {hasEffort(provider) ? (
-        <EffortSelect
-          provider={provider}
-          model={config.model}
-          value={config.effort}
-          nullLabel={nativeDefault}
-          label={t('agentsPage.effortOf', { agent })}
-          onChange={(effort) => update({ effort })}
-        />
-      ) : (
-        <span className="owlto-agent-cell-none" aria-hidden="true" />
-      )}
-      <ChoiceSelect
-        className="owlto-agent-select"
-        value={config.permission}
-        choices={permissionChoices(t).filter((c) => agentPermissions(provider).includes(c.value))}
-        onChange={(permission) => update({ permission })}
-      />
-    </>
+    <ChoiceSelect
+      className="owlto-agent-select"
+      value={config.permission}
+      choices={permissionChoices(t).filter((c) => agentPermissions(provider).includes(c.value))}
+      onChange={(permission) => update({ permission })}
+    />
   )
 }
 

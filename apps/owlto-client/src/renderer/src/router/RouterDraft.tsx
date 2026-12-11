@@ -8,9 +8,9 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import {
   type AgentProvider,
-  projectOrder,
+  projectTiers,
   providerSchema,
-  usableAgents
+  tierAgents
 } from '../../../shared/agents'
 import type { Project, Router } from '../../../shared/app'
 import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '../../../shared/cards'
@@ -111,11 +111,11 @@ function useAgentChoices(projectId: string | null): AgentProvider[] {
   const project = useAppStore((s) =>
     projectId ? s.projects.find((p) => p.id === projectId) : undefined
   )
-  const defaults = useAppStore((s) => s.settings.agentOrder)
+  const defaults = useAppStore((s) => s.settings.agentTiers)
   return useMemo(() => {
-    // The project's order (or the app's), so the preferred agent comes first.
-    const order = projectOrder(project?.settings.agents ?? null, defaults)
-    return usableAgents(order).filter((p) => ready.includes(p))
+    // The agents in the project's tiers (or the app's), in the order they first appear.
+    const tiers = projectTiers(project?.settings.agents ?? null, defaults)
+    return tierAgents(tiers).filter((p) => ready.includes(p))
   }, [ready, project, defaults])
 }
 

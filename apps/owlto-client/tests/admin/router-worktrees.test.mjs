@@ -26,6 +26,9 @@ import {
 } from '../fixtures/router-harness.mjs'
 import { memoryRouterStore } from '../fixtures/router-store.mjs'
 
+const DEFAULT_TIERS =
+  'Model tiers, hardest tasks first (pass the number as tier), for the Workspace and projects without their own: 1. codex (its default model); 2. claude-code (its default model); 3. cursor (its default model); 4. antigravity (its default model)'
+
 test('worktrees are only offered for repositories with a commit', async (t) => {
   const { dir, repo, workspaces } = tempRepo(t)
   const plain = join(dir, 'plain')
@@ -302,21 +305,14 @@ test('the Router reads each project description in its project list', () => {
   )
   assert.equal(
     text,
-    'Coding agents connected: codex, cursor\nProjects:\n- api · p1 · default\n- web · p2 — Marketing site'
+    `Coding agents connected: codex, cursor\n${DEFAULT_TIERS}\nProjects:\n- api · p1 · default\n- web · p2 — Marketing site`
   )
-  assert.equal(renderProjects([], null, []), 'Coding agents connected: none')
+  assert.equal(renderProjects([], null, []), `Coding agents connected: none\n${DEFAULT_TIERS}`)
 })
 
-const pick = (models = [], effort = null) => ({ models, effort })
-const picks = (overrides = {}) => ({
-  codex: pick(),
-  'claude-code': pick(),
-  cursor: pick(),
-  antigravity: pick(),
-  ...overrides
-})
+const tier = (provider, model = null, effort = null) => ({ provider, model, effort })
 
-test('the Router reads the agents of projects that set their own', () => {
+test('the Router reads the tiers of projects that set their own', () => {
   const settings = (agents) => ({ description: '', agents })
   const text = renderProjects(
     [
@@ -326,24 +322,14 @@ test('the Router reads the agents of projects that set their own', () => {
         path: '/a',
         settings: settings({
           custom: true,
-          order: [
-            { id: 'claude-code', on: true },
-            { id: 'cursor', on: false },
-            { id: 'codex', on: true },
-            { id: 'antigravity', on: false }
-          ],
-          picks: picks({ 'claude-code': pick(['opus', 'sonnet'], 'high') })
+          tiers: [tier('claude-code', 'opus', 'high'), tier('codex'), tier('claude-code', 'sonnet')]
         })
       },
       {
         id: 'p2',
         name: 'web',
         path: '/w',
-        settings: settings({
-          custom: false,
-          order: [{ id: 'codex', on: true }],
-          picks: picks({ codex: pick(['gpt-6']) })
-        })
+        settings: settings({ custom: false, tiers: [tier('codex', 'gpt-6')] })
       }
     ],
     null,
@@ -353,24 +339,20 @@ test('the Router reads the agents of projects that set their own', () => {
     text,
     [
       'Coding agents connected: codex, claude-code',
+      DEFAULT_TIERS,
       'Projects:',
       '- api · p1',
-      '  agents, in order: claude-code (models: opus, sonnet; effort high), codex',
+      '  model tiers: 1. claude-code opus · effort high; 2. codex (its default model); 3. claude-code sonnet',
       '- web · p2'
     ].join('\n')
   )
 })
 
-test('the Router reads the app agent order once the user set one', () => {
-  const order = [
-    { id: 'claude-code', on: true },
-    { id: 'codex', on: false }
-  ]
+test('the Router reads the app model tiers', () => {
   assert.equal(
-    renderProjects([], null, ['codex'], order),
-    'Coding agents connected: codex\nAgent order for the Workspace and projects without their own: claude-code, cursor, antigravity'
+    renderProjects([], null, ['codex'], [tier('claude-code', 'opus', 'max'), tier('codex')]),
+    'Coding agents connected: codex\nModel tiers, hardest tasks first (pass the number as tier), for the Workspace and projects without their own: 1. claude-code opus · effort max; 2. codex (its default model)'
   )
-  assert.equal(renderProjects([], null, ['codex'], []), 'Coding agents connected: codex')
 })
 
 test('workers that write start together, each in its own worktree', async () => {
@@ -686,30 +668,28 @@ test('the host lists the sessions of every runtime, newest first, and routes by 
   assert.equal(workers.providerReady('cursor'), true)
 })
 
-test('dispatch follows the project agent order, models, and efforts', async () => {
+test('dispatch follows the project model tiers', async () => {
   const model = (id, efforts = []) => ({ id, name: id, efforts, isDefault: false })
-  const ORDERED = {
+  const TIERED = {
     ...PROJECT,
     settings: {
       description: '',
       agents: {
         custom: true,
-        order: [
-          { id: 'cursor', on: true },
-          { id: 'claude-code', on: true },
-          { id: 'codex', on: false },
-          { id: 'antigravity', on: false }
-        ],
-        picks: picks({ 'claude-code': pick(['gone', 'opus', 'sonnet'], 'max') })
+        tiers: [
+          tier('cursor'),
+          tier('claude-code', 'gone', 'max'),
+          tier('claude-code', 'sonnet', 'max')
+        ]
       }
     }
   }
   const { engine, service, router, current, created } = scripted({
     host: {
-      projects: [ORDERED],
+      projects: [TIERED],
       ready: ['codex', 'claude-code'],
       models: {
-        'claude-code': [model('haiku'), model('opus', ['high', 'max']), model('sonnet', ['high'])]
+        'claude-code': [model('haiku', ['high', 'max']), model('sonnet', ['high'])]
       },
       settings: {
         agents: {
@@ -724,45 +704,37 @@ test('dispatch follows the project agent order, models, and efforts', async () =
   engine.onRun = async (_input, tools) => {
     const dispatch = dispatchFrom(tools)
     for (const input of [
-      { goal: 'First choice' },
-      { goal: 'Named model', model: 'sonnet' },
-      { goal: 'Unlisted model', model: 'haiku' },
+      { goal: 'First connected tier' },
+      { goal: 'Easier tier', tier: 3 },
       { goal: 'Unused agent', provider: 'codex' },
-      { goal: 'Disconnected agent', provider: 'cursor' }
+      { goal: 'Disconnected tier', tier: 1 }
     ])
       results.push(await dispatch.execute(input).then(JSON.parse, (error) => error.code))
   }
   await send(service, router, 'go')
-  await waitFor(() => current().status === 'idle' && results.length === 5, 'dispatches')
+  await waitFor(() => current().status === 'idle' && results.length === 4, 'dispatches')
   assert.match(
     engine.runs[0].text,
-    /agents, in order: cursor, claude-code \(models: gone, opus, sonnet; effort max\)/
+    /model tiers: 1\. cursor \(its default model\); 2\. claude-code gone/
   )
-  assert.deepEqual(results.slice(2), [
-    'invalid_request',
-    'provider_unavailable',
-    'provider_unavailable'
-  ])
+  assert.deepEqual(results.slice(2), ['provider_unavailable', 'provider_unavailable'])
   assert.deepEqual(
     created.map((s) => [s.provider, s.model, s.effort, s.permission]),
     [
-      ['claude-code', 'opus', 'max', 'read-only'],
+      ['claude-code', null, 'max', 'read-only'],
       ['claude-code', 'sonnet', null, 'read-only']
     ],
-    'skips the disconnected agent; an effort the named model lacks is dropped'
+    "a dropped model falls back to the agent's own; an effort the model lacks is dropped"
   )
   service.close()
 })
 
-test('dispatch in the Workspace follows the app agent order', async () => {
+test('dispatch in the Workspace follows the app model tiers', async () => {
   const { engine, service, router, current, created } = scripted({
     host: {
       ready: ['codex', 'claude-code'],
       settings: {
-        agentOrder: [
-          { id: 'claude-code', on: true },
-          { id: 'codex', on: false }
-        ]
+        agentTiers: [{ provider: 'claude-code', model: null, effort: null }]
       }
     }
   })
@@ -779,7 +751,7 @@ test('dispatch in the Workspace follows the app agent order', async () => {
   await waitFor(() => current().status === 'idle' && results.length === 2, 'dispatches')
   assert.match(
     engine.runs[0].text,
-    /Agent order for the Workspace and projects without their own: claude-code/
+    /for the Workspace and projects without their own: 1\. claude-code \(its default model\)/
   )
   assert.equal(results[1], 'provider_unavailable')
   assert.deepEqual(
