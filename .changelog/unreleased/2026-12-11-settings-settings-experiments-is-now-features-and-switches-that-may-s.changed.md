@@ -1,1 +1,1 @@
-- Settings: Experiments is now Features, and switches that may still change carry a Beta badge. (#314)
+- Settings: Experiments is now Features, and switches that may still change carry a Beta badge. The Memory page is hidden until Memory page is turned on there. (#314)

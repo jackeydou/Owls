@@ -332,8 +332,10 @@ export const layoutSettingsSchema = z.object({
   threadDevices: z.array(deviceIdSchema).max(100).nullable().catch(null).default(null)
 })
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
-/** Features still being tried out; each is off until the user turns it on. */
+/** Features the user turns on in Settings → Features; each is off until then. */
 export const experimentsSettingsSchema = z.object({
+  /** Shows the Memory page in Settings. Memory itself works either way. */
+  memoryPage: z.boolean().catch(false).default(false),
   /** A thread bar button that starts Dreaming on that thread right away. */
   manualDreaming: z.boolean().catch(false),
   /** Routers on paired Macs message each other and read each other's projects. */
@@ -343,6 +345,7 @@ export const experimentsSettingsSchema = z.object({
 })
 export type ExperimentsSettings = z.infer<typeof experimentsSettingsSchema>
 export const defaultExperimentsSettings: ExperimentsSettings = {
+  memoryPage: false,
   manualDreaming: false,
   crossDevice: false,
   miniapps: false

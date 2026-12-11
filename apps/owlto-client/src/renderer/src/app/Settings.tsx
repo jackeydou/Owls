@@ -203,7 +203,10 @@ function SettingsNav() {
   // Shares the main sidebar's width, so switching to Settings keeps the same edge.
   const { width, handle } = usePaneWidth('sidebar', 'right')
   const remoteRouter = useRemoteRouterEnabled()
-  const tabs = remoteRouter ? TABS : TABS.filter((tab) => tab.id !== 'devices')
+  const memoryPage = useAppStore((s) => s.settings.experiments.memoryPage)
+  const tabs = TABS.filter(
+    (tab) => (remoteRouter || tab.id !== 'devices') && (memoryPage || tab.id !== 'memory')
+  )
   return (
     <nav
       className="router-sidebar owlto-settings-nav"
@@ -257,8 +260,11 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
 }
 
 export function SettingsPage() {
-  const tab = useAppStore((s) => s.settingsTab)
+  const openTab = useAppStore((s) => s.settingsTab)
+  const memoryPage = useAppStore((s) => s.settings.experiments.memoryPage)
   const project = useAppStore((s) => s.settingsProject)
+  // The Memory page is hidden until it is turned on in Features.
+  const tab = openTab === 'memory' && !memoryPage ? 'general' : openTab
   const Pane = PANES[tab]
   const key = tab === 'project' && project ? `project:${project.projectId}:${project.page}` : tab
   return (

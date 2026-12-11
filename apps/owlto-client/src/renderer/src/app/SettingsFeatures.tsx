@@ -15,6 +15,19 @@ export function FeaturesSettingsPane() {
     <section className="owlto-settings-section">
       <h2>{t('features.title')}</h2>
       <SettingRow
+        label={t('features.memoryPage')}
+        htmlFor="features-memory-page"
+        description={t('features.memoryPageHelp')}
+      >
+        <Switch
+          id="features-memory-page"
+          checked={experiments.memoryPage}
+          onCheckedChange={(memoryPage) =>
+            void saveSettings({ ...settings, experiments: { ...experiments, memoryPage } })
+          }
+        />
+      </SettingRow>
+      <SettingRow
         label={t('features.manualDreaming')}
         htmlFor="features-manual-dreaming"
         beta
