@@ -1,0 +1,1 @@
+- Settings: Workspace settings moved under Agents, which folds open in the sidebar. (#315)
