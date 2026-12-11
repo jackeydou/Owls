@@ -221,6 +221,9 @@ export const routerEn = {
   'openIn.menuLabel': 'Open in',
   'github.title': 'GitHub',
   'github.body': 'See the pull requests and checks of your workers. Read only.',
+  'github.followUps': 'Auto follow-up on pull requests',
+  'github.followUpsHelp':
+    'When a pull request a worker opened gets failing checks, a change request, a merge conflict, or a new comment from a collaborator, Owlto sends it to that worker. Checked every 2 minutes while Owlto is open, at most 8 follow-ups per pull request a day.',
   'github.account': 'Account',
   'github.signedInAs': 'Connected as {{login}}.',
   'github.methods': 'Connection',
@@ -588,6 +591,9 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'workerState.failed': '失败',
   'github.title': 'GitHub',
   'github.body': '查看 Worker 的 PR 和检查状态，只读。',
+  'github.followUps': 'PR 自动跟进',
+  'github.followUpsHelp':
+    'Worker 开的 PR 出现 CI 失败、要求修改、合并冲突或协作者的新评论时，交给这个 Worker 接着处理。Owlto 开着时每 2 分钟检查一次，每个 PR 每天最多跟进 8 次。',
   'github.account': '账号',
   'github.signedInAs': '已连接 {{login}}。',
   'github.methods': '连接方式',

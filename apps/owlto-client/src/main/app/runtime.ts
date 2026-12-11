@@ -32,11 +32,6 @@ export {
 export { peerAskSummaries } from '../../shared/peers.js'
 export { parseGitHubRepo, saveProjectSchema } from '../../shared/projects.js'
 export {
-  countPullRequests,
-  listPullRequests,
-  sortPullRequests
-} from '../../shared/pull-request-list.js'
-export {
   formatRemoteInvite,
   normalizePairingCode,
   parseRemoteAddress,
@@ -69,6 +64,7 @@ export { ascToken } from '../app-store/jwt.js'
 export { AppStoreService, ascAccountId } from '../app-store/service.js'
 export { AscAccountStore } from '../app-store/store.js'
 export { AppStoreWatcher, appStoreChanges, changeNotice } from '../app-store/watcher.js'
+export { AgentPullRequests, reportedPullRequests } from '../automations/agent-pull-requests.js'
 export { PullRequestWatcher, pullRequestChanges } from '../automations/pull-request-events.js'
 export { AutomationService } from '../automations/service.js'
 export { AutomationStore } from '../automations/store.js'
@@ -154,7 +150,6 @@ export {
   routerInstructions
 } from '../router/engines/factory.js'
 export { OwltoEngine } from '../router/engines/owlto.js'
-export { ProjectPullRequests, reportedPullRequests } from '../router/project-pull-requests.js'
 export { projectInstructions, ROUTER_PROMPT_VERSION } from '../router/prompt.js'
 export {
   cardsText,

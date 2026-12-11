@@ -42,6 +42,7 @@ import { registerAppStoreIpc } from '../app-store/ipc.js'
 import { AppStoreService } from '../app-store/service.js'
 import { AscAccountStore } from '../app-store/store.js'
 import { AppStoreWatcher } from '../app-store/watcher.js'
+import { AgentPullRequests } from '../automations/agent-pull-requests.js'
 import { PullRequestWatcher } from '../automations/pull-request-events.js'
 import { AutomationService } from '../automations/service.js'
 import { AutomationStore } from '../automations/store.js'
@@ -112,7 +113,6 @@ import {
   type EngineDeps,
   ephemeralEngineFactory
 } from '../router/engines/factory.js'
-import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
 import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
@@ -709,7 +709,7 @@ void app
     const workerGitHub: WorkerGitHub = new WorkerGitHub(router, github, (workerId, status) =>
       emit({ type: 'worker-github', workerId, status })
     )
-    const pullRequests = new ProjectPullRequests(
+    const pullRequests = new AgentPullRequests(
       {
         projects,
         workers: () => router?.snapshot().workers ?? [],
@@ -748,7 +748,6 @@ void app
     service.attachGitHub({
       auth: github,
       workers: workerGitHub,
-      pullRequests,
       feedback,
       watcher
     })
@@ -867,11 +866,7 @@ void app
           sendMiniappAppearance()
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
-        if (
-          saved.language !== previous.language ||
-          saved.pullRequestsVisible !== previous.pullRequestsVisible
-        )
-          applyAppMenu(saved, menu)
+        if (saved.language !== previous.language) applyAppMenu(saved, menu)
       },
       analytics
     )

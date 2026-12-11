@@ -176,22 +176,22 @@ function TokenMethod({ account }: { account: GitHubAccount }) {
 
 const METHOD_BODIES = { app: AppMethod, 'gh-cli': CliMethod, token: TokenMethod }
 
-/** Whether the sidebar offers the Pull requests page. */
-function PullRequestsSetting() {
+/** Whether changes on agents' pull requests go back to the worker that opened them. */
+function FollowUpsSetting() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
   return (
     <SettingRow
-      label={t('pulls.setting')}
-      htmlFor="github-pull-requests"
-      description={t('pulls.settingHelp')}
+      label={t('github.followUps')}
+      htmlFor="github-follow-ups"
+      description={t('github.followUpsHelp')}
     >
       <Switch
-        id="github-pull-requests"
-        checked={settings.pullRequestsVisible}
-        onCheckedChange={(pullRequestsVisible) =>
-          void saveSettings({ ...settings, pullRequestsVisible })
+        id="github-follow-ups"
+        checked={settings.pullRequestFollowUps}
+        onCheckedChange={(pullRequestFollowUps) =>
+          void saveSettings({ ...settings, pullRequestFollowUps })
         }
       />
     </SettingRow>
@@ -238,7 +238,7 @@ export function GitHubSettingsPane() {
           )
         })}
       </div>
-      <PullRequestsSetting />
+      <FollowUpsSetting />
     </section>
   )
 }

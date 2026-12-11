@@ -1,9 +1,5 @@
 import type { Project } from '../../shared/app.js'
-import type {
-  AgentPullRequest,
-  ProjectPullRequestsStatus,
-  PullRequestOverview
-} from '../../shared/github.js'
+import type { AgentPullRequest } from '../../shared/github.js'
 import type { RouterWorker, WorkerPullRequestLink } from '../../shared/router.js'
 import { workerHome } from '../../shared/workspace.js'
 import type { GitHubHttp } from '../github/auth.js'
@@ -14,11 +10,11 @@ import {
   lookupPullRequests,
   parseGitHubRemote
 } from '../github/pull-requests.js'
-import type { WorkerGitHubAuth } from './worker-github.js'
-import type { WorkerRemoteBranch } from './worktrees.js'
+import type { WorkerGitHubAuth } from '../router/worker-github.js'
+import type { WorkerRemoteBranch } from '../router/worktrees.js'
 
-/** The parts of the app that the project pull request list reads and writes. */
-export type ProjectPullRequestsHost = {
+/** The parts of the app that finding agent pull requests reads and writes. */
+export type AgentPullRequestsHost = {
   projects(): Project[]
   workers(): RouterWorker[]
   /** The workspace folder, for which project a workspace worker counts under (`workerHome`). */
@@ -53,20 +49,25 @@ export function reportedPullRequests(worker: RouterWorker, repository: GitHubRep
   return [...numbers].sort((a, b) => a - b)
 }
 
+export type AgentPullRequestsRead =
+  | { kind: 'signed-out' }
+  /** Newest activity first; projects GitHub cannot answer for are left out. */
+  | { kind: 'ready'; pullRequests: AgentPullRequest[] }
+
 /**
- * Every pull request agents opened, per project. Each worker's pull request is
+ * Every pull request agents opened, for follow-ups. Each worker's pull request is
  * found by its branch (Owlto names it `owlto/<workerId>`, or the branch the
  * worker switched to), by the link a previous lookup saved, and by pull
  * request links in its report. One request per project covers all its workers.
  */
-export class ProjectPullRequests {
+export class AgentPullRequests {
   constructor(
-    private readonly host: ProjectPullRequestsHost,
+    private readonly host: AgentPullRequestsHost,
     private readonly auth: WorkerGitHubAuth,
     private readonly http: GitHubHttp = fetch
   ) {}
 
-  async read(): Promise<PullRequestOverview> {
+  async read(): Promise<AgentPullRequestsRead> {
     const token = await this.auth.token()
     if (!token) return { kind: 'signed-out' }
     const workers = this.host.workers()
@@ -74,17 +75,19 @@ export class ProjectPullRequests {
     const workspace = this.host.workspace()
     const homes = new Map(workers.map((w) => [w.id, workerHome(w, listed, workspace)]))
     try {
-      const projects = await Promise.all(
-        listed.map(async (project) => ({
-          projectId: project.id,
-          status: await this.project(
+      const found = await Promise.all(
+        listed.map((project) =>
+          this.project(
             project,
             workers.filter((w) => homes.get(w.id) === project.id),
             token
           )
-        }))
+        )
       )
-      return { kind: 'ready', projects, fetchedAt: new Date().toISOString() }
+      const pullRequests = found
+        .flat()
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number)
+      return { kind: 'ready', pullRequests }
     } catch (error) {
       if (!(error instanceof GitHubRequestError) || error.reason !== 'unauthorized') throw error
       this.auth.invalidate()
@@ -96,34 +99,24 @@ export class ProjectPullRequests {
     project: Project,
     workers: RouterWorker[],
     token: string
-  ): Promise<ProjectPullRequestsStatus> {
+  ): Promise<AgentPullRequest[]> {
+    if (!workers.length) return []
     const remoteUrl = await this.host.projectRemoteUrl(project)
     const repository = remoteUrl ? parseGitHubRemote(remoteUrl) : null
-    if (!repository) return { kind: 'unsupported' }
+    if (!repository) return []
     const asks = await Promise.all(workers.map((w) => this.ask(w, repository)))
     try {
       const found = await lookupPullRequests(this.http, token, repository, {
         branches: asks.flatMap((a) => (a.branch ? [a.branch] : [])),
         numbers: asks.flatMap((a) => a.numbers)
       })
-      if (found.kind === 'no-access')
-        return {
-          kind: this.auth.method() === 'app' ? 'not-installed' : 'no-access',
-          ...repository
-        }
-      return {
-        kind: 'ready',
-        ...repository,
-        pullRequests: this.match(asks, found.byBranch, found.byNumber, repository)
-      }
+      if (found.kind === 'no-access') return []
+      return this.match(asks, found.byBranch, found.byNumber, repository)
     } catch (error) {
       // A revoked sign-in affects every project, so the whole read answers it.
       if (error instanceof GitHubRequestError && error.reason === 'unauthorized') throw error
-      const reason =
-        error instanceof GitHubRequestError && error.reason === 'rate-limited'
-          ? 'rate-limited'
-          : 'unavailable'
-      return { kind: 'failed', reason }
+      // A project GitHub cannot answer now is read again at the next poll.
+      return []
     }
   }
 
@@ -167,8 +160,6 @@ export class ProjectPullRequests {
         if (found && !result.has(number)) result.set(number, { ...found, workerId: ask.workerId })
       }
     }
-    return [...result.values()].sort(
-      (a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number
-    )
+    return [...result.values()]
   }
 }

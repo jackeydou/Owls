@@ -34,7 +34,7 @@ import {
 import { deviceIconSchema } from './device-icons.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from './feedback.js'
 import type { FilePreviewResult, FileTarget, OpenFileIn } from './file-preview.js'
-import type { GitHubAccount, PullRequestOverview, WorkerGitHubStatus } from './github.js'
+import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
 import {
   defaultMemorySettings,
   type MemoryCategoryAction,
@@ -398,8 +398,6 @@ export const settingsSchema = z.object({
   experiments: experimentsSettingsSchema.default(defaultExperimentsSettings),
   /** Null means the default channel, stable, whichever build is installed. */
   updateChannel: updateChannelSchema.nullable().default(null),
-  /** Shows the Pull requests page in the sidebar; added later, so older rows show it. */
-  pullRequestsVisible: z.boolean().default(true),
   /**
    * Sends GitHub events on an agent's pull request (failing CI, requested changes,
    * new comments) to the worker that opened it; added later, so older rows have it on.
@@ -776,8 +774,6 @@ export interface OwltoAPI {
   gitHubSignOut(): Promise<Reply<void>>
   watchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
   unwatchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
-  /** Every pull request agents opened, per project, read from GitHub now. */
-  pullRequests(): Promise<Reply<PullRequestOverview>>
   /** The app and system facts feedback can attach, for the dialog's preview. */
   feedbackDiagnostics(): Promise<Reply<FeedbackDiagnostics>>
   /** Files feedback as a GitHub issue, as the user or through their browser. */

@@ -86,7 +86,6 @@ const api: OwltoAPI = {
   gitHubSignOut: () => ipcRenderer.invoke('owlto:github-sign-out'),
   watchWorkerGitHub: (input) => ipcRenderer.invoke('owlto:github-watch-worker', input),
   unwatchWorkerGitHub: (input) => ipcRenderer.invoke('owlto:github-unwatch-worker', input),
-  pullRequests: () => ipcRenderer.invoke('owlto:github-pull-requests'),
   feedbackDiagnostics: () => ipcRenderer.invoke('owlto:feedback-diagnostics'),
   sendFeedback: (input) => ipcRenderer.invoke('owlto:feedback-send', input),
   agentUsage: (refresh: boolean) => ipcRenderer.invoke('owlto:agent-usage', refresh),

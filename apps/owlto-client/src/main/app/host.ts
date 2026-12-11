@@ -32,7 +32,7 @@ import type {
 } from '../../shared/cards.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from '../../shared/feedback.js'
 import type { FileBase, FilePreviewResult, FileTarget } from '../../shared/file-preview.js'
-import type { GitHubAccount, PullRequestOverview } from '../../shared/github.js'
+import type { GitHubAccount } from '../../shared/github.js'
 import type {
   MemoryCategoryAction,
   MemoryExportFormat,
@@ -79,7 +79,6 @@ import type { DreamingRunner } from '../memory/dreaming.js'
 import type { MemoryService } from '../memory/service.js'
 import type { MemorySweeper } from '../memory/sweep.js'
 import type { DreamingTriggers } from '../memory/triggers.js'
-import type { ProjectPullRequests } from '../router/project-pull-requests.js'
 import type { RouterService, WorkerHost } from '../router/service.js'
 import type { WorkerGitHub } from '../router/worker-github.js'
 import type { UsageLedger } from '../usage/ledger.js'
@@ -114,7 +113,6 @@ export class OwltoHost {
   private github: {
     auth: GitHubAuth
     workers: WorkerGitHub
-    pullRequests: ProjectPullRequests
     feedback: FeedbackSender
     /** Turns changes on agent pull requests into follow-ups. */
     watcher: PullRequestWatcher
@@ -537,9 +535,6 @@ export class OwltoHost {
       entry.at = Date.now()
     })
     return value
-  }
-  pullRequests(): Promise<PullRequestOverview> {
-    return this.requireGitHub().pullRequests.read()
   }
   feedbackDiagnostics(): FeedbackDiagnostics {
     return this.requireGitHub().feedback.diagnostics()

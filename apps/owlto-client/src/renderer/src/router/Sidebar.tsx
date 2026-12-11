@@ -3,7 +3,6 @@ import {
   CardsIcon,
   FolderIcon,
   GaugeIcon,
-  GitPullRequestIcon,
   NetworkIcon,
   PlusIcon,
   SettingsIcon
@@ -215,22 +214,13 @@ export function Sidebar() {
   const onMap = useAppStore((s) => s.view === 'map')
   const onCards = useAppStore((s) => s.view === 'cards')
   const onProjects = useAppStore((s) => s.view === 'projects')
-  const onPulls = useAppStore((s) => s.view === 'pulls')
   const onAutomations = useAppStore((s) => s.view === 'automations')
-  const pullsVisible = useAppStore((s) => s.settings.pullRequestsVisible)
   // Another device's Router shows only its threads and Overview; the rest is this Mac's. With the
   // merged list those stay in reach and switch the window back to this Mac.
   const remote = useViewingRemote()
   const drafting = useAppStore((s) => s.view === 'chat' && s.threadId === null)
-  const {
-    showMap,
-    showCards,
-    showProjects,
-    showPullRequests,
-    showAutomations,
-    showSettings,
-    newThread
-  } = useAppStore()
+  const { showMap, showCards, showProjects, showAutomations, showSettings, newThread } =
+    useAppStore()
   const { threads: all, fleet } = useListedThreads()
   const filter = useDeviceFilter()
   const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
@@ -326,17 +316,6 @@ export function Sidebar() {
           </button>
         </>
       )}
-      {pullsVisible && !mine ? (
-        <button
-          type="button"
-          className="router-sidebar-item router-sidebar-action"
-          aria-current={onPulls || undefined}
-          onClick={() => void onThisMac(showPullRequests)()}
-        >
-          <GitPullRequestIcon size={17} />
-          <span>{t('pulls.title')}</span>
-        </button>
-      ) : null}
       <div className="router-sidebar-threads owlto-scrollbar-none">
         {pinned.length ? (
           <ThreadGroup

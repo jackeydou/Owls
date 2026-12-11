@@ -1,0 +1,1 @@
+- GitHub: removed the Pull requests page and its sidebar and menu entries; worker pull request status and auto follow-up stay, and the auto follow-up switch moved to Settings → GitHub. (#309)
