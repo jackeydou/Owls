@@ -11,6 +11,26 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1100-beta.1
+
+### Highlights
+
+- Settings: one Agents page with model tiers, an ordered list of agent, model, and effort that the Router picks from by how hard the task is.
+
+### Changes
+
+- Mini apps (experiment): install an owlto-mini-app skill into Claude Code, Codex, Cursor, and Antigravity from the Mini apps tab, so agents outside Owlto can build mini apps; apps can now import small images and fonts. (#306)
+
+- GitHub: removed the Pull requests page and its sidebar and menu entries; worker pull request status and auto follow-up stay, and the auto follow-up switch moved to Settings → GitHub. (#309)
+
+- Mini apps (experiment): delete an app from its settings, after confirming; this removes its folder (code and build) and all data Owlto keeps for it (storage, permissions, settings, hotkey, AI call log). (#308)
+
+- Settings: one Agents page lists every coding agent with its account and access, then the model tiers: an ordered list of agent, model, and effort that the Router picks from by how hard the task is, harder tasks higher up. Projects can keep their own tiers. The Router & Workers page and the Workers' highest-permission cap are gone. (#310)
+
+### Fixes
+
+- Settings: the Back button and the sidebar toggle sit further from the macOS window controls, so their hover background no longer touches the green light; the left sidebar's thread list scrolls without showing a scrollbar. (#307)
+
 ## 2026.12.900-beta.1
 
 ### Highlights
