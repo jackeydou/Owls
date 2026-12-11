@@ -1,1 +1,1 @@
-- Mini apps: the Apps folder and the agent skill install are set in Settings → Features → Mini apps; the Apps project no longer has its own settings pages. (#317)
+- Mini apps: the Apps folder is set in Settings → Features → Mini apps; the Apps project no longer has its own settings pages. (#317)

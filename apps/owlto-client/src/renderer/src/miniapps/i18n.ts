@@ -76,9 +76,6 @@ export const miniappsEn = {
   'miniapps.card.off': 'Turn on Mini apps in Settings → Features to open it.',
   'miniapps.card.badId': 'Add id="app-id", the folder name of a mini app in the Apps folder.',
   'miniapps.skill.open': 'Agent skill',
-  'miniapps.skill.rowHelp':
-    'Adds the skill to the skills folders of the coding agents you use outside Owlto, so they can build mini apps too.',
-  'miniapps.skill.manage': 'Manage…',
   'miniapps.skill.openLabel': 'Install the mini app skill for coding agents',
   'miniapps.skill.title': 'Mini app skill for coding agents',
   'miniapps.skill.intro':
@@ -176,9 +173,6 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.card.off': '在 设置 → 功能 里打开「小应用」后才能打开。',
   'miniapps.card.badId': '加上 id="app-id"，写 Apps 文件夹里某个小应用的文件夹名。',
   'miniapps.skill.open': 'Agent 技能',
-  'miniapps.skill.rowHelp':
-    '把技能放进你在 Owlto 之外使用的编码 Agent 的技能文件夹，让它们也能做小应用。',
-  'miniapps.skill.manage': '管理…',
   'miniapps.skill.openLabel': '为编码 Agent 安装小应用技能',
   'miniapps.skill.title': '给编码 Agent 的小应用技能',
   'miniapps.skill.intro':
