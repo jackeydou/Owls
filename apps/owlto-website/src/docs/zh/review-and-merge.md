@@ -4,7 +4,7 @@ navTitle: 审阅与合并结果
 description: 查看 Worker 的 diff，在编辑器中打开它的 worktree，合并分支或创建 Pull Request，在 Owlto 中跟进 PR 状态，以及清理 worktree 和分支。
 group: guides
 order: 3
-updated: 2026-11-16
+updated: 2026-12-11
 related: projects-and-worktrees, quickstart, troubleshooting
 footer: true
 ---
@@ -56,14 +56,12 @@ git merge owlto/w_1a2b3c4d
 
 ## 在 Owlto 中跟进 Pull Request
 
-**Pull requests** 页面列出 Worker 创建的 PR，包括状态（打开、草稿、已合并、已关闭）、合并冲突、评审结论、检查状态和最近的评论。可以按合并状态、检查结果或项目筛选，并按**需要处理**、**最近更新**、**最新创建**或**最早创建**排序。页面每分钟刷新一次。
+Worker 创建 PR 后，它的面板会显示这个 PR 的状态和检查结果。这需要：
 
-它需要：
-
-- 在**设置 → GitHub** 中连接 GitHub，方式可以是 Owlto GitHub App、`gh` CLI 或 Personal access token。使用 GitHub App 时，还需要把 App 安装到该仓库。
+- 在**设置 → 开发者工具 → GitHub**中连接 GitHub，方式可以是 Owlto GitHub App、`gh` CLI 或 Personal access token。使用 GitHub App 时，还需要把 App 安装到该仓库。
 - 项目的远程仓库在 github.com 上。
 
-**自动跟进**开启时（默认开启），Owlto 会关注 Worker 创建的未关闭 PR，并把需要处理的事件（例如合并冲突）发回创建该 PR 的 Worker，每个 PR 每天最多 8 次。可以在**设置 → GitHub** 中关闭 **Pull requests 页面**。
+**PR 自动跟进**开启时（默认开启，位于**设置 → 开发者工具 → GitHub**），Owlto 会关注 Worker 创建的未关闭 PR，并把需要处理的事件（例如检查失败、要求修改或新评论）发回创建该 PR 的 Worker，每个 PR 每天最多 8 次。
 
 ## 清理 worktree 和分支
 

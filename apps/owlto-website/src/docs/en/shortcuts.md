@@ -4,7 +4,7 @@ navTitle: Keyboard shortcuts
 description: Every keyboard shortcut in Owlto, for threads, the Overview map, notes, settings, the @ menu, and the message boxes.
 group: reference
 order: 1
-updated: 2026-11-16
+updated: 2026-12-11
 related: steer-workers, quickstart
 footer: true
 ---
@@ -15,7 +15,7 @@ footer: true
 | --- | --- |
 | `⌘N` | New thread |
 | `⌘J` | Open the Overview map. Press again to go back. |
-| `⌘K` | Open your notes. Press again to go back. |
+| `⌘K` | Open your notes, when Notes is on in **Settings → Features**. Press again to go back. |
 | `⌘,` | Open Settings |
 | `⌘B` | Show or hide the sidebar |
 | `⌥⌘B` | Show or hide the right sidebar |
@@ -30,7 +30,7 @@ footer: true
 | `Enter` | Thread | New line |
 | `Enter` | Worker panel | Send to the worker |
 | `Shift+Enter` | Worker panel | New line |
-| `@` | Thread | Mention a worker, a note, or a project |
+| `@` | Thread | Mention a worker, an agent, a note, or a project |
 | `Backspace` | Thread, empty box | Stop addressing a mentioned worker |
 
 ## The @ menu

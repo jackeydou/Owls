@@ -4,7 +4,7 @@ navTitle: Parallel tasks across projects
 description: Send one request that spans several repositories, help the Router pick the right project and agent, and know the limits on how many workers run at once.
 group: guides
 order: 1
-updated: 2026-11-16
+updated: 2026-12-11
 related: projects-and-worktrees, router-and-workers, review-and-merge
 ---
 
@@ -37,16 +37,16 @@ Each project's settings shape how the Router uses it:
 | Setting | Where | Effect |
 | --- | --- | --- |
 | Description | General | Helps the Router pick the right project for a task |
-| Coding agents | Coding agents | Which agents and models take this project's tasks, top first |
+| Model tiers | Coding agents | With **Set for this project** on, this project's own agent, model, and effort tiers instead of the app's |
 | Start from branch | Git | Which branch new worktrees start from, for example `origin/main` instead of your current branch |
 | Instructions | Instructions | General, code review, and pull request instructions added to every worker's prompt in this project |
 
-You can also just say what you want: "Use Codex for the API task" or "Start from origin/main". The Router passes the agent, model, permission, and starting point to each worker it dispatches.
+You can also just say what you want: "Use Codex for the API task" or "Start from origin/main". You can also type `@` and pick an agent. The Router passes the tier, permission, and starting point to each worker it dispatches.
 
 ## Limits on parallel work
 
 - Up to **4 workers** run at the same time. Up to 16 more wait in a queue and start as slots free up.
-- Workers that edit code run side by side only when each gets its own worktree. That needs a git project with at least one commit, and **Run code-editing workers side by side** turned on in **Settings → Router & Workers** (it's on by default).
+- Workers that edit code run side by side only when each gets its own worktree. That needs a git project with at least one commit, and **Run code-editing workers side by side** turned on in **Settings → Agents → Workspace** (it's on by default).
 - Writers that share the project folder, for example in a folder without git, run one at a time per project. Read-only workers always run in parallel.
 
 ## Follow progress

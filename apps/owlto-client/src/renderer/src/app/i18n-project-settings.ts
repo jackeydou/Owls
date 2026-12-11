@@ -48,13 +48,6 @@ export const projectSettingsEn = {
   'projectSettings.location': 'Location',
   'projectSettings.appsFolder': 'Apps folder',
   'projectSettings.appsFolderHelp': 'One folder per mini app.',
-  'projectSettings.miniappAiProvider': 'Agent for mini app AI',
-  'projectSettings.miniappAiProviderDefault': 'Router’s agent ({{agent}})',
-  'projectSettings.miniappAiProviderHelp':
-    'Answers the AI requests mini apps make, such as explaining a sentence.',
-  'projectSettings.miniappAiModel': 'Model for mini app AI',
-  'projectSettings.miniappAiModelHelp':
-    'A smaller model answers in seconds and costs less; the default is the agent’s own.',
   'projectSettings.description': 'Description',
   'projectSettings.descriptionHelp': 'Helps the Router pick the right project for a task.',
   'projectSettings.descriptionPlaceholder': 'For example: the marketing site, built with Astro.',
@@ -135,12 +128,6 @@ export const projectSettingsZh: Record<keyof typeof projectSettingsEn, string> =
   'projectSettings.location': '位置',
   'projectSettings.appsFolder': '小应用文件夹',
   'projectSettings.appsFolderHelp': '每个小应用一个文件夹。',
-  'projectSettings.miniappAiProvider': '小应用 AI 使用的 agent',
-  'projectSettings.miniappAiProviderDefault': '跟随 Router 的 agent（{{agent}}）',
-  'projectSettings.miniappAiProviderHelp': '回答小应用发出的 AI 请求，比如解释一个句子。',
-  'projectSettings.miniappAiModel': '小应用 AI 使用的模型',
-  'projectSettings.miniappAiModelHelp':
-    '小一些的模型几秒就能回答，花费也更少；默认使用该 agent 自己的默认模型。',
   'projectSettings.description': '描述',
   'projectSettings.descriptionHelp': '帮助协调者为任务选择合适的项目。',
   'projectSettings.descriptionPlaceholder': '例如：公司官网，使用 Astro 构建。',

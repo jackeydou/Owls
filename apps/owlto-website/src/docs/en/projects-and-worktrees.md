@@ -4,7 +4,7 @@ navTitle: Projects, Workspace, and worktrees
 description: How projects and the Workspace folder work, how each code-editing worker gets its own git worktree and branch, what is and isn't copied into it, and when workers share your checkout.
 group: concepts
 order: 2
-updated: 2026-11-16
+updated: 2026-12-11
 related: review-and-merge, parallel-tasks, troubleshooting
 footer: true
 ---
@@ -23,15 +23,15 @@ footer: true
 
 Add a project from the **Projects** sidebar: **Open project** (an existing folder), **Open GitHub project** (clone into `~/Owlto/projects`), or **Quick start** (a new empty git repository).
 
-Cloning first uses your own git setup, so public repositories and SSH or keychain credentials work without a GitHub connection. If an https clone of a private repository fails, Owlto retries with your GitHub connection from **Settings → GitHub**.
+Cloning first uses your own git setup, so public repositories and SSH or keychain credentials work without a GitHub connection. If an https clone of a private repository fails, Owlto retries with your GitHub connection from **Settings → Developer Tools → GitHub**.
 
-Each project has its own settings: name, icon, color, a description that helps the Router pick it, the branch new worktrees start from, the remote, the coding agents it uses, and instructions added to every worker's prompt.
+Each project has its own settings: name, icon, color, a description that helps the Router pick it, the branch new worktrees start from, the remote, its own model tiers, and instructions added to every worker's prompt.
 
 ## The Workspace
 
 Tasks that don't belong to a project, like a quick script or research, run in the Workspace folder. These tasks don't get worktrees; each one is told to use a subfolder named for the task. The Workspace is listed first under Projects and on the map.
 
-When a folder directly inside the Workspace becomes a git repository, Owlto offers **Make project** to turn it into its own project. **Merge into Workspace** does the reverse. Change the folder in **Settings → Router & Workers → Workspace folder**.
+When a folder directly inside the Workspace becomes a git repository, Owlto offers **Make project** to turn it into its own project. **Merge into Workspace** does the reverse. Change the folder in **Settings → Agents → Workspace**.
 
 ## How a worker gets its own copy
 
@@ -61,7 +61,7 @@ A worker works directly in the project folder, without a worktree, when:
 
 - the folder isn't a git repository, or the repository has no commits yet
 - the worker is read-only
-- **Run code-editing workers side by side** is turned off in **Settings → Router & Workers**
+- **Run code-editing workers side by side** is turned off in **Settings → Agents → Workspace**
 - the Router chose your checkout on purpose, because the task needs your uncommitted changes or must merge a worker's branch into it
 
 Writers that share the project folder run one at a time per project, so they don't edit the same files at once.
