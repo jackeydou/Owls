@@ -8,6 +8,7 @@ import type { AppSettings, Project, Session } from '../../shared/app.js'
 import {
   defaultAppLogo,
   defaultExperimentsSettings,
+  defaultFeatureSettings,
   defaultLayoutSettings,
   migrateConnectedAgents,
   projectSchema,
@@ -59,6 +60,7 @@ export class OwltoStore {
           miniapps: defaultMiniappSettings,
           layout: defaultLayoutSettings,
           experiments: defaultExperimentsSettings,
+          features: defaultFeatureSettings,
           updateChannel: null,
           pullRequestsVisible: true,
           pullRequestFollowUps: true,
@@ -126,10 +128,10 @@ export class OwltoStore {
   }
   /**
    * The projects Owlto shows and dispatches to. The Apps project is left out while the mini
-   * apps experiment is off; its row stays, so turning it back on brings its threads back.
+   * apps switch is off; its row stays, so turning it back on brings its threads back.
    */
   projects(): Project[] {
-    const miniapps = this.settings().experiments.miniapps
+    const miniapps = this.settings().features.miniapps
     return this.allProjects().filter((project) => miniapps || project.fixed !== 'apps')
   }
   /** Every project row, hidden ones included. */

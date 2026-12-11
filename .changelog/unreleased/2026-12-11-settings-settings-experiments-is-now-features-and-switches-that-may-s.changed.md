@@ -1,1 +1,1 @@
-- Settings: Experiments is now Features, and switches that may still change carry a Beta badge. The Memory page is hidden until Memory page is turned on there. (#314)
+- Settings: Experiments is now Features, grouped into Memory, Notes and Mini apps with Beta badges on switches that may still change. The Memory page and Notes are off until turned on there (Notes off also removes the agents' note tools); Mini apps are on by default. (#314)

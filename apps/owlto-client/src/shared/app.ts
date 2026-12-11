@@ -332,23 +332,32 @@ export const layoutSettingsSchema = z.object({
   threadDevices: z.array(deviceIdSchema).max(100).nullable().catch(null).default(null)
 })
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
-/** Features the user turns on in Settings → Features; each is off until then. */
-export const experimentsSettingsSchema = z.object({
+/** Features the user turns on or off in Settings → Features. */
+export const featureSettingsSchema = z.object({
   /** Shows the Memory page in Settings. Memory itself works either way. */
-  memoryPage: z.boolean().catch(false).default(false),
+  memoryPage: z.boolean().catch(false),
+  /** Notes: the Notes page and tab, saving to notes, and the agents' note tools and folder. */
+  notes: z.boolean().catch(false),
+  /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
+  miniapps: z.boolean().catch(true)
+})
+export type FeatureSettings = z.infer<typeof featureSettingsSchema>
+export const defaultFeatureSettings: FeatureSettings = {
+  memoryPage: false,
+  notes: false,
+  miniapps: true
+}
+/** Features still being tried out; each is off until the user turns it on. */
+export const experimentsSettingsSchema = z.object({
   /** A thread bar button that starts Dreaming on that thread right away. */
   manualDreaming: z.boolean().catch(false),
   /** Routers on paired Macs message each other and read each other's projects. */
-  crossDevice: z.boolean().catch(false),
-  /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
-  miniapps: z.boolean().catch(false).default(false)
+  crossDevice: z.boolean().catch(false)
 })
 export type ExperimentsSettings = z.infer<typeof experimentsSettingsSchema>
 export const defaultExperimentsSettings: ExperimentsSettings = {
-  memoryPage: false,
   manualDreaming: false,
-  crossDevice: false,
-  miniapps: false
+  crossDevice: false
 }
 export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
@@ -399,6 +408,8 @@ export const settingsSchema = z.object({
   layout: layoutSettingsSchema.default(defaultLayoutSettings),
   /** Experimental features; added later, so older rows have them all off. */
   experiments: experimentsSettingsSchema.default(defaultExperimentsSettings),
+  /** Feature switches; added later, so older rows get the defaults. */
+  features: featureSettingsSchema.default(defaultFeatureSettings),
   /** Null means the default channel, stable, whichever build is installed. */
   updateChannel: updateChannelSchema.nullable().default(null),
   /** Shows the Pull requests page in the sidebar; added later, so older rows show it. */

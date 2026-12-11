@@ -243,7 +243,7 @@ export class RouterService implements TurnProfiles {
       workspaces,
       (sessionId) => this.reports.endpoint(sessionId),
       (worker) => this.workerTools(worker),
-      () => this.notes?.folder() ?? null,
+      () => this.activeNotes()?.folder() ?? null,
       codexStartGapMs
     )
     this.reports = new WorkerReportServer((sessionId) => this.pool.profile(sessionId))
@@ -785,6 +785,11 @@ export class RouterService implements TurnProfiles {
     this.notes = notes
   }
 
+  /** The notes agents may use: none while Notes are off in Settings → Features. */
+  private activeNotes(): AgentNotes | null {
+    return this.host.settings().features.notes ? this.notes : null
+  }
+
   attachPeers(peers: RouterPeers): void {
     this.peers = peers
     this.dropIdleEngines()
@@ -872,7 +877,7 @@ export class RouterService implements TurnProfiles {
     input: SaveNoteInput,
     origin: { router: Router; projectId: string | null; workerId: string | null }
   ) {
-    const notes = this.notes
+    const notes = this.activeNotes()
     if (!notes) throw new Error('Notes are not available.')
     let note: Card
     try {
@@ -901,7 +906,7 @@ export class RouterService implements TurnProfiles {
 
   /** Changes a note an agent asked to edit. */
   private editNote(input: EditNoteInput) {
-    const notes = this.notes
+    const notes = this.activeNotes()
     if (!notes) throw new Error('Notes are not available.')
     let note: Card
     try {
@@ -937,7 +942,7 @@ export class RouterService implements TurnProfiles {
         : []
     const router = this.routers.get(worker.routerId)
     const notes =
-      this.notes && router
+      this.activeNotes() && router
         ? workerNoteTools({
             save: (input) =>
               this.saveNote(input, { router, projectId: worker.projectId, workerId: worker.id }),
@@ -1376,7 +1381,7 @@ export class RouterService implements TurnProfiles {
   private engine(router: Router): RouterEngine | Failure {
     const settings = this.host.settings().router
     const memory = this.memory.enabled()
-    const notes = this.notes !== null
+    const notes = this.activeNotes() !== null
     const peers = this.peers?.active() ?? null
     // The next-thread default does not touch a thread that already has its own agent.
     const { engine: _next, model: _nextModel, ...shared } = settings

@@ -46,7 +46,10 @@ function Stage({
 }) {
   // Hiding the page in Settings returns to the thread instead of a page with no way back.
   const view = useAppStore((s) =>
-    s.view === 'pulls' && !s.settings.pullRequestsVisible ? 'chat' : s.view
+    (s.view === 'pulls' && !s.settings.pullRequestsVisible) ||
+    (s.view === 'cards' && !s.settings.features.notes)
+      ? 'chat'
+      : s.view
   )
   const threadId = useAppStore((s) => s.threadId)
   const panelOpen = useRouterStore((s) => s.panel?.kind === 'router')
@@ -191,7 +194,11 @@ export function RouterShell() {
         if (view === 'map') showChat()
         else showMap()
       }
-      if (event.key.toLowerCase() === 'k' && !event.shiftKey) {
+      if (
+        event.key.toLowerCase() === 'k' &&
+        !event.shiftKey &&
+        useAppStore.getState().settings.features.notes
+      ) {
         event.preventDefault()
         if (view === 'cards') showChat()
         else showCards()

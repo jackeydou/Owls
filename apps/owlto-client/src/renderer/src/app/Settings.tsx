@@ -203,7 +203,7 @@ function SettingsNav() {
   // Shares the main sidebar's width, so switching to Settings keeps the same edge.
   const { width, handle } = usePaneWidth('sidebar', 'right')
   const remoteRouter = useRemoteRouterEnabled()
-  const memoryPage = useAppStore((s) => s.settings.experiments.memoryPage)
+  const memoryPage = useAppStore((s) => s.settings.features.memoryPage)
   const tabs = TABS.filter(
     (tab) => (remoteRouter || tab.id !== 'devices') && (memoryPage || tab.id !== 'memory')
   )
@@ -261,7 +261,7 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
 
 export function SettingsPage() {
   const openTab = useAppStore((s) => s.settingsTab)
-  const memoryPage = useAppStore((s) => s.settings.experiments.memoryPage)
+  const memoryPage = useAppStore((s) => s.settings.features.memoryPage)
   const project = useAppStore((s) => s.settingsProject)
   // The Memory page is hidden until it is turned on in Features.
   const tab = openTab === 'memory' && !memoryPage ? 'general' : openTab

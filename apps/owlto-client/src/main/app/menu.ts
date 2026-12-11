@@ -196,7 +196,7 @@ function menuTemplate(settings: AppSettings, deps: MenuDeps): MenuItemConstructo
         command(l.toggleProjects, 'toggle-projects', 'Alt+Cmd+B'),
         { type: 'separator' },
         command(l.overview, 'toggle-overview', 'Cmd+J'),
-        command(l.cards, 'toggle-cards', 'Cmd+K'),
+        ...(settings.features.notes ? [command(l.cards, 'toggle-cards', 'Cmd+K')] : []),
         ...(settings.pullRequestsVisible ? [command(l.pullRequests, 'pull-requests')] : []),
         { type: 'separator' },
         { role: 'resetZoom', label: l.actualSize },

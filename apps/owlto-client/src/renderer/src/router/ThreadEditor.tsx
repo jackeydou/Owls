@@ -32,6 +32,7 @@ export function ThreadEditor({
 }) {
   const { t } = useTranslation()
   const hasProjects = useAppStore((s) => s.projects.length > 0)
+  const notesOn = useAppStore((s) => s.settings.features.notes)
   const showThread = useAppStore((s) => s.showThread)
   const quotes = useThreadQuotes(router?.id)
   const { remove: removeQuote, clear: clearQuotes } = useQuoteStore()
@@ -69,7 +70,9 @@ export function ThreadEditor({
           empty={draft.empty}
           label={t(addressed ? 'router.promptWorker' : 'router.prompt')}
           placeholder={
-            hasProjects ? t(router ? 'thread.hint' : 'thread.hintNew') : t('router.prompt')
+            hasProjects
+              ? t(`${router ? 'thread.hint' : 'thread.hintNew'}${notesOn ? '' : 'NoNotes'}`)
+              : t('router.prompt')
           }
         />
         {attachments.error ? (

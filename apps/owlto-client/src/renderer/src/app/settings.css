@@ -1270,3 +1270,10 @@ button.owlto-workspace-folder-name:hover {
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
 }
+
+/* Features: each feature's group starts under a hairline. */
+.owlto-features .owlto-settings-heading:not(:first-of-type) {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--color-border);
+}

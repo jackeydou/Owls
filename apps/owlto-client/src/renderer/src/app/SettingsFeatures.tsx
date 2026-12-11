@@ -1,19 +1,26 @@
 import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
+import type { AppSettings } from '../../../shared/app'
 import { NotesICloudSetting } from '../cards/SettingsNotes'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
 
-/** Switches that turn features on or off; ones still changing carry a Beta badge. */
+type FeatureKey = keyof AppSettings['features']
+
+/** Switches that turn features on or off, grouped by feature; ones still changing say Beta. */
 export function FeaturesSettingsPane() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
   const initialize = useAppStore((s) => s.initialize)
-  const { experiments } = settings
+  const { experiments, features } = settings
+  const saveFeature = (key: FeatureKey, on: boolean) =>
+    saveSettings({ ...settings, features: { ...features, [key]: on } })
   return (
-    <section className="owlto-settings-section">
+    <section className="owlto-settings-section owlto-features">
       <h2>{t('features.title')}</h2>
+
+      <h3 className="owlto-settings-heading">{t('memory.title')}</h3>
       <SettingRow
         label={t('features.memoryPage')}
         htmlFor="features-memory-page"
@@ -21,10 +28,8 @@ export function FeaturesSettingsPane() {
       >
         <Switch
           id="features-memory-page"
-          checked={experiments.memoryPage}
-          onCheckedChange={(memoryPage) =>
-            void saveSettings({ ...settings, experiments: { ...experiments, memoryPage } })
-          }
+          checked={features.memoryPage}
+          onCheckedChange={(on) => void saveFeature('memoryPage', on)}
         />
       </SettingRow>
       <SettingRow
@@ -45,6 +50,22 @@ export function FeaturesSettingsPane() {
           }
         />
       </SettingRow>
+
+      <h3 className="owlto-settings-heading">{t('cards.title')}</h3>
+      <SettingRow
+        label={t('features.notes')}
+        htmlFor="features-notes"
+        description={t('features.notesHelp')}
+      >
+        <Switch
+          id="features-notes"
+          checked={features.notes}
+          onCheckedChange={(on) => void saveFeature('notes', on)}
+        />
+      </SettingRow>
+      {features.notes ? <NotesICloudSetting /> : null}
+
+      <h3 className="owlto-settings-heading">{t('router.panel.miniapps')}</h3>
       <SettingRow
         label={t('features.miniapps')}
         htmlFor="features-miniapps"
@@ -53,15 +74,14 @@ export function FeaturesSettingsPane() {
       >
         <Switch
           id="features-miniapps"
-          checked={experiments.miniapps}
-          onCheckedChange={async (miniapps) => {
-            await saveSettings({ ...settings, experiments: { ...experiments, miniapps } })
+          checked={features.miniapps}
+          onCheckedChange={async (on) => {
+            await saveFeature('miniapps', on)
             // The Apps project appears or goes away with the switch.
             await initialize()
           }}
         />
       </SettingRow>
-      <NotesICloudSetting />
     </section>
   )
 }

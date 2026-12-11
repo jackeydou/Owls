@@ -646,16 +646,16 @@ export class OwltoHost {
     return this.saveSettings({ ...this.codex.snapshot().settings, workspacePath: path })
   }
   /** Gives the host the default Apps folder, and keeps the Apps project at the current one. */
-  /** Mini apps run only while their experiment is on. */
+  /** Mini apps run only while their switch in Features is on. */
   miniappsEnabled(): boolean {
-    return this.codex.snapshot().settings.experiments.miniapps
+    return this.codex.snapshot().settings.features.miniapps
   }
   /** Sets the default Apps folder, and makes the Apps project if mini apps are on. */
   attachApps(defaultHome: string): void {
     this.appsHome = defaultHome
     if (this.miniappsEnabled()) this.ensureAppsProject()
   }
-  /** Called when the experiment turns on: the Apps project may not exist yet. */
+  /** Called when Mini apps turn on: the Apps project may not exist yet. */
   miniappsTurnedOn(): void {
     if (this.appsHome) this.ensureAppsProject()
   }

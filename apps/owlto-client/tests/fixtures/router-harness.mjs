@@ -85,6 +85,7 @@ export function fakeHost(overrides = {}) {
       owlto: null,
       maxPermission: 'workspace-write'
     },
+    features: { memoryPage: false, notes: true, miniapps: true },
     ...overrides.settings
   }
   return {

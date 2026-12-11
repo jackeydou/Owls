@@ -26,6 +26,9 @@ import { type DraftQuote, withQuotes } from './quotes'
 import { type SendTarget, useRouterStore } from './store'
 import { WorkerDot } from './WorkerLink'
 
+/** Mentions offer no notes while Notes are off. */
+const NO_CARDS: Card[] = []
+
 const MENTION = /(?:^|\s)@([^\s@]*)$/
 /** Most options each kind shows at once; typing after `@` searches every one of them. */
 const GROUP_SIZE = 4
@@ -123,7 +126,9 @@ function useMentions(
   const { t } = useTranslation()
   const workers = useRouterStore((s) => s.workers)
   const projects = useAppStore((s) => s.projects)
-  const cards = useCardsStore((s) => s.cards)
+  const notesOn = useAppStore((s) => s.settings.features.notes)
+  const allCards = useCardsStore((s) => s.cards)
+  const cards = notesOn ? allCards : NO_CARDS
   return useMemo(() => {
     if (query === null) return []
     const needle = query.toLocaleLowerCase()

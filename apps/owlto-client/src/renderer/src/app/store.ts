@@ -22,6 +22,7 @@ import type {
 import {
   defaultAppLogo,
   defaultExperimentsSettings,
+  defaultFeatureSettings,
   defaultLayoutSettings,
   paneWidthBounds
 } from '../../../shared/app'
@@ -339,6 +340,7 @@ export const useAppStore = create<State>((set, get) => {
       miniapps: defaultMiniappSettings,
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,
+      features: defaultFeatureSettings,
       updateChannel: null,
       pullRequestsVisible: true,
       pullRequestFollowUps: true,
@@ -796,6 +798,7 @@ export const useAppStore = create<State>((set, get) => {
           miniapps: settings.miniapps,
           layout: settings.layout,
           experiments: settings.experiments,
+          features: settings.features,
           updateChannel: settings.updateChannel,
           pullRequestsVisible: settings.pullRequestsVisible,
           pullRequestFollowUps: settings.pullRequestFollowUps,

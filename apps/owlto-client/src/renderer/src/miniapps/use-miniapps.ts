@@ -6,7 +6,7 @@ import { useAppStore } from '../app/store'
 /** The apps in the Apps folder, as cards that name an app read them. */
 export type MiniappListing =
   | { kind: 'loading' }
-  /** The mini apps experiment is off, so Owlto refuses to list or open apps. */
+  /** Mini apps are off, so Owlto refuses to list or open apps. */
   | { kind: 'off' }
   | { kind: 'error'; message: string }
   | { kind: 'ready'; apps: MiniappSummary[] }
@@ -38,11 +38,11 @@ export const useMiniappListStore = create<{
   }
 }))
 
-/** The apps, read when the caller mounts and again when apps change or the experiment flips. */
+/** The apps, read when the caller mounts and again when apps change or the switch flips. */
 export function useMiniappListing(): MiniappListing {
   const listing = useMiniappListStore((s) => s.listing)
   const load = useMiniappListStore((s) => s.load)
-  const enabled = useAppStore((s) => s.settings.experiments.miniapps)
+  const enabled = useAppStore((s) => s.settings.features.miniapps)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `enabled` is the trigger, not an input.
   useEffect(() => {
     void load()
