@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
@@ -215,6 +216,17 @@ function device(t, name, net, overrides = {}) {
   return { service, store, calls, events, overviews, raw: new RemoteStore(store.db) }
 }
 
+/** A port nothing listens on now, from the OS; a random pick can hit one in use. */
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createServer()
+    probe.once('error', reject)
+    probe.listen(0, () => {
+      const { port } = probe.address()
+      probe.close(() => resolve(port))
+    })
+  })
+
 const until = async (check, ms = 2000) => {
   const started = Date.now()
   while (!check()) {
@@ -408,7 +420,7 @@ test('a host that restarts is reconnected with the stored keys', async (t) => {
 })
 
 test('direct connections work over real TCP', async (t) => {
-  const port = 47_000 + Math.floor(Math.random() * 2000)
+  const port = await freePort()
   const host = device(t, 'mini', null, { port })
   const laptop = device(t, 'laptop', null)
   await host.service.setAccess(true)
