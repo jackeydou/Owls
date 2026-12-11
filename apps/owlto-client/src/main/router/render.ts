@@ -1,8 +1,7 @@
 import {
   type AgentProvider,
-  allowedAgents,
-  chosenModels,
-  hasAgentChoice,
+  type AgentTiers,
+  effectiveTiers,
   type ProjectAgents,
   pickedAgents,
   providerSchema
@@ -11,7 +10,6 @@ import type { Project } from '../../shared/app.js'
 import type { AttachedCard } from '../../shared/cards.js'
 import { artifactLine, type RouterWorker, type WorkerArtifact } from '../../shared/router.js'
 import type { InboxEvent } from './events.js'
-import { WORKSPACE_PROJECT } from './tools.js'
 
 /** Upper bound for the Owlto engine's request context, estimated in UTF-8 bytes. */
 export const ROUTER_CONTEXT_BUDGET = 48_000
@@ -190,39 +188,37 @@ export function renderBatch(
   return parts.join('\n')
 }
 
-/** A project's own agent order and model lists, or null when it leaves both to the defaults. */
+/** Model tiers as the Router reads them: numbered rows, hardest tasks first. */
+function tiersText(tiers: AgentTiers): string {
+  return effectiveTiers(tiers)
+    .map((t, i) => {
+      const effort = t.effort ? ` · effort ${t.effort}` : ''
+      return `${i + 1}. ${t.provider} ${t.model ?? '(its default model)'}${effort}`
+    })
+    .join('; ')
+}
+
+/** A project's own model tiers, or null when it follows the app's. */
 function projectAgentsLine(agents: ProjectAgents | undefined): string | null {
-  if (!agents) return null
-  const choice = hasAgentChoice(agents)
-  const listed = (choice ? allowedAgents(agents) : providerSchema.options).flatMap((provider) => {
-    const models = chosenModels(agents, provider)
-    if (!choice && !models.length) return []
-    return [models.length ? `${provider} (models: ${models.join(', ')})` : provider]
-  })
-  if (choice) return `  agents, in order: ${listed.join(', ')}`
-  return listed.length ? `  agents: any connected; ${listed.join(', ')}` : null
+  if (!agents?.custom) return null
+  return `  model tiers: ${tiersText(agents.tiers)}`
 }
 
 /**
  * The coding agents the user connected and the projects a Router can dispatch to, sorted
  * so the text only changes when they do. A single project is listed too, so the Router can
- * tell whether a task is about it. Each project names its agents, most preferred first,
- * and each agent's models in order, when the user chose them; so does the Workspace, for
- * tasks in no project.
+ * tell whether a task is about it. The app's model tiers come first, numbered for
+ * `dispatch_task`'s tier; a project that sets its own lists them under it.
  */
 export function renderProjects(
   projects: Project[],
   defaultId: string | null,
   connected: readonly AgentProvider[],
-  workspace: ProjectAgents | null = null
+  tiers: AgentTiers = []
 ): string {
   const ready = providerSchema.options.filter((p) => connected.includes(p))
   const connectedLine = `Coding agents connected: ${ready.length ? ready.join(', ') : 'none'}`
-  // The Workspace takes the tasks that name no project, so its own agents come first.
-  const workspaceLine = projectAgentsLine(workspace ?? undefined)
-  const agents = workspaceLine
-    ? `${connectedLine}\nWorkspace (${WORKSPACE_PROJECT}):\n${escapeBatch(workspaceLine)}`
-    : connectedLine
+  const agents = `${connectedLine}\nModel tiers, hardest tasks first (pass the number as tier), for the Workspace and projects without their own: ${tiersText(tiers)}`
   if (!projects.length) return agents
   const lines = [...projects]
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))

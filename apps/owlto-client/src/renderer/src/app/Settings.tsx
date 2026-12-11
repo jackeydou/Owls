@@ -14,7 +14,6 @@ import {
   type IconComponent,
   InfoIcon,
   LaptopIcon,
-  RouteIcon,
   ScrollTextIcon,
   SlidersIcon,
   TerminalIcon
@@ -37,8 +36,6 @@ import { ExperimentsSettingsPane } from './SettingsExperiments'
 import { GeneralSettingsPane } from './SettingsGeneral'
 import { GitHubSettingsPane } from './SettingsGitHub'
 import { ProjectSettingsPane } from './SettingsProject'
-import { WorkspaceAgentsPane } from './SettingsProjectAgents'
-import { RouterWorkersSettingsPane } from './SettingsRouterWorkers'
 import { WorkspaceSettingsPane } from './SettingsWorkspace'
 import {
   type ProjectSettingsPage,
@@ -48,7 +45,7 @@ import {
 } from './store'
 
 type TabEntry = {
-  id: Exclude<SettingsTab, 'project' | 'workspace' | 'workspaceAgents'>
+  id: Exclude<SettingsTab, 'project' | 'workspace'>
   label: string
   icon: IconComponent
 }
@@ -56,7 +53,6 @@ type TabEntry = {
 const TABS: TabEntry[] = [
   { id: 'general', label: 'general.title', icon: SlidersIcon },
   { id: 'agents', label: 'agents.title', icon: TerminalIcon },
-  { id: 'router', label: 'routerWorkers.title', icon: RouteIcon },
   { id: 'memory', label: 'memory.title', icon: BrainIcon },
   { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
   { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
@@ -74,16 +70,6 @@ const PROJECT_PAGE_ICONS: Record<ProjectSettingsPage, IconComponent> = {
   appStore: AppStoreIcon
 }
 
-/** The Workspace's pages: its folders, and the agents its tasks use, like a project's. */
-const WORKSPACE_PAGES: Array<{
-  tab: 'workspace' | 'workspaceAgents'
-  label: string
-  icon: IconComponent
-}> = [
-  { tab: 'workspace', label: 'projectSettings.page.general', icon: InfoIcon },
-  { tab: 'workspaceAgents', label: 'projectSettings.page.agents', icon: TerminalIcon }
-]
-
 /**
  * Every project, with the pages of the open one listed under it. Clicking the open project
  * folds its pages away; clicking another opens it on its general page.
@@ -94,20 +80,12 @@ function ProjectsNav() {
   const current = useAppStore((s) => (s.settingsTab === 'project' ? s.settingsProject : null))
   const showProjectSettings = useAppStore((s) => s.showProjectSettings)
   const showSettings = useAppStore((s) => s.showSettings)
-  const workspacePage = useAppStore((s) =>
-    s.settingsTab === 'workspace' || s.settingsTab === 'workspaceAgents' ? s.settingsTab : null
-  )
+  const workspaceOpen = useAppStore((s) => s.settingsTab === 'workspace')
   const [folded, setFolded] = useState(false)
-  const [workspaceFolded, setWorkspaceFolded] = useState(false)
   // Opening any project page, from here or the Projects sidebar, unfolds it again.
   useEffect(() => {
     if (current) setFolded(false)
   }, [current])
-  useEffect(() => {
-    if (workspacePage) setWorkspaceFolded(false)
-  }, [workspacePage])
-  const workspaceOpen = workspacePage !== null && !workspaceFolded
-  const WorkspaceChevron = workspaceOpen ? ChevronDownIcon : ChevronRightIcon
   return (
     <>
       <hr />
@@ -116,33 +94,12 @@ function ProjectsNav() {
         type="button"
         className="router-sidebar-item owlto-settings-project"
         style={{ '--owl-c': 'var(--color-muted-foreground)' } as React.CSSProperties}
-        aria-expanded={workspaceOpen}
-        onClick={() => {
-          if (workspacePage) setWorkspaceFolded(!workspaceFolded)
-          else showSettings('workspace')
-        }}
+        aria-current={workspaceOpen || undefined}
+        onClick={() => showSettings('workspace')}
       >
         <WorkspaceIcon />
         <span>{t('workspace.name')}</span>
-        <WorkspaceChevron size={16} className="owlto-settings-chevron" aria-hidden="true" />
       </button>
-      {workspaceOpen ? (
-        <ul className="owlto-settings-subnav" aria-label={t('workspace.pages')}>
-          {WORKSPACE_PAGES.map((page) => (
-            <li key={page.tab}>
-              <button
-                type="button"
-                className="router-sidebar-item"
-                aria-current={workspacePage === page.tab || undefined}
-                onClick={() => showSettings(page.tab)}
-              >
-                <page.icon size={17} />
-                <span>{t(page.label)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {projects.map((project) => {
         const selected = current?.projectId === project.id
         const open = selected && !folded
@@ -243,7 +200,6 @@ function SettingsNav() {
 const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   general: GeneralSettingsPane,
   agents: AgentsSettingsPane,
-  router: RouterWorkersSettingsPane,
   memory: SettingsMemoryPane,
   usage: UsageStatsPane,
   archives: ArchivesSettingsPane,
@@ -252,7 +208,6 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   github: GitHubSettingsPane,
   project: ProjectSettingsPane,
   workspace: WorkspaceSettingsPane,
-  workspaceAgents: WorkspaceAgentsPane,
   devices: DevicesSettingsPane
 }
 

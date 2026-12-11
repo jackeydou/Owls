@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TIER_LIMIT } from '../../shared/agents.js'
 import { providerSchema } from '../../shared/app.js'
 import { workerStatusSchema, worktreeBaseSchema } from '../../shared/router.js'
 import { type SearchMemoryInput, searchMemoryInput } from '../memory/search-input.js'
@@ -62,16 +63,16 @@ export const dispatchTaskInput = z
     provider: providerSchema
       .optional()
       .describe(
-        "Coding agent to run the task: a connected one the project allows. Omit to use the project's first connected agent."
+        'Coding agent to run the task. Omit to take it from the tier, else the first connected tier.'
       ),
-    model: z
-      .string()
-      .trim()
+    tier: z
+      .number()
+      .int()
       .min(1)
-      .max(200)
+      .max(TIER_LIMIT)
       .optional()
       .describe(
-        "Model ID for that agent, from the project's model list in the batch. Omit to use the first one, or the agent's default."
+        "The row of the project's model tiers to run on (agent, model, effort). Rows go from the hardest tasks to the easiest: choose by how hard the task is, a lower number for harder work. Omit for the first connected row."
       ),
     workspace: z
       .enum(['worktree', 'checkout'])

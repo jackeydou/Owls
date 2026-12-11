@@ -140,6 +140,7 @@ export { openFromClient, openPush, sealForHost, sealPush } from '../remote/seale
 export { HostServer, tcpListen } from '../remote/server.js'
 export { listAddresses, RemoteService } from '../remote/service.js'
 export { RemoteStore } from '../remote/store.js'
+export { chooseAgent } from '../router/agent-choice.js'
 export { RouterCredentials } from '../router/credentials.js'
 export { AcpRouterEngine, routerToolName } from '../router/engines/acp.js'
 export { ClaudeEngine } from '../router/engines/claude.js'

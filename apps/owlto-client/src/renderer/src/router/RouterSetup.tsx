@@ -94,7 +94,7 @@ export function RouterSetupNotice({ need }: { need: RouterSetupNeed }) {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const save = useAppStore((s) => s.saveSettings)
-  const showRouterSettings = useAppStore((s) => s.showRouterSettings)
+  const showSettings = useAppStore((s) => s.showSettings)
   const showAgentSettings = useAppStore((s) => s.showAgentSettings)
   const { alternate } = need
   const agent = need.kind === 'agent' ? t(`agent.${need.agent}`) : ''
@@ -131,7 +131,7 @@ export function RouterSetupNotice({ need }: { need: RouterSetupNeed }) {
             onClick={() => {
               const agent = settingsAgentFor(need)
               if (agent) showAgentSettings(agent)
-              else showRouterSettings('router')
+              else showSettings('agents')
             }}
           >
             <SettingsIcon size={16} />

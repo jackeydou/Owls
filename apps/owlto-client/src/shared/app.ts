@@ -2,11 +2,10 @@ import { z } from 'zod'
 import {
   type AgentProvider,
   agentConfigsSchema,
+  agentTiersSchema,
   defaultAgentConfigs,
-  defaultProjectAgents,
   effortSchema,
   permissionSchema,
-  projectAgentsSchema,
   providerSchema
 } from './agents.js'
 import type { FeatureFlagKey, FeatureFlagValue } from './analytics.js'
@@ -430,10 +429,10 @@ export const settingsSchema = z.object({
    */
   appsPath: z.string().nullable().catch(null).default(null),
   /**
-   * Which coding agents and models tasks in the Workspace use, in the user's order, like a
-   * project's `settings.agents`. Added later, so older rows leave both to the defaults.
+   * The model tiers for the Workspace and every project that does not set its own. Empty
+   * means one row per agent on its defaults; older rows start that way.
    */
-  workspaceAgents: projectAgentsSchema.catch(defaultProjectAgents).default(defaultProjectAgents),
+  agentTiers: agentTiersSchema.catch([]).default([]),
   /**
    * Agents the user connected. Only these connect at startup: Owlto never connects
    * an agent the user did not pick. Saved only through connecting and disconnecting;

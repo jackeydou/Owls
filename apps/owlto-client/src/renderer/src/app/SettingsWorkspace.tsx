@@ -1,12 +1,12 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
-import { FolderIcon, GitBranchIcon } from '@renderer/components/ui/icons'
-import { useEffect } from 'react'
+import { FolderIcon, FolderOpenIcon, GitBranchIcon } from '@renderer/components/ui/icons'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkspaceFolder } from '../../../shared/workspace'
 import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
+import { WorktreesRow } from '../router/RouterSettings'
 import { SettingRow } from './SettingRow'
-import { WorkspaceFolderRow } from './SettingsRouterWorkers'
 import { useAppStore } from './store'
 import { useWorkspaceStore } from './workspace'
 
@@ -69,6 +69,51 @@ function FolderRow({ folder }: { folder: WorkspaceFolder }) {
   )
 }
 
+/** The folder for tasks outside any project, with the default spelled out until the user picks one. */
+function WorkspaceFolderRow() {
+  const { t } = useTranslation()
+  const custom = useAppStore((s) => s.settings.workspacePath)
+  const workspaceFolder = useAppStore((s) => s.workspaceFolder)
+  const selectWorkspaceFolder = useAppStore((s) => s.selectWorkspaceFolder)
+  const resetWorkspaceFolder = useAppStore((s) => s.resetWorkspaceFolder)
+  const [folder, setFolder] = useState<string | null>(null)
+  // Reads the folder again whenever the saved choice changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `custom` is the trigger, not an input.
+  useEffect(() => {
+    let live = true
+    void workspaceFolder().then((path) => {
+      if (live) setFolder(path)
+    })
+    return () => {
+      live = false
+    }
+  }, [custom, workspaceFolder])
+  return (
+    <SettingRow
+      label={t('workspaceFolder')}
+      description={t('workspaceFolderBody')}
+      detail={folder ? <code className="owlto-path">{folder}</code> : null}
+    >
+      <div className="owlto-settings-actions">
+        {custom ? (
+          <ActionButton size="sm" variant="ghost" onAction={resetWorkspaceFolder}>
+            {t('workspaceFolderReset')}
+          </ActionButton>
+        ) : null}
+        <ActionButton
+          size="sm"
+          variant="outline"
+          icon={<FolderOpenIcon size={16} />}
+          // The chosen path appears in the row, so the button only needs to show it is working.
+          onAction={async () => void (await selectWorkspaceFolder())}
+        >
+          {t('workspaceFolderChoose')}
+        </ActionButton>
+      </div>
+    </SettingRow>
+  )
+}
+
 /** The Workspace: where project-less tasks run, and which of its folders are projects. */
 export function WorkspaceSettingsPane() {
   const { t } = useTranslation()
@@ -85,6 +130,7 @@ export function WorkspaceSettingsPane() {
       <h2>{t('workspace.page.title')}</h2>
       <p>{t('workspace.page.body')}</p>
       <WorkspaceFolderRow />
+      <WorktreesRow />
       <SettingRow
         label={t('workspace.folders')}
         description={t('workspace.foldersBody')}

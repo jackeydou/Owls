@@ -153,7 +153,6 @@ export async function runRouter(clock, load, options) {
       engine: 'owlto',
       model: null,
       owlto: null,
-      maxPermission: 'workspace-write',
       worktrees: Boolean(options.worktrees)
     }
   }
