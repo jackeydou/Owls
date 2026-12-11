@@ -177,11 +177,13 @@ function fakeHost() {
       engine: 'owlto',
       model: null,
       owlto: null
-    }
+    },
+    features: { memoryPage: false, notes: true, miniapps: true }
   }
   return {
     sent,
     turns,
+    settings,
     host: {
       projects: () => [],
       threadHome: () => '/tmp/owlto-thread-home',
@@ -612,6 +614,27 @@ test('the Router and workers save notes with save_note', async () => {
   assert.equal(notes[1].source.kind, 'worker')
   assert.equal(notes[1].source.workerId, worker.id)
   assert.deepEqual(notes[1].tags, [])
+})
+
+test('with Notes off, the Router and workers get no note tools or notes folder', async () => {
+  const { router, runs, fake, tools } = app()
+  fake.settings.features = { ...fake.settings.features, notes: false }
+  const thread = router.createThread({ projectId: null })
+  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
+  await waitFor(() => runs.length === 1, 'the first batch')
+  const names = tools().map((t) => t.name)
+  assert.ok(!names.includes('save_note') && !names.includes('edit_note'), names.join(', '))
+
+  const dispatched = JSON.parse(
+    await tools()
+      .find((t) => t.name === 'dispatch_task')
+      .execute({ goal: 'Research' })
+  )
+  await waitFor(() => fake.sent.length === 1, 'the worker turn')
+  const profile = router.profile(router.worker(dispatched.workerId).sessionId)
+  assert.doesNotMatch(profile.instructions, /Notes are Markdown files/)
+  const workerNames = profile.tools.map((t) => t.name)
+  assert.ok(!workerNames.includes('save_note') && !workerNames.includes('edit_note'))
 })
 
 test('the Router and workers edit notes with edit_note', async () => {

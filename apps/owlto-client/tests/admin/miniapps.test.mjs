@@ -726,7 +726,7 @@ test('an app page may reach only its allowed hosts', () => {
   assert.doesNotMatch(csp, /connect-src[^;]*https:(;| )/)
 })
 
-test('the Apps project is created once, moves with its folder, cannot be removed, and hides with its experiment', (t) => {
+test('the Apps project is created once, moves with its folder, cannot be removed, and hides while Mini apps are off', (t) => {
   const { root, store } = tempStore(t)
   const codex = new CodexService(store, () => {})
   const first = join(root, 'apps')
@@ -742,13 +742,19 @@ test('the Apps project is created once, moves with its folder, cannot be removed
   assert.equal(moved.path, realpathSync(second))
   assert.equal(store.allProjects().filter((p) => p.fixed === 'apps').length, 1)
   assert.throws(() => codex.removeProject(apps.id))
-  // Hidden while the experiment is off; the row and its id stay for when it comes back on.
+  // Mini apps are on by default. Turned off, the project hides; its row and id stay for
+  // when they come back on.
+  assert.equal(
+    store.projects().some((p) => p.id === apps.id),
+    true
+  )
+  const settings = store.settings()
+  store.saveSettings({ ...settings, features: { ...settings.features, miniapps: false } })
   assert.equal(
     store.projects().some((p) => p.id === apps.id),
     false
   )
-  const settings = store.settings()
-  store.saveSettings({ ...settings, experiments: { ...settings.experiments, miniapps: true } })
+  store.saveSettings({ ...settings, features: { ...settings.features, miniapps: true } })
   assert.equal(
     store.projects().some((p) => p.id === apps.id),
     true

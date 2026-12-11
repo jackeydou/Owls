@@ -22,6 +22,7 @@ import type {
 import {
   defaultAppLogo,
   defaultExperimentsSettings,
+  defaultFeatureSettings,
   defaultLayoutSettings,
   paneWidthBounds
 } from '../../../shared/app'
@@ -90,20 +91,19 @@ export type SettingsTab =
   /** Threads the user archived out of the sidebar. */
   | 'archives'
   /**
-   * Tools workers use while building apps (Owlto's browser, the iOS Simulator, App Store
+   * Tools for building apps (GitHub, Owlto's browser, the iOS Simulator, App Store
    * Connect), one tab each; `settingsDevToolsTab` says which tab is open.
    */
   | 'devTools'
-  /** Switches for experimental features. */
-  | 'experiments'
-  | 'github'
+  /** Switches that turn features on or off. */
+  | 'features'
   /** One project's settings; `settingsProject` says which project and page. */
   | 'project'
   /** The workspace folder and its top-level folders. */
   | 'workspace'
   /** Remote Router: paired devices and remote access. */
   | 'devices'
-export type DevToolsSettingsTab = 'browser' | 'simulator' | 'appStore'
+export type DevToolsSettingsTab = 'github' | 'browser' | 'simulator' | 'appStore'
 export const projectSettingsPages = [
   'general',
   'agents',
@@ -304,7 +304,7 @@ export const useAppStore = create<State>((set, get) => {
     lastView: 'chat',
     settingsTab: 'general',
     settingsAgent: null,
-    settingsDevToolsTab: 'browser',
+    settingsDevToolsTab: 'github',
     settingsProject: null,
     threadId: null,
     github: { status: 'signed-out', failure: null },
@@ -327,6 +327,7 @@ export const useAppStore = create<State>((set, get) => {
       miniapps: defaultMiniappSettings,
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,
+      features: defaultFeatureSettings,
       updateChannel: null,
       pullRequestFollowUps: true,
       requestNotifications: true,
@@ -769,6 +770,7 @@ export const useAppStore = create<State>((set, get) => {
           miniapps: settings.miniapps,
           layout: settings.layout,
           experiments: settings.experiments,
+          features: settings.features,
           updateChannel: settings.updateChannel,
           pullRequestFollowUps: settings.pullRequestFollowUps,
           requestNotifications: settings.requestNotifications,

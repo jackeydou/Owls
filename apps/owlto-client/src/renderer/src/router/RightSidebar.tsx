@@ -141,10 +141,13 @@ export function RightSidebar() {
   const editorSession = useCardsStore((s) => s.editorSession)
   // An open worker covers the lists until the user goes back or picks a tab; an open note
   // covers them the same way, under the Notes tab.
-  const miniapps = useAppStore((s) => s.settings.experiments.miniapps)
-  // A saved Mini apps tab falls back to Projects while the experiment is off.
-  const shown = tab === 'miniapps' && !miniapps ? 'projects' : tab
-  const panel = worker ? null : openCardId ? 'cards' : shown
+  const miniapps = useAppStore((s) => s.settings.features.miniapps)
+  // A saved Mini apps tab falls back to Projects while Mini apps are off.
+  const notesOn = useAppStore((s) => s.settings.features.notes)
+  // Saved tabs of features turned off fall back to Projects.
+  const shown =
+    (tab === 'miniapps' && !miniapps) || (tab === 'cards' && !notesOn) ? 'projects' : tab
+  const panel = worker ? null : openCardId && notesOn ? 'cards' : shown
   // One width for every tab and an open worker, so switching never resizes the sidebar.
   const { width, handle } = usePaneWidth('right', 'left')
   const appStoreTab = useAppStoreTabVisible() || panel === 'appStore'
@@ -159,7 +162,9 @@ export function RightSidebar() {
               panel === 'projects' ? <FolderOpenTiltIcon size={18} /> : <FolderIcon size={18} />
             }
           />
-          <PanelTab panel="cards" current={panel} icon={<CardsIcon size={18} />} />
+          {notesOn ? (
+            <PanelTab panel="cards" current={panel} icon={<CardsIcon size={18} />} />
+          ) : null}
           <PanelTab panel="files" current={panel} icon={<FileCodeIcon size={18} />} />
           <PanelTab panel="browser" current={panel} icon={<GlobeIcon size={18} />} />
           <PanelTab panel="simulator" current={panel} icon={<SmartphoneIcon size={18} />} />
@@ -173,7 +178,7 @@ export function RightSidebar() {
       </header>
       {worker ? (
         <WorkerDetail key={worker.id} worker={worker} />
-      ) : openCardId ? (
+      ) : openCardId && notesOn ? (
         <CardEditor key={editorSession} cardId={openCardId} />
       ) : panel === 'appStore' ? (
         <AppStorePane />

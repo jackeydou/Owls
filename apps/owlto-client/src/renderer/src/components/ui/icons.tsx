@@ -318,6 +318,14 @@ export const FlaskIcon = createIcon(
     <line x1="4.375" y1="10.25" x2="11.625" y2="10.25" />
   </g>
 )
+export const ToggleIcon = createIcon(
+  'Toggle',
+  'outline',
+  <g>
+    <rect x="1.75" y="4.25" width="12.5" height="7.5" rx="3.75" />
+    <circle cx="10.5" cy="8" r="1.75" />
+  </g>
+)
 export const FolderIcon = createIcon(
   'Folder',
   'outline',

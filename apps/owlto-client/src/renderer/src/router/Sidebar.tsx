@@ -215,6 +215,7 @@ export function Sidebar() {
   const onCards = useAppStore((s) => s.view === 'cards')
   const onProjects = useAppStore((s) => s.view === 'projects')
   const onAutomations = useAppStore((s) => s.view === 'automations')
+  const notesOn = useAppStore((s) => s.settings.features.notes)
   // Another device's Router shows only its threads and Overview; the rest is this Mac's. With the
   // merged list those stay in reach and switch the window back to this Mac.
   const remote = useViewingRemote()
@@ -295,16 +296,18 @@ export function Sidebar() {
             <FolderIcon size={17} />
             <span>{t('projectsPage.title')}</span>
           </button>
-          <button
-            type="button"
-            className="router-sidebar-item router-sidebar-action"
-            aria-current={onCards || undefined}
-            onClick={() => void onThisMac(showCards)()}
-          >
-            <CardsIcon size={17} />
-            <span>{t('cards.title')}</span>
-            <kbd>⌘ K</kbd>
-          </button>
+          {notesOn ? (
+            <button
+              type="button"
+              className="router-sidebar-item router-sidebar-action"
+              aria-current={onCards || undefined}
+              onClick={() => void onThisMac(showCards)()}
+            >
+              <CardsIcon size={17} />
+              <span>{t('cards.title')}</span>
+              <kbd>⌘ K</kbd>
+            </button>
+          ) : null}
           <button
             type="button"
             className="router-sidebar-item router-sidebar-action"

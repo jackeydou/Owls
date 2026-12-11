@@ -132,6 +132,22 @@
   font-size: var(--owl-text-sm);
   font-weight: 500;
 }
+/* A name with a badge after it, such as Beta. */
+.owlto-setting-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.owlto-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  font-weight: 600;
+  line-height: 16px;
+}
 .owlto-setting-text small {
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
@@ -1385,4 +1401,11 @@ button.owlto-workspace-folder-name:hover {
   margin-top: 10px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
+}
+
+/* Features: each feature's group starts under a hairline. */
+.owlto-features .owlto-settings-heading:not(:first-of-type) {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--color-border);
 }

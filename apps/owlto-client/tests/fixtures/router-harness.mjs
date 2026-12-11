@@ -81,6 +81,7 @@ export function fakeHost(overrides = {}) {
       model: null,
       owlto: null
     },
+    features: { memoryPage: false, notes: true, miniapps: true },
     ...overrides.settings
   }
   return {

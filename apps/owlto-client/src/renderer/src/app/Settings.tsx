@@ -8,16 +8,15 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   FileCodeIcon,
-  FlaskIcon,
   FolderIcon,
   GitBranchIcon,
-  GitPullRequestIcon,
   type IconComponent,
   InfoIcon,
   LaptopIcon,
   ScrollTextIcon,
   SlidersIcon,
-  TerminalIcon
+  TerminalIcon,
+  ToggleIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { Fragment, useEffect, useState } from 'react'
@@ -32,9 +31,8 @@ import { UsageStatsPane } from '../usage/UsageStatsPane'
 import { AgentsSettingsPane } from './SettingsAgents'
 import { ArchivesSettingsPane } from './SettingsArchives'
 import { DevToolsSettingsPane } from './SettingsDevTools'
-import { ExperimentsSettingsPane } from './SettingsExperiments'
+import { FeaturesSettingsPane } from './SettingsFeatures'
 import { GeneralSettingsPane } from './SettingsGeneral'
-import { GitHubSettingsPane } from './SettingsGitHub'
 import { ProjectSettingsPane } from './SettingsProject'
 import { WorkspaceSettingsPane } from './SettingsWorkspace'
 import {
@@ -56,9 +54,8 @@ const TABS: TabEntry[] = [
   { id: 'memory', label: 'memory.title', icon: BrainIcon },
   { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
   { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
-  { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
   { id: 'devices', label: 'remote.title', icon: LaptopIcon },
-  { id: 'experiments', label: 'experiments.title', icon: FlaskIcon }
+  { id: 'features', label: 'features.title', icon: ToggleIcon }
 ]
 
 const PROJECT_PAGE_ICONS: Record<ProjectSettingsPage, IconComponent> = {
@@ -206,7 +203,10 @@ function SettingsNav() {
   // Shares the main sidebar's width, so switching to Settings keeps the same edge.
   const { width, handle } = usePaneWidth('sidebar', 'right')
   const remoteRouter = useRemoteRouterEnabled()
-  const tabs = remoteRouter ? TABS : TABS.filter((tab) => tab.id !== 'devices')
+  const memoryPage = useAppStore((s) => s.settings.features.memoryPage)
+  const tabs = TABS.filter(
+    (tab) => (remoteRouter || tab.id !== 'devices') && (memoryPage || tab.id !== 'memory')
+  )
   return (
     <nav
       className="router-sidebar owlto-settings-nav"
@@ -254,16 +254,18 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   usage: UsageStatsPane,
   archives: ArchivesSettingsPane,
   devTools: DevToolsSettingsPane,
-  experiments: ExperimentsSettingsPane,
-  github: GitHubSettingsPane,
+  features: FeaturesSettingsPane,
   project: ProjectSettingsPane,
   workspace: WorkspaceSettingsPane,
   devices: DevicesSettingsPane
 }
 
 export function SettingsPage() {
-  const tab = useAppStore((s) => s.settingsTab)
+  const openTab = useAppStore((s) => s.settingsTab)
+  const memoryPage = useAppStore((s) => s.settings.features.memoryPage)
   const project = useAppStore((s) => s.settingsProject)
+  // The Memory page is hidden until it is turned on in Features.
+  const tab = openTab === 'memory' && !memoryPage ? 'general' : openTab
   const Pane = PANES[tab]
   const key = tab === 'project' && project ? `project:${project.projectId}:${project.page}` : tab
   return (

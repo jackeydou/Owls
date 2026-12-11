@@ -220,7 +220,7 @@ const miniappWindows = new MiniappWindows()
 const miniappSystem = new MiniappSystem()
 /** Mini apps' floating panels, one per app that declares one, kept once made. */
 const miniappPanels = new MiniappPanels()
-/** The global hotkeys users give mini apps; registered while the experiment is on. */
+/** The global hotkeys users give mini apps; registered while Mini apps are on. */
 let miniappHotkeys: MiniappHotkeys | null = null
 
 function migrationsFolder(): string {
@@ -411,6 +411,9 @@ void app
     )
     claude.setWorkspaceFolder(() => service?.workspaceFolder() ?? workspaceHome(root))
     const notesHost = service
+    // Agents may read the notes folder only while Notes are on.
+    let notesFolder: string | null = null
+    const readableNotes = () => (notesHost.snapshot().settings.features.notes ? notesFolder : null)
     const notesStorage = new NotesStorageService({
       localFolder: notesHome(root),
       icloud: createICloudAccess(),
@@ -419,14 +422,13 @@ void app
         notesHost.saveSettings({ ...notesHost.snapshot().settings, notesLocation })
       },
       folderChanged: (folder) => {
-        claude.setNotesFolder(folder)
-        cursor.setNotesFolder(folder)
-        antigravity.setNotesFolder(folder)
+        notesFolder = folder
       }
     })
-    claude.setNotesFolder(notesStorage.startFolder())
-    cursor.setNotesFolder(notesStorage.startFolder())
-    antigravity.setNotesFolder(notesStorage.startFolder())
+    notesFolder = notesStorage.startFolder()
+    claude.setNotesFolder(readableNotes)
+    cursor.setNotesFolder(readableNotes)
+    antigravity.setNotesFolder(readableNotes)
     const usage = new UsageLedger(store)
     service.attachUsage(usage)
     const recordUsage = (entry: UsageEntry) => usage.record(entry)
@@ -852,8 +854,8 @@ void app
           attention?.settingsChanged()
         if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
           peers?.settingsChanged()
-        if (saved.experiments.miniapps !== previous.experiments.miniapps) {
-          if (saved.experiments.miniapps) {
+        if (saved.features.miniapps !== previous.features.miniapps) {
+          if (saved.features.miniapps) {
             appsHost.miniappsTurnedOn()
             miniappHotkeys?.sync(miniappStore.hotkeys())
           } else {
@@ -866,7 +868,11 @@ void app
           sendMiniappAppearance()
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
-        if (saved.language !== previous.language) applyAppMenu(saved, menu)
+        if (
+          saved.language !== previous.language ||
+          saved.features.notes !== previous.features.notes
+        )
+          applyAppMenu(saved, menu)
       },
       analytics
     )

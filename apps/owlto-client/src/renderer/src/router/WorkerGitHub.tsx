@@ -104,7 +104,7 @@ export function WorkerGitHub({ worker }: { worker: RouterWorker }) {
   const { id, routerId } = worker
   const status = useRouterStore((s) => s.gitHub[id])
   const watchGitHub = useRouterStore((s) => s.watchGitHub)
-  const showSettings = useAppStore((s) => s.showSettings)
+  const showDevToolsSettings = useAppStore((s) => s.showDevToolsSettings)
   const hasWorktree = worker.workspace.kind === 'worktree'
   useEffect(
     () => (hasWorktree ? watchGitHub(routerId, id) : undefined),
@@ -121,7 +121,7 @@ export function WorkerGitHub({ worker }: { worker: RouterWorker }) {
             size="custom"
             variant="link"
             className="router-github-action"
-            onClick={() => showSettings('github')}
+            onClick={() => showDevToolsSettings('github')}
           >
             {t('github.connect')}
           </Button>

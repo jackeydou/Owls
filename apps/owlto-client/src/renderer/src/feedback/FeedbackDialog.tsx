@@ -33,7 +33,7 @@ function FeedbackForm({ onSent }: { onSent: (result: Sent) => void }) {
   const { draft, includeDiagnostics, diagnostics, close, edit, setIncludeDiagnostics, send } =
     useFeedbackStore()
   const github = useAppStore((s) => s.github)
-  const showSettings = useAppStore((s) => s.showSettings)
+  const showDevToolsSettings = useAppStore((s) => s.showDevToolsSettings)
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
   const signedIn = github.status === 'signed-in'
@@ -110,7 +110,7 @@ function FeedbackForm({ onSent }: { onSent: (result: Sent) => void }) {
                 className="owlto-feedback-link"
                 onClick={() => {
                   close()
-                  showSettings('github')
+                  showDevToolsSettings('github')
                 }}
               >
                 {t('feedback.connect')}
