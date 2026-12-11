@@ -369,6 +369,11 @@ export interface MiniappsAPI {
   saveSettings(update: MiniappAppSettingsUpdate): Promise<Reply<MiniappDetail>>
   /** Takes back what the user allowed the app; it asks again the next time it needs it. */
   revoke(input: MiniappRevoke): Promise<Reply<MiniappDetail>>
+  /**
+   * Deletes the app for good: its folder (source and build output) and everything Owlto keeps
+   * for it (storage, permissions, settings, hotkey, call log). Returns the apps left.
+   */
+  remove(appId: string): Promise<Reply<MiniappSummary[]>>
   /** Opens the macOS privacy setting for `access`, first asking macOS to list Owlto there. */
   openSystemSettings(access: MiniappMacAccess): Promise<Reply<void>>
   /** Fires in an app's window or panel when a system call needs macOS access Owlto lacks. */

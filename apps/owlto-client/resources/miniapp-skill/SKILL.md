@@ -86,6 +86,10 @@ Owlto (Mini apps tab → Agent skill), or to tell you where their Apps folder is
 Change only the app the task is about. Never edit `.owlto/` (build output) or
 `src/owlto-env.d.ts` (types Owlto provides), and never touch other apps' folders.
 
+Never delete an app, not even one you made. When the user wants one gone, tell them to delete
+it in Owlto: Mini apps tab, the app's settings, Delete app. That also removes the data Owlto
+keeps for it, which deleting the folder would leave behind.
+
 ## Folder layout
 
 ```

@@ -24,6 +24,7 @@ const {
   MiniappStore,
   OwltoStore,
   artifactLine,
+  removeMiniapp,
   isMiniappHotkey,
   miniappAppearance,
   miniappHostSchema,
@@ -593,6 +594,90 @@ test('two apps cannot share a hotkey, and saved hotkeys are listed for registeri
   ])
   saveMiniappSettings(service, kv, 'one', settings(null))
   assert.deepEqual(kv.hotkeys(), [{ appId: 'two', hotkey: 'Command+Shift+G' }])
+})
+
+test('deleting an app removes its folder and all its data, and leaves other apps alone', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const home = mkdtempSync(join(tmpdir(), 'owlto-apps-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  for (const id of ['gone', 'kept']) {
+    mkdirSync(join(home, id, '.owlto', 'build'), { recursive: true })
+    writeFileSync(join(home, id, 'owlto.app.json'), JSON.stringify({ name: id }))
+    writeFileSync(join(home, id, '.owlto', 'build', 'index.html'), '<p>built</p>')
+    kv.set(id, 'draft', { text: id })
+    kv.grant(id, 'ai')
+    kv.recordCall(id, {
+      id: `${id}-call`,
+      method: 'ai.complete',
+      agent: 'codex',
+      model: null,
+      startedAt: new Date().toISOString(),
+      durationMs: 5,
+      status: 'ok',
+      error: null,
+      inputTokens: 1,
+      outputTokens: 1,
+      costUsd: null
+    })
+  }
+  let changed = 0
+  const service = new MiniappService(
+    () => home,
+    () => {},
+    () => changed++
+  )
+  kv.saveSettings('gone', { ...kv.settings('gone'), hotkey: 'Alt+Space', hosts: ['a.example'] })
+  kv.saveSettings('kept', { ...kv.settings('kept'), hotkey: 'Alt+K' })
+  const seen = { closed: [], forgot: [], hotkeys: null }
+  await removeMiniapp(
+    {
+      miniapps: service,
+      store: kv,
+      close: (id) => seen.closed.push(id),
+      forget: (id) => seen.forgot.push(id),
+      syncHotkeys: (entries) => {
+        seen.hotkeys = entries
+      }
+    },
+    'gone'
+  )
+  assert.equal(existsSync(join(home, 'gone')), false)
+  assert.deepEqual(
+    service.list().map((app) => app.id),
+    ['kept']
+  )
+  assert.equal(changed, 1)
+  assert.deepEqual(kv.keys('gone'), [])
+  assert.deepEqual(kv.grants('gone'), [])
+  assert.deepEqual(kv.calls('gone', 10), [])
+  assert.deepEqual(kv.settings('gone').hosts, [])
+  assert.equal(kv.settings('gone').hotkey, null)
+  assert.deepEqual(seen.closed, ['gone'])
+  assert.deepEqual(seen.forgot, ['gone'])
+  assert.deepEqual(seen.hotkeys, [{ appId: 'kept', hotkey: 'Alt+K' }])
+  // The other app keeps everything.
+  assert.deepEqual(kv.get('kept', 'draft'), { text: 'kept' })
+  assert.deepEqual(kv.grants('kept'), ['ai'])
+  assert.equal(kv.calls('kept', 10).length, 1)
+  assert.equal(existsSync(join(home, 'kept', '.owlto', 'build', 'index.html')), true)
+})
+
+test('deleting an app that is not there changes nothing', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  kv.set('ghost', 'k', 1)
+  const service = appsHome(t, {})
+  const deps = {
+    miniapps: service,
+    store: kv,
+    close: () => {},
+    forget: () => {},
+    syncHotkeys: () => {}
+  }
+  await assert.rejects(removeMiniapp(deps, 'ghost'), /no mini app "ghost"/)
+  assert.equal(kv.get('ghost', 'k'), 1)
+  await assert.rejects(removeMiniapp(deps, '../escape'))
 })
 
 test('manifests may declare the system permissions', () => {

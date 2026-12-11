@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync
 } from 'node:fs'
@@ -105,6 +106,23 @@ export class MiniappService {
     if (!build.ok)
       return `The last build of "${id.data}" failed. Fix the errors app_build reported and build again until it passes.`
     return null
+  }
+
+  /**
+   * Deletes the app's folder from the Apps folder: its source, its build output under
+   * `.owlto`, and anything else in it. Waits for a build in progress first, so the build cannot
+   * write the folder back. Throws when there is no such app. The data Owlto keeps for the app
+   * elsewhere is `MiniappStore.forget`'s.
+   */
+  async remove(appId: string): Promise<void> {
+    const id = miniappIdSchema.parse(appId)
+    const folder = this.dir(id)
+    if (!existsSync(folder) || !statSync(folder).isDirectory())
+      throw new Error(`There is no mini app "${id}" in the Apps folder.`)
+    await this.builds.get(id)?.catch(() => {})
+    rmSync(folder, { recursive: true, force: true })
+    this.lastBuilds.delete(id)
+    this.changed()
   }
 
   /** The app's latest build this session, or null before one ran. */
