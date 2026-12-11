@@ -1,4 +1,4 @@
-/* A mini app's settings dialog. */
+/* The mini app dialogs (app settings, agent skill) share this frame. */
 .miniapp-settings {
   display: flex;
   flex-direction: column;
@@ -18,15 +18,18 @@
   font-size: var(--owl-text-base);
   font-weight: 600;
 }
-.miniapp-settings-section {
+.miniapp-settings-foot {
   display: flex;
-  flex-direction: column;
+  justify-content: flex-end;
   gap: 8px;
 }
-.miniapp-settings-section h3 {
-  margin: 0;
-  font-size: var(--owl-text-sm);
-  font-weight: 600;
+.miniapp-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 0 20px 4px;
+  overflow-y: auto;
 }
 .miniapp-settings-note {
   margin: 0;
@@ -36,45 +39,92 @@
 .miniapp-settings-problem {
   margin: 0;
   padding: 8px 10px;
-  border-radius: var(--owl-radius-xs);
+  border-radius: var(--owl-radius-sm);
   background: color-mix(in srgb, var(--color-destructive) 10%, transparent);
   color: var(--color-destructive);
   font-size: var(--owl-text-xs);
 }
-.miniapp-settings-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: var(--owl-text-sm);
+/* An app's settings: titled cards of rows, the name left and its control right. The body
+   scrolls between a fixed title and footer. */
+.miniapp-settings.miniapp-app-settings {
+  padding: 0;
+  overflow: hidden;
 }
-.miniapp-settings-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  align-items: center;
-  gap: 12px;
-  font-size: var(--owl-text-sm);
+.miniapp-app-settings .miniapp-settings-head {
+  padding: 16px 16px 0 20px;
 }
-.miniapp-settings-hosts {
+.miniapp-app-settings > .miniapp-settings-note,
+.miniapp-app-settings > .miniapp-settings-problem {
+  margin: 0 20px 20px;
+}
+.miniapp-settings-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 8px;
 }
-.miniapp-settings-hosts li {
+.miniapp-settings-group > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+.miniapp-settings-group h3 {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.miniapp-settings-group > header > span {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.miniapp-settings-rows {
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-md);
+  overflow: hidden;
+}
+.miniapp-settings-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 8px 8px 14px;
+  font-size: var(--owl-text-sm);
+}
+/* A switch is narrower than a select, so it keeps the row's right inset even. */
+.miniapp-settings-row > .owlto-switch {
+  margin-right: 6px;
+}
+.miniapp-settings-row + .miniapp-settings-row {
+  border-top: 1px solid var(--color-border);
+}
+.miniapp-settings-row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.miniapp-settings-row code {
+  font-family: var(--font-mono);
+  font-size: var(--owl-text-xs);
+}
+.miniapp-settings-row[data-tone="problem"] > :first-child {
+  color: var(--color-destructive);
+  font-size: var(--owl-text-xs);
+}
+.miniapp-settings-row[data-tone="muted"] > :first-child {
+  color: var(--color-muted-foreground);
+}
+/* One control column, so selects line up down the dialog. */
+.miniapp-settings-row > .owlto-select {
+  flex-shrink: 0;
+  width: 216px;
+  height: 32px;
   font-size: var(--owl-text-sm);
 }
 .miniapp-settings-calls {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 220px;
+  max-height: 232px;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -84,14 +134,20 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 8px;
-  border-radius: var(--owl-radius-xs);
-  background: var(--color-card-muted);
+  padding: 9px 14px;
+}
+.miniapp-settings-calls li + li {
+  border-top: 1px solid var(--color-border);
 }
 .miniapp-settings-calls li > div {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  font-size: var(--owl-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.miniapp-settings-calls li > div span {
+  color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
 }
 .miniapp-settings-calls li[data-status="error"] > div span,
@@ -101,36 +157,40 @@
 .miniapp-settings-calls small {
   overflow-wrap: anywhere;
   color: var(--color-muted-foreground);
-  font-size: var(--owl-text-2xs);
+  font-size: var(--owl-text-xs);
 }
-.miniapp-settings-foot {
+.miniapp-settings-calls small.miniapp-settings-error {
+  color: var(--color-destructive);
+}
+/* Delete sits alone in the footer; confirming swaps the footer for the question. */
+.miniapp-app-settings .miniapp-settings-foot {
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--color-border);
+}
+.miniapp-settings-confirm {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-/* Delete sits apart from Cancel and Save, at the footer's start. */
-.miniapp-settings-delete-open {
-  margin-right: auto;
-}
-/* The delete confirmation, above the footer while it waits for an answer. */
-.miniapp-settings-delete {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid color-mix(in oklab, var(--color-destructive) 35%, transparent);
-  border-radius: var(--owl-radius-md);
-  background: color-mix(in oklab, var(--color-destructive) 6%, transparent);
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   font-size: var(--owl-text-sm);
 }
-.miniapp-settings-delete p {
-  margin: 0;
+.miniapp-settings-confirm-body {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
 }
-.miniapp-settings-delete strong {
-  display: block;
-  margin-bottom: 4px;
-}
-.miniapp-settings-delete [role="alert"] {
+.miniapp-settings-confirm-body[role="alert"] {
   color: var(--color-destructive);
+}
+html[data-skin="doodle"] .miniapp-settings-rows {
+  border: var(--doodle-border);
+}
+html[data-skin="doodle"] .miniapp-settings-row + .miniapp-settings-row,
+html[data-skin="doodle"] .miniapp-settings-calls li + li,
+html[data-skin="doodle"] .miniapp-app-settings .miniapp-settings-foot {
+  border-top: 1px dashed var(--doodle-line);
 }
 /* The agent skill dialog: one row per skills folder, wide enough for the paths. */
 .miniapp-settings.miniapp-skill {

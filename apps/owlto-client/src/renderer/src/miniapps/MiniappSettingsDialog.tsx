@@ -7,7 +7,7 @@ import { TrashIcon, XIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { ShortcutRecorder } from '@renderer/components/ui/shortcut-recorder'
 import { Switch } from '@renderer/components/ui/switch'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type AgentProvider, providerSchema } from '../../../shared/agents'
 import { dreamingProvider } from '../../../shared/memory'
@@ -17,7 +17,8 @@ import type {
   MiniappCapability,
   MiniappDetail
 } from '../../../shared/miniapps'
-import { SystemSection } from './MiniappSystemSection'
+import { PermissionsSection } from './MiniappPermissions'
+import { SettingsGroup, SettingsLine } from './MiniappSettingsRows'
 import './miniapp-settings.css'
 
 const PER_MINUTE = [5, 10, 20, 50, 100]
@@ -29,9 +30,10 @@ type Loaded =
   | { kind: 'ready'; detail: MiniappDetail }
 
 /**
- * One mini app's settings, opened from the sidebar's list: its global hotkey, which agent and
- * model answer its AI calls, how many it may make, which of its declared hosts it may reach,
- * whether it may use AI at all, and its recent calls. Changes save together.
+ * One mini app's settings, opened from the sidebar's list: its global hotkey, what it may do
+ * without asking, which agent and model answer its AI calls and how many it may make, which of
+ * its declared hosts it may reach, and its recent calls. Like Settings, each change saves as it
+ * is made.
  */
 export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClose: () => void }) {
   const { t } = useTranslation()
@@ -41,11 +43,9 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  // Saves run one at a time, so a quick second change cannot land before the first.
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
 
-  const show = (detail: MiniappDetail) => {
-    setLoaded({ kind: 'ready', detail })
-    setDraft(detail.settings)
-  }
   useEffect(() => {
     let live = true
     void window.owlto.miniapps.detail(appId).then((reply) => {
@@ -61,27 +61,28 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
   }, [appId])
 
   const detail = loaded.kind === 'ready' ? loaded.detail : null
-  const dirty = Boolean(
-    detail && draft && JSON.stringify(draft) !== JSON.stringify(detail.settings)
-  )
 
-  const save = async () => {
-    if (!draft) return 'quiet'
+  const change = (next: Partial<MiniappAppSettings>) => {
+    if (!draft) return
+    const settings = { ...draft, ...next }
+    setDraft(settings)
     setSaveError(null)
-    const reply = await window.owlto.miniapps.saveSettings({ appId, ...draft })
-    if (!reply.ok) {
+    saving.current = saving.current.then(async () => {
+      const reply = await window.owlto.miniapps.saveSettings({ appId, ...settings })
+      if (reply.ok) {
+        setLoaded({ kind: 'ready', detail: reply.value })
+        return
+      }
+      // The controls go back to what is saved, with the reason under them.
       setSaveError(reply.error.message || t('miniapps.settings.saveFailed'))
-      throw new Error(reply.error.message)
-    }
-    show(reply.value)
-    return 'done'
+      setDraft((current) => (current === settings && detail ? detail.settings : current))
+    })
   }
-  const revoke = async (capability: MiniappCapability) => {
-    const reply = await window.owlto.miniapps.revoke({ appId, capability })
-    if (!reply.ok) throw new Error(reply.error.message)
-    // Unsaved edits stay; only the permission line changes.
-    setLoaded({ kind: 'ready', detail: reply.value })
-    return 'done'
+  const grant = async (capability: MiniappCapability, allowed: boolean) => {
+    setSaveError(null)
+    const reply = await window.owlto.miniapps.setGrant({ appId, capability, allowed })
+    if (reply.ok) setLoaded({ kind: 'ready', detail: reply.value })
+    else setSaveError(reply.error.message || t('miniapps.settings.saveFailed'))
   }
   const remove = async () => {
     setDeleteError(null)
@@ -96,7 +97,11 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
   }
 
   return (
-    <Dialog onClose={onClose} aria-labelledby={titleId} className="miniapp-settings">
+    <Dialog
+      onClose={onClose}
+      aria-labelledby={titleId}
+      className="miniapp-settings miniapp-app-settings"
+    >
       <header className="miniapp-settings-head">
         <h2 id={titleId}>
           {detail
@@ -112,49 +117,42 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
       {loaded.kind === 'loading' ? (
         <p className="miniapp-settings-note">{t('miniapps.settings.loading')}</p>
       ) : loaded.kind === 'error' ? (
-        <p className="miniapp-settings-note" role="alert">
+        <p className="miniapp-settings-problem" role="alert">
           {loaded.message || t('miniapps.settings.loadFailed')}
         </p>
       ) : detail && draft ? (
         <>
-          {detail.manifestProblem ? (
-            <p className="miniapp-settings-problem" role="alert">
-              {t('miniapps.settings.manifestProblem', { problem: detail.manifestProblem })}
-            </p>
-          ) : null}
-          <OpenSection
-            detail={detail}
-            draft={draft}
-            onChange={(hotkey) => setDraft({ ...draft, hotkey })}
-          />
-          <AiSection
-            detail={detail}
-            draft={draft}
-            onChange={(next) => setDraft({ ...draft, ...next })}
-            onRevoke={() => revoke('ai')}
-          />
-          <SystemSection detail={detail} onRevoke={revoke} />
-          <NetworkSection
-            detail={detail}
-            draft={draft}
-            onChange={(hosts) => setDraft({ ...draft, hosts })}
-          />
-          <CallLog detail={detail} />
-          {saveError ? (
-            <p className="miniapp-settings-problem" role="alert">
-              {saveError}
-            </p>
-          ) : null}
-          {confirmingDelete ? (
-            <section className="miniapp-settings-delete" aria-labelledby={`${titleId}-delete`}>
-              <p>
-                <strong id={`${titleId}-delete`}>
-                  {t('miniapps.settings.deleteConfirmTitle', { name: detail.name })}
-                </strong>
-                {t('miniapps.settings.deleteConfirmBody')}
+          <div className="miniapp-settings-body">
+            {detail.manifestProblem ? (
+              <p className="miniapp-settings-problem" role="alert">
+                {t('miniapps.settings.manifestProblem', { problem: detail.manifestProblem })}
               </p>
-              {deleteError ? <p role="alert">{deleteError}</p> : null}
-              <div className="miniapp-settings-foot">
+            ) : null}
+            {saveError ? (
+              <p className="miniapp-settings-problem" role="alert">
+                {saveError}
+              </p>
+            ) : null}
+            <OpenSection detail={detail} draft={draft} onChange={(hotkey) => change({ hotkey })} />
+            <PermissionsSection detail={detail} onGrant={grant} />
+            <AiSection detail={detail} draft={draft} onChange={change} />
+            <NetworkSection detail={detail} draft={draft} onChange={(hosts) => change({ hosts })} />
+            <CallLog detail={detail} />
+          </div>
+          <footer className="miniapp-settings-foot">
+            {confirmingDelete ? (
+              <>
+                <div className="miniapp-settings-confirm">
+                  <strong>
+                    {t('miniapps.settings.deleteConfirmTitle', { name: detail.name })}
+                  </strong>
+                  <span
+                    className="miniapp-settings-confirm-body"
+                    role={deleteError ? 'alert' : undefined}
+                  >
+                    {deleteError ?? t('miniapps.settings.deleteConfirmBody')}
+                  </span>
+                </div>
                 <Button
                   variant="outline"
                   size="sm"
@@ -173,31 +171,13 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
                 >
                   {t('miniapps.settings.deleteConfirm')}
                 </ActionButton>
-              </div>
-            </section>
-          ) : null}
-          <footer className="miniapp-settings-foot">
-            <Button
-              variant="danger"
-              size="sm"
-              className="miniapp-settings-delete-open"
-              disabled={confirmingDelete}
-              onClick={() => setConfirmingDelete(true)}
-            >
-              <TrashIcon size={14} />
-              {t('miniapps.settings.delete')}
-            </Button>
-            <Button variant="outline" size="sm" onClick={onClose}>
-              {t('miniapps.settings.cancel')}
-            </Button>
-            <ActionButton
-              size="sm"
-              disabled={!dirty}
-              onAction={save}
-              doneLabel={t('miniapps.settings.saved')}
-            >
-              {t('miniapps.settings.save')}
-            </ActionButton>
+              </>
+            ) : (
+              <Button variant="danger" size="sm" onClick={() => setConfirmingDelete(true)}>
+                <TrashIcon size={14} />
+                {t('miniapps.settings.delete')}
+              </Button>
+            )}
           </footer>
         </>
       ) : null}
@@ -216,16 +196,11 @@ function OpenSection({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const panel = detail.surface === 'panel'
   // The status is for the saved hotkey; an unsaved one has not been tried yet.
   const taken = detail.hotkeyStatus === 'taken' && draft.hotkey === detail.settings.hotkey
   return (
-    <section className="miniapp-settings-section" aria-labelledby={`${id}-open`}>
-      <h3 id={`${id}-open`}>{t('miniapps.settings.opening')}</h3>
-      <p className="miniapp-settings-note">
-        {panel ? t('miniapps.settings.opensPanel') : t('miniapps.settings.opensWindow')}
-      </p>
-      <div className="miniapp-settings-field">
+    <SettingsGroup title={t('miniapps.settings.opening')}>
+      <div className="miniapp-settings-row">
         <span id={`${id}-hotkey`}>{t('miniapps.settings.hotkey')}</span>
         <ShortcutRecorder
           id={`${id}-recorder`}
@@ -234,29 +209,19 @@ function OpenSection({
           onChange={onChange}
         />
       </div>
-      {taken ? (
-        <p className="miniapp-settings-problem" role="alert">
-          {t('miniapps.settings.hotkeyTaken')}
-        </p>
-      ) : (
-        <p className="miniapp-settings-note">
-          {panel ? t('miniapps.settings.hotkeyPanel') : t('miniapps.settings.hotkeyWindow')}
-        </p>
-      )}
-    </section>
+      {taken ? <SettingsLine label={t('miniapps.settings.hotkeyTaken')} tone="problem" /> : null}
+    </SettingsGroup>
   )
 }
 
 function AiSection({
   detail,
   draft,
-  onChange,
-  onRevoke
+  onChange
 }: {
   detail: MiniappDetail
   draft: MiniappAppSettings
   onChange: (next: Partial<MiniappAppSettings>) => void
-  onRevoke: () => Promise<unknown>
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -265,47 +230,34 @@ function AiSection({
   const claude = useAppStore((s) => s.claude)
   const cursor = useAppStore((s) => s.cursor)
   const antigravity = useAppStore((s) => s.antigravity)
+  if (!(detail.manifest?.permissions.includes('ai') ?? false)) return null
   const state = { settings, connection: codex, claude, cursor, antigravity }
-  const appsDefault = dreamingProvider(
-    state.settings.miniapps.aiProvider,
-    state.settings.router.engine
-  )
-  const declared = detail.manifest?.permissions.includes('ai') ?? false
+  const appsDefault = dreamingProvider(settings.miniapps.aiProvider, settings.router.engine)
   const provider = draft.aiProvider
   const connection = provider ? agentConnection(state, provider) : null
-  const agentLabel = (agent: AgentProvider) =>
-    isAgentReady(agentConnection(state, agent))
-      ? t(`agent.${agent}`)
-      : t('miniapps.settings.agentOffline', { agent: t(`agent.${agent}`) })
   const suggested = detail.manifest?.suggested ?? null
-  const following = suggested
-    ? suggested.agent === provider && (suggested.model ?? null) === draft.aiModel
-    : true
+  // The app's suggestion is marked in the choices themselves.
+  const mark = (label: string, isSuggested: boolean) =>
+    isSuggested ? t('miniapps.settings.suggestedOption', { name: label }) : label
+  const agentLabel = (agent: AgentProvider) =>
+    mark(
+      isAgentReady(agentConnection(state, agent))
+        ? t(`agent.${agent}`)
+        : t('miniapps.settings.agentOffline', { agent: t(`agent.${agent}`) }),
+      suggested?.agent === agent
+    )
+  const suggestedModel = suggested && suggested.agent === provider ? suggested.model : null
   return (
-    <section className="miniapp-settings-section" aria-labelledby={`${id}-ai`}>
-      <h3 id={`${id}-ai`}>{t('miniapps.settings.ai')}</h3>
-      <div className="miniapp-settings-line">
-        <span>
-          {!declared
-            ? t('miniapps.settings.aiUndeclared')
-            : detail.granted.includes('ai')
-              ? t('miniapps.settings.aiAllowed')
-              : t('miniapps.settings.aiAsks')}
-        </span>
-        {declared && detail.granted.includes('ai') ? (
-          <ActionButton variant="danger" size="sm" onAction={onRevoke}>
-            {t('miniapps.settings.revoke')}
-          </ActionButton>
-        ) : null}
-      </div>
-      <label className="miniapp-settings-field" htmlFor={`${id}-agent`}>
-        <span>{t('miniapps.settings.agent')}</span>
+    <SettingsGroup title={t('miniapps.settings.ai')}>
+      <SettingsLine label={t('miniapps.settings.agent')} htmlFor={`${id}-agent`}>
         <Select
           id={`${id}-agent`}
           value={provider ?? ''}
           onChange={(event) => {
             const next = event.target.value ? providerSchema.parse(event.target.value) : null
-            onChange({ aiProvider: next, aiModel: null })
+            // Picking the suggested agent takes its suggested model too.
+            const model = next && suggested?.agent === next ? suggested.model : null
+            onChange({ aiProvider: next, aiModel: model })
           }}
         >
           <option value="">
@@ -317,47 +269,28 @@ function AiSection({
             </option>
           ))}
         </Select>
-      </label>
+      </SettingsLine>
       {provider && connection ? (
-        <label className="miniapp-settings-field" htmlFor={`${id}-model`}>
-          <span>{t('miniapps.settings.model')}</span>
+        <SettingsLine label={t('miniapps.settings.model')} htmlFor={`${id}-model`}>
           <Select
             id={`${id}-model`}
             value={draft.aiModel ?? ''}
             onChange={(event) => onChange({ aiModel: event.target.value || null })}
           >
             <option value="">{t('miniapps.settings.modelDefault')}</option>
-            {/* A saved model the agent no longer lists still shows, so saving keeps it. */}
+            {/* A saved model the agent no longer lists still shows, so it stays chosen. */}
             {draft.aiModel && !connection.models.some((m) => m.id === draft.aiModel) ? (
               <option value={draft.aiModel}>{draft.aiModel}</option>
             ) : null}
             {connection.models.map((m) => (
               <option value={m.id} key={m.id}>
-                {m.name}
+                {mark(m.name, m.id === suggestedModel)}
               </option>
             ))}
           </Select>
-        </label>
+        </SettingsLine>
       ) : null}
-      {suggested && !following ? (
-        <div className="miniapp-settings-line">
-          <span>
-            {t('miniapps.settings.suggested', {
-              agent: t(`agent.${suggested.agent}`),
-              model: suggested.model ?? t('miniapps.settings.modelDefault')
-            })}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onChange({ aiProvider: suggested.agent, aiModel: suggested.model })}
-          >
-            {t('miniapps.settings.useSuggested')}
-          </Button>
-        </div>
-      ) : null}
-      <label className="miniapp-settings-field" htmlFor={`${id}-minute`}>
-        <span>{t('miniapps.settings.perMinute')}</span>
+      <SettingsLine label={t('miniapps.settings.perMinute')} htmlFor={`${id}-minute`}>
         <Select
           id={`${id}-minute`}
           value={String(draft.perMinute)}
@@ -369,9 +302,8 @@ function AiSection({
             </option>
           ))}
         </Select>
-      </label>
-      <label className="miniapp-settings-field" htmlFor={`${id}-day`}>
-        <span>{t('miniapps.settings.perDay')}</span>
+      </SettingsLine>
+      <SettingsLine label={t('miniapps.settings.perDay')} htmlFor={`${id}-day`}>
         <Select
           id={`${id}-day`}
           value={String(draft.perDay)}
@@ -383,8 +315,8 @@ function AiSection({
             </option>
           ))}
         </Select>
-      </label>
-    </section>
+      </SettingsLine>
+    </SettingsGroup>
   )
 }
 
@@ -400,53 +332,38 @@ function NetworkSection({
   const { t } = useTranslation()
   const id = useId()
   const hosts = detail.manifest?.hosts ?? []
+  if (hosts.length === 0) return null
   return (
-    <section className="miniapp-settings-section" aria-labelledby={`${id}-net`}>
-      <h3 id={`${id}-net`}>{t('miniapps.settings.network')}</h3>
-      {hosts.length === 0 ? (
-        <p className="miniapp-settings-note">{t('miniapps.settings.networkNone')}</p>
-      ) : (
-        <>
-          <p className="miniapp-settings-note">{t('miniapps.settings.networkHelp')}</p>
-          <ul className="miniapp-settings-hosts">
-            {hosts.map((host) => {
-              const on = draft.hosts.includes(host)
-              return (
-                <li key={host}>
-                  <code id={`${id}-${host}`}>{host}</code>
-                  <Switch
-                    checked={on}
-                    aria-labelledby={`${id}-${host}`}
-                    onCheckedChange={(next) =>
-                      onChange(
-                        next ? [...draft.hosts, host].sort() : draft.hosts.filter((h) => h !== host)
-                      )
-                    }
-                  />
-                </li>
-              )
-            })}
-          </ul>
-        </>
-      )}
-    </section>
+    <SettingsGroup title={t('miniapps.settings.network')}>
+      {hosts.map((host, index) => (
+        <SettingsLine key={host} label={<code>{host}</code>} htmlFor={`${id}-${index}`}>
+          <Switch
+            id={`${id}-${index}`}
+            checked={draft.hosts.includes(host)}
+            onCheckedChange={(next) =>
+              onChange(next ? [...draft.hosts, host].sort() : draft.hosts.filter((h) => h !== host))
+            }
+          />
+        </SettingsLine>
+      ))}
+    </SettingsGroup>
   )
 }
 
 function CallLog({ detail }: { detail: MiniappDetail }) {
   const { t, i18n } = useTranslation()
-  const id = useId()
+  if (!(detail.manifest?.permissions.includes('ai') ?? false) && detail.calls.length === 0)
+    return null
   return (
-    <section className="miniapp-settings-section" aria-labelledby={`${id}-log`}>
-      <h3 id={`${id}-log`}>{t('miniapps.settings.calls')}</h3>
-      <p className="miniapp-settings-note">
-        {t('miniapps.settings.usage', {
-          minute: detail.usage.lastMinute,
-          day: detail.usage.lastDay
-        })}
-      </p>
+    <SettingsGroup
+      title={t('miniapps.settings.calls')}
+      aside={t('miniapps.settings.usage', {
+        minute: detail.usage.lastMinute,
+        day: detail.usage.lastDay
+      })}
+    >
       {detail.calls.length === 0 ? (
-        <p className="miniapp-settings-note">{t('miniapps.settings.callsNone')}</p>
+        <SettingsLine label={t('miniapps.settings.callsNone')} tone="muted" />
       ) : (
         <ol className="miniapp-settings-calls">
           {detail.calls.map((call) => (
@@ -454,7 +371,7 @@ function CallLog({ detail }: { detail: MiniappDetail }) {
           ))}
         </ol>
       )}
-    </section>
+    </SettingsGroup>
   )
 }
 
