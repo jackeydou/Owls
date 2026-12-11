@@ -1054,6 +1054,22 @@ button.owlto-workspace-folder-name:hover {
 .owlto-tiers {
   position: relative;
 }
+.owlto-tiers-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.owlto-tiers-help {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  color: var(--color-muted-foreground);
+  cursor: help;
+  transition: color 120ms ease;
+}
+.owlto-tiers-help:hover {
+  color: var(--color-foreground);
+}
 /* "Hard" over the first number and "Easy" under the last. */
 .owlto-tier-end {
   display: block;

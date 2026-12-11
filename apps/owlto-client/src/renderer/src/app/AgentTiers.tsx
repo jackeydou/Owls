@@ -1,9 +1,10 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { PlusIcon, XIcon } from '@renderer/components/ui/icons'
+import { CircleHelpIcon, PlusIcon, XIcon } from '@renderer/components/ui/icons'
 import { Ladder } from '@renderer/components/ui/ladder'
 import { MenuContent } from '@renderer/components/ui/menu'
 import { ModelPicker, type ModelPickerCopy } from '@renderer/components/ui/model-picker'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -28,6 +29,24 @@ function useModelPickerCopy(): ModelPickerCopy {
       more: (count) => t('modelPicker.more', { count })
     }),
     [t]
+  )
+}
+
+/** The model tiers' heading, with a help mark that says how the Router uses them. */
+export function TiersHeading() {
+  const { t } = useTranslation()
+  return (
+    <h3 className="owlto-settings-heading owlto-tiers-heading">
+      {t('agentsPage.tiers')}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="owlto-tiers-help" aria-label={t('agentsPage.tiersHelp')}>
+            <CircleHelpIcon size={15} />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right">{t('agentsPage.tiersHelp')}</TooltipContent>
+      </Tooltip>
+    </h3>
   )
 }
 

@@ -11,7 +11,7 @@ import { RouterInstructionsDialog, useInstructionsPreview } from '../router/Rout
 import { BuiltinEngineRows } from '../router/RouterSettings'
 import { AGENT_ACCOUNT_PANES, AgentConnectButton, useAgentSummary } from './AgentAccounts'
 import { AgentPermissionSelect, AgentToolRows } from './AgentDefaults'
-import { TierList } from './AgentTiers'
+import { TierList, TiersHeading } from './AgentTiers'
 import { useDetectAgents } from './agent-detection'
 import { agentConnection, isAgentReady, useAppStore } from './store'
 
@@ -120,13 +120,12 @@ function CodingAgents() {
 
 /** The app's model tiers, which the Workspace and projects without their own use. */
 function ModelTiers() {
-  const { t } = useTranslation()
   const saved = useAppStore((s) => s.settings.agentTiers)
   const saveSettings = useAppStore((s) => s.saveSettings)
   const ready = useReadyAgents()
   return (
     <>
-      <h3 className="owlto-settings-heading">{t('agentsPage.tiers')}</h3>
+      <TiersHeading />
       <TierList
         tiers={effectiveTiers(saved)}
         ready={ready}

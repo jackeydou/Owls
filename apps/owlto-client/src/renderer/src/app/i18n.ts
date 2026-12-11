@@ -96,6 +96,8 @@ const en = {
   'agentsPage.coding': 'Coding agents',
   'agentsPage.router': 'Router',
   'agentsPage.tiers': 'Model tiers',
+  'agentsPage.tiersHelp':
+    'The Router picks a tier for each task by how hard it is: the hardest tasks go to the top tiers, simpler ones further down.',
   'agentsPage.harder': 'Hard',
   'agentsPage.easier': 'Easy',
   'agentsPage.addTier': 'Add',
@@ -308,6 +310,8 @@ const zh: Record<keyof typeof en, string> = {
   'agentsPage.coding': '编码 Agent',
   'agentsPage.router': '协调者',
   'agentsPage.tiers': '模型梯队',
+  'agentsPage.tiersHelp':
+    '协调者会按任务难度，从这个梯队里从难到易挑选 Worker Agent：越难的任务用越靠上的组合。',
   'agentsPage.harder': '难',
   'agentsPage.easier': '易',
   'agentsPage.addTier': '添加',

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { effectiveTiers, type ProjectAgents } from '../../../shared/agents'
 import type { Project } from '../../../shared/app'
-import { TierList } from './AgentTiers'
+import { TierList, TiersHeading } from './AgentTiers'
 import { SettingRow } from './SettingRow'
 import { useReadyAgents } from './SettingsAgents'
 import { useAppStore } from './store'
@@ -50,6 +50,7 @@ export function ProjectAgentsPage({ project }: { project: Project }) {
           }
         />
       </SettingRow>
+      <TiersHeading />
       <TierList
         tiers={effectiveTiers(custom ? agents.tiers : defaults)}
         ready={ready}
