@@ -6,7 +6,7 @@ import { SettingRow } from '../app/SettingRow'
 import { useNotesStorageStore } from './storage'
 
 /**
- * Experiments → Sync notes with iCloud: where notes live, this Mac or iCloud so the user's
+ * Features → Sync notes with iCloud: where notes live, this Mac or iCloud so the user's
  * other devices have them too. Experimental while iCloud sync is new.
  */
 export function NotesICloudSetting() {
@@ -26,6 +26,7 @@ export function NotesICloudSetting() {
     <SettingRow
       label={t('notesStorage.icloud')}
       htmlFor="notes-icloud"
+      beta
       description={inICloud ? t('notesStorage.onHelp') : t('notesStorage.offHelp')}
       detail={
         storage ? (

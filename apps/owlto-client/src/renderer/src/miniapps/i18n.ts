@@ -66,7 +66,7 @@ export const miniappsEn = {
   'miniapps.card.open': 'Open',
   'miniapps.card.openLabel': 'Open mini app {{name}}',
   'miniapps.card.missing': 'There is no mini app “{{id}}” in the Apps folder.',
-  'miniapps.card.off': 'Turn on Mini apps in Settings → Experiments to open it.',
+  'miniapps.card.off': 'Turn on Mini apps in Settings → Features to open it.',
   'miniapps.card.badId': 'Add id="app-id", the folder name of a mini app in the Apps folder.'
 } as const
 
@@ -134,6 +134,6 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.card.open': '打开',
   'miniapps.card.openLabel': '打开小应用 {{name}}',
   'miniapps.card.missing': 'Apps 文件夹里没有小应用「{{id}}」。',
-  'miniapps.card.off': '在 设置 → 实验功能 里打开「小应用」后才能打开。',
+  'miniapps.card.off': '在 设置 → 功能 里打开「小应用」后才能打开。',
   'miniapps.card.badId': '加上 id="app-id"，写 Apps 文件夹里某个小应用的文件夹名。'
 }

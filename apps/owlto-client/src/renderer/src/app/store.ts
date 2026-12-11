@@ -97,7 +97,7 @@ export type SettingsTab =
    */
   | 'devTools'
   /** Switches for experimental features. */
-  | 'experiments'
+  | 'features'
   | 'github'
   /** One project's settings; `settingsProject` says which project and page. */
   | 'project'

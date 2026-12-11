@@ -21,7 +21,7 @@ import { updatesEn, updatesZh } from '../updates/i18n'
 import { usageEn, usageZh } from '../usage/i18n'
 import { usageStatsEn, usageStatsZh } from '../usage/stats-i18n'
 import { archivesEn, archivesZh } from './i18n-archives'
-import { experimentsEn, experimentsZh } from './i18n-experiments'
+import { featuresEn, featuresZh } from './i18n-features'
 import { profileEn, profileZh } from './i18n-profile'
 import { projectSettingsEn, projectSettingsZh } from './i18n-project-settings'
 import { threadActionsEn, threadActionsZh } from './i18n-thread-actions'
@@ -440,7 +440,7 @@ void i18next.use(initReactI18next).init({
         ...projectSettingsEn,
         ...profileEn,
         ...onboardingEn,
-        ...experimentsEn,
+        ...featuresEn,
         ...miniappsEn,
         ...updatesEn,
         ...usageEn,
@@ -471,7 +471,7 @@ void i18next.use(initReactI18next).init({
         ...projectSettingsZh,
         ...profileZh,
         ...onboardingZh,
-        ...experimentsZh,
+        ...featuresZh,
         ...miniappsZh,
         ...updatesZh,
         ...usageZh,

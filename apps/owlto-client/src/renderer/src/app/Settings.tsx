@@ -8,7 +8,6 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   FileCodeIcon,
-  FlaskIcon,
   GitBranchIcon,
   GitPullRequestIcon,
   type IconComponent,
@@ -17,7 +16,8 @@ import {
   RouteIcon,
   ScrollTextIcon,
   SlidersIcon,
-  TerminalIcon
+  TerminalIcon,
+  ToggleIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { Fragment, useEffect, useState } from 'react'
@@ -33,7 +33,7 @@ import { UsageStatsPane } from '../usage/UsageStatsPane'
 import { AgentsSettingsPane } from './SettingsAgents'
 import { ArchivesSettingsPane } from './SettingsArchives'
 import { DevToolsSettingsPane } from './SettingsDevTools'
-import { ExperimentsSettingsPane } from './SettingsExperiments'
+import { FeaturesSettingsPane } from './SettingsFeatures'
 import { GeneralSettingsPane } from './SettingsGeneral'
 import { GitHubSettingsPane } from './SettingsGitHub'
 import { ProjectSettingsPane } from './SettingsProject'
@@ -63,7 +63,7 @@ const TABS: TabEntry[] = [
   { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
   { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
   { id: 'devices', label: 'remote.title', icon: LaptopIcon },
-  { id: 'experiments', label: 'experiments.title', icon: FlaskIcon }
+  { id: 'features', label: 'features.title', icon: ToggleIcon }
 ]
 
 const PROJECT_PAGE_ICONS: Record<ProjectSettingsPage, IconComponent> = {
@@ -248,7 +248,7 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   usage: UsageStatsPane,
   archives: ArchivesSettingsPane,
   devTools: DevToolsSettingsPane,
-  experiments: ExperimentsSettingsPane,
+  features: FeaturesSettingsPane,
   github: GitHubSettingsPane,
   project: ProjectSettingsPane,
   workspace: WorkspaceSettingsPane,

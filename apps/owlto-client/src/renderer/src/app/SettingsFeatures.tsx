@@ -4,8 +4,8 @@ import { NotesICloudSetting } from '../cards/SettingsNotes'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
 
-/** Switches for experimental features; each is off until the user turns it on. */
-export function ExperimentsSettingsPane() {
+/** Switches that turn features on or off; ones still changing carry a Beta badge. */
+export function FeaturesSettingsPane() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
@@ -13,19 +13,19 @@ export function ExperimentsSettingsPane() {
   const { experiments } = settings
   return (
     <section className="owlto-settings-section">
-      <h2>{t('experiments.title')}</h2>
-      <p>{t('experiments.body')}</p>
+      <h2>{t('features.title')}</h2>
       <SettingRow
-        label={t('experiments.manualDreaming')}
-        htmlFor="experiments-manual-dreaming"
+        label={t('features.manualDreaming')}
+        htmlFor="features-manual-dreaming"
+        beta
         description={
           experiments.manualDreaming && !settings.memory.learn
-            ? `${t('experiments.manualDreamingHelp')} ${t('experiments.learnOff')}`
-            : t('experiments.manualDreamingHelp')
+            ? `${t('features.manualDreamingHelp')} ${t('features.learnOff')}`
+            : t('features.manualDreamingHelp')
         }
       >
         <Switch
-          id="experiments-manual-dreaming"
+          id="features-manual-dreaming"
           checked={experiments.manualDreaming}
           onCheckedChange={(manualDreaming) =>
             void saveSettings({ ...settings, experiments: { ...experiments, manualDreaming } })
@@ -33,12 +33,13 @@ export function ExperimentsSettingsPane() {
         />
       </SettingRow>
       <SettingRow
-        label={t('experiments.miniapps')}
-        htmlFor="experiments-miniapps"
-        description={t('experiments.miniappsHelp')}
+        label={t('features.miniapps')}
+        htmlFor="features-miniapps"
+        beta
+        description={t('features.miniappsHelp')}
       >
         <Switch
-          id="experiments-miniapps"
+          id="features-miniapps"
           checked={experiments.miniapps}
           onCheckedChange={async (miniapps) => {
             await saveSettings({ ...settings, experiments: { ...experiments, miniapps } })
