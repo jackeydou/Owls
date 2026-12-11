@@ -337,7 +337,7 @@ export function Sidebar() {
           <span>{t('pulls.title')}</span>
         </button>
       ) : null}
-      <div className="router-sidebar-threads">
+      <div className="router-sidebar-threads owlto-scrollbar-none">
         {pinned.length ? (
           <ThreadGroup
             label={t('threadActions.pinned')}
