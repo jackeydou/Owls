@@ -71,14 +71,20 @@ export function chooseAgent(request: AgentChoiceRequest, context: AgentChoiceCon
   if (request.selection) return { provider, permission, ...request.selection }
   const offered = context.models(provider)
   const offers = (id: string) => !offered.length || offered.some((m) => m.id === id)
+  const pick = context.pick(provider)
   if (request.model && !offers(request.model))
     throw new RouterToolError('invalid_request', `${provider} cannot use model ${request.model}.`)
-  const pick = context.pick(provider)
-  const preferred = pick.model && offers(pick.model) ? pick.model : config.model
+  if (request.model && pick.models.length && !pick.models.includes(request.model))
+    throw new RouterToolError(
+      'invalid_request',
+      `This project uses ${provider} with ${pick.models.join(', ')}. Pick one of those, or omit model.`
+    )
+  // The project's first model the agent still offers, else the agent's own setting.
+  const preferred = pick.models.find(offers) ?? config.model
   const model = request.model ?? preferred
   const wanted = pick.effort ?? config.effort
   // The model the effort was set with; it carries over to another model that supports it.
-  const setWith = pick.effort ? (pick.model ?? config.model) : config.model
+  const setWith = pick.effort ? (pick.models[0] ?? config.model) : config.model
   const efforts = offered.find((m) => m.id === model)?.efforts
   const effort = wanted && (model === setWith || efforts?.includes(wanted)) ? wanted : null
   return { provider, permission, model, effort }

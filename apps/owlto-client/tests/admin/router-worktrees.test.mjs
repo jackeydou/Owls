@@ -307,7 +307,7 @@ test('the Router reads each project description in its project list', () => {
   assert.equal(renderProjects([], null, []), 'Coding agents connected: none')
 })
 
-const pick = (model = null, effort = null) => ({ model, effort })
+const pick = (models = [], effort = null) => ({ models, effort })
 const picks = (overrides = {}) => ({
   codex: pick(),
   'claude-code': pick(),
@@ -332,7 +332,7 @@ test('the Router reads the agents of projects that set their own', () => {
             { id: 'codex', on: true },
             { id: 'antigravity', on: false }
           ],
-          picks: picks({ 'claude-code': pick('opus', 'high') })
+          picks: picks({ 'claude-code': pick(['opus', 'sonnet'], 'high') })
         })
       },
       {
@@ -342,7 +342,7 @@ test('the Router reads the agents of projects that set their own', () => {
         settings: settings({
           custom: false,
           order: [{ id: 'codex', on: true }],
-          picks: picks({ codex: pick('gpt-6') })
+          picks: picks({ codex: pick(['gpt-6']) })
         })
       }
     ],
@@ -355,7 +355,7 @@ test('the Router reads the agents of projects that set their own', () => {
       'Coding agents connected: codex, claude-code',
       'Projects:',
       '- api · p1',
-      '  agents, in order: claude-code (model opus, effort high), codex',
+      '  agents, in order: claude-code (models: opus, sonnet; effort high), codex',
       '- web · p2'
     ].join('\n')
   )
@@ -700,7 +700,7 @@ test('dispatch follows the project agent order, models, and efforts', async () =
           { id: 'codex', on: false },
           { id: 'antigravity', on: false }
         ],
-        picks: picks({ 'claude-code': pick('opus', 'max') })
+        picks: picks({ 'claude-code': pick(['gone', 'opus', 'sonnet'], 'max') })
       }
     }
   }
@@ -726,7 +726,7 @@ test('dispatch follows the project agent order, models, and efforts', async () =
     for (const input of [
       { goal: 'First choice' },
       { goal: 'Named model', model: 'sonnet' },
-      { goal: 'Unknown model', model: 'gone' },
+      { goal: 'Unlisted model', model: 'haiku' },
       { goal: 'Unused agent', provider: 'codex' },
       { goal: 'Disconnected agent', provider: 'cursor' }
     ])
@@ -736,7 +736,7 @@ test('dispatch follows the project agent order, models, and efforts', async () =
   await waitFor(() => current().status === 'idle' && results.length === 5, 'dispatches')
   assert.match(
     engine.runs[0].text,
-    /agents, in order: cursor, claude-code \(model opus, effort max\)/
+    /agents, in order: cursor, claude-code \(models: gone, opus, sonnet; effort max\)/
   )
   assert.deepEqual(results.slice(2), [
     'invalid_request',

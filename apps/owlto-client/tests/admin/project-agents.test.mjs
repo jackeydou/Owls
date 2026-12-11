@@ -7,7 +7,7 @@ const agents = await import(
 )
 const choice = createRequire(import.meta.url)('../../out/main/app/runtime.js')
 
-const noPick = { model: null, effort: null }
+const noPick = { models: [], effort: null }
 
 test('the agent order lists every agent, and agents missing from it are in use', () => {
   const order = [{ id: 'cursor', on: false }]
@@ -61,13 +61,15 @@ test('a project follows the app order and settings until it sets its own', () =>
   const own = {
     custom: true,
     order: [{ id: 'codex', on: true }],
-    picks: { ...agents.defaultProjectAgents.picks, codex: { model: 'gpt-6', effort: 'high' } }
+    picks: { ...agents.defaultProjectAgents.picks, codex: { models: ['gpt-6'], effort: 'high' } }
   }
   assert.equal(agents.projectOrder(null, defaults), defaults)
   assert.equal(agents.projectOrder({ ...own, custom: false }, defaults), defaults)
   assert.deepEqual(agents.projectOrder(own, defaults), own.order)
   assert.deepEqual(agents.projectPick({ ...own, custom: false }, 'codex'), noPick)
-  assert.deepEqual(agents.projectPick(own, 'codex'), { model: 'gpt-6', effort: 'high' })
+  assert.deepEqual(agents.projectPick(own, 'codex'), { models: ['gpt-6'], effort: 'high' })
+  const tooMany = { ...own, picks: { ...own.picks, codex: { models: ['a', 'a'], effort: null } } }
+  assert.equal(agents.projectAgentsSchema.safeParse(tooMany).success, false)
   const old = { order: [], models: { codex: [{ id: 'x', on: true }] } }
   assert.equal(agents.projectAgentsSchema.safeParse(old).success, false)
 })
@@ -87,8 +89,8 @@ function context(overrides = {}) {
   }
 }
 
-test('the model is the one asked for, then the project pick, then the agent setting', () => {
-  const pick = () => ({ model: 'gpt-b', effort: 'high' })
+test('the model is the one asked for, then the project list, then the agent setting', () => {
+  const pick = () => ({ models: ['gpt-b', 'gpt-a'], effort: 'high' })
   assert.deepEqual(choice.chooseAgent({}, context()), {
     provider: 'codex',
     permission: 'workspace-write',
@@ -99,8 +101,15 @@ test('the model is the one asked for, then the project pick, then the agent sett
   assert.equal(choice.chooseAgent({}, context({ pick })).effort, 'high')
   const asked = choice.chooseAgent({ model: 'gpt-a' }, context({ pick }))
   assert.deepEqual([asked.model, asked.effort], ['gpt-a', 'high'])
-  const stale = () => ({ model: 'gone', effort: null })
+  const stale = () => ({ models: ['gone'], effort: null })
   assert.equal(choice.chooseAgent({}, context({ pick: stale })).model, 'gpt-a')
+  const listed = () => ({ models: ['gone', 'gpt-b'], effort: null })
+  assert.equal(choice.chooseAgent({}, context({ pick: listed })).model, 'gpt-b')
+  assert.throws(
+    () => choice.chooseAgent({ model: 'gpt-a' }, context({ pick: listed })),
+    (error) => error.code === 'invalid_request',
+    'a model outside the project list is refused'
+  )
 })
 
 test('an effort is dropped on a model that does not offer it', () => {

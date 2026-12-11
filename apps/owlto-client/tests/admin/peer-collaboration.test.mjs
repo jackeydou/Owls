@@ -62,10 +62,10 @@ function twoMacs(t) {
               custom: true,
               order: [{ id: 'codex', on: true }],
               picks: {
-                codex: { model: 'gpt-6', effort: null },
-                'claude-code': { model: null, effort: null },
-                cursor: { model: null, effort: null },
-                antigravity: { model: null, effort: null }
+                codex: { models: ['gpt-6'], effort: null },
+                'claude-code': { models: [], effort: null },
+                cursor: { models: [], effort: null },
+                antigravity: { models: [], effort: null }
               }
             }
           }

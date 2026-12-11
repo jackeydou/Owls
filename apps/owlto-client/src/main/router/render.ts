@@ -199,10 +199,10 @@ function projectAgentsLine(agents: ProjectAgents | undefined): string | null {
   const listed = usableAgents(agents.order).map((provider) => {
     const pick = agents.picks[provider]
     const parts = [
-      pick.model ? `model ${pick.model}` : null,
+      pick.models.length ? `models: ${pick.models.join(', ')}` : null,
       pick.effort ? `effort ${pick.effort}` : null
     ].filter(Boolean)
-    return parts.length ? `${provider} (${parts.join(', ')})` : provider
+    return parts.length ? `${provider} (${parts.join('; ')})` : provider
   })
   return `  agents, in order: ${listed.join(', ')}`
 }

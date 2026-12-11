@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { PlusIcon, XIcon } from '@renderer/components/ui/icons'
 import { Ladder, LadderShelf } from '@renderer/components/ui/ladder'
+import { RankedMultiSelect } from '@renderer/components/ui/ranked-multi-select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,12 +10,13 @@ import {
   type AgentPick,
   type AgentProvider,
   fullOrder,
+  PROJECT_MODEL_LIMIT,
   type ProjectAgents,
   reorderVisible,
   setAgentOn
 } from '../../../shared/agents'
 import type { Project } from '../../../shared/app'
-import { EffortSelect, hasEffort, ModelSelect, modelName, useAgentModels } from './AgentDefaults'
+import { EffortSelect, hasEffort, modelName, pickableModels, useAgentModels } from './AgentDefaults'
 import { useRankedCopy } from './ranked-copy'
 import { SettingRow } from './SettingRow'
 import { AgentName, useReadyAgents } from './SettingsAgents'
@@ -48,18 +50,20 @@ function PickCells({
     : null
   return (
     <>
-      <ModelSelect
-        provider={provider}
-        value={pick.model}
-        nullLabel={follow(defaultModel)}
+      <RankedMultiSelect
+        className="owlto-agent-select"
+        value={pick.models}
+        options={pickableModels(provider, models).map((m) => ({ value: m.id, label: m.name }))}
+        emptyLabel={follow(defaultModel)}
         label={t('agentsPage.modelOf', { agent })}
+        max={PROJECT_MODEL_LIMIT}
         disabled={disabled}
-        onChange={(model) => onChange({ model, effort: null })}
+        onChange={(next) => onChange({ ...pick, models: next })}
       />
       {hasEffort(provider) ? (
         <EffortSelect
           provider={provider}
-          model={pick.model ?? config.model}
+          model={pick.models[0] ?? config.model}
           value={pick.effort}
           nullLabel={follow(defaultEffort)}
           label={t('agentsPage.effortOf', { agent })}
@@ -67,9 +71,7 @@ function PickCells({
           onChange={(effort) => onChange({ ...pick, effort })}
         />
       ) : (
-        <span className="owlto-agent-cell-none" aria-hidden="true">
-          —
-        </span>
+        <span className="owlto-agent-cell-none" aria-hidden="true" />
       )}
     </>
   )
@@ -77,7 +79,7 @@ function PickCells({
 
 /**
  * Which coding agents a project's tasks use. Off, the project follows the Agents page and
- * shows that order, dimmed; on, it keeps its own order and each agent's model and effort.
+ * shows that order, dimmed; on, it keeps its own order and each agent's models and effort.
  */
 export function ProjectAgentsPage({ project }: { project: Project }) {
   const { t } = useTranslation()
@@ -140,7 +142,7 @@ export function ProjectAgentsPage({ project }: { project: Project }) {
               <AgentName provider={provider} />
               <PickCells
                 provider={provider}
-                pick={custom ? agents.picks[provider] : { model: null, effort: null }}
+                pick={custom ? agents.picks[provider] : { models: [], effort: null }}
                 disabled={!custom}
                 onChange={(pick) =>
                   save({ ...agents, picks: { ...agents.picks, [provider]: pick } })

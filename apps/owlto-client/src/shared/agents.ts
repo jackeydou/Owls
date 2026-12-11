@@ -88,12 +88,22 @@ export const agentOrderSchema = z
 export type AgentOrder = z.infer<typeof agentOrderSchema>
 
 /** One project's own model and effort for an agent; null keeps the agent's setting. */
+/** Most models a project lists for one agent. */
+export const PROJECT_MODEL_LIMIT = 8
+/**
+ * One agent's models and effort in a project. `models` is in the user's order of preference;
+ * the Router picks among them by the task, and the first is the default. Empty and null keep
+ * the agent's own settings.
+ */
 export const agentPickSchema = z.object({
-  model: z.string().min(1).max(200).nullable(),
+  models: z
+    .array(z.string().min(1).max(200))
+    .max(PROJECT_MODEL_LIMIT)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each model once'),
   effort: effortSchema.nullable()
 })
 export type AgentPick = z.infer<typeof agentPickSchema>
-const noPick: AgentPick = { model: null, effort: null }
+const noPick: AgentPick = { models: [], effort: null }
 
 /**
  * Which coding agents one project's tasks use. Off (`custom` false) it follows the app's

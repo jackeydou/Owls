@@ -1204,3 +1204,62 @@ button.owlto-workspace-folder-name:hover {
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
 }
+
+/* A model list in order: the trigger names the first pick; the menu numbers each pick. */
+.owlto-ranked-select {
+  min-width: 0;
+  justify-content: space-between;
+}
+.owlto-ranked-select-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.owlto-ranked-select-more {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-card-muted);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  line-height: 18px;
+}
+.owlto-ranked-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--owl-radius-xs);
+  outline: none;
+  cursor: default;
+  user-select: none;
+}
+.owlto-ranked-option[data-highlighted] {
+  background: var(--color-card-muted);
+}
+.owlto-ranked-option[data-disabled] {
+  opacity: 0.5;
+}
+.owlto-ranked-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owlto-ranked-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.owlto-ranked-mark.on {
+  border-color: var(--color-foreground);
+  background: var(--color-foreground);
+  color: var(--color-background);
+}
