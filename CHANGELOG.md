@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1100-beta.3
+
+### Highlights
+
+- Mini apps: cleaner app settings with permission switches that save as you go, and the Apps folder now lives in Settings → Features → Mini apps.
+
+### Changes
+
+- Mini apps: app settings are cleaner, with permissions as switches and changes saved as you make them. (#320)
+
+- Mini apps: the Apps folder is set in Settings → Features → Mini apps; the Apps project no longer has its own settings pages. (#317)
+
+- Settings: folder and file paths show as one compact line with ~ for home, Show in Finder on click, and Change / Use default inside it. (#319)
+
 ## 2026.12.1100-beta.2
 
 ### Highlights
