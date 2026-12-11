@@ -193,7 +193,7 @@ function GitPage({ project }: { project: Project }) {
   const save = useProjectSaver(project)
   const projectGitRefs = useAppStore((s) => s.projectGitRefs)
   const worktrees = useAppStore((s) => s.settings.router.worktrees)
-  const showRouterSettings = useAppStore((s) => s.showRouterSettings)
+  const showSettings = useAppStore((s) => s.showSettings)
   const [refs, setRefs] = useState<ProjectGitRefs | null | 'loading'>('loading')
   useEffect(() => {
     let live = true
@@ -226,7 +226,7 @@ function GitPage({ project }: { project: Project }) {
             size="custom"
             variant="link"
             className="owlto-inline-link"
-            onClick={() => showRouterSettings('workers')}
+            onClick={() => showSettings('workspace')}
           >
             {t('projectSettings.openRouterSettings')}
           </Button>

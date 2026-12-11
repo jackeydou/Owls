@@ -1,4 +1,5 @@
 import { Select } from '@renderer/components/ui/select'
+import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
 import { settingsSchema, skinSchema } from '../../../shared/app'
 import { UpdatesSettings } from '../updates/SettingsUpdates'
@@ -70,6 +71,28 @@ function AppearanceSettings() {
   )
 }
 
+/** System notifications and the dock badge for workers waiting on the user. */
+function RequestNotificationsRow() {
+  const { t } = useTranslation()
+  const settings = useAppStore((s) => s.settings)
+  const saveSettings = useAppStore((s) => s.saveSettings)
+  return (
+    <SettingRow
+      label={t('requestNotifications')}
+      htmlFor="worker-request-notifications"
+      description={t('requestNotificationsBody')}
+    >
+      <Switch
+        id="worker-request-notifications"
+        checked={settings.requestNotifications}
+        onCheckedChange={(requestNotifications) =>
+          void saveSettings({ ...settings, requestNotifications })
+        }
+      />
+    </SettingRow>
+  )
+}
+
 /** The user's profile, how the app looks, and its updates, one after another. */
 export function GeneralSettingsPane() {
   const { t } = useTranslation()
@@ -81,6 +104,8 @@ export function GeneralSettingsPane() {
       <ProfileSettings />
       <h3 className="owlto-settings-heading">{t('appearance')}</h3>
       <AppearanceSettings />
+      <h3 className="owlto-settings-heading">{t('notifications.title')}</h3>
+      <RequestNotificationsRow />
       <h3 className="owlto-settings-heading">{t('updates.title')}</h3>
       <UpdatesSettings />
     </section>

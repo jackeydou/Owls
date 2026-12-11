@@ -1,0 +1,1 @@
+- Settings: one Agents page sets every coding agent's model, effort, and access, with the agent order as a numbered list; the Router prompt sits below it. Projects can set their own agents, models, and efforts. The Router & Workers page and the Workers' highest-permission cap are gone.

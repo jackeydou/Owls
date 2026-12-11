@@ -307,14 +307,17 @@ test('the Router reads each project description in its project list', () => {
   assert.equal(renderProjects([], null, []), 'Coding agents connected: none')
 })
 
-test('the Router reads each project agent order and model lists', () => {
+const pick = (model = null, effort = null) => ({ model, effort })
+const picks = (overrides = {}) => ({
+  codex: pick(),
+  'claude-code': pick(),
+  cursor: pick(),
+  antigravity: pick(),
+  ...overrides
+})
+
+test('the Router reads the agents of projects that set their own', () => {
   const settings = (agents) => ({ description: '', agents })
-  const models = (claude = [], codex = []) => ({
-    codex,
-    'claude-code': claude,
-    cursor: [],
-    antigravity: []
-  })
   const text = renderProjects(
     [
       {
@@ -322,25 +325,26 @@ test('the Router reads each project agent order and model lists', () => {
         name: 'api',
         path: '/a',
         settings: settings({
+          custom: true,
           order: [
             { id: 'claude-code', on: true },
             { id: 'cursor', on: false },
-            { id: 'codex', on: true }
+            { id: 'codex', on: true },
+            { id: 'antigravity', on: false }
           ],
-          models: models([
-            { id: 'opus', on: true },
-            { id: 'haiku', on: false },
-            { id: 'sonnet', on: true }
-          ])
+          picks: picks({ 'claude-code': pick('opus', 'high') })
         })
       },
       {
         id: 'p2',
         name: 'web',
         path: '/w',
-        settings: settings({ order: [], models: models([], [{ id: 'gpt-6', on: true }]) })
-      },
-      { id: 'p3', name: 'zoo', path: '/z', settings: settings({ order: [], models: models() }) }
+        settings: settings({
+          custom: false,
+          order: [{ id: 'codex', on: true }],
+          picks: picks({ codex: pick('gpt-6') })
+        })
+      }
     ],
     null,
     ['codex', 'claude-code']
@@ -351,28 +355,22 @@ test('the Router reads each project agent order and model lists', () => {
       'Coding agents connected: codex, claude-code',
       'Projects:',
       '- api · p1',
-      '  agents, in order: claude-code (models: opus, sonnet), codex',
-      '- web · p2',
-      '  agents: any connected; codex (models: gpt-6)',
-      '- zoo · p3'
+      '  agents, in order: claude-code (model opus, effort high), codex',
+      '- web · p2'
     ].join('\n')
   )
 })
 
-test('the Router reads the Workspace agent order before the projects', () => {
-  const workspace = {
-    order: [
-      { id: 'codex', on: true },
-      { id: 'claude-code', on: false }
-    ],
-    models: { codex: [{ id: 'gpt-6', on: true }], 'claude-code': [], cursor: [], antigravity: [] }
-  }
+test('the Router reads the app agent order once the user set one', () => {
+  const order = [
+    { id: 'claude-code', on: true },
+    { id: 'codex', on: false }
+  ]
   assert.equal(
-    renderProjects([], null, ['codex'], workspace),
-    'Coding agents connected: codex\nWorkspace (workspace):\n  agents, in order: codex (models: gpt-6)'
+    renderProjects([], null, ['codex'], order),
+    'Coding agents connected: codex\nAgent order for the Workspace and projects without their own: claude-code, cursor, antigravity'
   )
-  const unset = { order: [], models: { codex: [], 'claude-code': [], cursor: [], antigravity: [] } }
-  assert.equal(renderProjects([], null, ['codex'], unset), 'Coding agents connected: codex')
+  assert.equal(renderProjects([], null, ['codex'], []), 'Coding agents connected: codex')
 })
 
 test('workers that write start together, each in its own worktree', async () => {
@@ -688,28 +686,21 @@ test('the host lists the sessions of every runtime, newest first, and routes by 
   assert.equal(workers.providerReady('cursor'), true)
 })
 
-test('dispatch follows the project agent order and model list', async () => {
+test('dispatch follows the project agent order, models, and efforts', async () => {
   const model = (id, efforts = []) => ({ id, name: id, efforts, isDefault: false })
   const ORDERED = {
     ...PROJECT,
     settings: {
       description: '',
       agents: {
+        custom: true,
         order: [
           { id: 'cursor', on: true },
           { id: 'claude-code', on: true },
-          { id: 'codex', on: false }
+          { id: 'codex', on: false },
+          { id: 'antigravity', on: false }
         ],
-        models: {
-          codex: [],
-          'claude-code': [
-            { id: 'gone', on: true },
-            { id: 'haiku', on: false },
-            { id: 'opus', on: true },
-            { id: 'sonnet', on: true }
-          ],
-          cursor: []
-        }
+        picks: picks({ 'claude-code': pick('opus', 'max') })
       }
     }
   }
@@ -717,7 +708,9 @@ test('dispatch follows the project agent order and model list', async () => {
     host: {
       projects: [ORDERED],
       ready: ['codex', 'claude-code'],
-      models: { 'claude-code': [model('haiku'), model('opus', ['high']), model('sonnet')] },
+      models: {
+        'claude-code': [model('haiku'), model('opus', ['high', 'max']), model('sonnet', ['high'])]
+      },
       settings: {
         agents: {
           codex: { model: 'gpt-test', effort: null, permission: 'workspace-write' },
@@ -733,7 +726,7 @@ test('dispatch follows the project agent order and model list', async () => {
     for (const input of [
       { goal: 'First choice' },
       { goal: 'Named model', model: 'sonnet' },
-      { goal: 'Unlisted model', model: 'haiku' },
+      { goal: 'Unknown model', model: 'gone' },
       { goal: 'Unused agent', provider: 'codex' },
       { goal: 'Disconnected agent', provider: 'cursor' }
     ])
@@ -743,7 +736,7 @@ test('dispatch follows the project agent order and model list', async () => {
   await waitFor(() => current().status === 'idle' && results.length === 5, 'dispatches')
   assert.match(
     engine.runs[0].text,
-    /agents, in order: cursor, claude-code \(models: gone, opus, sonnet\)/
+    /agents, in order: cursor, claude-code \(model opus, effort max\)/
   )
   assert.deepEqual(results.slice(2), [
     'invalid_request',
@@ -753,33 +746,23 @@ test('dispatch follows the project agent order and model list', async () => {
   assert.deepEqual(
     created.map((s) => [s.provider, s.model, s.effort, s.permission]),
     [
-      ['claude-code', 'opus', 'high', 'read-only'],
+      ['claude-code', 'opus', 'max', 'read-only'],
       ['claude-code', 'sonnet', null, 'read-only']
     ],
-    'skips the disconnected agent and the model the agent no longer offers'
+    'skips the disconnected agent; an effort the named model lacks is dropped'
   )
   service.close()
 })
 
-test('dispatch in the Workspace follows its own agent order and model list', async () => {
-  const model = (id) => ({ id, name: id, efforts: [], isDefault: false })
+test('dispatch in the Workspace follows the app agent order', async () => {
   const { engine, service, router, current, created } = scripted({
     host: {
       ready: ['codex', 'claude-code'],
-      models: { 'claude-code': [model('haiku'), model('opus')] },
       settings: {
-        workspaceAgents: {
-          order: [
-            { id: 'claude-code', on: true },
-            { id: 'codex', on: false }
-          ],
-          models: {
-            codex: [],
-            'claude-code': [{ id: 'opus', on: true }],
-            cursor: [],
-            antigravity: []
-          }
-        }
+        agentOrder: [
+          { id: 'claude-code', on: true },
+          { id: 'codex', on: false }
+        ]
       }
     }
   })
@@ -794,11 +777,14 @@ test('dispatch in the Workspace follows its own agent order and model list', asy
   }
   await send(service, router, 'go')
   await waitFor(() => current().status === 'idle' && results.length === 2, 'dispatches')
-  assert.match(engine.runs[0].text, /Workspace \(workspace\):\n {2}agents, in order: claude-code/)
+  assert.match(
+    engine.runs[0].text,
+    /Agent order for the Workspace and projects without their own: claude-code/
+  )
   assert.equal(results[1], 'provider_unavailable')
   assert.deepEqual(
-    created.map((s) => [s.provider, s.model]),
-    [['claude-code', 'opus']]
+    created.map((s) => s.provider),
+    ['claude-code']
   )
   service.close()
 })

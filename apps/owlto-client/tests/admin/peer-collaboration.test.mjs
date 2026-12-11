@@ -59,8 +59,14 @@ function twoMacs(t) {
             git: { baseBranch: 'main', remote: null, deletePushedBranches: false },
             instructions: { general: 'secret rules', codeReview: '', pullRequest: '' },
             agents: {
+              custom: true,
               order: [{ id: 'codex', on: true }],
-              models: { codex: [], 'claude-code': [], cursor: [], antigravity: [] }
+              picks: {
+                codex: { model: 'gpt-6', effort: null },
+                'claude-code': { model: null, effort: null },
+                cursor: { model: null, effort: null },
+                antigravity: { model: null, effort: null }
+              }
             }
           }
         }

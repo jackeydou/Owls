@@ -6,7 +6,12 @@ import StarterKit from '@tiptap/starter-kit'
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
-import { type AgentProvider, allowedAgents, providerSchema } from '../../../shared/agents'
+import {
+  type AgentProvider,
+  projectOrder,
+  providerSchema,
+  usableAgents
+} from '../../../shared/agents'
 import type { Project, Router } from '../../../shared/app'
 import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '../../../shared/cards'
 import { MENTION_CHIP_LIMIT, type MentionChip } from '../../../shared/mentions'
@@ -106,12 +111,12 @@ function useAgentChoices(projectId: string | null): AgentProvider[] {
   const project = useAppStore((s) =>
     projectId ? s.projects.find((p) => p.id === projectId) : undefined
   )
+  const defaults = useAppStore((s) => s.settings.agentOrder)
   return useMemo(() => {
-    const agents = project?.settings.agents
-    if (!agents) return ready
-    // The project's own order, so its preferred agent comes first.
-    return allowedAgents(agents).filter((p) => ready.includes(p))
-  }, [ready, project])
+    // The project's order (or the app's), so the preferred agent comes first.
+    const order = projectOrder(project?.settings.agents ?? null, defaults)
+    return usableAgents(order).filter((p) => ready.includes(p))
+  }, [ready, project, defaults])
 }
 
 function useMentions(

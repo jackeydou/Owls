@@ -207,7 +207,8 @@ function receiver(t) {
         'claude-code': { model: null, effort: null, permission: 'workspace-write' },
         cursor: { model: null, effort: null, permission: 'workspace-write' }
       },
-      router: { maxPermission: 'workspace-write', worktrees: false }
+      agentOrder: [],
+      router: { worktrees: false }
     }),
     providerReady: (provider) => provider === 'codex',
     agentModels: () => [],

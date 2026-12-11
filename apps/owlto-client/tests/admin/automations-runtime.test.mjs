@@ -172,15 +172,11 @@ function fakeHost() {
       },
       cursor: { model: null, effort: null, permission: 'workspace-write', browser: true }
     },
-    workspaceAgents: {
-      order: [],
-      models: { codex: [], 'claude-code': [], cursor: [], antigravity: [] }
-    },
+    agentOrder: [],
     router: {
       engine: 'owlto',
       model: null,
-      owlto: null,
-      maxPermission: 'workspace-write'
+      owlto: null
     }
   }
   return {

@@ -76,70 +76,95 @@ export const defaultAgentConfigs: AgentConfigs = {
   antigravity: { ...defaultAgentConfig, permission: 'full-access', browser: true }
 }
 
-/** Most models one agent's list keeps for a project. */
-export const PROJECT_MODEL_LIMIT = 100
-const rankedModelSchema = z.object({ id: z.string().min(1).max(200), on: z.boolean() })
-const rankedModelsSchema = z
-  .array(rankedModelSchema)
-  .max(PROJECT_MODEL_LIMIT)
-  .refine((list) => new Set(list.map((m) => m.id)).size === list.length, 'Duplicate model')
+const agentOrderEntrySchema = z.object({ id: providerSchema, on: z.boolean() })
 /**
- * Which coding agents and models one project's workers use, in the user's order. The agent
- * list keeps unchecked entries too, so the order the user dragged them into survives. Model
- * lists hold only picked models (see `pickedModels`): an agent such as Cursor offers more
- * models than PROJECT_MODEL_LIMIT, so saving every offered model would fail validation.
+ * The order coding agents take tasks in: the first ready agent that is on takes a task. Off
+ * entries stay in the list so an agent the user set aside keeps its place.
+ */
+export const agentOrderSchema = z
+  .array(agentOrderEntrySchema)
+  .max(providerSchema.options.length)
+  .refine((list) => new Set(list.map((a) => a.id)).size === list.length, 'Duplicate agent')
+export type AgentOrder = z.infer<typeof agentOrderSchema>
+
+/** One project's own model and effort for an agent; null keeps the agent's setting. */
+export const agentPickSchema = z.object({
+  model: z.string().min(1).max(200).nullable(),
+  effort: effortSchema.nullable()
+})
+export type AgentPick = z.infer<typeof agentPickSchema>
+const noPick: AgentPick = { model: null, effort: null }
+
+/**
+ * Which coding agents one project's tasks use. Off (`custom` false) it follows the app's
+ * agent order and each agent's settings; on, its own order and its own model and effort.
  */
 export const projectAgentsSchema = z.object({
-  /** Empty until the user orders the agents; only checked agents take the project's tasks. */
-  order: z
-    .array(z.object({ id: providerSchema, on: z.boolean() }))
-    .max(providerSchema.options.length)
-    .refine((list) => new Set(list.map((a) => a.id)).size === list.length, 'Duplicate agent'),
-  models: z.object({
-    codex: rankedModelsSchema,
-    'claude-code': rankedModelsSchema,
-    cursor: rankedModelsSchema,
-    /** Added with the Antigravity agent, so older rows start empty. */
-    antigravity: rankedModelsSchema.default([])
+  custom: z.boolean(),
+  order: agentOrderSchema,
+  picks: z.object({
+    codex: agentPickSchema.default(noPick),
+    'claude-code': agentPickSchema.default(noPick),
+    cursor: agentPickSchema.default(noPick),
+    antigravity: agentPickSchema.default(noPick)
   })
 })
 export type ProjectAgents = z.infer<typeof projectAgentsSchema>
-export type RankedModel = z.infer<typeof rankedModelSchema>
 export const defaultProjectAgents: ProjectAgents = {
+  custom: false,
   order: [],
-  models: { codex: [], 'claude-code': [], cursor: [], antigravity: [] }
-}
-
-/** True when the project picks its own agents; otherwise any connected agent takes its tasks. */
-export function hasAgentChoice(agents: ProjectAgents): boolean {
-  return agents.order.some((a) => a.on)
-}
-/** The agents a project's tasks may use, most preferred first; every agent when it picks none. */
-export function allowedAgents(agents: ProjectAgents): AgentProvider[] {
-  return hasAgentChoice(agents)
-    ? agents.order.filter((a) => a.on).map((a) => a.id)
-    : [...providerSchema.options]
-}
-/** The models a project picked for one agent, most preferred first; empty uses the agent's default. */
-export function chosenModels(agents: ProjectAgents, provider: AgentProvider): string[] {
-  return agents.models[provider].filter((m) => m.on).map((m) => m.id)
-}
-/** The model entries a project saves for one agent: the picked ones, in the user's order. */
-export function pickedModels(items: ReadonlyArray<{ id: string; on: boolean }>): RankedModel[] {
-  return items.filter((m) => m.on).map((m) => ({ id: m.id, on: true }))
+  picks: { codex: noPick, 'claude-code': noPick, cursor: noPick, antigravity: noPick }
 }
 
 /**
- * A ranked list with every id from `available` in it: saved entries first in their order,
- * then new ids unchecked. Saved ids that are no longer available stay, so a model an
- * agent stops listing for a while keeps its place.
+ * Every agent in order: the saved entries first, then agents the order does not name yet,
+ * which are on, so an agent added to Owlto later takes tasks without the user listing it.
  */
-export function rankAll<T extends string>(
-  saved: ReadonlyArray<{ id: T; on: boolean }>,
-  available: readonly T[]
-): Array<{ id: T; on: boolean }> {
-  const known = new Set(saved.map((entry) => entry.id))
-  return [...saved, ...available.filter((id) => !known.has(id)).map((id) => ({ id, on: false }))]
+export function fullOrder(order: AgentOrder): AgentOrder {
+  const known = new Set(order.map((a) => a.id))
+  return [
+    ...order,
+    ...providerSchema.options.filter((id) => !known.has(id)).map((id) => ({ id, on: true }))
+  ]
+}
+/** The agents an order lets take tasks, first preferred first; every agent when none is on. */
+export function usableAgents(order: AgentOrder): AgentProvider[] {
+  const on = fullOrder(order)
+    .filter((a) => a.on)
+    .map((a) => a.id)
+  return on.length ? on : [...providerSchema.options]
+}
+/** The order a project's tasks follow: its own when it sets one, else the app's. */
+export function projectOrder(project: ProjectAgents | null, defaults: AgentOrder): AgentOrder {
+  return project?.custom ? project.order : defaults
+}
+/** The model and effort a project sets for one agent; nulls keep the agent's settings. */
+export function projectPick(project: ProjectAgents | null, provider: AgentProvider): AgentPick {
+  return project?.custom ? project.picks[provider] : noPick
+}
+/**
+ * Puts `visible` (some of the order's ids, in their new order) back into the full order:
+ * each slot that held one of them takes the next one, and every other entry keeps its place.
+ */
+export function reorderVisible(order: AgentOrder, visible: readonly AgentProvider[]): AgentOrder {
+  const full = fullOrder(order)
+  const shown = new Set(visible)
+  const next = [...visible]
+  return full.map((entry) => {
+    if (!shown.has(entry.id)) return entry
+    const id = next.shift() ?? entry.id
+    return { id, on: full.find((a) => a.id === id)?.on ?? true }
+  })
+}
+/** Turns an agent on or off; one turned on goes after the agents already on. */
+export function setAgentOn(order: AgentOrder, id: AgentProvider, on: boolean): AgentOrder {
+  const rest = fullOrder(order).filter((a) => a.id !== id)
+  if (!on) {
+    const at = fullOrder(order).findIndex((a) => a.id === id)
+    return [...rest.slice(0, at), { id, on: false }, ...rest.slice(at)]
+  }
+  const lastOn = rest.reduce((last, a, i) => (a.on ? i : last), -1)
+  return [...rest.slice(0, lastOn + 1), { id, on: true }, ...rest.slice(lastOn + 1)]
 }
 
 /**

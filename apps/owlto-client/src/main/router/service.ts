@@ -1238,7 +1238,7 @@ export class RouterService implements TurnProfiles {
         this.host.projects(),
         router.projectId,
         this.connectedAgents(),
-        this.host.settings().workspaceAgents
+        this.host.settings().agentOrder
       )
     )
     // A context that gets the state reads the list there.
@@ -1635,7 +1635,7 @@ export class RouterService implements TurnProfiles {
         list,
         router.projectId,
         this.connectedAgents(),
-        this.host.settings().workspaceAgents
+        this.host.settings().agentOrder
       )
     )
     const workers = renderState(this.pool.list(router.id), (worker) =>

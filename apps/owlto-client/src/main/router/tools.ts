@@ -71,7 +71,7 @@ export const dispatchTaskInput = z
       .max(200)
       .optional()
       .describe(
-        "Model ID for that agent, from the project's model list in the batch. Omit to use the first one, or the agent's default."
+        "Model ID for that agent. Omit to use the project's model, or the agent's default."
       ),
     workspace: z
       .enum(['worktree', 'checkout'])

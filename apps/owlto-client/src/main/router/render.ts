@@ -1,17 +1,15 @@
 import {
+  type AgentOrder,
   type AgentProvider,
-  allowedAgents,
-  chosenModels,
-  hasAgentChoice,
   type ProjectAgents,
   pickedAgents,
-  providerSchema
+  providerSchema,
+  usableAgents
 } from '../../shared/agents.js'
 import type { Project } from '../../shared/app.js'
 import type { AttachedCard } from '../../shared/cards.js'
 import { artifactLine, type RouterWorker, type WorkerArtifact } from '../../shared/router.js'
 import type { InboxEvent } from './events.js'
-import { WORKSPACE_PROJECT } from './tools.js'
 
 /** Upper bound for the Owlto engine's request context, estimated in UTF-8 bytes. */
 export const ROUTER_CONTEXT_BUDGET = 48_000
@@ -190,38 +188,42 @@ export function renderBatch(
   return parts.join('\n')
 }
 
-/** A project's own agent order and model lists, or null when it leaves both to the defaults. */
+/** An agent order as the Router reads it: the agents that take tasks, first preferred first. */
+function orderText(order: AgentOrder): string {
+  return usableAgents(order).join(', ')
+}
+
+/** A project's own agents, models, and efforts, or null when it follows the app's settings. */
 function projectAgentsLine(agents: ProjectAgents | undefined): string | null {
-  if (!agents) return null
-  const choice = hasAgentChoice(agents)
-  const listed = (choice ? allowedAgents(agents) : providerSchema.options).flatMap((provider) => {
-    const models = chosenModels(agents, provider)
-    if (!choice && !models.length) return []
-    return [models.length ? `${provider} (models: ${models.join(', ')})` : provider]
+  if (!agents?.custom) return null
+  const listed = usableAgents(agents.order).map((provider) => {
+    const pick = agents.picks[provider]
+    const parts = [
+      pick.model ? `model ${pick.model}` : null,
+      pick.effort ? `effort ${pick.effort}` : null
+    ].filter(Boolean)
+    return parts.length ? `${provider} (${parts.join(', ')})` : provider
   })
-  if (choice) return `  agents, in order: ${listed.join(', ')}`
-  return listed.length ? `  agents: any connected; ${listed.join(', ')}` : null
+  return `  agents, in order: ${listed.join(', ')}`
 }
 
 /**
  * The coding agents the user connected and the projects a Router can dispatch to, sorted
  * so the text only changes when they do. A single project is listed too, so the Router can
- * tell whether a task is about it. Each project names its agents, most preferred first,
- * and each agent's models in order, when the user chose them; so does the Workspace, for
- * tasks in no project.
+ * tell whether a task is about it. The app's agent order comes first; a project that sets
+ * its own names its agents, most preferred first, with its models and efforts.
  */
 export function renderProjects(
   projects: Project[],
   defaultId: string | null,
   connected: readonly AgentProvider[],
-  workspace: ProjectAgents | null = null
+  order: AgentOrder = []
 ): string {
   const ready = providerSchema.options.filter((p) => connected.includes(p))
   const connectedLine = `Coding agents connected: ${ready.length ? ready.join(', ') : 'none'}`
-  // The Workspace takes the tasks that name no project, so its own agents come first.
-  const workspaceLine = projectAgentsLine(workspace ?? undefined)
-  const agents = workspaceLine
-    ? `${connectedLine}\nWorkspace (${WORKSPACE_PROJECT}):\n${escapeBatch(workspaceLine)}`
+  // Only once the user set an order; until then agents go in their listed order.
+  const agents = order.length
+    ? `${connectedLine}\nAgent order for the Workspace and projects without their own: ${orderText(order)}`
     : connectedLine
   if (!projects.length) return agents
   const lines = [...projects]

@@ -1,228 +1,205 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
-import {
-  type RankedItem,
-  RankedList,
-  type RankedListCopy
-} from '@renderer/components/ui/ranked-list'
-import { RankedPicker, type RankedPickerCopy } from '@renderer/components/ui/ranked-picker'
-import { useEffect, useMemo, useState } from 'react'
+import { Button } from '@renderer/components/ui/button'
+import { IconButton } from '@renderer/components/ui/icon-button'
+import { PlusIcon, XIcon } from '@renderer/components/ui/icons'
+import { Ladder, LadderShelf } from '@renderer/components/ui/ladder'
+import { Switch } from '@renderer/components/ui/switch'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useShallow } from 'zustand/react/shallow'
 import {
+  type AgentPick,
   type AgentProvider,
-  allowedAgents,
-  defaultProjectAgents,
-  hasAgentChoice,
+  fullOrder,
   type ProjectAgents,
-  pickedModels,
-  providerSchema,
-  rankAll
+  reorderVisible,
+  setAgentOn
 } from '../../../shared/agents'
-import type { AgentModel, Project } from '../../../shared/app'
-import { AgentIcon } from '../router/AgentIcon'
+import type { Project } from '../../../shared/app'
+import { EffortSelect, hasEffort, ModelSelect, modelName, useAgentModels } from './AgentDefaults'
+import { useRankedCopy } from './ranked-copy'
 import { SettingRow } from './SettingRow'
-import { agentConnection, isAgentReady, useAppStore } from './store'
+import { AgentName, useReadyAgents } from './SettingsAgents'
+import { useAppStore } from './store'
 
-/** Screen reader text for the drag-to-order lists. */
-function useRankedCopy(): RankedListCopy {
+/**
+ * One agent's model and effort for this project. A null value follows the Agents setting,
+ * which the empty choice names.
+ */
+function PickCells({
+  provider,
+  pick,
+  disabled,
+  onChange
+}: {
+  provider: AgentProvider
+  pick: AgentPick
+  disabled: boolean
+  onChange(pick: AgentPick): void
+}) {
   const { t } = useTranslation()
-  return useMemo(
-    () => ({
-      reorder: (name) => t('rankedList.reorder', { name }),
-      instructions: t('rankedList.instructions'),
-      picked: (name) => t('rankedList.picked', { name }),
-      moved: (name, position) => t('rankedList.moved', { name, position }),
-      dropped: (name, position) => t('rankedList.dropped', { name, position }),
-      canceled: (name) => t('rankedList.canceled', { name })
-    }),
-    [t]
-  )
-}
-
-/** Text for the model pickers. */
-function usePickerCopy(ranked: RankedListCopy): RankedPickerCopy {
-  const { t } = useTranslation()
-  return useMemo(
-    () => ({
-      ...ranked,
-      empty: t('projectAgents.noneChosen'),
-      more: t('projectAgents.moreModels'),
-      search: t('projectAgents.searchModels'),
-      noMatch: t('projectAgents.noMatch'),
-      standard: t('projectAgents.standardVariant'),
-      add: (name) => t('projectAgents.addModel', { name })
-    }),
-    [ranked, t]
-  )
-}
-
-/** Models a user can pick. Claude Code's "default" entry is an alias, not a model. */
-const pickable = (provider: AgentProvider, models: AgentModel[]) =>
-  provider === 'claude-code' ? models.filter((m) => !m.isDefault) : models
-
-/** Which coding agents a project's workers use, and each agent's models, in the user's order. */
-export function ProjectAgentsPage({ project }: { project: Project }) {
-  const { t } = useTranslation()
-  const saveProject = useAppStore((s) => s.saveProject)
+  const config = useAppStore((s) => s.settings.agents[provider])
+  const models = useAgentModels(provider)
+  const agent = t(`agent.${provider}`)
+  // "Default · Opus", or just "Default" when the Agents page leaves it to the agent too.
+  const follow = (value: string | null) =>
+    value ? t('projectAgents.followDefault', { value }) : t('projectAgents.followAgent')
+  const defaultModel = config.model ? modelName(models, config.model) : null
+  const defaultEffort = config.effort
+    ? t(`effort.${config.effort}`, { defaultValue: config.effort })
+    : null
   return (
-    <AgentChoiceSection
-      body={t('projectAgents.body')}
-      value={project.settings.agents}
-      onSave={(agents) =>
-        saveProject({
-          id: project.id,
-          name: project.name,
-          settings: { ...project.settings, agents }
-        })
-      }
-    />
-  )
-}
-
-/** The same choice for tasks that run in the Workspace, saved in the app settings. */
-export function WorkspaceAgentsPane() {
-  const { t } = useTranslation()
-  const workspaceAgents = useAppStore((s) => s.settings.workspaceAgents)
-  const saveSettings = useAppStore((s) => s.saveSettings)
-  return (
-    <AgentChoiceSection
-      body={t('workspace.agentsBody')}
-      value={workspaceAgents}
-      onSave={(workspaceAgents) =>
-        saveSettings({ ...useAppStore.getState().settings, workspaceAgents })
-      }
-    />
+    <>
+      <ModelSelect
+        provider={provider}
+        value={pick.model}
+        nullLabel={follow(defaultModel)}
+        label={t('agentsPage.modelOf', { agent })}
+        disabled={disabled}
+        onChange={(model) => onChange({ model, effort: null })}
+      />
+      {hasEffort(provider) ? (
+        <EffortSelect
+          provider={provider}
+          model={pick.model ?? config.model}
+          value={pick.effort}
+          nullLabel={follow(defaultEffort)}
+          label={t('agentsPage.effortOf', { agent })}
+          disabled={disabled}
+          onChange={(effort) => onChange({ ...pick, effort })}
+        />
+      ) : (
+        <span className="owlto-agent-cell-none" aria-hidden="true">
+          —
+        </span>
+      )}
+    </>
   )
 }
 
 /**
- * The agent order and model lists of one place workers run, a project or the Workspace.
- * `onSave` resolves true once the choice is saved.
+ * Which coding agents a project's tasks use. Off, the project follows the Agents page and
+ * shows that order, dimmed; on, it keeps its own order and each agent's model and effort.
  */
-function AgentChoiceSection({
-  body,
-  value,
-  onSave
-}: {
-  body: string
-  value: ProjectAgents
-  onSave(agents: ProjectAgents): Promise<boolean>
-}) {
+export function ProjectAgentsPage({ project }: { project: Project }) {
   const { t } = useTranslation()
   const copy = useRankedCopy()
-  const pickerCopy = usePickerCopy(copy)
-  const ready = useAppStore(
-    useShallow((s) => providerSchema.options.filter((p) => isAgentReady(agentConnection(s, p))))
-  )
-  const codex = useAppStore((s) => s.connection.models)
-  const claude = useAppStore((s) => s.claude.models)
-  const cursor = useAppStore((s) => s.cursor.models)
-  const antigravity = useAppStore((s) => s.antigravity.models)
-  const offered: Record<AgentProvider, AgentModel[]> = {
-    codex: pickable('codex', codex),
-    'claude-code': pickable('claude-code', claude),
-    cursor: pickable('cursor', cursor),
-    antigravity: pickable('antigravity', antigravity)
-  }
-  // Shown at once, so a dragged row stays where it was dropped while the save runs.
-  const [agents, setAgents] = useState(value)
-  useEffect(() => setAgents(value), [value])
+  const saveProject = useAppStore((s) => s.saveProject)
+  const showAgentSettings = useAppStore((s) => s.showAgentSettings)
+  const defaults = useAppStore((s) => s.settings.agentOrder)
+  const ready = useReadyAgents()
+  // Shown at once, so a dragged card stays where it was dropped while the save runs.
+  const [agents, setAgents] = useState(project.settings.agents)
+  useEffect(() => setAgents(project.settings.agents), [project.settings.agents])
   function save(next: ProjectAgents) {
     setAgents(next)
-    return onSave(next)
+    void saveProject({
+      id: project.id,
+      name: project.name,
+      settings: { ...project.settings, agents: next }
+    })
   }
-  const agentItems: RankedItem[] = rankAll(agents.order, providerSchema.options).map((a) => ({
-    ...a,
-    label: t(`agent.${a.id}`),
-    icon: <AgentIcon provider={a.id} />,
-    note: ready.includes(a.id) ? undefined : t('notConnected')
-  }))
-  const columns = allowedAgents(agents)
-    .filter((p) => ready.includes(p))
-    .sort(
-      (a, b) => agentItems.findIndex((i) => i.id === a) - agentItems.findIndex((i) => i.id === b)
-    )
-  const configured =
-    hasAgentChoice(agents) || providerSchema.options.some((p) => agents.models[p].some((m) => m.on))
+  const custom = agents.custom
+  const order = custom ? agents.order : defaults
+  const full = fullOrder(order)
+  const ladder = full.filter((a) => a.on && ready.includes(a.id)).map((a) => a.id)
+  const shelf = full.filter((a) => !ladder.includes(a.id)).map((a) => a.id)
+  const setOrder = (next: typeof order) => save({ ...agents, order: next })
   return (
-    <section className="owlto-settings-section">
-      <div className="owlto-section-heading">
-        <div>
-          <h2>{t('projectSettings.page.agents')}</h2>
-          <p>{body}</p>
-        </div>
-        {configured ? (
-          <ActionButton
-            size="sm"
-            variant="outline"
-            onAction={async () => ((await save(defaultProjectAgents)) ? 'done' : 'quiet')}
-          >
-            {t('projectAgents.reset')}
-          </ActionButton>
-        ) : null}
-      </div>
-      <SettingRow
-        label={t('projectAgents.agents')}
-        description={t('projectAgents.agentsHelp')}
-        detail={
-          <RankedList
-            className="owlto-ranked-agents"
-            items={agentItems}
-            copy={copy}
-            onChange={(items) =>
-              void save({
-                ...agents,
-                order: items.map((i) => ({ id: providerSchema.parse(i.id), on: i.on }))
-              })
-            }
-          />
+    <section className="owlto-settings-section owlto-agents-page">
+      <h2>{t('projectSettings.page.agents')}</h2>
+      <SettingRow label={t('projectAgents.custom')} htmlFor="project-agents-custom">
+        <Switch
+          id="project-agents-custom"
+          checked={custom}
+          // Turning it on starts from the order the project follows now.
+          onCheckedChange={(on) =>
+            save(
+              on
+                ? { ...agents, custom: true, order: fullOrder(defaults) }
+                : { ...agents, custom: false }
+            )
+          }
+        />
+      </SettingRow>
+      <Ladder
+        label={t('agentsPage.order')}
+        copy={copy}
+        disabled={!custom}
+        header={
+          <div className="owlto-agent-columns project">
+            <span />
+            <span>{t('model')}</span>
+            <span>{t('effort')}</span>
+            <span />
+          </div>
         }
-      />
-      <SettingRow
-        label={t('projectAgents.models')}
-        description={t('projectAgents.modelsHelp')}
-        detail={
-          columns.length ? (
-            <div className="owlto-ranked-columns">
-              {columns.map((provider) => {
-                const names = new Map(offered[provider].map((m) => [m.id, m.name]))
-                const items = rankAll(
-                  agents.models[provider],
-                  offered[provider].map((m) => m.id)
-                ).map((m) => ({
-                  ...m,
-                  label: names.get(m.id) ?? m.id,
-                  note: names.has(m.id) ? undefined : t('projectAgents.unavailable')
-                }))
-                return (
-                  <RankedPicker
-                    key={provider}
-                    header={
-                      <>
-                        <AgentIcon provider={provider} />
-                        {t(`agent.${provider}`)}
-                      </>
-                    }
-                    items={items}
-                    copy={pickerCopy}
-                    onChange={(next) =>
-                      void save({
-                        ...agents,
-                        models: {
-                          ...agents.models,
-                          [provider]: pickedModels(next)
-                        }
-                      })
-                    }
+        items={ladder.map((provider) => ({
+          id: provider,
+          label: t(`agent.${provider}`),
+          content: (
+            <div className="owlto-agent-columns project">
+              <AgentName provider={provider} />
+              <PickCells
+                provider={provider}
+                pick={custom ? agents.picks[provider] : { model: null, effort: null }}
+                disabled={!custom}
+                onChange={(pick) =>
+                  save({ ...agents, picks: { ...agents.picks, [provider]: pick } })
+                }
+              />
+              <span className="owlto-agent-actions">
+                {custom ? (
+                  <IconButton
+                    size="icon"
+                    icon={<XIcon size={15} />}
+                    label={t('agentsPage.remove', { agent: t(`agent.${provider}`) })}
+                    tooltip={t('agentsPage.remove', { agent: t(`agent.${provider}`) })}
+                    disabled={ladder.length === 1}
+                    onClick={() => setOrder(setAgentOn(order, provider, false))}
                   />
-                )
-              })}
+                ) : null}
+              </span>
             </div>
-          ) : (
-            <p className="owlto-note">{t('projectAgents.noModels')}</p>
           )
-        }
+        }))}
+        onReorder={(ids) => setOrder(reorderVisible(order, ids as AgentProvider[]))}
       />
+      {custom && shelf.length ? (
+        <LadderShelf label={t('agentsPage.unused')}>
+          {shelf.map((provider) => (
+            <li key={provider} className="owlto-ladder-shelf-row">
+              <div className="owlto-agent-shelf-head">
+                <AgentName provider={provider} />
+                <span className="owlto-agent-actions">
+                  {ready.includes(provider) ? (
+                    <IconButton
+                      size="icon"
+                      variant="outline"
+                      icon={<PlusIcon size={15} />}
+                      label={t('agentsPage.add', { agent: t(`agent.${provider}`) })}
+                      tooltip={t('agentsPage.add', { agent: t(`agent.${provider}`) })}
+                      onClick={() => setOrder(setAgentOn(order, provider, true))}
+                    />
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => showAgentSettings(provider)}>
+                      {t('agentConnect')}
+                    </Button>
+                  )}
+                </span>
+              </div>
+            </li>
+          ))}
+        </LadderShelf>
+      ) : null}
+      {custom ? null : (
+        <Button
+          size="custom"
+          variant="link"
+          className="owlto-inline-link owlto-agents-open"
+          onClick={() => useAppStore.getState().showSettings('agents')}
+        >
+          {t('projectAgents.openAgents')}
+        </Button>
+      )}
     </section>
   )
 }

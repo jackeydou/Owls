@@ -1,11 +1,11 @@
 import {
   type AgentConfigs,
+  type AgentOrder,
+  type AgentPick,
   type AgentProvider,
-  allowedAgents,
-  chosenModels,
   type Permission,
-  type ProjectAgents,
-  pickedAgents
+  pickedAgents,
+  usableAgents
 } from '../../shared/agents.js'
 import type { AgentModel, Effort } from '../../shared/app.js'
 import { RouterToolError } from './tools.js'
@@ -27,8 +27,10 @@ export type AgentChoiceRequest = {
 }
 
 export type AgentChoiceContext = {
-  /** The agent and model order of the project, or of the Workspace for tasks in no project. */
-  project: ProjectAgents
+  /** The agent order the task follows: its project's own, or the app's. */
+  order: AgentOrder
+  /** The model and effort the task's project sets for an agent; nulls keep the agent's. */
+  pick(provider: AgentProvider): AgentPick
   agents: AgentConfigs
   ready(provider: AgentProvider): boolean
   /** The models the agent offers now; empty while unknown. */
@@ -36,13 +38,13 @@ export type AgentChoiceContext = {
 }
 
 /**
- * Picks the agent and model for a new worker. The agent is the one asked for, or the
- * project's first connected agent; the model is the one asked for, or the project's first
- * listed model the agent still offers, or the agent's own setting.
+ * Picks the agent and model for a new worker. The agent is the one asked for, or the first
+ * ready agent of the order; the model is the one asked for, or the project's, or the
+ * agent's own setting, and the effort likewise. A permission asked for may only lower the
+ * agent's own: the agent's setting is the most a worker on it gets.
  */
 export function chooseAgent(request: AgentChoiceRequest, context: AgentChoiceContext): AgentChoice {
-  const { project } = context
-  const allowed = allowedAgents(project)
+  const allowed = usableAgents(context.order)
   if (request.provider && !allowed.includes(request.provider))
     throw new RouterToolError(
       'provider_unavailable',
@@ -57,29 +59,35 @@ export function chooseAgent(request: AgentChoiceRequest, context: AgentChoiceCon
   if (!context.ready(provider))
     throw new RouterToolError('provider_unavailable', `${provider} is not connected.`)
   const config = context.agents[provider]
+  if (
+    request.permission &&
+    PERMISSION_RANK[request.permission] > PERMISSION_RANK[config.permission]
+  )
+    throw new RouterToolError(
+      'permission_not_allowed',
+      `${provider} workers may have at most ${config.permission}.`
+    )
   const permission = request.permission ?? config.permission
   if (request.selection) return { provider, permission, ...request.selection }
   const offered = context.models(provider)
   const offers = (id: string) => !offered.length || offered.some((m) => m.id === id)
-  const listed = chosenModels(project, provider)
-  if (request.model) {
-    const allowedModel = listed.length ? listed.includes(request.model) : offers(request.model)
-    if (!allowedModel || !offers(request.model))
-      throw new RouterToolError(
-        'invalid_request',
-        `${provider} cannot use model ${request.model} here.${
-          listed.length ? ` Use one of: ${listed.join(', ')}.` : ''
-        }`
-      )
-  }
-  const model = request.model ?? listed.find(offers) ?? config.model
-  // The agent's effort setting carries over only to a model that supports it.
+  if (request.model && !offers(request.model))
+    throw new RouterToolError('invalid_request', `${provider} cannot use model ${request.model}.`)
+  const pick = context.pick(provider)
+  const preferred = pick.model && offers(pick.model) ? pick.model : config.model
+  const model = request.model ?? preferred
+  const wanted = pick.effort ?? config.effort
+  // The model the effort was set with; it carries over to another model that supports it.
+  const setWith = pick.effort ? (pick.model ?? config.model) : config.model
   const efforts = offered.find((m) => m.id === model)?.efforts
-  const effort =
-    model === config.model || (config.effort && efforts?.includes(config.effort))
-      ? config.effort
-      : null
+  const effort = wanted && (model === setWith || efforts?.includes(wanted)) ? wanted : null
   return { provider, permission, model, effort }
+}
+
+const PERMISSION_RANK: Record<Permission, number> = {
+  'read-only': 0,
+  'workspace-write': 1,
+  'full-access': 2
 }
 
 /**
