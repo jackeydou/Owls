@@ -2,6 +2,7 @@ import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { failureMessage } from '../app/failures'
+import { PathField } from '../app/PathField'
 import { SettingRow } from '../app/SettingRow'
 import { useNotesStorageStore } from './storage'
 
@@ -15,6 +16,7 @@ export function NotesICloudSetting() {
   const pending = useNotesStorageStore((s) => s.pending)
   const error = useNotesStorageStore((s) => s.error)
   const load = useNotesStorageStore((s) => s.load)
+  const reveal = useNotesStorageStore((s) => s.reveal)
   const setLocation = useNotesStorageStore((s) => s.setLocation)
   const [switching, setSwitching] = useState(false)
   useEffect(() => {
@@ -31,7 +33,7 @@ export function NotesICloudSetting() {
       detail={
         storage ? (
           <>
-            <code className="owlto-path">{storage.folder}</code>
+            <PathField path={storage.folder} onReveal={reveal} />
             {unavailable ? (
               <p className="owlto-note" role="status">
                 {t(`notesStorage.unavailable.${unavailable}`)}

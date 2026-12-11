@@ -21,6 +21,7 @@ import { usageEn, usageZh } from '../usage/i18n'
 import { usageStatsEn, usageStatsZh } from '../usage/stats-i18n'
 import { archivesEn, archivesZh } from './i18n-archives'
 import { featuresEn, featuresZh } from './i18n-features'
+import { pathFieldEn, pathFieldZh } from './i18n-path-field'
 import { profileEn, profileZh } from './i18n-profile'
 import { projectSettingsEn, projectSettingsZh } from './i18n-project-settings'
 import { threadActionsEn, threadActionsZh } from './i18n-thread-actions'
@@ -72,7 +73,6 @@ const en = {
   signingIn: 'Waiting for sign-in…',
   cancelSignIn: 'Cancel sign-in',
   autoDetect: 'Automatic detection',
-  browse: 'Choose file',
   version: 'Version',
   installHelp: 'Need Codex?',
   installLink: 'Installation guide',
@@ -117,8 +117,6 @@ const en = {
     'While Owlto is in the background, show a notification and a dock badge when a worker asks for approval or has a question.',
   workspaceFolder: 'Workspace folder',
   workspaceFolderBody: 'Where tasks outside any project run.',
-  workspaceFolderChoose: 'Choose folder',
-  workspaceFolderReset: 'Use default',
   appearance: 'Appearance',
   theme: 'Theme',
   language: 'Language',
@@ -288,7 +286,6 @@ const zh: Record<keyof typeof en, string> = {
   signingIn: '等待完成登录…',
   cancelSignIn: '取消登录',
   autoDetect: '自动检测',
-  browse: '选择文件',
   version: '版本',
   installHelp: '尚未安装 Codex？',
   installLink: '查看安装说明',
@@ -331,8 +328,6 @@ const zh: Record<keyof typeof en, string> = {
     'Owlto 在后台时，Worker 请求批准或提问会弹出通知，并在 Dock 图标上显示数量。',
   workspaceFolder: '工作目录',
   workspaceFolderBody: '不属于任何项目的任务在这里运行。',
-  workspaceFolderChoose: '选择文件夹',
-  workspaceFolderReset: '恢复默认',
   appearance: '外观',
   theme: '主题',
   language: '语言',
@@ -466,6 +461,7 @@ void i18next.use(initReactI18next).init({
         ...usageEn,
         ...usageStatsEn,
         ...workspaceEn,
+        ...pathFieldEn,
         ...archivesEn,
         ...threadActionsEn,
         ...workerComposerEn,
@@ -496,6 +492,7 @@ void i18next.use(initReactI18next).init({
         ...usageZh,
         ...usageStatsZh,
         ...workspaceZh,
+        ...pathFieldZh,
         ...archivesZh,
         ...threadActionsZh,
         ...workerComposerZh,

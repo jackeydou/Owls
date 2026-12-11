@@ -234,18 +234,108 @@
 .owlto-logo-option img {
   transform: scale(1.24);
 }
-.owlto-path {
-  display: block;
-  padding: 6px 8px;
+.owlto-path-field {
+  display: flex;
+  flex: 0 1 360px;
+  align-items: center;
+  min-width: 220px;
+  height: 32px;
+  padding-right: 3px;
   border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card);
+  font-size: var(--owl-text-xs);
+}
+/* Under a row (beside a switch) the line is only as wide as its path. */
+.owlto-setting-detail .owlto-path-field {
+  width: fit-content;
+  max-width: 100%;
+}
+.owlto-path-field > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+.owlto-path-field-reveal {
+  display: flex;
+  border-radius: calc(var(--owl-radius-sm) - 1px);
+  text-align: start;
+  transition: background-color 100ms;
+}
+.owlto-path-field-reveal:hover {
+  background: var(--color-card-muted);
+}
+.owlto-path-field-reveal:active {
+  background: var(--color-border);
+}
+.owlto-path-field-text {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+}
+.owlto-path-field-text > svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+/* The folder's own name stays whole; the middle of the path gives way first. */
+.owlto-path-field-path {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.owlto-path-field-head {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  text-overflow: ellipsis;
+}
+.owlto-path-field-tail {
+  flex-shrink: 0;
+  max-width: 75%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.owlto-path-field-separator {
+  color: var(--color-muted-foreground);
+  font-weight: 400;
+}
+.owlto-path-field-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+}
+.owlto-path-field-actions::before {
+  content: "";
+  width: 1px;
+  height: 16px;
+  margin-right: 2px;
+  background: var(--color-border);
+}
+.owlto-path-field-button {
+  height: 24px;
+  padding: 0 8px;
   border-radius: var(--owl-radius-xs);
   font-size: var(--owl-text-xs);
-  word-break: break-all;
 }
-.owlto-version {
-  margin-top: 4px;
-  font-size: var(--owl-text-xs);
-  color: var(--color-muted-foreground);
+.owlto-path-field-icon {
+  width: 24px;
+  height: 24px;
+}
+.owlto-path-field-tooltip {
+  display: grid;
+  gap: 2px;
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+.owlto-path-field-tooltip-hint {
+  opacity: 0.7;
 }
 /* Many projects scroll inside the navigation instead of growing the window. */
 .owlto-settings-nav {

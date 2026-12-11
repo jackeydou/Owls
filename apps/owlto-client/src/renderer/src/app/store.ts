@@ -10,6 +10,7 @@ import type {
   ClaudeConnection,
   CodexConnection,
   Failure,
+  FolderTarget,
   NotesView,
   Project,
   Reply,
@@ -182,6 +183,10 @@ type State = {
   /** Opens the folder picker for where a new project goes; null when canceled. */
   chooseProjectsFolder(): Promise<string | null>
   /** Where workers run tasks that belong to no project; null when it could not be read. */
+  /** The user's home folder, for showing paths as `~/…`. */
+  homeFolder(): Promise<string | null>
+  /** Opens a folder Settings shows in the file manager; failures become the error toast. */
+  revealFolder(target: FolderTarget): Promise<void>
   workspaceFolder(): Promise<string | null>
   /** Picks and saves another workspace folder; resolves to whether one was saved. */
   selectWorkspaceFolder(): Promise<boolean>
@@ -612,6 +617,10 @@ export const useAppStore = create<State>((set, get) => {
     projectsFolder: async () => (await action(() => window.owlto.projectsFolder())) ?? null,
     chooseProjectsFolder: async () =>
       (await action(() => window.owlto.chooseProjectsFolder())) ?? null,
+    homeFolder: async () => (await action(() => window.owlto.homeFolder())) ?? null,
+    revealFolder: async (target) => {
+      await action(() => window.owlto.revealFolder(target))
+    },
     workspaceFolder: async () => (await action(() => window.owlto.workspaceFolder())) ?? null,
     selectWorkspaceFolder: async () => {
       const settings = await action(() => window.owlto.selectWorkspaceFolder())

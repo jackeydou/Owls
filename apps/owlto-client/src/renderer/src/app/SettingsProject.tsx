@@ -1,6 +1,6 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { ChevronDownIcon, ChevronRightIcon, FolderOpenIcon } from '@renderer/components/ui/icons'
+import { ChevronDownIcon, ChevronRightIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useId, useState } from 'react'
@@ -17,6 +17,7 @@ import { isWithin, normalizePath } from '../../../shared/workspace'
 import { ProjectAppStorePage } from '../app-store/SettingsAppStore'
 import { AgentModelRows } from './AgentModelRows'
 import { DraftText } from './DraftText'
+import { PathChangeButton, PathField, PathResetButton } from './PathField'
 import { ProjectIconSetting } from './ProjectIconSetting'
 import { SettingRow } from './SettingRow'
 import { ProjectAgentsPage } from './SettingsProjectAgents'
@@ -37,6 +38,7 @@ function useProjectSaver(project: Project) {
 function GeneralPage({ project }: { project: Project }) {
   const { t } = useTranslation()
   const save = useProjectSaver(project)
+  const revealFolder = useAppStore((s) => s.revealFolder)
   const descriptionLabel = useId()
   return (
     <section className="owlto-settings-section">
@@ -63,11 +65,12 @@ function GeneralPage({ project }: { project: Project }) {
           <MiniappAiRows />
         </>
       ) : (
-        <SettingRow
-          label={t('projectSettings.location')}
-          description={t('projectSettings.locationHelp')}
-          detail={<code className="owlto-path">{project.path}</code>}
-        />
+        <SettingRow label={t('projectSettings.location')}>
+          <PathField
+            path={project.path}
+            onReveal={() => revealFolder({ kind: 'project', projectId: project.id })}
+          />
+        </SettingRow>
       )}
       <SettingRow
         label={t('projectSettings.description')}
@@ -126,28 +129,16 @@ function AppsFolderRow({ path }: { path: string }) {
   const custom = useAppStore((s) => s.settings.appsPath)
   const selectAppsFolder = useAppStore((s) => s.selectAppsFolder)
   const resetAppsFolder = useAppStore((s) => s.resetAppsFolder)
+  const revealFolder = useAppStore((s) => s.revealFolder)
   return (
     <SettingRow
       label={t('projectSettings.appsFolder')}
       description={t('projectSettings.appsFolderHelp')}
-      detail={<code className="owlto-path">{path}</code>}
     >
-      <div className="owlto-settings-actions">
-        {custom ? (
-          <ActionButton size="sm" variant="ghost" onAction={resetAppsFolder}>
-            {t('projectSettings.appsFolderReset')}
-          </ActionButton>
-        ) : null}
-        <ActionButton
-          size="sm"
-          variant="outline"
-          icon={<FolderOpenIcon size={16} />}
-          // The new path appears in the row, so the button only needs to show it is working.
-          onAction={async () => void (await selectAppsFolder())}
-        >
-          {t('projectSettings.appsFolderChoose')}
-        </ActionButton>
-      </div>
+      <PathField path={path} onReveal={() => revealFolder({ kind: 'apps' })}>
+        {custom ? <PathResetButton onAction={resetAppsFolder} /> : null}
+        <PathChangeButton onAction={selectAppsFolder} />
+      </PathField>
     </SettingRow>
   )
 }

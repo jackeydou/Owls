@@ -1,12 +1,13 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { ExternalLinkIcon, FolderOpenIcon } from '@renderer/components/ui/icons'
+import { ExternalLinkIcon } from '@renderer/components/ui/icons'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AcpProvider } from '../../../shared/agents'
 import type { AgentProvider, AppSettings, CodexConnection, Failure } from '../../../shared/app'
 import { useAgentPresence, useDetectedPath } from './agent-detection'
 import { failureMessage, uiFailure } from './failures'
+import { PathChangeButton, PathField } from './PathField'
 import { SettingRow } from './SettingRow'
 import { agentConnection, useAppStore } from './store'
 
@@ -136,23 +137,14 @@ function ExecutableRow({
   path: string
   version: string | null
   disabled: boolean
-  onBrowse(): void
+  onBrowse(): Promise<unknown>
 }) {
   const { t } = useTranslation()
   return (
-    <SettingRow
-      label={t('agentLocation')}
-      detail={
-        <>
-          <code className="owlto-path">{path}</code>
-          {version ? <div className="owlto-version">{version}</div> : null}
-        </>
-      }
-    >
-      <Button size="sm" variant="outline" disabled={disabled} onClick={onBrowse}>
-        <FolderOpenIcon size={16} />
-        {t('browse')}
-      </Button>
+    <SettingRow label={t('agentLocation')} description={version}>
+      <PathField path={path} kind="file">
+        <PathChangeButton disabled={disabled} onAction={onBrowse} />
+      </PathField>
     </SettingRow>
   )
 }
@@ -208,7 +200,7 @@ function ClaudeSettingsPane() {
         path={row.path}
         version={claude.version}
         disabled={claude.status === 'connecting' || running}
-        onBrowse={() => void selectClaudeExecutable()}
+        onBrowse={selectClaudeExecutable}
       />
       <p className="owlto-note">
         {t('claudeSignInHelp')}{' '}
@@ -295,7 +287,7 @@ function AcpSettingsPane({ provider }: { provider: AcpProvider }) {
         path={row.path}
         version={connection.version}
         disabled={connection.status === 'connecting' || running}
-        onBrowse={() => void selectExecutable()}
+        onBrowse={selectExecutable}
       />
       <p className="owlto-note">
         {t(pane.signInHelp)}{' '}
@@ -403,7 +395,7 @@ function CodexSettingsPane() {
         path={row.path}
         version={connection.version}
         disabled={connection.status === 'connecting' || running}
-        onBrowse={() => void selectExecutable()}
+        onBrowse={selectExecutable}
       />
       <p className="owlto-note">
         {t('installHelp')}{' '}

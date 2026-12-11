@@ -1,11 +1,12 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
-import { FolderIcon, FolderOpenIcon, GitBranchIcon } from '@renderer/components/ui/icons'
+import { FolderIcon, GitBranchIcon } from '@renderer/components/ui/icons'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkspaceFolder } from '../../../shared/workspace'
 import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
 import { WorktreesRow } from '../router/RouterSettings'
+import { PathChangeButton, PathField, PathResetButton } from './PathField'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
 import { useWorkspaceStore } from './workspace'
@@ -76,6 +77,7 @@ function WorkspaceFolderRow() {
   const workspaceFolder = useAppStore((s) => s.workspaceFolder)
   const selectWorkspaceFolder = useAppStore((s) => s.selectWorkspaceFolder)
   const resetWorkspaceFolder = useAppStore((s) => s.resetWorkspaceFolder)
+  const revealFolder = useAppStore((s) => s.revealFolder)
   const [folder, setFolder] = useState<string | null>(null)
   // Reads the folder again whenever the saved choice changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `custom` is the trigger, not an input.
@@ -89,27 +91,11 @@ function WorkspaceFolderRow() {
     }
   }, [custom, workspaceFolder])
   return (
-    <SettingRow
-      label={t('workspaceFolder')}
-      description={t('workspaceFolderBody')}
-      detail={folder ? <code className="owlto-path">{folder}</code> : null}
-    >
-      <div className="owlto-settings-actions">
-        {custom ? (
-          <ActionButton size="sm" variant="ghost" onAction={resetWorkspaceFolder}>
-            {t('workspaceFolderReset')}
-          </ActionButton>
-        ) : null}
-        <ActionButton
-          size="sm"
-          variant="outline"
-          icon={<FolderOpenIcon size={16} />}
-          // The chosen path appears in the row, so the button only needs to show it is working.
-          onAction={async () => void (await selectWorkspaceFolder())}
-        >
-          {t('workspaceFolderChoose')}
-        </ActionButton>
-      </div>
+    <SettingRow label={t('workspaceFolder')} description={t('workspaceFolderBody')}>
+      <PathField path={folder} onReveal={() => revealFolder({ kind: 'workspace' })}>
+        {custom ? <PathResetButton onAction={resetWorkspaceFolder} /> : null}
+        <PathChangeButton onAction={selectWorkspaceFolder} />
+      </PathField>
     </SettingRow>
   )
 }

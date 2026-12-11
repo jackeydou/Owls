@@ -10,6 +10,8 @@ type State = {
   pending: number
   error: Failure | null
   load(): Promise<void>
+  /** Opens the notes folder in the file manager; a failure shows under the row. */
+  reveal(): Promise<void>
   /** Moves notes into iCloud or back to this Mac; true once they moved. */
   setLocation(location: NotesLocation): Promise<boolean>
 }
@@ -23,6 +25,10 @@ export const useNotesStorageStore = create<State>((set) => ({
     const reply = await window.owlto.cards.storage()
     if (reply.ok) set({ storage: reply.value, error: null })
     else set({ error: reply.error })
+  },
+  reveal: async () => {
+    const reply = await window.owlto.cards.revealStorage()
+    set({ error: reply.ok ? null : reply.error })
   },
   setLocation: async (location) => {
     try {

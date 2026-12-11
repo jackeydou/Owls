@@ -669,6 +669,14 @@ export type OpenWorkerTarget = {
   workerId: string | null
   routerId: string | null
 }
+/** A folder Settings shows that the user may open in the file manager. */
+export const folderTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('workspace') }),
+  z.object({ kind: z.literal('apps') }),
+  z.object({ kind: z.literal('project'), projectId: z.string().min(1).max(200) })
+])
+export type FolderTarget = z.infer<typeof folderTargetSchema>
+
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: Failure }
 export const respondSchema = z.object({
   sessionId: z.string().uuid(),
@@ -711,6 +719,10 @@ export interface OwltoAPI {
   /** Replaces the avatar with the connected GitHub account's avatar. */
   applyGitHubAvatar(): Promise<Reply<AppSettings>>
   pickProject(): Promise<Reply<Project | null>>
+  /** The user's home folder, so paths can be shown as `~/…`. */
+  homeFolder(): Promise<Reply<string>>
+  /** Opens a folder Settings shows in the file manager. */
+  revealFolder(target: FolderTarget): Promise<Reply<void>>
   /** The folder new projects go into unless the user picks another. */
   projectsFolder(): Promise<Reply<string>>
   /** Opens the system folder picker for where a new project goes; null when canceled. */
@@ -843,6 +855,8 @@ export interface CardsAPI {
   /** Where notes live, and whether iCloud can hold them. */
   storage(): Promise<Reply<NotesStorage>>
   /** Moves notes into iCloud, or copies them back to this Mac; saves `notesLocation`. */
+  /** Opens the notes folder in the file manager. */
+  revealStorage(): Promise<Reply<void>>
   setStorage(location: NotesLocation): Promise<Reply<NotesStorageSwitch>>
   onChanged(listener: () => void): () => void
 }
