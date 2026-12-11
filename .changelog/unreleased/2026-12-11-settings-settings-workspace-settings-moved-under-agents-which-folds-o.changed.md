@@ -1,1 +1,1 @@
-- Settings: Workspace settings moved under Agents, which folds open in the sidebar. (#315)
+- Settings: Workspace settings and Usage stats moved under Agents, which folds open in the sidebar. (#315)

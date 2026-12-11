@@ -45,7 +45,7 @@ import {
 } from './store'
 
 type TabEntry = {
-  id: Exclude<SettingsTab, 'project' | 'workspace'>
+  id: Exclude<SettingsTab, 'project' | 'workspace' | 'usage'>
   label: string
   icon: IconComponent
 }
@@ -54,7 +54,6 @@ const TABS: TabEntry[] = [
   { id: 'general', label: 'general.title', icon: SlidersIcon },
   { id: 'agents', label: 'agents.title', icon: TerminalIcon },
   { id: 'memory', label: 'memory.title', icon: BrainIcon },
-  { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
   { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
   { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
   { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
@@ -140,11 +139,15 @@ function ProjectsNav() {
   )
 }
 
-/** Sub-pages of the Agents entry: the agents themselves, and the Workspace they run in. */
-const AGENT_PAGES: Array<{ id: 'agents' | 'workspace'; label: string; icon: IconComponent }> = [
+type AgentPage = 'agents' | 'workspace' | 'usage'
+/** Sub-pages of the Agents entry: the agents, the Workspace they run in, and their usage. */
+const AGENT_PAGES: Array<{ id: AgentPage; label: string; icon: IconComponent }> = [
   { id: 'agents', label: 'agents.title', icon: TerminalIcon },
-  { id: 'workspace', label: 'workspace.name', icon: FolderIcon }
+  { id: 'workspace', label: 'workspace.name', icon: FolderIcon },
+  { id: 'usage', label: 'usageStats.title', icon: ChartIcon }
 ]
+const isAgentPage = (tab: SettingsTab): tab is AgentPage =>
+  AGENT_PAGES.some((page) => page.id === tab)
 
 /**
  * The Agents entry, which folds open to its pages. Clicking it while one of them is open
@@ -154,7 +157,7 @@ function AgentsNav() {
   const { t } = useTranslation()
   const current = useAppStore((s) => s.settingsTab)
   const showSettings = useAppStore((s) => s.showSettings)
-  const selected = current === 'agents' || current === 'workspace'
+  const selected = isAgentPage(current)
   const [folded, setFolded] = useState(false)
   // Opening one of its pages from anywhere unfolds it again.
   useEffect(() => {
