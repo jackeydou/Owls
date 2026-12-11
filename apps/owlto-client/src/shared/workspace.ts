@@ -83,7 +83,7 @@ export function nearestWorkspaceProject(
 }
 
 /**
- * Where a worker counts in the Projects list, the map, and pull requests: the
+ * Where a worker counts in the Projects list and the map: the
  * project it ran in; else, for a workspace worker, the nearest project
  * registered inside the workspace that holds every file it reported; else the
  * workspace itself. Promoting a workspace folder to a project therefore moves

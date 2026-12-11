@@ -123,13 +123,12 @@ type State = {
   error: Failure | null
   /**
    * `chat` and `map` are the same space at two distances; `cards` is the user's
-   * knowledge library and boards; `projects` lists the Workspace and the projects; `pulls`
-   * lists agents' pull requests; `automations` lists scheduled tasks; `settings` replaces the
-   * whole window.
+   * knowledge library and boards; `projects` lists the Workspace and the projects;
+   * `automations` lists scheduled tasks; `settings` replaces the whole window.
    */
-  view: 'chat' | 'map' | 'cards' | 'projects' | 'pulls' | 'automations' | 'settings'
+  view: 'chat' | 'map' | 'cards' | 'projects' | 'automations' | 'settings'
   /** Where Settings returns to. */
-  lastView: 'chat' | 'map' | 'cards' | 'projects' | 'pulls' | 'automations'
+  lastView: 'chat' | 'map' | 'cards' | 'projects' | 'automations'
   /** Survives leaving Settings, so reopening lands where the user was. */
   settingsTab: SettingsTab
   /** The agent tab open on the Agents page; survives leaving Settings like `settingsTab`. */
@@ -181,7 +180,6 @@ type State = {
   showCards(): void
   /** Lists the Workspace and every project as cards. */
   showProjects(): void
-  showPullRequests(): void
   /** Lists the scheduled automations. */
   showAutomations(): void
   focusProject(projectId: string | null): void
@@ -340,8 +338,6 @@ export const useAppStore = create<State>((set, get) => {
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,
       updateChannel: null,
-      pullRequestsVisible: true,
-      pullRequestFollowUps: true,
       requestNotifications: true,
       usageData: true,
       workspacePath: null,
@@ -482,10 +478,6 @@ export const useAppStore = create<State>((set, get) => {
         set((state) => ({ settings: { ...state.settings, profile: event.profile } }))
         return
       }
-      if (event.type === 'worker-github') {
-        useRouterStore.getState().workerGitHub(event.workerId, event.status)
-        return
-      }
       if (event.type === 'router') {
         useRouterStore.getState().router(event.router)
         return
@@ -618,10 +610,6 @@ export const useAppStore = create<State>((set, get) => {
     // Lists every device's projects, so it keeps whichever device the window shows.
     showProjects: () => {
       set({ view: 'projects', error: null })
-    },
-    showPullRequests: () => {
-      onThisMac()
-      set({ view: 'pulls', error: null })
     },
     showAutomations: () => {
       onThisMac()
@@ -797,8 +785,6 @@ export const useAppStore = create<State>((set, get) => {
           layout: settings.layout,
           experiments: settings.experiments,
           updateChannel: settings.updateChannel,
-          pullRequestsVisible: settings.pullRequestsVisible,
-          pullRequestFollowUps: settings.pullRequestFollowUps,
           requestNotifications: settings.requestNotifications,
           usageData: settings.usageData,
           openInApp: settings.openInApp,

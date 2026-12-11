@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import type { AgentProvider, Failure, Reply, Router, ThreadItem } from '../../../shared/app'
 import type { Attachment } from '../../../shared/attachments'
 import type { OpenFileIn } from '../../../shared/file-preview'
-import type { WorkerGitHubStatus } from '../../../shared/github'
 import type { MentionChip } from '../../../shared/mentions'
 import type { OpenInApp, OpenWorkerIn } from '../../../shared/open-in'
 import type {
@@ -54,8 +53,6 @@ type State = {
   forwarding: Forwarding | null
   /** Apps a worker's folder can open in; null until first loaded. */
   openInApps: OpenInApp[] | null
-  /** GitHub status by worker, for the workers whose panels have been open. */
-  gitHub: Record<string, WorkerGitHubStatus>
   providers: RouterProviderInfo[]
   sending: boolean
   error: Failure | null
@@ -84,9 +81,6 @@ type State = {
   cancelForward(): void
   /** Sends what the dialog holds and resolves to the thread that received it. */
   forward(target: ForwardMessage['target'], note: string): Promise<Router | null>
-  workerGitHub(workerId: string, status: WorkerGitHubStatus): void
-  /** Follows a worker's GitHub status until the returned function is called. */
-  watchGitHub(routerId: string, workerId: string): () => void
   /** Lasts until the app restarts: the guide comes back while setup is incomplete. */
   /** `to` names the worker that takes the message, or the agent the Router must dispatch on. */
   send(
@@ -186,7 +180,6 @@ export const useRouterStore = create<State>((set, get) => {
     itemsLoaded: {},
     forwarding: null,
     openInApps: null,
-    gitHub: {},
     providers: [],
     sending: false,
     queued: false,
@@ -207,7 +200,6 @@ export const useRouterStore = create<State>((set, get) => {
         workers: [],
         items: {},
         itemsLoaded: {},
-        gitHub: {},
         panel: null,
         sending: false,
         error: null
@@ -237,12 +229,6 @@ export const useRouterStore = create<State>((set, get) => {
           state.panel.workerId === worker.id
         return { workers: newer(state.workers, worker), panel: closing ? null : state.panel }
       }),
-    workerGitHub: (workerId, status) =>
-      set((state) => ({ gitHub: { ...state.gitHub, [workerId]: status } })),
-    watchGitHub: (routerId, workerId) => {
-      void window.owlto.watchWorkerGitHub({ routerId, workerId })
-      return () => void window.owlto.unwatchWorkerGitHub({ routerId, workerId })
-    },
     threadItems: (routerId, items) =>
       set((state) => ({
         items: {

@@ -100,7 +100,7 @@ final class RemoteParsingTests: XCTestCase {
   }
 
   func testEventsDecodeAndUnknownOnesAreIgnored() throws {
-    let worker = #"{"type":"worker","worker":{"id":"w1","routerId":"r1","projectId":null,"sessionId":"s1","provider":"claude-code","goal":"Add tests\nmore","title":null,"parentId":null,"status":"running","workspace":{"kind":"worktree","branch":"claude/x","path":"/p","cwd":"/p","base":"head","baseBranch":null,"baseCommit":null,"state":"active"},"pullRequest":null,"report":null,"degraded":false,"createdAt":"2026-11-18T10:00:00.000Z","updatedAt":"2026-11-18T10:00:00.000Z","futureField":1}}"#
+    let worker = #"{"type":"worker","worker":{"id":"w1","routerId":"r1","projectId":null,"sessionId":"s1","provider":"claude-code","goal":"Add tests\nmore","title":null,"parentId":null,"status":"running","workspace":{"kind":"worktree","branch":"claude/x","path":"/p","cwd":"/p","base":"head","baseBranch":null,"baseCommit":null,"state":"active"},"report":null,"degraded":false,"createdAt":"2026-11-18T10:00:00.000Z","updatedAt":"2026-11-18T10:00:00.000Z","futureField":1}}"#
     guard case .worker(let decoded) = HostEvent.decode(Data(worker.utf8)) else { return XCTFail("worker event") }
     XCTAssertEqual(decoded.label, "Add tests")
     XCTAssertEqual(decoded.workspace?.branch, "claude/x")

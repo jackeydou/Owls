@@ -227,11 +227,6 @@ export function registerIpc(
   handle('github-connect-token', (input) => host.gitHubConnectToken(gitHubTokenSchema.parse(input)))
   handle('github-cancel-sign-in', () => host.gitHubCancelSignIn())
   handle('github-sign-out', () => host.gitHubSignOut())
-  handle('github-watch-worker', (input) => host.watchWorkerGitHub(workerActionSchema.parse(input)))
-  handle('github-unwatch-worker', (input) =>
-    host.unwatchWorkerGitHub(workerActionSchema.parse(input))
-  )
-  handle('github-pull-requests', () => host.pullRequests())
   handle('feedback-diagnostics', () => host.feedbackDiagnostics())
   handle('feedback-send', (input) => host.sendFeedback(feedbackInputSchema.parse(input)))
   handle('agent-usage', (input) => host.usage(z.boolean().parse(input)))

@@ -166,7 +166,6 @@ function newWorker(router, provider, goal, status, extra = {}) {
       baseCommit: null,
       state: 'active'
     },
-    pullRequest: null,
     report: null,
     degraded: false,
     createdAt: now(),
@@ -230,8 +229,7 @@ function seed() {
   done.session.items.push(item('assistant', '梳理完了：12 个方法都在 host 端再校验。'))
   done.session.diff = SAMPLE_DIFF
   const testing = newWorker(busy, 'claude-code', '为 remote-router 补集成测试', 'running', {
-    pending: [{ id: 'pm_1', text: '顺便覆盖一下配对码过期的情况', createdAt: now() }],
-    pullRequest: { owner: 'jackeydou', name: 'Owls', branch: 'claude/remote-tests', number: 192 }
+    pending: [{ id: 'pm_1', text: '顺便覆盖一下配对码过期的情况', createdAt: now() }]
   })
   testing.session.items.push(
     item('command', 'pnpm --filter owlto-client build'),

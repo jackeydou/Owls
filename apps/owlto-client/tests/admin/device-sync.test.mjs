@@ -75,7 +75,6 @@ const worker = (id, routerId) => ({
   title: null,
   parentId: null,
   context: null,
-  pullRequest: null,
   permission: 'read-only',
   next: null,
   status: 'idle',

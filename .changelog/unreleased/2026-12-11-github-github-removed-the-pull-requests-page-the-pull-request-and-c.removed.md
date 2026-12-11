@@ -1,0 +1,1 @@
+- GitHub: removed the Pull requests page, the pull request and checks box in worker details, and automatic pull request follow-ups; Settings → GitHub now only connects your account (used to clone private repositories, send feedback, and use your GitHub avatar). (#309)

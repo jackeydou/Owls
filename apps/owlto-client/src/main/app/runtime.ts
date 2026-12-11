@@ -32,11 +32,6 @@ export {
 export { peerAskSummaries } from '../../shared/peers.js'
 export { parseGitHubRepo, saveProjectSchema } from '../../shared/projects.js'
 export {
-  countPullRequests,
-  listPullRequests,
-  sortPullRequests
-} from '../../shared/pull-request-list.js'
-export {
   formatRemoteInvite,
   normalizePairingCode,
   parseRemoteAddress,
@@ -69,7 +64,6 @@ export { ascToken } from '../app-store/jwt.js'
 export { AppStoreService, ascAccountId } from '../app-store/service.js'
 export { AscAccountStore } from '../app-store/store.js'
 export { AppStoreWatcher, appStoreChanges, changeNotice } from '../app-store/watcher.js'
-export { PullRequestWatcher, pullRequestChanges } from '../automations/pull-request-events.js'
 export { AutomationService } from '../automations/service.js'
 export { AutomationStore } from '../automations/store.js'
 export { CdpGate } from '../browser/cdp-gate.js'
@@ -96,11 +90,7 @@ export * as cursorNormalize from '../cursor/normalize.js'
 export { GitHubAuth } from '../github/auth.js'
 export { fetchGitHubAvatar } from '../github/avatar.js'
 export { FeedbackSender } from '../github/feedback.js'
-export {
-  lookupPullRequest,
-  lookupPullRequests,
-  parseGitHubRemote
-} from '../github/pull-requests.js'
+export { parseGitHubRemote } from '../github/remote.js'
 export { DreamingRunner } from '../memory/dreaming.js'
 export { DREAMING_INSTRUCTIONS } from '../memory/prompt.js'
 export { liveCategory } from '../memory/records.js'
@@ -154,7 +144,6 @@ export {
   routerInstructions
 } from '../router/engines/factory.js'
 export { OwltoEngine } from '../router/engines/owlto.js'
-export { ProjectPullRequests, reportedPullRequests } from '../router/project-pull-requests.js'
 export { projectInstructions, ROUTER_PROMPT_VERSION } from '../router/prompt.js'
 export {
   cardsText,
@@ -177,7 +166,6 @@ export { RouterStore } from '../router/store.js'
 export { PREVIEW_SCHEME, previewCsp, TaskArtifacts } from '../router/task-artifacts.js'
 export { RouterToolServer } from '../router/tool-server.js'
 export { routerTools } from '../router/tools.js'
-export { WorkerGitHub } from '../router/worker-github.js'
 export { LocalWorkers } from '../router/worker-target.js'
 export { WorkerPool } from '../router/workers.js'
 export { checkoutOnly, GitWorkspaces } from '../router/worktrees.js'

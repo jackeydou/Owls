@@ -197,8 +197,6 @@ struct ThreadView: View {
         VStack(alignment: .leading, spacing: 6) {
           if let automation = item.automation {
             MessageOriginLabel(systemImage: "clock.arrow.circlepath", text: String(localized: "Automation · \(automation.name)"))
-          } else if let github = item.github {
-            MessageOriginLabel(systemImage: "arrow.triangle.pull", text: String(localized: "GitHub activity on \(github.label)"), link: URL(string: github.url))
           }
           userBubble(item)
         }
@@ -547,7 +545,7 @@ struct TimelineEntry: Identifiable {
         entries.append(TimelineEntry(id: item.id, kind: .peer(item)))
       case .user:
         flush()
-        if item.workerId != nil && item.automation == nil && item.github == nil {
+        if item.workerId != nil && item.automation == nil {
           entries.append(TimelineEntry(id: item.id, kind: .directed(item)))
         } else {
           entries.append(TimelineEntry(id: item.id, kind: .user(item)))

@@ -839,16 +839,6 @@
         }
       }
     },
-    "GitHub activity on %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub 动态 %@"
-          }
-        }
-      }
-    },
     "HTML page": {
       "localizations": {
         "zh-Hans": {
@@ -1580,26 +1570,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "将相机对准 Mac 上 Owlto → 设置 → 设备 中的二维码。"
-          }
-        }
-      }
-    },
-    "Pull request": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拉取请求"
-          }
-        }
-      }
-    },
-    "Pull request #%lld": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PR #%lld"
           }
         }
       }

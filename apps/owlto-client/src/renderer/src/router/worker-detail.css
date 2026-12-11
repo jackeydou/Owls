@@ -84,7 +84,7 @@
 .worker-state[data-state="failed"] {
   color: var(--owl-bad);
 }
-/* The branch sits under the head, above its pull request, so the head stays one line. */
+/* The branch sits under the head, so the head stays one line. */
 .worker-branch {
   display: flex;
   flex-shrink: 0;

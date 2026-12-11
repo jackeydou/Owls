@@ -53,8 +53,6 @@ struct Item: Decodable, Identifiable, Equatable, Hashable {
   let peer: PeerRef?
   /// On a `user` item: the automation whose scheduled run it is.
   let automation: AutomationRef?
-  /// On a `user` item: the pull request whose GitHub activity it carries.
-  let github: GitHubRef?
 
   var isRunning: Bool { status == "running" }
 
@@ -87,11 +85,6 @@ struct Item: Decodable, Identifiable, Equatable, Hashable {
   struct AutomationRef: Decodable, Equatable, Hashable {
     let id: String
     let name: String
-  }
-
-  struct GitHubRef: Decodable, Equatable, Hashable {
-    let url: String
-    let label: String
   }
 }
 
@@ -185,15 +178,6 @@ struct PendingWorkerMessage: Decodable, Equatable, Hashable, Identifiable {
   let createdAt: String
 }
 
-struct PullRequestLink: Decodable, Equatable, Hashable {
-  let owner: String
-  let name: String
-  let branch: String
-  let number: Int
-
-  var url: URL? { URL(string: "https://github.com/\(owner)/\(name)/pull/\(number)") }
-}
-
 struct WorkerWorkspace: Decodable, Equatable, Hashable {
   let kind: String
   let branch: String?
@@ -218,7 +202,6 @@ struct Worker: Decodable, Equatable, Identifiable, Hashable {
   let status: Status
   let pending: [PendingWorkerMessage]?
   let report: WorkerReport?
-  let pullRequest: PullRequestLink?
   let workspace: WorkerWorkspace?
   let createdAt: String
   let updatedAt: String

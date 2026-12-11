@@ -15,7 +15,6 @@ export type WorktreeWorkspace = Extract<WorkerWorkspace, { kind: 'worktree' }>
 export type WorktreeRepo = { repo: string; subdir: string }
 export type ReleaseResult = { worktree: 'removed' | 'kept'; branch: 'deleted' | 'kept' }
 /** The branch a worktree has checked out and where it would be pushed. */
-export type WorkerRemoteBranch = { remoteUrl: string; branch: string; pushed: boolean }
 
 /** Git worktrees for Router workers (RFC 11.1). WorkerPool depends only on this interface. */
 export interface WorkerWorkspaces {
@@ -44,11 +43,6 @@ export interface WorkerWorkspaces {
    * empty when they cannot be found.
    */
   commitPaths(workspace: WorktreeWorkspace): Promise<string[]>
-  /** Null when the worktree is gone, HEAD is detached, or the branch has no remote. */
-  remoteBranch(
-    workspace: WorktreeWorkspace,
-    git?: ProjectGitSettings
-  ): Promise<WorkerRemoteBranch | null>
   /** A repository's branches and remotes, for the project settings; null for no repository. */
   refs(projectPath: string): Promise<ProjectGitRefs | null>
   /** The URL of the remote a project's workers push to; null without a repository or remote. */
@@ -67,7 +61,6 @@ export const checkoutOnly: WorkerWorkspaces = {
   release: async () => ({ worktree: 'removed', branch: 'deleted' }),
   prune: async () => {},
   commitPaths: async () => [],
-  remoteBranch: async () => null,
   refs: async () => null,
   remoteUrl: async () => null
 }
@@ -260,28 +253,6 @@ export class GitWorkspaces implements WorkerWorkspaces {
       }
     }
     return [gitDir, ...shared].filter(isDirectory).map((p) => realpathSync(p))
-  }
-
-  /**
-   * Reads HEAD rather than `workspace.branch` because a worker may switch to a
-   * branch of its own. The upstream is no guide to the name: `git switch -c x
-   * origin/main` tracks main, while the branch is pushed as x.
-   */
-  async remoteBranch(
-    workspace: WorktreeWorkspace,
-    settings: ProjectGitSettings = defaultProjectSettings.git
-  ): Promise<WorkerRemoteBranch | null> {
-    const { path } = workspace
-    if (!existsSync(path)) return null
-    const branch = await git(path, ['symbolic-ref', '--quiet', '--short', 'HEAD']).catch(() => null)
-    if (!branch) return null
-    const tracked = await git(path, ['config', `branch.${branch}.remote`]).catch(() => null)
-    const remote = tracked && tracked !== '.' ? tracked : (settings.remote ?? DEFAULT_REMOTE)
-    const remoteUrl = await git(path, ['remote', 'get-url', remote]).catch(() => null)
-    if (!remoteUrl) return null
-    const ref = `refs/remotes/${remote}/${branch}`
-    const pushed = await succeeds(path, ['rev-parse', '--verify', '--quiet', ref])
-    return { remoteUrl, branch, pushed }
   }
 
   async remoteUrl(

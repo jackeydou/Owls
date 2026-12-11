@@ -42,7 +42,6 @@ import { registerAppStoreIpc } from '../app-store/ipc.js'
 import { AppStoreService } from '../app-store/service.js'
 import { AscAccountStore } from '../app-store/store.js'
 import { AppStoreWatcher } from '../app-store/watcher.js'
-import { PullRequestWatcher } from '../automations/pull-request-events.js'
 import { AutomationService } from '../automations/service.js'
 import { AutomationStore } from '../automations/store.js'
 import { CdpGate } from '../browser/cdp-gate.js'
@@ -112,13 +111,10 @@ import {
   type EngineDeps,
   ephemeralEngineFactory
 } from '../router/engines/factory.js'
-import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
 import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
 import { RouterToolServer } from '../router/tool-server.js'
-import { WorkerGitHub } from '../router/worker-github.js'
-import { activeWorker } from '../router/workers.js'
 import { GitWorkspaces } from '../router/worktrees.js'
 import { createSimulator } from '../simulator/electron.js'
 import type { SimulatorHostClient } from '../simulator/host-client.js'
@@ -145,7 +141,6 @@ import { OwltoStore } from './store.js'
 import { safeText } from './values.js'
 import { WINDOW_STATE_FILENAME } from './window-state.js'
 import { initialWindowState, rememberWindowState } from './window-state-electron.js'
-import { realWorkspace } from './workspace-folders.js'
 
 /** How feedback names the operating system; `process.getSystemVersion()` adds the version. */
 const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
@@ -703,23 +698,8 @@ void app
     service.attachProfile(profile)
     const github: GitHubAuth = new GitHubAuth(routerStore, safeStorageCipher, (account) => {
       emit({ type: 'github-account', account })
-      if (account.status !== 'pending') workerGitHub.refresh()
       if (account.status === 'signed-in') void profile.gitHubConnected()
     })
-    const workerGitHub: WorkerGitHub = new WorkerGitHub(router, github, (workerId, status) =>
-      emit({ type: 'worker-github', workerId, status })
-    )
-    const pullRequests = new ProjectPullRequests(
-      {
-        projects,
-        workers: () => router?.snapshot().workers ?? [],
-        workspace: () => realWorkspace(host.workspaceFolder()),
-        projectRemoteUrl: async (project) => (await router?.projectRemoteUrl(project)) ?? null,
-        remoteBranch: async (workerId) => (await router?.remoteBranch(workerId)) ?? null,
-        linkPullRequest: (workerId, link) => router?.linkPullRequest(workerId, link)
-      },
-      github
-    )
     const feedback = new FeedbackSender({
       token: () => github.token(),
       invalidate: () => github.invalidate(),
@@ -731,27 +711,7 @@ void app
       }),
       openUrl: (url) => shell.openExternal(url)
     })
-    const watcher = new PullRequestWatcher({
-      read: () => pullRequests.read(),
-      enabled: () => store.settings().pullRequestFollowUps,
-      viewer: () => {
-        const account = github.account()
-        return account.status === 'signed-in' ? account.login : null
-      },
-      workerActive: (workerId) => {
-        const worker = router?.worker(workerId)
-        return worker ? activeWorker(worker) : false
-      },
-      deliver: (pr, events, followUp) =>
-        router?.pullRequestEvents(pr, events, followUp) ?? Promise.resolve()
-    })
-    service.attachGitHub({
-      auth: github,
-      workers: workerGitHub,
-      pullRequests,
-      feedback,
-      watcher
-    })
+    service.attachGitHub({ auth: github, feedback })
     void github.load()
     updater = new AppUpdater({
       savedChannel: () => store.settings().updateChannel,
@@ -867,11 +827,7 @@ void app
           sendMiniappAppearance()
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
-        if (
-          saved.language !== previous.language ||
-          saved.pullRequestsVisible !== previous.pullRequestsVisible
-        )
-          applyAppMenu(saved, menu)
+        if (saved.language !== previous.language) applyAppMenu(saved, menu)
       },
       analytics
     )
@@ -948,7 +904,6 @@ void app
     // After startup recovery, so a run missed while the app was closed reaches a ready Router.
     void router.recovered.then(() => {
       automations.start()
-      watcher.start()
       appStoreWatcher?.start()
     })
     app.on('activate', () => {

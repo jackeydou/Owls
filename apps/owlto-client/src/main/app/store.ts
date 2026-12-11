@@ -60,8 +60,6 @@ export class OwltoStore {
           layout: defaultLayoutSettings,
           experiments: defaultExperimentsSettings,
           updateChannel: null,
-          pullRequestsVisible: true,
-          pullRequestFollowUps: true,
           requestNotifications: true,
           usageData: true,
           workspacePath: null,

@@ -136,20 +136,15 @@ struct MessageAttachmentChips: View {
   }
 }
 
-/// A line naming where a user item came from: a scheduled run or GitHub activity.
+/// A line naming where a user item came from: a scheduled run.
 struct MessageOriginLabel: View {
   let systemImage: String
   let text: String
-  var link: URL?
 
   var body: some View {
     HStack(spacing: 6) {
       Image(systemName: systemImage)
-      if let link {
-        Link(text, destination: link).tint(Theme.link)
-      } else {
-        Text(text)
-      }
+      Text(text)
     }
     .font(.caption)
     .foregroundStyle(Theme.secondary)
