@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   FileCodeIcon,
   FlaskIcon,
+  FolderIcon,
   GitBranchIcon,
   GitPullRequestIcon,
   type IconComponent,
@@ -27,7 +28,6 @@ import { DevicesSettingsPane } from '../remote/SettingsDevices'
 import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
 import { usePaneWidth } from '../router/pane-width'
-import { WorkspaceIcon } from '../router/WorkspaceIcon'
 import { UsageStatsPane } from '../usage/UsageStatsPane'
 import { AgentsSettingsPane } from './SettingsAgents'
 import { ArchivesSettingsPane } from './SettingsArchives'
@@ -45,7 +45,7 @@ import {
 } from './store'
 
 type TabEntry = {
-  id: Exclude<SettingsTab, 'project' | 'workspace'>
+  id: Exclude<SettingsTab, 'project' | 'workspace' | 'usage'>
   label: string
   icon: IconComponent
 }
@@ -54,7 +54,6 @@ const TABS: TabEntry[] = [
   { id: 'general', label: 'general.title', icon: SlidersIcon },
   { id: 'agents', label: 'agents.title', icon: TerminalIcon },
   { id: 'memory', label: 'memory.title', icon: BrainIcon },
-  { id: 'usage', label: 'usageStats.title', icon: ChartIcon },
   { id: 'devTools', label: 'devTools.title', icon: FileCodeIcon },
   { id: 'archives', label: 'archives.title', icon: ArchiveIcon },
   { id: 'github', label: 'github.title', icon: GitPullRequestIcon },
@@ -79,8 +78,6 @@ function ProjectsNav() {
   const projects = useAppStore((s) => s.projects)
   const current = useAppStore((s) => (s.settingsTab === 'project' ? s.settingsProject : null))
   const showProjectSettings = useAppStore((s) => s.showProjectSettings)
-  const showSettings = useAppStore((s) => s.showSettings)
-  const workspaceOpen = useAppStore((s) => s.settingsTab === 'workspace')
   const [folded, setFolded] = useState(false)
   // Opening any project page, from here or the Projects sidebar, unfolds it again.
   useEffect(() => {
@@ -90,16 +87,6 @@ function ProjectsNav() {
     <>
       <hr />
       <h2 className="owlto-settings-group">{t('projectSettings.group')}</h2>
-      <button
-        type="button"
-        className="router-sidebar-item owlto-settings-project"
-        style={{ '--owl-c': 'var(--color-muted-foreground)' } as React.CSSProperties}
-        aria-current={workspaceOpen || undefined}
-        onClick={() => showSettings('workspace')}
-      >
-        <WorkspaceIcon />
-        <span>{t('workspace.name')}</span>
-      </button>
       {projects.map((project) => {
         const selected = current?.projectId === project.id
         const open = selected && !folded
@@ -152,6 +139,65 @@ function ProjectsNav() {
   )
 }
 
+type AgentPage = 'agents' | 'workspace' | 'usage'
+/** Sub-pages of the Agents entry: the agents, the Workspace they run in, and their usage. */
+const AGENT_PAGES: Array<{ id: AgentPage; label: string; icon: IconComponent }> = [
+  { id: 'agents', label: 'agents.title', icon: TerminalIcon },
+  { id: 'workspace', label: 'workspace.name', icon: FolderIcon },
+  { id: 'usage', label: 'usageStats.title', icon: ChartIcon }
+]
+const isAgentPage = (tab: SettingsTab): tab is AgentPage =>
+  AGENT_PAGES.some((page) => page.id === tab)
+
+/**
+ * The Agents entry, which folds open to its pages. Clicking it while one of them is open
+ * folds them away; otherwise it opens the Agents page.
+ */
+function AgentsNav() {
+  const { t } = useTranslation()
+  const current = useAppStore((s) => s.settingsTab)
+  const showSettings = useAppStore((s) => s.showSettings)
+  const selected = isAgentPage(current)
+  const [folded, setFolded] = useState(false)
+  // Opening one of its pages from anywhere unfolds it again.
+  useEffect(() => {
+    if (selected) setFolded(false)
+  }, [selected])
+  const open = selected && !folded
+  const Chevron = open ? ChevronDownIcon : ChevronRightIcon
+  return (
+    <>
+      <button
+        type="button"
+        className="router-sidebar-item"
+        aria-expanded={open}
+        onClick={() => (selected ? setFolded(!folded) : showSettings('agents'))}
+      >
+        <TerminalIcon size={17} />
+        <span>{t('agents.title')}</span>
+        <Chevron size={16} className="owlto-settings-chevron" aria-hidden="true" />
+      </button>
+      {open ? (
+        <ul className="owlto-settings-subnav" aria-label={t('agents.title')}>
+          {AGENT_PAGES.map((page) => (
+            <li key={page.id}>
+              <button
+                type="button"
+                className="router-sidebar-item"
+                aria-current={current === page.id || undefined}
+                onClick={() => showSettings(page.id)}
+              >
+                <page.icon size={17} />
+                <span>{t(page.label)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  )
+}
+
 function SettingsNav() {
   const { t } = useTranslation()
   const current = useAppStore((s) => s.settingsTab)
@@ -179,18 +225,22 @@ function SettingsNav() {
         </Button>
       </div>
       <h1>{t('settingsTitle')}</h1>
-      {tabs.map((tab) => (
-        <button
-          type="button"
-          key={tab.id}
-          className="router-sidebar-item"
-          aria-current={tab.id === current || undefined}
-          onClick={() => showSettings(tab.id)}
-        >
-          <tab.icon size={17} />
-          <span>{t(tab.label)}</span>
-        </button>
-      ))}
+      {tabs.map((tab) =>
+        tab.id === 'agents' ? (
+          <AgentsNav key={tab.id} />
+        ) : (
+          <button
+            type="button"
+            key={tab.id}
+            className="router-sidebar-item"
+            aria-current={tab.id === current || undefined}
+            onClick={() => showSettings(tab.id)}
+          >
+            <tab.icon size={17} />
+            <span>{t(tab.label)}</span>
+          </button>
+        )
+      )}
       <ProjectsNav />
       <ResizeHandle {...handle} />
     </nav>
