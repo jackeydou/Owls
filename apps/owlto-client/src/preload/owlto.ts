@@ -306,7 +306,10 @@ const api: OwltoAPI = {
       const handler = (_: Electron.IpcRendererEvent, open: MiniappPanelOpen) => listener(open)
       ipcRenderer.on('owlto:miniapps-panel-open', handler)
       return () => ipcRenderer.removeListener('owlto:miniapps-panel-open', handler)
-    }
+    },
+    skillTargets: () => ipcRenderer.invoke('owlto:miniapps-skill-targets'),
+    installSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-install', target),
+    removeSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-remove', target)
   }
 }
 // A stream port cannot cross the context bridge, so it goes to the page as a window message.

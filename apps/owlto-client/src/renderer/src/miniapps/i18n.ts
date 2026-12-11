@@ -67,7 +67,29 @@ export const miniappsEn = {
   'miniapps.card.openLabel': 'Open mini app {{name}}',
   'miniapps.card.missing': 'There is no mini app “{{id}}” in the Apps folder.',
   'miniapps.card.off': 'Turn on Mini apps in Settings → Experiments to open it.',
-  'miniapps.card.badId': 'Add id="app-id", the folder name of a mini app in the Apps folder.'
+  'miniapps.card.badId': 'Add id="app-id", the folder name of a mini app in the Apps folder.',
+  'miniapps.skill.open': 'Agent skill',
+  'miniapps.skill.openLabel': 'Install the mini app skill for coding agents',
+  'miniapps.skill.title': 'Mini app skill for coding agents',
+  'miniapps.skill.intro':
+    'Teach the coding agents you use outside Owlto to build mini apps. Owlto writes its owlto-mini-app skill, with this Mac’s Apps folder and build tool, into each agent’s skills folder. Then ask the agent for a mini app and open it here.',
+  'miniapps.skill.loadFailed': 'Could not check the agents’ skills folders.',
+  'miniapps.skill.failed': 'Could not change the skill.',
+  'miniapps.skill.state.missing': 'Not installed',
+  'miniapps.skill.state.current': 'Installed',
+  'miniapps.skill.state.outdated':
+    'Installed, but older than this Owlto or pointing at an old folder',
+  'miniapps.skill.state.foreign':
+    'Another skill named owlto-mini-app is here, so Owlto leaves it alone',
+  'miniapps.skill.install': 'Install',
+  'miniapps.skill.update': 'Update',
+  'miniapps.skill.reinstall': 'Reinstall',
+  'miniapps.skill.remove': 'Remove',
+  'miniapps.skill.installed': 'Installed',
+  'miniapps.skill.removed': 'Removed',
+  'miniapps.skill.installAll': 'Install for all',
+  'miniapps.skill.note':
+    'Install again after you update Owlto, move Owlto, or change the Apps folder. Agents pick up the skill in their next session.'
 } as const
 
 export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
@@ -135,5 +157,25 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.card.openLabel': '打开小应用 {{name}}',
   'miniapps.card.missing': 'Apps 文件夹里没有小应用「{{id}}」。',
   'miniapps.card.off': '在 设置 → 实验功能 里打开「小应用」后才能打开。',
-  'miniapps.card.badId': '加上 id="app-id"，写 Apps 文件夹里某个小应用的文件夹名。'
+  'miniapps.card.badId': '加上 id="app-id"，写 Apps 文件夹里某个小应用的文件夹名。',
+  'miniapps.skill.open': 'Agent 技能',
+  'miniapps.skill.openLabel': '为编码 Agent 安装小应用技能',
+  'miniapps.skill.title': '给编码 Agent 的小应用技能',
+  'miniapps.skill.intro':
+    '让你在 Owlto 之外使用的编码 Agent 也会做小应用。Owlto 会把 owlto-mini-app 技能写进各个 Agent 的技能文件夹，里面带着这台 Mac 的 Apps 文件夹和构建工具。之后直接让 Agent 做小应用，再回到这里打开。',
+  'miniapps.skill.loadFailed': '无法检查 Agent 的技能文件夹。',
+  'miniapps.skill.failed': '无法修改技能。',
+  'miniapps.skill.state.missing': '未安装',
+  'miniapps.skill.state.current': '已安装',
+  'miniapps.skill.state.outdated': '已安装，但版本比当前 Owlto 旧，或指向旧的文件夹',
+  'miniapps.skill.state.foreign': '这里已有另一个名为 owlto-mini-app 的技能，Owlto 不会动它',
+  'miniapps.skill.install': '安装',
+  'miniapps.skill.update': '更新',
+  'miniapps.skill.reinstall': '重新安装',
+  'miniapps.skill.remove': '移除',
+  'miniapps.skill.installed': '已安装',
+  'miniapps.skill.removed': '已移除',
+  'miniapps.skill.installAll': '全部安装',
+  'miniapps.skill.note':
+    '更新或移动 Owlto、或更改 Apps 文件夹后，请重新安装。Agent 会在下一个会话里用上这个技能。'
 }

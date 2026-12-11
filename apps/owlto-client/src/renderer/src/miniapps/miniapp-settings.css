@@ -108,3 +108,54 @@
   justify-content: flex-end;
   gap: 8px;
 }
+/* The agent skill dialog: one row per skills folder, wide enough for the paths. */
+.miniapp-settings.miniapp-skill {
+  width: min(600px, calc(100vw - 48px));
+}
+.miniapp-skill-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.miniapp-skill-targets li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+}
+.miniapp-skill-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--owl-text-sm);
+}
+.miniapp-skill-text code {
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--owl-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.miniapp-skill-text small {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.miniapp-skill-text small[data-state="current"] {
+  color: var(--color-success, var(--color-foreground));
+}
+.miniapp-skill-text small[data-state="foreign"] {
+  color: var(--color-destructive);
+}
+.miniapp-skill-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}

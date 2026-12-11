@@ -95,6 +95,29 @@ const run = (binary: string, args: string[], cwd: string) =>
     )
   })
 
+/** Small assets an app imports, inlined into its bundle: the page serves only the build. */
+const INLINE_ASSETS = ['.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp', '.woff', '.woff2']
+
+/**
+ * esbuild's arguments for an app, run in its folder, writing to `outfile`. Shared with the
+ * skill's check script, so an agent outside Owlto builds exactly the way Owlto does.
+ */
+export function miniappBuildArgs(outfile: string): string[] {
+  return [
+    'src/main.tsx',
+    '--bundle',
+    '--format=esm',
+    '--target=chrome140',
+    '--jsx=automatic',
+    '--loader:.module.css=local-css',
+    ...INLINE_ASSETS.map((extension) => `--loader:${extension}=dataurl`),
+    ...Object.keys(IMPORT_MAP).map((name) => `--external:${name}`),
+    `--outfile=${outfile}`,
+    '--log-level=warning',
+    '--color=false'
+  ]
+}
+
 export async function buildMiniapp(input: {
   appId: string
   appDir: string
@@ -106,18 +129,7 @@ export async function buildMiniapp(input: {
   await mkdir(outDir, { recursive: true })
   const { ok, log } = await run(
     input.binary,
-    [
-      'src/main.tsx',
-      '--bundle',
-      '--format=esm',
-      '--target=chrome140',
-      '--jsx=automatic',
-      '--loader:.module.css=local-css',
-      ...Object.keys(IMPORT_MAP).map((name) => `--external:${name}`),
-      '--outfile=.owlto/build/bundle.js',
-      '--log-level=warning',
-      '--color=false'
-    ],
+    miniappBuildArgs('.owlto/build/bundle.js'),
     input.appDir
   )
   if (ok) await writeFile(join(outDir, 'index.html'), page(existsSync(join(outDir, 'bundle.css'))))

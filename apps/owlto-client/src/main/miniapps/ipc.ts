@@ -17,7 +17,8 @@ import {
   miniappCallSchema,
   miniappIdSchema,
   miniappMacAccessSchema,
-  miniappRevokeSchema
+  miniappRevokeSchema,
+  miniappSkillTargetSchema
 } from '../../shared/miniapps.js'
 import { toFailure } from '../app/errors.js'
 import type { MiniappWindows } from './app-windows.js'
@@ -27,6 +28,7 @@ import type { MiniappHotkeys } from './hotkeys.js'
 import type { MiniappOpener } from './open.js'
 import type { MiniappPanels } from './panels.js'
 import type { MiniappService } from './service.js'
+import type { MiniappSkillInstaller } from './skill.js'
 import type { MiniappStore } from './store.js'
 import { MiniappAccessError, type MiniappSystem } from './system.js'
 
@@ -50,7 +52,8 @@ export function registerMiniappsIpc(
   hotkeys: MiniappHotkeys,
   system: MiniappSystem,
   /** Owlto's theme and language, for app windows and panels to show their app in. */
-  appearance: () => MiniappAppearance
+  appearance: () => MiniappAppearance,
+  skill: MiniappSkillInstaller
 ): void {
   const handle = <T>(
     channel: string,
@@ -180,6 +183,19 @@ export function registerMiniappsIpc(
     const { askId, allow } = miniappAnswerSchema.parse(input)
     const waiting = asks.get(askId)
     if (waiting?.sender === sender) waiting.resolve(allow)
+  })
+  // Only the user, from the main window's Mini apps tab, writes into agents' skills folders.
+  handle('miniapps-skill-targets', (_input, sender) => {
+    fromMain(sender)
+    return skill.targets()
+  })
+  handle('miniapps-skill-install', (input, sender) => {
+    fromMain(sender)
+    return skill.install(miniappSkillTargetSchema.parse(input))
+  })
+  handle('miniapps-skill-remove', (input, sender) => {
+    fromMain(sender)
+    return skill.remove(miniappSkillTargetSchema.parse(input))
   })
   handle('miniapps-appearance', () => appearance())
   handle('miniapps-hide-panel', (_input, sender) => {
