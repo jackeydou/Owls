@@ -16,7 +16,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "pnpm run typecheck:node && pnpm run typecheck:web",
     "test:unit": "pnpm run build:workspace-deps && pnpm run test:admin",
-    "test:admin": "pnpm run build && node --experimental-strip-types --test tests/admin/*.test.mjs",
+    "test:admin": "pnpm run build && node scripts/ensure-electron.mjs && node --experimental-strip-types --test tests/admin/*.test.mjs",
     "test:packaging": "node --test tests/packaging/*.test.mjs",
     "test:desktop": "pnpm run build && electron tests/admin/desktop-smoke.cjs && electron tests/admin/task-preview-frame.cjs",
     "verify:codex": "node scripts/verify-codex.mjs",

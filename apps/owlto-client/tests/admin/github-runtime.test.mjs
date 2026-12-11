@@ -367,6 +367,8 @@ function gitRepository() {
   run(root, 'init', '--quiet', '--initial-branch=main', repo)
   run(repo, 'config', 'user.email', 'owl@example.test')
   run(repo, 'config', 'user.name', 'Owl')
+  // A global signing setup (a key the machine lacks) must not fail the test's commit.
+  run(repo, 'config', 'commit.gpgsign', 'false')
   writeFileSync(join(repo, 'file'), 'one')
   run(repo, 'add', 'file')
   run(repo, 'commit', '--quiet', '-m', 'first')

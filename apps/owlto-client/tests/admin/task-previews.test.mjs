@@ -759,7 +759,12 @@ test('reads loop over short reads up to the bound, so nothing is cut or marked c
   assert.equal(viewed.preview.body.truncated, false)
 })
 
-test('a file the viewer cannot read is reported as unreadable, not as an empty binary', async (t) => {
+/** Root reads any file whatever its mode, so a chmod 000 file is not unreadable there. */
+const permissionsIgnored = process.getuid?.() === 0 && 'root ignores file permissions'
+
+test('a file the viewer cannot read is reported as unreadable, not as an empty binary', {
+  skip: permissionsIgnored
+}, async (t) => {
   const { artifacts, folder } = artifactsRoot(t)
   const locked = join(folder, 'locked.txt')
   writeFileSync(locked, 'secret')
@@ -911,7 +916,9 @@ test('an image that shrinks while it is read is a read error, not an empty image
   assert.equal(result.status, 'unreadable')
 })
 
-test('a file behind a folder without search permission is unreadable, not missing', async (t) => {
+test('a file behind a folder without search permission is unreadable, not missing', {
+  skip: permissionsIgnored
+}, async (t) => {
   const { artifacts, folder } = artifactsRoot(t)
   const locked = join(folder, 'locked-folder')
   mkdirSync(locked)
@@ -954,7 +961,9 @@ test('a user root that overlaps the artifacts root cannot bring back folder list
   assert.equal(listed, 0, 'no listing call was made')
 })
 
-test('a denied relative candidate does not hide a readable one later in the list', async (t) => {
+test('a denied relative candidate does not hide a readable one later in the list', {
+  skip: permissionsIgnored
+}, async (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-bases-')))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const first = join(base, 'first')
