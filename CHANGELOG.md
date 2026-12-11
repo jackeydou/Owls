@@ -11,6 +11,18 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1100
+
+### Highlights
+
+- Stable release with everything since 2026.12.300: one Agents page with model tiers the Router picks from, a Router agent and model per thread (Cursor and Antigravity can run the Router too), and Mini apps.
+- Settings has a Features page; Notes and the Memory page are off until turned on there.
+- Remote Router, Devices, the iPhone app, and collaboration between Macs stay with Macs on the beta update channel.
+
+### Changes
+
+### Fixes
+
 ## 2026.12.1100-beta.3
 
 ### Highlights
