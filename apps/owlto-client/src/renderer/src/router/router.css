@@ -30,9 +30,10 @@
   /* The top-right buttons: Feedback, then the Projects toggle at the window's edge. */
   --owl-right-toggles-width: calc(var(--owl-toggle-size) * 2 + var(--owl-toggle-gap));
 }
-/* Clears the window controls; desktop.ts centers them on the same bar height. */
+/* Clears the window controls with a 12px gap; desktop.ts centers them on the same bar height.
+   On macOS 26 the three lights reach x=78, so anything first in a title bar starts here. */
 html[data-platform="darwin"] {
-  --owl-toggle-left: 82px;
+  --owl-toggle-left: 90px;
 }
 [data-theme="dark"] {
   --owl-run: #40c977;

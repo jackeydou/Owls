@@ -2,7 +2,9 @@
 .owlto-settings-nav .router-sidebar-head {
   display: flex;
   align-items: center;
-  padding-left: calc(var(--owl-toggle-left) - 12px);
+  /* The Back button starts where the sidebar toggle sits, clear of the window controls; the
+     sidebar's own 8px padding is already in front of the head. */
+  padding-left: calc(var(--owl-toggle-left) - 8px);
 }
 .owlto-settings-back {
   gap: 6px;

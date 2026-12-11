@@ -1,0 +1,1 @@
+- Settings: the Back button and the sidebar toggle sit further from the macOS window controls, so their hover background no longer touches the green light. (#307)
