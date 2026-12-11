@@ -1547,8 +1547,7 @@ pre {
   font-size: 1.3rem;
 }
 
-.bento-parallel,
-.bento-open {
+.bento-parallel {
   grid-column: span 4;
 }
 
@@ -1556,9 +1555,13 @@ pre {
   grid-row: span 2;
 }
 
-.bento-prs,
-.bento-notes {
+.bento-browser,
+.bento-simulator {
   grid-column: span 3;
+}
+
+.bento-open {
+  grid-column: span 6;
 }
 
 .bento-art {
@@ -1617,6 +1620,11 @@ pre {
 .lane:nth-child(3) b {
   background: var(--indigo);
   animation-duration: 5.2s;
+}
+
+.lane:nth-child(4) b {
+  background: var(--teal);
+  animation-duration: 5.6s;
 }
 
 @keyframes lane {
@@ -2350,8 +2358,8 @@ details[open] p {
   }
 
   .bento,
-  .bento-prs,
-  .bento-notes {
+  .bento-browser,
+  .bento-simulator {
     grid-column: span 1;
   }
 
@@ -3187,4 +3195,322 @@ details[open] p {
 .docs-solo {
   grid-template-columns: minmax(0, 760px);
   justify-content: center;
+}
+
+/* What's new: one row per highlight, copy beside a real app screenshot */
+.highlights {
+  display: grid;
+  gap: clamp(56px, 8vw, 104px);
+}
+
+.highlight {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 64px);
+}
+
+.highlight:nth-child(even) .highlight-copy {
+  order: 2;
+}
+
+.highlight-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: italic 800 1rem var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.highlight h3 {
+  margin: 12px 0 14px;
+  font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.highlight-copy > p:not(.highlight-label) {
+  color: var(--muted);
+  font-size: 1.08rem;
+  text-wrap: pretty;
+}
+
+.beta {
+  padding: 1px 9px 2px;
+  background: var(--amber);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  font: 800 0.72rem / 1.4 var(--body);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.chips li {
+  padding: 5px 13px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 var(--line);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.shot {
+  margin: 0;
+  overflow: hidden;
+  background: var(--card);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: 8px 8px 0 var(--line);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.shot-dark,
+:root[data-theme="dark"] .shot-light {
+  display: none !important;
+}
+
+:root[data-theme="dark"] .shot-dark {
+  display: block !important;
+}
+
+/* Feature art: browser hand-off, simulator, App Store steps, schedules */
+.mini-browser {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.mini-url {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-bottom: 2px solid var(--line);
+  font: 600 0.78rem var(--mono);
+}
+
+.mini-url i {
+  width: 9px;
+  height: 9px;
+  background: var(--coral);
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+}
+
+.mini-url i:nth-child(2) {
+  background: var(--amber);
+}
+
+.mini-url i:nth-child(3) {
+  margin-right: 8px;
+  background: var(--green);
+}
+
+.mini-url span {
+  flex: 1;
+  padding: 1px 8px;
+  background: var(--bg-2);
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.mini-page {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 14px;
+}
+
+.mini-page b {
+  width: 70%;
+  height: 10px;
+  background: var(--bg-2);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+}
+
+.mini-page b + b {
+  width: 46%;
+}
+
+.handoff {
+  margin-top: 4px;
+  padding: 4px 14px;
+  background: var(--amber);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 var(--line);
+  font-size: 0.84rem;
+  font-weight: 800;
+  animation: nudge 2.4s var(--ease) infinite;
+}
+
+@keyframes nudge {
+  0%,
+  70%,
+  100% {
+    translate: 0 0;
+  }
+  80% {
+    translate: 4px 0;
+  }
+  90% {
+    translate: -3px 0;
+  }
+}
+
+.mini-phone {
+  display: grid;
+  place-items: center;
+}
+
+.phone {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  width: 92px;
+  height: 150px;
+  padding: 26px 12px 0;
+  background: var(--card);
+  border: 2.5px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 4px 4px 0 var(--line);
+}
+
+.phone-island {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 30px;
+  height: 8px;
+  background: var(--line);
+  border-radius: 999px;
+  translate: -50% 0;
+}
+
+.phone b {
+  height: 18px;
+  background: var(--indigo);
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+}
+
+.phone b:nth-of-type(2) {
+  background: var(--bg-2);
+}
+
+.phone b:nth-of-type(3) {
+  background: var(--teal);
+}
+
+.tap {
+  position: absolute;
+  left: 50%;
+  top: 92px;
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid var(--coral);
+  border-radius: 50%;
+  animation: tap 2s var(--ease) infinite;
+}
+
+@keyframes tap {
+  0% {
+    scale: 0.4;
+    opacity: 1;
+  }
+  100% {
+    scale: 1.6;
+    opacity: 0;
+  }
+}
+
+.ship {
+  display: grid;
+  gap: 8px;
+}
+
+.ship li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.ship i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  transition: background 0.4s;
+  transition-delay: calc(0.3s + var(--i) * 0.25s);
+}
+
+.is-in .ship i,
+html:not(.js) .ship i {
+  background: var(--green);
+}
+
+.schedule {
+  display: grid;
+  gap: 8px;
+}
+
+.sched {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-left-width: 6px;
+  border-left-color: var(--indigo);
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+
+.sched-1 {
+  border-left-color: var(--amber);
+}
+
+.sched b {
+  font: 700 0.78rem var(--mono);
+  color: var(--muted);
+}
+
+@media (max-width: 960px) {
+  .highlight {
+    grid-template-columns: 1fr;
+  }
+
+  .highlight:nth-child(even) .highlight-copy {
+    order: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handoff,
+  .tap {
+    animation: none;
+  }
 }

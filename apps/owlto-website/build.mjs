@@ -44,7 +44,7 @@ function write(file, contents) {
 }
 
 function copyBrandAssets() {
-  const avatars = ['router', 'claude-code', 'codex', 'cursor']
+  const avatars = ['router', 'claude-code', 'codex', 'cursor', 'antigravity']
   for (const name of avatars) {
     for (const dir of ['', 'working/']) {
       const target = path.join(dist, 'assets/owls', `${dir}${name}.svg`)

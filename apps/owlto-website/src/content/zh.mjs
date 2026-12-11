@@ -3,12 +3,12 @@ import en from './en.mjs'
 
 export default {
   meta: {
-    title: 'Owlto：你的 Auto 智能体团队，在 Mac 上调度 Claude Code、Codex、Cursor',
+    title: 'Owlto：你的 Auto 智能体团队，在 Mac 上调度 Claude Code、Codex、Cursor、Antigravity',
     description:
-      'Owlto（读作 Auto）是一款免费开源的 macOS 应用，把 Claude Code、Codex 和 Cursor 组成一支团队。你只需和一只 Router 猫头鹰对话，它负责规划、派发并汇总结果。',
+      'Owlto（读作 Auto）是一款免费开源的 macOS 应用，把 Claude Code、Codex、Cursor 和 Antigravity 组成一支团队。你只需和一只 Router 猫头鹰对话，它按模型梯队规划、派发并汇总结果。还内置笔记和小应用。',
     ogAlt: 'Owlto：你的 Owlto（Auto）智能体团队',
     keywords:
-      'Owlto, AI 编程智能体, 多智能体协作, 多 Agent 编排, Claude Code, Codex, Cursor, macOS 应用, 并行编程, Agent 调度'
+      'Owlto, AI 编程智能体, 多智能体协作, 多 Agent 编排, Claude Code, Codex, Cursor, Antigravity, macOS 应用, 并行编程, Agent 调度, 模型梯队, 小应用'
   },
   nav: {
     skip: '跳到正文',
@@ -65,7 +65,7 @@ export default {
       },
       {
         title: 'Router 规划并派发',
-        text: '它把任务按项目拆开，把每一部分交给合适的 worker：Claude Code、Codex 或 Cursor。'
+        text: '它把任务按项目拆开，把每一部分按难度交给合适的 worker：Claude Code、Codex、Cursor 或 Antigravity。'
       },
       {
         title: '多个 worker 并行工作',
@@ -268,6 +268,34 @@ export default {
     queued: '排队中',
     owlsWorking: '只猫头鹰在工作'
   },
+  highlights: {
+    kicker: '新功能',
+    title: '不只是调度。',
+    beta: 'Beta',
+    items: {
+      team: {
+        label: '模型梯队',
+        title: '难活给强模型，杂活给快模型。',
+        text: '把 agent、模型和推理强度排成梯队，Router 按任务难度派给合适的一档；每个对话还能自己选由哪个 agent 当 Router。',
+        chips: ['模型梯队', '每个对话自选 Router', 'Claude Code · Codex · Cursor · Antigravity'],
+        alt: 'Owlto 设置中的模型梯队：按顺序排列的 agent、模型和推理强度。'
+      },
+      notes: {
+        label: '笔记',
+        title: 'Agent 帮你记，你随手改。',
+        text: '笔记就是普通的 Markdown 文件，所见即所得地编辑。Router 和 worker 会自己存、自己读，一条笔记里还能放一个 HTML 页面。',
+        chips: ['实时 Markdown', '笔记里的 HTML 页面', 'iCloud 同步'],
+        alt: 'Owlto 笔记在 Router 对话旁打开，包含 Markdown 和嵌入的 HTML 页面。'
+      },
+      apps: {
+        label: '小应用',
+        title: '想要个小工具？说一句就有。',
+        text: '告诉 Router 你要什么，worker 帮你做成一个小应用，在独立窗口里打开，或用全局快捷键呼出浮窗。',
+        chips: ['worker 帮你写', '全局快捷键', '也能装进你自己的 agent'],
+        alt: '由 worker 做好的 Owlto 小应用，在浮窗中打开。'
+      }
+    }
+  },
   features: {
     kicker: '功能',
     title: '一群猫头鹰需要的，都在这里。',
@@ -290,19 +318,32 @@ export default {
         title: '每个 worker 的来龙去脉',
         text: '打开任意 worker，先看它的汇报，再看完整过程：改动文件列表，以及每处改动的并排对比。'
       },
-      prs: {
-        title: 'PR 集中管理',
-        text: '猫头鹰们创建的所有 PR 都在一处，附带合并、评审和检查状态，并按需要你处理的优先排序。',
+      browser: {
+        title: '内置浏览器',
+        text: 'worker 在 Owlto 浏览器面板里上网，你随时能看；遇到登录或验证码，它会把标签页交给你。',
+        url: 'github.com/login',
+        handoff: '轮到你了'
+      },
+      simulator: {
+        title: 'iOS 模拟器面板',
+        text: '实时看着模拟器，worker 在里面安装、启动并操作你的 App。'
+      },
+      appStore: {
+        title: '发布到 App Store',
+        text: '构建、TestFlight、审核和上架，都在项目旁边的面板里完成。',
+        steps: ['构建', 'TestFlight', '审核', '上架']
+      },
+      automations: {
+        title: '自动化',
+        text: '给 Router 排定时任务；PR 有新评论或检查失败时，交回创建它的那个 worker 跟进。',
         rows: [
-          ['深色模式开关', '检查通过'],
-          ['修复结账竞态', '等待评审'],
-          ['升级 Node 22', '已合并']
+          ['每天 9:00', '整理新 issue'],
+          ['每周一', '升级依赖']
         ]
       },
-      notes: {
-        title: '笔记与白板',
-        text: '把有用的回答存成笔记，用标签整理，在白板上排布，还能附加到新消息里。按 ⌘K 打开笔记。',
-        tags: ['架构', '发布', '想法']
+      usage: {
+        title: '用量一目了然',
+        text: '查看每个智能体的套餐还剩多少，以及每日用量和预估花费。'
       },
       openIn: {
         title: '在常用应用中打开',
@@ -317,19 +358,15 @@ export default {
           'Terminal',
           'Ghostty'
         ]
-      },
-      usage: {
-        title: '用量一目了然',
-        text: '查看每个智能体的套餐还剩多少，并在设置中浏览每日用量和预估花费。'
       }
     },
     more: [
-      '用 @ 直接找某个 worker',
-      '打开文件夹、克隆仓库或新建空项目',
+      '输入 @ 选择项目、worker、agent 或笔记',
+      '引用任意回复到下一条消息',
+      'worker 需要你时发送通知',
       '自动更新：稳定版或测试版',
-      '浅色与深色主题',
-      '支持英文和简体中文',
-      '九款猫头鹰 Dock 图标'
+      '涂鸦风格，浅色与深色主题',
+      '支持英文和简体中文'
     ]
   },
   start: {
@@ -349,11 +386,11 @@ export default {
       },
       {
         title: '至少安装一个编程智能体',
-        text: 'worker 运行在你已经在用的智能体里。安装一个或多个，并在终端里登录一次。Cursor 只能运行 worker；Router 需要 Claude Code、Codex，或给内置引擎配置模型 API key。'
+        text: 'worker 运行在你已经在用的智能体里：Claude Code、Codex、Cursor 或 Antigravity。安装一个或多个，并在终端里登录一次。它们都能担任 Router。'
       },
       {
         title: '连接并开始对话',
-        text: '打开设置（⌘,）→ Agents，选择智能体并点击“连接”。在“设置 → 协调者与 Worker”中选择由谁运行 Router，然后按 ⌘N，把需求告诉 Router。'
+        text: '打开设置（⌘,）→ Agents，选择智能体并点击“连接”。按 ⌘N，在输入框下方选好由谁当 Router，然后把需求告诉它。'
       }
     ],
     agents: [
@@ -408,7 +445,7 @@ export default {
     items: [
       {
         q: 'Owlto 是什么？',
-        a: 'Owlto 是一款免费开源的 macOS 桌面应用，面向使用 AI 编程智能体的人。你不必再在多个终端窗口之间来回切换，只需和一只 Router 猫头鹰对话：它规划任务，把每一部分交给 worker（Claude Code、Codex 或 Cursor），盯着进度，最后给你一个清楚的答复。'
+        a: 'Owlto 是一款免费开源的 macOS 桌面应用，面向使用 AI 编程智能体的人。你不必再在多个终端窗口之间来回切换，只需和一只 Router 猫头鹰对话：它规划任务，把每一部分交给 worker（Claude Code、Codex、Cursor 或 Antigravity），盯着进度，最后给你一个清楚的答复。'
       },
       {
         q: 'Owlto 怎么读？',
@@ -416,7 +453,7 @@ export default {
       },
       {
         q: 'Owlto 支持哪些编程智能体？',
-        a: 'Owlto 支持 Claude Code、Codex 和 Cursor。你需要自行安装并登录，然后在“设置 → Agents”中连接。三者都可以运行 worker。Router 可以运行在 Claude Code、Codex 或 Owlto 内置引擎上；内置引擎使用你提供的模型 API key 或本地 OpenAI 兼容端点。Cursor 不能担任 Router。'
+        a: 'Owlto 支持 Claude Code、Codex、Cursor 和 Antigravity。你需要自行安装并登录，然后在“设置 → Agents”中连接。四者都可以运行 worker，每个对话也可以自己选由谁当 Router。在“设置 → Agents”的模型梯队里，你告诉 Router 简单和困难的任务分别用哪个 agent、模型和推理强度。'
       },
       {
         q: 'Owlto 免费吗？',
@@ -424,7 +461,7 @@ export default {
       },
       {
         q: '运行 Owlto 需要什么？',
-        a: '一台搭载 Apple 芯片（M1 及以上）、运行 macOS 13 Ventura 及以上的 Mac，并且至少安装并登录了 Claude Code、Codex、Cursor 中的一个，用来运行 worker。Router 运行在 Claude Code 或 Codex 上；如果只用 Cursor，需要给内置 Router 引擎配置模型 API key 或本地端点。'
+        a: '一台搭载 Apple 芯片（M1 及以上）、运行 macOS 13 Ventura 及以上的 Mac，并且至少安装并登录了 Claude Code、Codex、Cursor、Antigravity 中的一个。'
       },
       {
         q: '多个智能体怎样同时改同一个项目？',
@@ -432,7 +469,7 @@ export default {
       },
       {
         q: 'Owlto 会看到我的密码或 API 令牌吗？',
-        a: 'Owlto 运行在你的 Mac 上，使用你自己安装并登录的智能体。它不会复制这些智能体的密码或登录令牌，只读取账号状态，用来显示你当前登录的身份。如果你给内置 Router 引擎填写 API key，或用令牌连接 GitHub，这些密钥会通过 macOS 钥匙串加密保存在你的 Mac 上。'
+        a: 'Owlto 运行在你的 Mac 上，使用你自己安装并登录的智能体。它不会复制这些智能体的密码或登录令牌，只读取账号状态，用来显示你当前登录的身份。如果你连接 GitHub 或 App Store Connect，这些密钥会通过 macOS 钥匙串加密保存在你的 Mac 上。'
       },
       {
         q: 'Router 是什么？',
