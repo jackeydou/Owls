@@ -140,8 +140,11 @@ export const projectSettingsSchema = z.object({
   color: z.number().int().min(1).max(PROJECT_COLORS).nullable().default(null),
   git: projectGitSettingsSchema,
   instructions: projectInstructionsSchema,
-  /** The coding agents and models this project's workers use; added later, so older rows get none. */
-  agents: projectAgentsSchema.default(defaultProjectAgents),
+  /**
+   * The coding agents this project's tasks use. Rows saved in an older shape follow the
+   * app's settings again.
+   */
+  agents: projectAgentsSchema.catch(defaultProjectAgents).default(defaultProjectAgents),
   /** The App Store Connect app this project links to; added later, so older rows have none. */
   appStore: projectAppStoreSchema.nullable().default(null)
 })

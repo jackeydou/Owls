@@ -32,11 +32,6 @@ export {
 export { peerAskSummaries } from '../../shared/peers.js'
 export { parseGitHubRepo, saveProjectSchema } from '../../shared/projects.js'
 export {
-  countPullRequests,
-  listPullRequests,
-  sortPullRequests
-} from '../../shared/pull-request-list.js'
-export {
   formatRemoteInvite,
   normalizePairingCode,
   parseRemoteAddress,
@@ -69,6 +64,7 @@ export { ascToken } from '../app-store/jwt.js'
 export { AppStoreService, ascAccountId } from '../app-store/service.js'
 export { AscAccountStore } from '../app-store/store.js'
 export { AppStoreWatcher, appStoreChanges, changeNotice } from '../app-store/watcher.js'
+export { AgentPullRequests, reportedPullRequests } from '../automations/agent-pull-requests.js'
 export { PullRequestWatcher, pullRequestChanges } from '../automations/pull-request-events.js'
 export { AutomationService } from '../automations/service.js'
 export { AutomationStore } from '../automations/store.js'
@@ -117,9 +113,11 @@ export { MemorySweeper } from '../memory/sweep.js'
 export { DreamingTriggers } from '../memory/triggers.js'
 export { MiniappAi, miniappImage } from '../miniapps/ai.js'
 export { MiniappBridge } from '../miniapps/bridge.js'
-export { withMiniappAppearance } from '../miniapps/builder.js'
+export { miniappBuildArgs, withMiniappAppearance } from '../miniapps/builder.js'
 export { saveMiniappSettings } from '../miniapps/details.js'
+export { removeMiniapp } from '../miniapps/remove.js'
 export { MiniappService } from '../miniapps/service.js'
+export { MiniappSkillInstaller } from '../miniapps/skill.js'
 export { MiniappStore } from '../miniapps/store.js'
 export { miniappTools } from '../miniapps/tool.js'
 export { HostLinks, linkFailure } from '../remote/client.js'
@@ -142,6 +140,7 @@ export { openFromClient, openPush, sealForHost, sealPush } from '../remote/seale
 export { HostServer, tcpListen } from '../remote/server.js'
 export { listAddresses, RemoteService } from '../remote/service.js'
 export { RemoteStore } from '../remote/store.js'
+export { chooseAgent } from '../router/agent-choice.js'
 export { RouterCredentials } from '../router/credentials.js'
 export { AcpRouterEngine, routerToolName } from '../router/engines/acp.js'
 export { ClaudeEngine } from '../router/engines/claude.js'
@@ -152,7 +151,6 @@ export {
   routerInstructions
 } from '../router/engines/factory.js'
 export { OwltoEngine } from '../router/engines/owlto.js'
-export { ProjectPullRequests, reportedPullRequests } from '../router/project-pull-requests.js'
 export { projectInstructions, ROUTER_PROMPT_VERSION } from '../router/prompt.js'
 export {
   cardsText,

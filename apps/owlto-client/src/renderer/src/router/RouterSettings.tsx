@@ -1,6 +1,5 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { ChoiceSelect } from '@renderer/components/ui/choice-select'
 import { CheckIcon, KeyIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
@@ -14,7 +13,6 @@ import {
   owltoThinkingSchema,
   type RouterSettings
 } from '../../../shared/router'
-import { permissionChoices } from '../app/permission-choices'
 import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from './store'
@@ -31,52 +29,29 @@ function useRouterSaver() {
   }
 }
 
-/**
- * The Router tab's engine part. Each thread picks its own agent and model under its message
- * box, so only the built-in engine's model and key live here, while that engine is offered.
- */
-export function RouterEngineRows() {
-  const { t } = useTranslation()
+/** The built-in engine's model and key, while a user is still on that engine. */
+export function BuiltinEngineRows() {
   const builtin = useAppStore((s) => BUILTIN_ROUTER_ENABLED || s.settings.router.engine === 'owlto')
-  return (
-    <>
-      <p className="owlto-settings-tab-body">{t('routerSettings.perThread')}</p>
-      {builtin ? <OwltoModelFields /> : null}
-    </>
-  )
+  return builtin ? <OwltoModelFields /> : null
 }
 
-/** How far the Router may let workers go, and whether workers that edit code run side by side. */
-export function WorkerLimitRows() {
+/** Whether workers that edit code run side by side, each on its own branch. */
+export function WorktreesRow() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveRouter = useRouterSaver()
   return (
-    <>
-      <SettingRow
-        label={t('routerSettings.maxPermission')}
-        htmlFor="router-permission"
-        description={t('routerSettings.maxPermissionHelp')}
-      >
-        <ChoiceSelect
-          id="router-permission"
-          value={settings.router.maxPermission}
-          choices={permissionChoices(t)}
-          onChange={(maxPermission) => void saveRouter({ ...settings.router, maxPermission })}
-        />
-      </SettingRow>
-      <SettingRow
-        label={t('routerSettings.worktrees')}
-        htmlFor="router-worktrees"
-        description={t('routerSettings.worktreesHelp')}
-      >
-        <Switch
-          id="router-worktrees"
-          checked={settings.router.worktrees}
-          onCheckedChange={(worktrees) => void saveRouter({ ...settings.router, worktrees })}
-        />
-      </SettingRow>
-    </>
+    <SettingRow
+      label={t('routerSettings.worktrees')}
+      htmlFor="router-worktrees"
+      description={t('routerSettings.worktreesHelp')}
+    >
+      <Switch
+        id="router-worktrees"
+        checked={settings.router.worktrees}
+        onCheckedChange={(worktrees) => void saveRouter({ ...settings.router, worktrees })}
+      />
+    </SettingRow>
   )
 }
 

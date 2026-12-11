@@ -31,8 +31,6 @@ function run(command: MenuCommand, openProjectForm: (source: NewProjectSource) =
     case 'toggle-cards':
       if (!app.settings.features.notes) return undefined
       return app.view === 'cards' ? app.showChat() : app.showCards()
-    case 'pull-requests':
-      return app.settings.pullRequestsVisible ? app.showPullRequests() : undefined
   }
 }
 

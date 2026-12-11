@@ -223,6 +223,9 @@ export const routerEn = {
   'openIn.menuLabel': 'Open in',
   'github.title': 'GitHub',
   'github.body': 'See the pull requests and checks of your workers. Read only.',
+  'github.followUps': 'Auto follow-up on pull requests',
+  'github.followUpsHelp':
+    'When a pull request a worker opened gets failing checks, a change request, a merge conflict, or a new comment from a collaborator, Owlto sends it to that worker. Checked every 2 minutes while Owlto is open, at most 8 follow-ups per pull request a day.',
   'github.account': 'Account',
   'github.signedInAs': 'Connected as {{login}}.',
   'github.methods': 'Connection',
@@ -291,8 +294,6 @@ export const routerEn = {
   'map.age.m': '{{count}}m',
   'map.age.h': '{{count}}h',
   'map.empty': 'Workers appear here once the Router sends them out.',
-  'routerSettings.perThread':
-    'Each thread picks its Router agent and model in the bar at the bottom of the thread.',
   'threadAgent.label': 'Router agent and model',
   'threadAgent.choose': 'Router agent: {{agent}}. Choose another',
   'threadAgent.chooseModel': 'Router model: {{model}}. Choose another',
@@ -348,9 +349,7 @@ export const routerEn = {
     'Your edits will be replaced by the Owlto default. New Router replies use it right away.',
   'routerSettings.instructionsRestoreConfirm': 'Restore',
   'routerSettings.instructionsCancel': 'Cancel',
-  'routerSettings.maxPermission': 'Highest worker permission',
-  'routerSettings.maxPermissionHelp':
-    "The most the Router may ask for. Workers that use their agent's own permission keep it.",
+  'routerSettings.instructionsClose': 'Close',
   'routerSettings.worktrees': 'Run code-editing workers side by side',
   'routerSettings.worktreesHelp':
     'Side by side gives each worker its own branch. You choose what to merge.',
@@ -592,6 +591,9 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'workerState.failed': '失败',
   'github.title': 'GitHub',
   'github.body': '查看 Worker 的 PR 和检查状态，只读。',
+  'github.followUps': 'PR 自动跟进',
+  'github.followUpsHelp':
+    'Worker 开的 PR 出现 CI 失败、要求修改、合并冲突或协作者的新评论时，交给这个 Worker 接着处理。Owlto 开着时每 2 分钟检查一次，每个 PR 每天最多跟进 8 次。',
   'github.account': '账号',
   'github.signedInAs': '已连接 {{login}}。',
   'github.methods': '连接方式',
@@ -692,7 +694,6 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'map.age.m': '{{count}} 分钟',
   'map.age.h': '{{count}} 小时',
   'map.empty': '协调者派出 Worker 后，它们会显示在这里。',
-  'routerSettings.perThread': '每段对话在对话底部的栏里选择自己的协调者 Agent 和模型。',
   'threadAgent.label': '协调者 Agent 和模型',
   'threadAgent.choose': '协调者 Agent：{{agent}}。选择其他',
   'threadAgent.chooseModel': '协调者模型：{{model}}。选择其他',
@@ -747,9 +748,7 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
     '你的修改会被 Owlto 默认版本替换，协调者之后的回复立即生效。',
   'routerSettings.instructionsRestoreConfirm': '恢复',
   'routerSettings.instructionsCancel': '取消',
-  'routerSettings.maxPermission': 'Worker 最高权限',
-  'routerSettings.maxPermissionHelp':
-    '协调者最多能申请到这一级。Worker 使用智能体自己的权限时不受影响。',
+  'routerSettings.instructionsClose': '关闭',
   'routerSettings.worktrees': '改代码的 Worker 并行运行',
   'routerSettings.worktreesHelp': '并行时每个 Worker 使用独立分支，由你决定合并哪些。',
   'errors.worktree_failed': 'Owlto 无法准备这个 Worker 的 git worktree，请检查仓库和磁盘空间。',

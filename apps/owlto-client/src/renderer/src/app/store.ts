@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { defaultAgentConfigs, defaultProjectAgents } from '../../../shared/agents'
+import { defaultAgentConfigs } from '../../../shared/agents'
 import type {
   AcpAgentConnection,
   AgentConnection,
@@ -83,10 +83,8 @@ function unwrap<T>(reply: Reply<T>): T {
 export type SettingsTab =
   /** The user's profile, appearance, and updates, on one page. */
   | 'general'
-  /** Every coding agent on one page; `settingsAgent` says which agent's tab is open. */
+  /** The coding agents and the Router on one page; `settingsAgent` says which card is open. */
   | 'agents'
-  /** The Router and the defaults it gives new workers. */
-  | 'router'
   | 'memory'
   /** Token usage recorded on this device. */
   | 'usage'
@@ -104,11 +102,8 @@ export type SettingsTab =
   | 'project'
   /** The workspace folder and its top-level folders. */
   | 'workspace'
-  /** The coding agents and models tasks in the workspace use. */
-  | 'workspaceAgents'
   /** Remote Router: paired devices and remote access. */
   | 'devices'
-export type RouterSettingsTab = 'router' | 'workers'
 export type DevToolsSettingsTab = 'browser' | 'simulator' | 'appStore'
 export const projectSettingsPages = [
   'general',
@@ -124,19 +119,16 @@ type State = {
   error: Failure | null
   /**
    * `chat` and `map` are the same space at two distances; `cards` is the user's
-   * knowledge library and boards; `projects` lists the Workspace and the projects; `pulls`
-   * lists agents' pull requests; `automations` lists scheduled tasks; `settings` replaces the
-   * whole window.
+   * knowledge library and boards; `projects` lists the Workspace and the projects;
+   * `automations` lists scheduled tasks; `settings` replaces the whole window.
    */
-  view: 'chat' | 'map' | 'cards' | 'projects' | 'pulls' | 'automations' | 'settings'
+  view: 'chat' | 'map' | 'cards' | 'projects' | 'automations' | 'settings'
   /** Where Settings returns to. */
-  lastView: 'chat' | 'map' | 'cards' | 'projects' | 'pulls' | 'automations'
+  lastView: 'chat' | 'map' | 'cards' | 'projects' | 'automations'
   /** Survives leaving Settings, so reopening lands where the user was. */
   settingsTab: SettingsTab
-  /** The agent tab open on the Agents page; survives leaving Settings like `settingsTab`. */
-  settingsAgent: AgentProvider
-  /** The tab open on the Router & Workers page. */
-  settingsRouterTab: RouterSettingsTab
+  /** The agent card open on the Agents page, if any; survives leaving Settings like `settingsTab`. */
+  settingsAgent: AgentProvider | null
   /** The tab open on the Developer Tools page. */
   settingsDevToolsTab: DevToolsSettingsTab
   /** The project and page shown while `settingsTab` is `project`. */
@@ -161,8 +153,6 @@ type State = {
   showSettings(tab?: SettingsTab): void
   /** Opens Settings on one agent's tab of the Agents page. */
   showAgentSettings(provider: AgentProvider): void
-  /** Opens Settings on one tab of the Router & Workers page. */
-  showRouterSettings(tab: RouterSettingsTab): void
   /** Opens Settings on one tab of the Developer Tools page. */
   showDevToolsSettings(tab: DevToolsSettingsTab): void
   /** Opens Settings on one project's page, its general page by default. */
@@ -182,7 +172,6 @@ type State = {
   showCards(): void
   /** Lists the Workspace and every project as cards. */
   showProjects(): void
-  showPullRequests(): void
   /** Lists the scheduled automations. */
   showAutomations(): void
   focusProject(projectId: string | null): void
@@ -315,8 +304,7 @@ export const useAppStore = create<State>((set, get) => {
     view: 'chat',
     lastView: 'chat',
     settingsTab: 'general',
-    settingsAgent: 'claude-code',
-    settingsRouterTab: 'router',
+    settingsAgent: null,
     settingsDevToolsTab: 'browser',
     settingsProject: null,
     threadId: null,
@@ -342,14 +330,13 @@ export const useAppStore = create<State>((set, get) => {
       experiments: defaultExperimentsSettings,
       features: defaultFeatureSettings,
       updateChannel: null,
-      pullRequestsVisible: true,
       pullRequestFollowUps: true,
       requestNotifications: true,
       usageData: true,
       workspacePath: null,
       appsPath: null,
       workspaceDismissed: [],
-      workspaceAgents: defaultProjectAgents,
+      agentTiers: [],
       connectedAgents: [],
       openInApp: null,
       profile: defaultProfile,
@@ -549,16 +536,6 @@ export const useAppStore = create<State>((set, get) => {
         error: null
       }))
     },
-    showRouterSettings: (tab) => {
-      onThisMac()
-      set((state) => ({
-        view: 'settings',
-        lastView: state.view === 'settings' ? state.lastView : state.view,
-        settingsTab: 'router',
-        settingsRouterTab: tab,
-        error: null
-      }))
-    },
     showDevToolsSettings: (tab) => {
       onThisMac()
       set((state) => ({
@@ -620,10 +597,6 @@ export const useAppStore = create<State>((set, get) => {
     // Lists every device's projects, so it keeps whichever device the window shows.
     showProjects: () => {
       set({ view: 'projects', error: null })
-    },
-    showPullRequests: () => {
-      onThisMac()
-      set({ view: 'pulls', error: null })
     },
     showAutomations: () => {
       onThisMac()
@@ -800,7 +773,6 @@ export const useAppStore = create<State>((set, get) => {
           experiments: settings.experiments,
           features: settings.features,
           updateChannel: settings.updateChannel,
-          pullRequestsVisible: settings.pullRequestsVisible,
           pullRequestFollowUps: settings.pullRequestFollowUps,
           requestNotifications: settings.requestNotifications,
           usageData: settings.usageData,
@@ -809,7 +781,7 @@ export const useAppStore = create<State>((set, get) => {
           browser: settings.browser,
           simulator: settings.simulator,
           deviceIcons: settings.deviceIcons,
-          workspaceAgents: settings.workspaceAgents
+          agentTiers: settings.agentTiers
         })
       )
       if (saved) set({ settings: saved })

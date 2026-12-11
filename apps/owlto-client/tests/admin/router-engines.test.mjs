@@ -103,8 +103,7 @@ test('the Claude Code engine runs isolated, calls Owlto tools, and resumes its s
         router: {
           engine: 'claude-code',
           owlto: null,
-          model: 'opus',
-          maxPermission: 'workspace-write'
+          model: 'opus'
         }
       }
     }

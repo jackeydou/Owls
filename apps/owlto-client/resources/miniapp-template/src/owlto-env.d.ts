@@ -5,6 +5,40 @@ declare module '*.module.css' {
   export default classes
 }
 
+// Images and fonts an app imports are inlined into its bundle as data: URLs.
+declare module '*.gif' {
+  const url: string
+  export default url
+}
+declare module '*.jpeg' {
+  const url: string
+  export default url
+}
+declare module '*.jpg' {
+  const url: string
+  export default url
+}
+declare module '*.png' {
+  const url: string
+  export default url
+}
+declare module '*.svg' {
+  const url: string
+  export default url
+}
+declare module '*.webp' {
+  const url: string
+  export default url
+}
+declare module '*.woff' {
+  const url: string
+  export default url
+}
+declare module '*.woff2' {
+  const url: string
+  export default url
+}
+
 declare module '@owlto/app' {
   /** A JSON Schema object describing the value `owlto.ai.json` must return. */
   export type JsonSchema = Record<string, unknown>

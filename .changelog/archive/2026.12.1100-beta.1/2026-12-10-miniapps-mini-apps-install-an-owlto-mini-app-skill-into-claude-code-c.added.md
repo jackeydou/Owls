@@ -1,0 +1,1 @@
+- Mini apps: install an owlto-mini-app skill into Claude Code, Codex, Cursor, and Antigravity from the Mini apps tab, so agents outside Owlto can build mini apps; apps can now import small images and fonts. (#306)

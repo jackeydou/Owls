@@ -15,7 +15,6 @@ import { useCardsStore, watchCards } from '../cards/store'
 import { FeedbackButton } from '../feedback/FeedbackButton'
 import { watchDreaming } from '../memory/dreaming'
 import { ProjectsView } from '../projects/ProjectsView'
-import { PullRequestsView } from '../pulls/PullRequestsView'
 import { watchSimulator } from '../simulator/store'
 import { ForwardDialog } from './ForwardDialog'
 import { MapView } from './map/MapView'
@@ -44,12 +43,9 @@ function Stage({
   sidebarHidden: boolean
   projectsHidden: boolean
 }) {
-  // Hiding the page in Settings returns to the thread instead of a page with no way back.
+  // Turning Notes off returns to the thread instead of a page with no way back.
   const view = useAppStore((s) =>
-    (s.view === 'pulls' && !s.settings.pullRequestsVisible) ||
-    (s.view === 'cards' && !s.settings.features.notes)
-      ? 'chat'
-      : s.view
+    s.view === 'cards' && !s.settings.features.notes ? 'chat' : s.view
   )
   const threadId = useAppStore((s) => s.threadId)
   const panelOpen = useRouterStore((s) => s.panel?.kind === 'router')
@@ -71,8 +67,6 @@ function Stage({
         <CardsView />
       ) : view === 'projects' ? (
         <ProjectsView />
-      ) : view === 'pulls' ? (
-        <PullRequestsView />
       ) : view === 'automations' ? (
         <AutomationsView />
       ) : (

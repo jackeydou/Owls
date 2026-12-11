@@ -436,6 +436,15 @@ export const InfoIcon = createIcon(
     <circle cx="8" cy="4.85" r="0.825" fill="currentColor" stroke="none" />
   </g>
 )
+export const CircleHelpIcon = createIcon(
+  'CircleHelp',
+  'outline',
+  <g>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M6.3 6.4a1.75 1.75 0 1 1 2.45 1.6c-.45.2-.75.62-.75 1.1v.15" />
+    <circle cx="8" cy="11.15" r="0.825" fill="currentColor" stroke="none" />
+  </g>
+)
 export const KeyIcon = createIcon(
   'Key',
   'outline',

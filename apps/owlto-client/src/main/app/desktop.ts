@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk/core'
 import { is } from '@electron-toolkit/utils'
@@ -41,6 +42,7 @@ import { registerAppStoreIpc } from '../app-store/ipc.js'
 import { AppStoreService } from '../app-store/service.js'
 import { AscAccountStore } from '../app-store/store.js'
 import { AppStoreWatcher } from '../app-store/watcher.js'
+import { AgentPullRequests } from '../automations/agent-pull-requests.js'
 import { PullRequestWatcher } from '../automations/pull-request-events.js'
 import { AutomationService } from '../automations/service.js'
 import { AutomationStore } from '../automations/store.js'
@@ -69,12 +71,13 @@ import { DreamingTriggers } from '../memory/triggers.js'
 import { MINIAPP_AI_INSTRUCTIONS, MINIAPP_AI_PROMPT_VERSION, MiniappAi } from '../miniapps/ai.js'
 import { MiniappWindows } from '../miniapps/app-windows.js'
 import { MiniappBridge } from '../miniapps/bridge.js'
-import { miniappResource } from '../miniapps/builder.js'
+import { esbuildBinary, miniappResource } from '../miniapps/builder.js'
 import { MiniappHotkeys } from '../miniapps/hotkeys.js'
 import { registerMiniappsIpc } from '../miniapps/ipc.js'
 import { miniappOpener } from '../miniapps/open.js'
 import { MiniappPanels } from '../miniapps/panels.js'
 import { MiniappService } from '../miniapps/service.js'
+import { MiniappSkillInstaller } from '../miniapps/skill.js'
 import { MiniappStore } from '../miniapps/store.js'
 import { MiniappSystem } from '../miniapps/system.js'
 import {
@@ -110,7 +113,6 @@ import {
   type EngineDeps,
   ephemeralEngineFactory
 } from '../router/engines/factory.js'
-import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
 import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
@@ -709,7 +711,7 @@ void app
     const workerGitHub: WorkerGitHub = new WorkerGitHub(router, github, (workerId, status) =>
       emit({ type: 'worker-github', workerId, status })
     )
-    const pullRequests = new ProjectPullRequests(
+    const pullRequests = new AgentPullRequests(
       {
         projects,
         workers: () => router?.snapshot().workers ?? [],
@@ -748,7 +750,6 @@ void app
     service.attachGitHub({
       auth: github,
       workers: workerGitHub,
-      pullRequests,
       feedback,
       watcher
     })
@@ -869,7 +870,6 @@ void app
         analytics?.settingsChanged(saved, previous)
         if (
           saved.language !== previous.language ||
-          saved.pullRequestsVisible !== previous.pullRequestsVisible ||
           saved.features.notes !== previous.features.notes
         )
           applyAppMenu(saved, menu)
@@ -929,7 +929,14 @@ void app
       miniappOpen,
       hotkeys,
       miniappSystem,
-      currentMiniappAppearance
+      currentMiniappAppearance,
+      new MiniappSkillInstaller({
+        home: () => homedir(),
+        appsFolder: () => appsHost.appsFolder(),
+        esbuild: esbuildBinary,
+        skillFile: join(miniappResource('miniapp-skill'), 'SKILL.md'),
+        templateDir: miniappResource('miniapp-template')
+      })
     )
     if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())
     applyAppMenu(store.settings(), menu)

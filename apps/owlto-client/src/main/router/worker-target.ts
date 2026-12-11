@@ -1,4 +1,4 @@
-import type { Permission } from '../../shared/agents.js'
+import type { AgentProvider, Permission } from '../../shared/agents.js'
 import type { Effort } from '../../shared/app.js'
 import type {
   DispatchTaskInput,
@@ -14,6 +14,8 @@ export type WorkerDispatch = {
   /** The thread's default project, used when neither the input nor the parent names one. */
   defaultProjectId: string | null
   input: DispatchTaskInput
+  /** The agents the user picked with `@` for this batch; the worker runs on one of them. */
+  picked?: readonly AgentProvider[]
   /** Set by a sender that chose the id, as a command from another device does. */
   workerId?: string
   /** Model and effort chosen by the sender; omitted, they come from this device's settings. */

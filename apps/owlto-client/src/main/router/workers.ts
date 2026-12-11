@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { defaultProjectAgents } from '../../shared/agents.js'
+import { projectTiers } from '../../shared/agents.js'
 import type {
   AgentModel,
   AgentProvider,
@@ -229,7 +229,6 @@ export const WORKER_LIMIT = 4
 export const QUEUE_LIMIT = 16
 /** Minimum gap between Codex worker starts, which lowers one-off 429s (F5). */
 export const CODEX_START_GAP_MS = 1000
-const PERMISSION_RANK = { 'read-only': 0, 'workspace-write': 1, 'full-access': 2 } as const
 export const activeWorker = (w: RouterWorker) =>
   w.status === 'starting' || w.status === 'running' || w.status === 'waiting'
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -349,28 +348,22 @@ export class WorkerPool implements TurnProfiles {
     const { input, seen } = request
     const settings = this.host.settings()
     const project = this.projectFor(request.defaultProjectId, input)
-    const {
-      provider,
-      permission: configured,
-      ...selection
-    } = chooseAgent(
-      { ...input, permission: request.permission, selection: request.selection },
+    const { provider, permission, ...selection } = chooseAgent(
       {
-        // Tasks in no project follow the Workspace's own agent and model order.
-        project: project
-          ? (project.settings?.agents ?? defaultProjectAgents)
-          : settings.workspaceAgents,
+        provider: input.provider,
+        tier: input.tier,
+        permission: request.permission,
+        picked: request.picked,
+        selection: request.selection
+      },
+      {
+        // Tasks in no project follow the app's model tiers.
+        tiers: projectTiers(project?.settings?.agents ?? null, settings.agentTiers),
         agents: settings.agents,
         ready: (p) => this.host.providerReady(p),
         models: (p) => this.host.agentModels(p)
       }
     )
-    const max = settings.router.maxPermission
-    // The cap limits only an access level the Router or another device's command asked for.
-    // The permission the user chose in the agent's own settings is kept as it is.
-    if (request.permission && PERMISSION_RANK[configured] > PERMISSION_RANK[max])
-      throw new RouterToolError('permission_not_allowed', `The Router may grant at most ${max}.`)
-    const permission = configured
     const key = createHash('sha256')
       .update(project?.id ?? '')
       .update('\0')

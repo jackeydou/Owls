@@ -206,6 +206,20 @@ export class MiniappStore {
       .map(({ appId: _app, ...call }) => ({ ...call, model: call.model ?? null }))
   }
 
+  /**
+   * Removes everything Owlto keeps for the app: its saved data, what the user allowed it, its
+   * settings (hotkey and approved hosts with them), and its call log. One transaction, so a
+   * failure leaves the app's data whole.
+   */
+  forget(appId: string): void {
+    this.db.transaction((tx) => {
+      tx.delete(miniappKvTable).where(eq(miniappKvTable.appId, appId)).run()
+      tx.delete(miniappGrantsTable).where(eq(miniappGrantsTable.appId, appId)).run()
+      tx.delete(miniappSettingsTable).where(eq(miniappSettingsTable.appId, appId)).run()
+      tx.delete(miniappAiCallsTable).where(eq(miniappAiCallsTable.appId, appId)).run()
+    })
+  }
+
   private keyCount(appId: string): number {
     return (
       this.db

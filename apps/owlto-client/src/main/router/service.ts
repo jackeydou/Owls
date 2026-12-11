@@ -53,7 +53,7 @@ import {
 import type { RouterMemory } from '../memory/service.js'
 import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
-import { batchAgents, withPickedAgents } from './agent-choice.js'
+import { batchAgents } from './agent-choice.js'
 import type { RouterCredentials } from './credentials.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
 import type { EngineFactory } from './engines/factory.js'
@@ -1243,7 +1243,7 @@ export class RouterService implements TurnProfiles {
         this.host.projects(),
         router.projectId,
         this.connectedAgents(),
-        this.host.settings().workspaceAgents
+        this.host.settings().agentTiers
       )
     )
     // A context that gets the state reads the list there.
@@ -1404,7 +1404,8 @@ export class RouterService implements TurnProfiles {
             const result = await this.workers.dispatch({
               routerId: router.id,
               defaultProjectId: router.projectId,
-              input: withPickedAgents(input, this.active.get(router.id)?.agents ?? []),
+              input,
+              picked: this.active.get(router.id)?.agents ?? [],
               seen: this.dispatched.get(router.id)
             })
             this.active.get(router.id)?.dispatches.add(result.workerId)
@@ -1640,7 +1641,7 @@ export class RouterService implements TurnProfiles {
         list,
         router.projectId,
         this.connectedAgents(),
-        this.host.settings().workspaceAgents
+        this.host.settings().agentTiers
       )
     )
     const workers = renderState(this.pool.list(router.id), (worker) =>

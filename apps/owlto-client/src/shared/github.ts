@@ -77,17 +77,3 @@ export type AgentPullRequest = WorkerPullRequest & {
   /** The latest comments and reviews, oldest first, for follow-ups. */
   activity: PullRequestActivity[]
 }
-/** One project's agent pull requests, or why they cannot be read. */
-export type ProjectPullRequestsStatus =
-  /** The project's repository is not on GitHub. */
-  | { kind: 'unsupported' }
-  | { kind: 'not-installed'; owner: string; name: string }
-  | { kind: 'no-access'; owner: string; name: string }
-  | { kind: 'failed'; reason: 'rate-limited' | 'unavailable' }
-  /** Newest activity first. */
-  | { kind: 'ready'; owner: string; name: string; pullRequests: AgentPullRequest[] }
-export type ProjectPullRequests = { projectId: string; status: ProjectPullRequestsStatus }
-export type PullRequestOverview =
-  | { kind: 'signed-out' }
-  /** Projects in the app's order. */
-  | { kind: 'ready'; projects: ProjectPullRequests[]; fetchedAt: string }

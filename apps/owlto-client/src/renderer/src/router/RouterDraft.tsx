@@ -6,7 +6,12 @@ import StarterKit from '@tiptap/starter-kit'
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
-import { type AgentProvider, allowedAgents, providerSchema } from '../../../shared/agents'
+import {
+  type AgentProvider,
+  projectTiers,
+  providerSchema,
+  tierAgents
+} from '../../../shared/agents'
 import type { Project, Router } from '../../../shared/app'
 import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '../../../shared/cards'
 import { MENTION_CHIP_LIMIT, type MentionChip } from '../../../shared/mentions'
@@ -109,12 +114,12 @@ function useAgentChoices(projectId: string | null): AgentProvider[] {
   const project = useAppStore((s) =>
     projectId ? s.projects.find((p) => p.id === projectId) : undefined
   )
+  const defaults = useAppStore((s) => s.settings.agentTiers)
   return useMemo(() => {
-    const agents = project?.settings.agents
-    if (!agents) return ready
-    // The project's own order, so its preferred agent comes first.
-    return allowedAgents(agents).filter((p) => ready.includes(p))
-  }, [ready, project])
+    // The agents in the project's tiers (or the app's), in the order they first appear.
+    const tiers = projectTiers(project?.settings.agents ?? null, defaults)
+    return tierAgents(tiers).filter((p) => ready.includes(p))
+  }, [ready, project, defaults])
 }
 
 function useMentions(

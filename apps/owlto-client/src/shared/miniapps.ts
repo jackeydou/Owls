@@ -327,6 +327,30 @@ export type MiniappRevoke = z.infer<typeof miniappRevokeSchema>
 /** Opening an app builds it first; a failed build leaves the window or panel closed. */
 export type MiniappOpen = { opened: true } | { opened: false; build: MiniappBuild }
 
+/**
+ * Where Owlto installs the mini app skill for coding agents the user runs on their own: one
+ * user-level skills folder each, named by the agents that read it. `agents` is
+ * `~/.agents/skills`, which Codex and Cursor both read.
+ */
+export const miniappSkillTargetSchema = z.enum(['claude', 'agents', 'gemini'])
+export type MiniappSkillTargetId = z.infer<typeof miniappSkillTargetSchema>
+
+/**
+ * The skill in one folder: `missing`; `current`, as Owlto would write it now; `outdated`,
+ * written by Owlto for another version or other folders; `foreign`, a skill of the same name
+ * Owlto did not write, which it never overwrites or removes.
+ */
+export type MiniappSkillState = 'missing' | 'current' | 'outdated' | 'foreign'
+
+export type MiniappSkillTarget = {
+  id: MiniappSkillTargetId
+  /** The agents that read this folder, in a fixed order. */
+  agents: AgentProvider[]
+  /** The skill's folder, with the home folder shortened to `~`. */
+  folder: string
+  state: MiniappSkillState
+}
+
 /** `window.owlto.miniapps`. */
 export interface MiniappsAPI {
   list(): Promise<Reply<MiniappSummary[]>>
@@ -345,6 +369,11 @@ export interface MiniappsAPI {
   saveSettings(update: MiniappAppSettingsUpdate): Promise<Reply<MiniappDetail>>
   /** Takes back what the user allowed the app; it asks again the next time it needs it. */
   revoke(input: MiniappRevoke): Promise<Reply<MiniappDetail>>
+  /**
+   * Deletes the app for good: its folder (source and build output) and everything Owlto keeps
+   * for it (storage, permissions, settings, hotkey, call log). Returns the apps left.
+   */
+  remove(appId: string): Promise<Reply<MiniappSummary[]>>
   /** Opens the macOS privacy setting for `access`, first asking macOS to list Owlto there. */
   openSystemSettings(access: MiniappMacAccess): Promise<Reply<void>>
   /** Fires in an app's window or panel when a system call needs macOS access Owlto lacks. */
@@ -359,4 +388,10 @@ export interface MiniappsAPI {
   hidePanel(): Promise<Reply<void>>
   /** Fires in a panel's page each time the panel shows. */
   onPanelOpen(listener: (open: MiniappPanelOpen) => void): () => void
+  /** Where the mini app skill can go for coding agents, and whether it is there. */
+  skillTargets(): Promise<Reply<MiniappSkillTarget[]>>
+  /** Writes the skill into one target's folder, replacing an older copy Owlto wrote. */
+  installSkill(target: MiniappSkillTargetId): Promise<Reply<MiniappSkillTarget[]>>
+  /** Removes a copy of the skill Owlto wrote. */
+  removeSkill(target: MiniappSkillTargetId): Promise<Reply<MiniappSkillTarget[]>>
 }

@@ -106,6 +106,11 @@ export class MiniappSystem {
     )
   }
 
+  /** Forgets the app that was in front for `appId`, such as when it is deleted. */
+  forget(appId: string): void {
+    this.sources.delete(appId)
+  }
+
   /** The app `appId`'s system calls act on, or null. */
   source(appId: string): MiniappSourceApp | null {
     return this.sources.get(appId)?.app ?? null

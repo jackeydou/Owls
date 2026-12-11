@@ -86,6 +86,13 @@ export class MiniappPanels {
     return null
   }
 
+  /** Closes the app's window, such as when the app is deleted. */
+  close(appId: string): void {
+    const open = this.panels.get(appId)
+    this.panels.delete(appId)
+    if (open && !open.isDestroyed()) open.destroy()
+  }
+
   closeAll(): void {
     for (const panel of this.panels.values()) if (!panel.isDestroyed()) panel.destroy()
     this.panels.clear()

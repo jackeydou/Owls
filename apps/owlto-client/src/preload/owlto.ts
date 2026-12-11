@@ -86,7 +86,6 @@ const api: OwltoAPI = {
   gitHubSignOut: () => ipcRenderer.invoke('owlto:github-sign-out'),
   watchWorkerGitHub: (input) => ipcRenderer.invoke('owlto:github-watch-worker', input),
   unwatchWorkerGitHub: (input) => ipcRenderer.invoke('owlto:github-unwatch-worker', input),
-  pullRequests: () => ipcRenderer.invoke('owlto:github-pull-requests'),
   feedbackDiagnostics: () => ipcRenderer.invoke('owlto:feedback-diagnostics'),
   sendFeedback: (input) => ipcRenderer.invoke('owlto:feedback-send', input),
   agentUsage: (refresh: boolean) => ipcRenderer.invoke('owlto:agent-usage', refresh),
@@ -286,6 +285,7 @@ const api: OwltoAPI = {
     detail: (appId) => ipcRenderer.invoke('owlto:miniapps-detail', appId),
     saveSettings: (update) => ipcRenderer.invoke('owlto:miniapps-save-settings', update),
     revoke: (input) => ipcRenderer.invoke('owlto:miniapps-revoke', input),
+    remove: (appId) => ipcRenderer.invoke('owlto:miniapps-remove', appId),
     openSystemSettings: (access) =>
       ipcRenderer.invoke('owlto:miniapps-open-system-settings', access),
     onAccessNeeded: (listener) => {
@@ -306,7 +306,10 @@ const api: OwltoAPI = {
       const handler = (_: Electron.IpcRendererEvent, open: MiniappPanelOpen) => listener(open)
       ipcRenderer.on('owlto:miniapps-panel-open', handler)
       return () => ipcRenderer.removeListener('owlto:miniapps-panel-open', handler)
-    }
+    },
+    skillTargets: () => ipcRenderer.invoke('owlto:miniapps-skill-targets'),
+    installSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-install', target),
+    removeSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-remove', target)
   }
 }
 // A stream port cannot cross the context bridge, so it goes to the page as a window message.

@@ -59,7 +59,7 @@ export const WORKSPACE = '/tmp/owlto-workspace'
 /** A thread's first batch lists the projects, so even a lone message arrives as a batch. */
 export const firstBatch = (text) =>
   new RegExp(
-    `^<owlto-batch id="b_[0-9a-f]+" events="1">\\nCoding agents connected: codex, claude-code\\nProjects:\\n- demo · p1 · default\\n\\[1\\] user_message · user · [0-9:]+\\n${text}\\n</owlto-batch>$`
+    `^<owlto-batch id="b_[0-9a-f]+" events="1">\\nCoding agents connected: codex, claude-code\\nModel tiers[^\\n]*\\nProjects:\\n- demo · p1 · default\\n\\[1\\] user_message · user · [0-9:]+\\n${text}\\n</owlto-batch>$`
   )
 
 export function fakeHost(overrides = {}) {
@@ -75,15 +75,11 @@ export function fakeHost(overrides = {}) {
       'claude-code': { model: null, effort: null, permission: 'workspace-write' },
       cursor: { model: null, effort: null, permission: 'workspace-write' }
     },
-    workspaceAgents: {
-      order: [],
-      models: { codex: [], 'claude-code': [], cursor: [], antigravity: [] }
-    },
+    agentTiers: [],
     router: {
       engine: 'owlto',
       model: null,
-      owlto: null,
-      maxPermission: 'workspace-write'
+      owlto: null
     },
     features: { memoryPage: false, notes: true, miniapps: true },
     ...overrides.settings

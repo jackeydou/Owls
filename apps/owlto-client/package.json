@@ -1,7 +1,7 @@
 {
   "name": "owlto-client",
   "productName": "Owlto",
-  "version": "2026.12.900-beta.1",
+  "version": "2026.12.1100-beta.1",
   "description": "Owlto desktop client for AI-assisted workflows.",
   "license": "AGPL-3.0-only",
   "main": "./out/main/index.js",
@@ -16,7 +16,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "pnpm run typecheck:node && pnpm run typecheck:web",
     "test:unit": "pnpm run build:workspace-deps && pnpm run test:admin",
-    "test:admin": "pnpm run build && node --experimental-strip-types --test tests/admin/*.test.mjs",
+    "test:admin": "pnpm run build && node scripts/ensure-electron.mjs && node --experimental-strip-types --test tests/admin/*.test.mjs",
     "test:packaging": "node --test tests/packaging/*.test.mjs",
     "test:desktop": "pnpm run build && electron tests/admin/desktop-smoke.cjs && electron tests/admin/task-preview-frame.cjs",
     "verify:codex": "node scripts/verify-codex.mjs",

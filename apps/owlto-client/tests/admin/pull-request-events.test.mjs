@@ -105,16 +105,7 @@ function watcher(overrides = {}) {
   let enabled = true
   const delivered = []
   const deps = {
-    read: async () => ({
-      kind: 'ready',
-      fetchedAt: '',
-      projects: [
-        {
-          projectId: 'p',
-          status: { kind: 'ready', owner: 'acme', name: 'app', pullRequests: [current] }
-        }
-      ]
-    }),
+    read: async () => ({ kind: 'ready', pullRequests: [current] }),
     enabled: () => enabled,
     viewer: () => 'Me',
     workerActive: () => false,
