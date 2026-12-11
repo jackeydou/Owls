@@ -68,6 +68,7 @@ import type { UsageStats, UsageStatsRequest } from '../../shared/usage-stats.js'
 import { isInPlay } from '../../shared/worker-map.js'
 import { type WorkspaceListing, workerHome } from '../../shared/workspace.js'
 import type { AcpAgentService } from '../acp/service.js'
+import type { PullRequestWatcher } from '../automations/pull-request-events.js'
 import type { AutomationService } from '../automations/service.js'
 import type { CardService } from '../cards/service.js'
 import type { ClaudeService } from '../claude/service.js'
@@ -79,6 +80,7 @@ import type { MemoryService } from '../memory/service.js'
 import type { MemorySweeper } from '../memory/sweep.js'
 import type { DreamingTriggers } from '../memory/triggers.js'
 import type { RouterService, WorkerHost } from '../router/service.js'
+import type { WorkerGitHub } from '../router/worker-github.js'
 import type { UsageLedger } from '../usage/ledger.js'
 import { detectAgents } from './agent-detection.js'
 import type { AgentRuntime } from './agent-runtime.js'
@@ -110,7 +112,10 @@ export class OwltoHost {
   private router: RouterService | null = null
   private github: {
     auth: GitHubAuth
+    workers: WorkerGitHub
     feedback: FeedbackSender
+    /** Turns changes on agent pull requests into follow-ups. */
+    watcher: PullRequestWatcher
   } | null = null
   private memory: {
     service: MemoryService
@@ -500,6 +505,12 @@ export class OwltoHost {
   gitHubSignOut(): void {
     this.requireGitHub().auth.signOut()
   }
+  watchWorkerGitHub(input: WorkerAction): void {
+    this.requireGitHub().workers.watch(input)
+  }
+  unwatchWorkerGitHub(input: WorkerAction): void {
+    this.requireGitHub().workers.unwatch(input)
+  }
   /**
    * Every worker agent's plan usage. Answers are kept for a minute so opening
    * the panel again does not restart the Claude Code CLI; `refresh` reads again.
@@ -768,6 +779,8 @@ export class OwltoHost {
     this.memory?.sweeper.close()
     this.memory?.triggers.close()
     this.memory?.dreaming.close()
+    this.github?.watcher.close()
+    this.github?.workers.close()
     this.github?.auth.close()
     this.router?.close()
     this.claude.close()

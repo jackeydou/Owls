@@ -338,6 +338,7 @@ export const useAppStore = create<State>((set, get) => {
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,
       updateChannel: null,
+      pullRequestFollowUps: true,
       requestNotifications: true,
       usageData: true,
       workspacePath: null,
@@ -476,6 +477,10 @@ export const useAppStore = create<State>((set, get) => {
       }
       if (event.type === 'profile') {
         set((state) => ({ settings: { ...state.settings, profile: event.profile } }))
+        return
+      }
+      if (event.type === 'worker-github') {
+        useRouterStore.getState().workerGitHub(event.workerId, event.status)
         return
       }
       if (event.type === 'router') {
@@ -785,6 +790,7 @@ export const useAppStore = create<State>((set, get) => {
           layout: settings.layout,
           experiments: settings.experiments,
           updateChannel: settings.updateChannel,
+          pullRequestFollowUps: settings.pullRequestFollowUps,
           requestNotifications: settings.requestNotifications,
           usageData: settings.usageData,
           openInApp: settings.openInApp,

@@ -33,6 +33,7 @@ import { OpenInButton, OpenInMenuItems } from './OpenInButton'
 import { useRouterStore } from './store'
 import { WorkerComposer } from './WorkerComposer'
 import { WorkerConversation } from './WorkerConversation'
+import { WorkerGitHub } from './WorkerGitHub'
 import './worker-detail.css'
 import { useViewingRemote } from '../remote/viewing'
 
@@ -264,6 +265,7 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           <code>{worktree}</code>
         </p>
       ) : null}
+      <WorkerGitHub worker={worker} />
       <div className="worker-body">
         <div
           className="router-panel-body"

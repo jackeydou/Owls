@@ -120,13 +120,6 @@
       "when": 1796856236469,
       "tag": "0016_miniapp_hotkeys",
       "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "6",
-      "when": 1796971123739,
-      "tag": "0017_drop_github_events",
-      "breakpoints": true
     }
   ]
 }

@@ -922,6 +922,20 @@ html.pane-resizing * {
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
 }
+.router-automation-run a {
+  color: #0b57a3;
+  text-decoration: none;
+}
+html[data-theme="dark"] .router-automation-run a {
+  color: #7ab7ff;
+}
+.router-github-activity {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
+}
 .router-unknown-batch {
   align-items: center;
 }
@@ -1656,6 +1670,121 @@ html.pane-resizing * {
   font-weight: 600;
 }
 .router-panel h2 > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.router-github {
+  flex-shrink: 0;
+  padding: 0 20px 12px;
+  font-size: var(--owl-text-xs);
+}
+.router-github a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.router-github a:hover {
+  text-decoration: underline;
+}
+.router-github-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: var(--color-muted-foreground);
+}
+.router-github-note a,
+.router-github-action {
+  color: var(--color-accent);
+  font-size: inherit;
+  font-weight: 500;
+}
+.router-github-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.router-github-title > svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+.router-github-title > a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.router-github-state {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-card-muted);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.router-github-state.open {
+  color: var(--owl-run);
+}
+.router-github-state.closed {
+  color: var(--owl-bad);
+}
+.router-github-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin-top: 4px;
+  color: var(--color-muted-foreground);
+}
+.router-github-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -5px;
+  padding: 2px 6px;
+  border-radius: var(--owl-radius-xs);
+  font-size: inherit;
+  font-weight: 500;
+}
+.router-github-summary > svg:last-child {
+  transition: transform 120ms ease;
+}
+.router-github-summary > svg.open {
+  transform: rotate(90deg);
+}
+.router-github-check.success {
+  color: var(--owl-run);
+}
+.router-github-check.failure {
+  color: var(--owl-bad);
+}
+.router-github-check.pending {
+  color: var(--owl-wait);
+}
+.router-github-check.neutral {
+  color: var(--color-muted-foreground);
+}
+.router-github-conflict {
+  color: var(--owl-bad);
+}
+.router-github-checks {
+  flex: 0 0 100%;
+  max-height: 160px;
+  margin-top: 4px;
+  overflow-y: auto;
+}
+.router-github-checks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.router-github-checks li > a,
+.router-github-checks li > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

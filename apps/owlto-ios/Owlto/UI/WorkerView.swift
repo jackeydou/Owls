@@ -206,11 +206,19 @@ struct WorkerView: View {
   @ViewBuilder
   private func links(_ worker: Worker, session: Session?) -> some View {
     let diff = session?.diff ?? ""
-    if !diff.isEmpty {
-      let files = DiffFile.parse(diff)
-      let stats = files.reduce((0, 0)) { ($0.0 + $1.added, $0.1 + $1.removed) }
-      if skin == .night {
-        HStack(alignment: .top, spacing: 10) {
+    if skin == .night, worker.pullRequest != nil || !diff.isEmpty {
+      HStack(alignment: .top, spacing: 10) {
+        if let pr = worker.pullRequest, let url = pr.url {
+          Link(destination: url) {
+            ticket(String(localized: "Pull request")) {
+              Text(verbatim: "#\(pr.number)").displayFont(.title2.weight(.bold), size: 24, relativeTo: .title2)
+              Text(verbatim: "\(pr.owner)/\(pr.name)").font(OwlFont.mono).foregroundStyle(Theme.secondary).lineLimit(1)
+            }
+          }
+        }
+        if !diff.isEmpty {
+          let files = DiffFile.parse(diff)
+          let stats = files.reduce((0, 0)) { ($0.0 + $1.added, $0.1 + $1.removed) }
           NavigationLink(value: DiffRoute(title: worker.label, diff: diff)) {
             ticket(String(localized: "Changes")) {
               (Text(verbatim: "+\(stats.0)").foregroundStyle(Theme.success) + Text(verbatim: " −\(stats.1)").foregroundStyle(Theme.danger))
@@ -221,20 +229,39 @@ struct WorkerView: View {
             }
           }
         }
-        .buttonStyle(PressStyle())
-      } else {
-        NavigationLink(value: DiffRoute(title: worker.label, diff: diff)) {
-          HStack(spacing: 10) {
-            Image(systemName: "plusminus").foregroundStyle(Theme.secondary)
-            Text("Changes").font(.subheadline.weight(.medium)).foregroundStyle(Theme.foreground)
-            Spacer()
-            Text("+\(stats.0)").font(.caption.monospaced()).foregroundStyle(Theme.success)
-            Text("−\(stats.1)").font(.caption.monospaced()).foregroundStyle(Theme.danger)
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.tertiary)
+      }
+      .buttonStyle(PressStyle())
+    } else if worker.pullRequest != nil || !diff.isEmpty {
+      VStack(spacing: 8) {
+        if let pr = worker.pullRequest, let url = pr.url {
+          Link(destination: url) {
+            HStack(spacing: 10) {
+              Image(systemName: "arrow.triangle.pull").foregroundStyle(Theme.secondary)
+              Text("Pull request #\(pr.number)").font(.subheadline.weight(.medium)).foregroundStyle(Theme.foreground)
+              Text("\(pr.owner)/\(pr.name)").font(.caption).foregroundStyle(Theme.tertiary)
+              Spacer()
+              Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(Theme.tertiary)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 46)
+            .owlCard(skin == .doodle ? Theme.elevated : .clear, radius: 10, stroke: Theme.border, shadow: 2)
           }
-          .padding(.horizontal, 12)
-          .frame(minHeight: 46)
-          .owlCard(skin == .doodle ? Theme.elevated : .clear, radius: 10, stroke: Theme.border, shadow: 2)
+        }
+        if !diff.isEmpty {
+          let stats = DiffFile.parse(diff).reduce((0, 0)) { ($0.0 + $1.added, $0.1 + $1.removed) }
+          NavigationLink(value: DiffRoute(title: worker.label, diff: diff)) {
+            HStack(spacing: 10) {
+              Image(systemName: "plusminus").foregroundStyle(Theme.secondary)
+              Text("Changes").font(.subheadline.weight(.medium)).foregroundStyle(Theme.foreground)
+              Spacer()
+              Text("+\(stats.0)").font(.caption.monospaced()).foregroundStyle(Theme.success)
+              Text("−\(stats.1)").font(.caption.monospaced()).foregroundStyle(Theme.danger)
+              Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.tertiary)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 46)
+            .owlCard(skin == .doodle ? Theme.elevated : .clear, radius: 10, stroke: Theme.border, shadow: 2)
+          }
         }
       }
     }

@@ -34,7 +34,7 @@ import {
 import { deviceIconSchema } from './device-icons.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from './feedback.js'
 import type { FilePreviewResult, FileTarget, OpenFileIn } from './file-preview.js'
-import type { GitHubAccount } from './github.js'
+import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
 import {
   defaultMemorySettings,
   type MemoryCategoryAction,
@@ -214,6 +214,8 @@ export const itemSchema = z.object({
   cards: z.array(cardRefSchema).optional(),
   /** On a `user` item: the automation whose scheduled run it is. */
   automation: z.object({ id: z.string(), name: z.string() }).optional(),
+  /** On a `user` item: the pull request whose GitHub activity it carries. */
+  github: z.object({ url: z.string(), label: z.string() }).optional(),
   /** On a `user` item: the files the message carried. */
   attachments: z.array(attachmentSchema).optional(),
   /** On a `user` item for the Router: the coding agents the user picked for its workers. */
@@ -396,6 +398,11 @@ export const settingsSchema = z.object({
   experiments: experimentsSettingsSchema.default(defaultExperimentsSettings),
   /** Null means the default channel, stable, whichever build is installed. */
   updateChannel: updateChannelSchema.nullable().default(null),
+  /**
+   * Sends GitHub events on an agent's pull request (failing CI, requested changes,
+   * new comments) to the worker that opened it; added later, so older rows have it on.
+   */
+  pullRequestFollowUps: z.boolean().catch(true).default(true),
   /**
    * Notifies the user and badges the dock icon when a worker waits for an approval
    * or an answer while Owlto is in the background; added later, so older rows have it on.
@@ -640,6 +647,7 @@ export type AppEvent =
   | { type: 'thread-items'; routerId: string; items: ThreadItem[] }
   | { type: 'worker'; worker: RouterWorker }
   | { type: 'github-account'; account: GitHubAccount }
+  | { type: 'worker-github'; workerId: string; status: WorkerGitHubStatus }
   /** The profile changed outside the settings page, e.g. to the GitHub avatar. */
   | { type: 'profile'; profile: Profile }
 /** A worker a notification points at; `routerId` is null for a session that is not a worker. */
@@ -764,6 +772,8 @@ export interface OwltoAPI {
   gitHubConnectToken(token: string): Promise<Reply<GitHubAccount>>
   gitHubCancelSignIn(): Promise<Reply<void>>
   gitHubSignOut(): Promise<Reply<void>>
+  watchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
+  unwatchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
   /** The app and system facts feedback can attach, for the dialog's preview. */
   feedbackDiagnostics(): Promise<Reply<FeedbackDiagnostics>>
   /** Files feedback as a GitHub issue, as the user or through their browser. */

@@ -58,7 +58,8 @@ export const automationsEn = {
   'automations.every.weekdays': 'Weekdays at {{time}}',
   'automations.every.weekly': 'Every {{weekday}} at {{time}}',
   'automations.every.monthly': 'Monthly on day {{day}} at {{time}}',
-  'automations.runLabel': 'Automation · {{name}}'
+  'automations.runLabel': 'Automation · {{name}}',
+  'automations.githubLabel': 'GitHub activity on'
 }
 
 export const automationsZh: Record<keyof typeof automationsEn, string> = {
@@ -120,5 +121,6 @@ export const automationsZh: Record<keyof typeof automationsEn, string> = {
   'automations.every.weekdays': '工作日 {{time}}',
   'automations.every.weekly': '每{{weekday}} {{time}}',
   'automations.every.monthly': '每月 {{day}} 号 {{time}}',
-  'automations.runLabel': '自动任务 · {{name}}'
+  'automations.runLabel': '自动任务 · {{name}}',
+  'automations.githubLabel': 'GitHub 动态'
 }

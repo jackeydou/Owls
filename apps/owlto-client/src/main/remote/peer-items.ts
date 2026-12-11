@@ -1,7 +1,7 @@
 import type { Project, SessionItem } from '../../shared/app.js'
 import type { PeerAskStatus, PeerEnvelope, PeerItem, PeerPermission } from '../../shared/peers.js'
 import { OwltoError } from '../app/errors.js'
-import { parseGitHubRemote } from '../github/remote.js'
+import { parseGitHubRemote } from '../github/pull-requests.js'
 
 /** Asks still waiting for an answer, checked again after every reconnect. */
 export const OPEN_OUT: readonly PeerAskStatus[] = ['sent', 'delivered', 'approval', 'running']
