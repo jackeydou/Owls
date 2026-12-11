@@ -27,6 +27,7 @@ import { miniappDetail, saveMiniappSettings } from './details.js'
 import type { MiniappHotkeys } from './hotkeys.js'
 import type { MiniappOpener } from './open.js'
 import type { MiniappPanels } from './panels.js'
+import { removeMiniapp } from './remove.js'
 import type { MiniappService } from './service.js'
 import type { MiniappSkillInstaller } from './skill.js'
 import type { MiniappStore } from './store.js'
@@ -174,6 +175,27 @@ export function registerMiniappsIpc(
     store.revoke(appId, capability)
     bridge.forgetDecline(appId, capability)
     return detail(appId)
+  })
+  // Only the user deletes an app, from its settings in the main window, after confirming there.
+  handle('miniapps-remove', async (input, sender) => {
+    fromMain(sender)
+    await removeMiniapp(
+      {
+        miniapps,
+        store,
+        close: (appId) => {
+          windows.apps.close(appId)
+          windows.panels.close(appId)
+        },
+        forget: (appId) => {
+          bridge.forgetApp(appId)
+          system.forget(appId)
+        },
+        syncHotkeys: (entries) => hotkeys.sync(entries)
+      },
+      miniappIdSchema.parse(input)
+    )
+    return miniapps.list()
   })
   // From the settings dialog, or an app's window after a system call needed the access.
   handle('miniapps-open-system-settings', (input) =>

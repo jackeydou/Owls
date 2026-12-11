@@ -3,7 +3,7 @@ import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { XIcon } from '@renderer/components/ui/icons'
+import { TrashIcon, XIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { ShortcutRecorder } from '@renderer/components/ui/shortcut-recorder'
 import { Switch } from '@renderer/components/ui/switch'
@@ -39,6 +39,8 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' })
   const [draft, setDraft] = useState<MiniappAppSettings | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const show = (detail: MiniappDetail) => {
     setLoaded({ kind: 'ready', detail })
@@ -80,6 +82,17 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
     // Unsaved edits stay; only the permission line changes.
     setLoaded({ kind: 'ready', detail: reply.value })
     return 'done'
+  }
+  const remove = async () => {
+    setDeleteError(null)
+    const reply = await window.owlto.miniapps.remove(appId)
+    if (!reply.ok) {
+      setDeleteError(reply.error.message || t('miniapps.settings.deleteFailed'))
+      throw new Error(reply.error.message)
+    }
+    // The app leaving the list is the result; the dialog has nothing left to show.
+    onClose()
+    return 'quiet'
   }
 
   return (
@@ -132,7 +145,48 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
               {saveError}
             </p>
           ) : null}
+          {confirmingDelete ? (
+            <section className="miniapp-settings-delete" aria-labelledby={`${titleId}-delete`}>
+              <p>
+                <strong id={`${titleId}-delete`}>
+                  {t('miniapps.settings.deleteConfirmTitle', { name: detail.name })}
+                </strong>
+                {t('miniapps.settings.deleteConfirmBody')}
+              </p>
+              {deleteError ? <p role="alert">{deleteError}</p> : null}
+              <div className="miniapp-settings-foot">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setConfirmingDelete(false)
+                    setDeleteError(null)
+                  }}
+                >
+                  {t('miniapps.settings.deleteKeep')}
+                </Button>
+                <ActionButton
+                  variant="destructive"
+                  size="sm"
+                  icon={<TrashIcon size={14} />}
+                  onAction={remove}
+                >
+                  {t('miniapps.settings.deleteConfirm')}
+                </ActionButton>
+              </div>
+            </section>
+          ) : null}
           <footer className="miniapp-settings-foot">
+            <Button
+              variant="danger"
+              size="sm"
+              className="miniapp-settings-delete-open"
+              disabled={confirmingDelete}
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <TrashIcon size={14} />
+              {t('miniapps.settings.delete')}
+            </Button>
             <Button variant="outline" size="sm" onClick={onClose}>
               {t('miniapps.settings.cancel')}
             </Button>

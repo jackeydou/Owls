@@ -20,6 +20,13 @@ export const miniappsEn = {
   'miniapps.settings.hotkeyTaken':
     'macOS or another app already uses this hotkey, so it does nothing. Choose another one.',
   'miniapps.settings.saveFailed': 'Could not save the settings.',
+  'miniapps.settings.delete': 'Delete app',
+  'miniapps.settings.deleteConfirmTitle': 'Delete {{name}}?',
+  'miniapps.settings.deleteConfirmBody':
+    'This removes the app’s folder with its code and build, and everything it saved in Owlto: its data, permissions, settings, hotkey, and AI call log. This cannot be undone.',
+  'miniapps.settings.deleteKeep': 'Keep app',
+  'miniapps.settings.deleteConfirm': 'Delete',
+  'miniapps.settings.deleteFailed': 'Could not delete the app.',
   'miniapps.settings.ai': 'AI',
   'miniapps.settings.aiUndeclared': 'This app does not ask to use AI.',
   'miniapps.settings.aiAllowed': 'Allowed to use AI.',
@@ -110,6 +117,13 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.settings.hotkeyTaken':
     'macOS 或其他应用已经占用了这个快捷键，按下不会有反应。请换一个。',
   'miniapps.settings.saveFailed': '保存设置失败。',
+  'miniapps.settings.delete': '删除小应用',
+  'miniapps.settings.deleteConfirmTitle': '删除「{{name}}」？',
+  'miniapps.settings.deleteConfirmBody':
+    '会删除这个小应用的文件夹（代码和构建产物），以及它在 Owlto 里保存的一切：数据、权限、设置、快捷键和 AI 调用记录。删除后无法恢复。',
+  'miniapps.settings.deleteKeep': '保留',
+  'miniapps.settings.deleteConfirm': '删除',
+  'miniapps.settings.deleteFailed': '删除小应用失败。',
   'miniapps.settings.ai': 'AI',
   'miniapps.settings.aiUndeclared': '这个小应用没有申请使用 AI。',
   'miniapps.settings.aiAllowed': '已允许使用 AI。',

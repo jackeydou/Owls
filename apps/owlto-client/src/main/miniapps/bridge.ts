@@ -147,6 +147,15 @@ export class MiniappBridge {
     this.declined.delete(`${appId}\n${capability}`)
   }
 
+  /** Drops every answer this session remembers for the app, such as when it is deleted. */
+  forgetApp(appId: string): void {
+    for (const key of [...this.declined, ...this.asking.keys()])
+      if (key.startsWith(`${appId}\n`)) {
+        this.declined.delete(key)
+        this.asking.delete(key)
+      }
+  }
+
   /** Checks the app declared `ai` and decodes its images, before asking the user anything. */
   private aiRequest(
     appId: string,

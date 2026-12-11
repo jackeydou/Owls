@@ -108,6 +108,30 @@
   justify-content: flex-end;
   gap: 8px;
 }
+/* Delete sits apart from Cancel and Save, at the footer's start. */
+.miniapp-settings-delete-open {
+  margin-right: auto;
+}
+/* The delete confirmation, above the footer while it waits for an answer. */
+.miniapp-settings-delete {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in oklab, var(--color-destructive) 35%, transparent);
+  border-radius: var(--owl-radius-md);
+  background: color-mix(in oklab, var(--color-destructive) 6%, transparent);
+  font-size: var(--owl-text-sm);
+}
+.miniapp-settings-delete p {
+  margin: 0;
+}
+.miniapp-settings-delete strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.miniapp-settings-delete [role="alert"] {
+  color: var(--color-destructive);
+}
 /* The agent skill dialog: one row per skills folder, wide enough for the paths. */
 .miniapp-settings.miniapp-skill {
   width: min(600px, calc(100vw - 48px));

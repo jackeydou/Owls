@@ -56,6 +56,13 @@ export class MiniappWindows {
     return null
   }
 
+  /** Closes the app's window, such as when the app is deleted. */
+  close(appId: string): void {
+    const open = this.windows.get(appId)
+    this.windows.delete(appId)
+    if (open && !open.isDestroyed()) open.destroy()
+  }
+
   closeAll(): void {
     for (const window of this.windows.values()) if (!window.isDestroyed()) window.destroy()
     this.windows.clear()

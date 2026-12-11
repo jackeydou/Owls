@@ -286,6 +286,7 @@ const api: OwltoAPI = {
     detail: (appId) => ipcRenderer.invoke('owlto:miniapps-detail', appId),
     saveSettings: (update) => ipcRenderer.invoke('owlto:miniapps-save-settings', update),
     revoke: (input) => ipcRenderer.invoke('owlto:miniapps-revoke', input),
+    remove: (appId) => ipcRenderer.invoke('owlto:miniapps-remove', appId),
     openSystemSettings: (access) =>
       ipcRenderer.invoke('owlto:miniapps-open-system-settings', access),
     onAccessNeeded: (listener) => {
