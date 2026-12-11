@@ -15,9 +15,9 @@ import {
   miniappAnswerSchema,
   miniappAppSettingsUpdateSchema,
   miniappCallSchema,
+  miniappGrantSchema,
   miniappIdSchema,
   miniappMacAccessSchema,
-  miniappRevokeSchema,
   miniappSkillTargetSchema
 } from '../../shared/miniapps.js'
 import { toFailure } from '../app/errors.js'
@@ -169,10 +169,15 @@ export function registerMiniappsIpc(
     if (hotkeyChanged) hotkeys.sync(store.hotkeys())
     return detail(appId)
   })
-  handle('miniapps-revoke', (input, sender): MiniappDetail => {
+  handle('miniapps-set-grant', (input, sender): MiniappDetail => {
     fromMain(sender)
-    const { appId, capability } = miniappRevokeSchema.parse(input)
-    store.revoke(appId, capability)
+    const { appId, capability, allowed } = miniappGrantSchema.parse(input)
+    if (allowed) {
+      // Only what the manifest declares can be allowed, as when the app asks for it itself.
+      if (!(detail(appId).manifest?.permissions.includes(capability) ?? false))
+        throw new Error(`This app does not declare the "${capability}" permission.`)
+      store.grant(appId, capability)
+    } else store.revoke(appId, capability)
     bridge.forgetDecline(appId, capability)
     return detail(appId)
   })

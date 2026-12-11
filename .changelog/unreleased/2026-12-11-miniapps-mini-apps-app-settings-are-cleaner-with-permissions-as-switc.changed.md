@@ -1,0 +1,1 @@
+- Mini apps: app settings are cleaner, with permissions as switches and changes saved as you make them. (#320)

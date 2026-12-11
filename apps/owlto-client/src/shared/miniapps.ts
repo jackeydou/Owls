@@ -318,11 +318,13 @@ export const MINIAPP_ACCESS_CHANNEL = 'owlto:miniapps-access-needed'
 /** A system call failed because macOS does not give Owlto `access`; the window offers Settings. */
 export type MiniappAccessNeeded = { appId: string; access: MiniappMacAccess }
 
-export const miniappRevokeSchema = z.object({
+/** Allows a capability the app declares, or takes it back so the app asks again next time. */
+export const miniappGrantSchema = z.object({
   appId: miniappIdSchema,
-  capability: miniappCapabilitySchema
+  capability: miniappCapabilitySchema,
+  allowed: z.boolean()
 })
-export type MiniappRevoke = z.infer<typeof miniappRevokeSchema>
+export type MiniappGrant = z.infer<typeof miniappGrantSchema>
 
 /** Opening an app builds it first; a failed build leaves the window or panel closed. */
 export type MiniappOpen = { opened: true } | { opened: false; build: MiniappBuild }
@@ -367,8 +369,11 @@ export interface MiniappsAPI {
   /** One app's manifest, settings, AI permission, and call log. */
   detail(appId: string): Promise<Reply<MiniappDetail>>
   saveSettings(update: MiniappAppSettingsUpdate): Promise<Reply<MiniappDetail>>
-  /** Takes back what the user allowed the app; it asks again the next time it needs it. */
-  revoke(input: MiniappRevoke): Promise<Reply<MiniappDetail>>
+  /**
+   * Allows the app a capability it declares, or takes it back; taken back, it asks again the
+   * next time it needs it.
+   */
+  setGrant(input: MiniappGrant): Promise<Reply<MiniappDetail>>
   /**
    * Deletes the app for good: its folder (source and build output) and everything Owlto keeps
    * for it (storage, permissions, settings, hotkey, call log). Returns the apps left.
