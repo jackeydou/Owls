@@ -1,0 +1,1 @@
+- Settings: Experiments is now Features, and switches that may still change carry a Beta badge. (#314)
