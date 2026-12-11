@@ -547,6 +547,17 @@ export const useAppStore = create<State>((set, get) => {
     },
     showProjectSettings: (projectId, page = 'general') => {
       onThisMac()
+      // The Apps project's settings live under Features → Mini apps.
+      const apps = get().projects.some((p) => p.id === projectId && p.fixed === 'apps')
+      if (apps) {
+        set((state) => ({
+          view: 'settings',
+          lastView: state.view === 'settings' ? state.lastView : state.view,
+          settingsTab: 'features',
+          error: null
+        }))
+        return
+      }
       set((state) => ({
         view: 'settings',
         lastView: state.view === 'settings' ? state.lastView : state.view,

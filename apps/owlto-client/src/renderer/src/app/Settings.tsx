@@ -19,7 +19,7 @@ import {
   ToggleIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingsMemoryPane } from '../memory/SettingsMemory'
 import { useRemoteRouterEnabled } from '../remote/enabled'
@@ -72,7 +72,9 @@ const PROJECT_PAGE_ICONS: Record<ProjectSettingsPage, IconComponent> = {
  */
 function ProjectsNav() {
   const { t } = useTranslation()
-  const projects = useAppStore((s) => s.projects)
+  const all = useAppStore((s) => s.projects)
+  // The Apps project's settings live under Features → Mini apps.
+  const projects = useMemo(() => all.filter((project) => project.fixed !== 'apps'), [all])
   const current = useAppStore((s) => (s.settingsTab === 'project' ? s.settingsProject : null))
   const showProjectSettings = useAppStore((s) => s.showProjectSettings)
   const [folded, setFolded] = useState(false)
@@ -80,6 +82,7 @@ function ProjectsNav() {
   useEffect(() => {
     if (current) setFolded(false)
   }, [current])
+  if (!projects.length) return null
   return (
     <>
       <hr />
@@ -94,7 +97,9 @@ function ProjectsNav() {
               type="button"
               className="router-sidebar-item owlto-settings-project"
               style={
-                { '--owl-c': projectHue(project.id, project.settings.color) } as React.CSSProperties
+                {
+                  '--owl-c': projectHue(project.id, project.settings.color)
+                } as React.CSSProperties
               }
               aria-expanded={open}
               onClick={() => {
