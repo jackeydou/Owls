@@ -4,7 +4,7 @@ navTitle: 完成第一个任务
 description: 完整走一遍一个需求：添加项目、向协调者提需求、处理批准、审阅每个 Worker 的改动、合并分支并清理。
 group: start
 order: 3
-updated: 2026-11-16
+updated: 2026-12-11
 related: review-and-merge, steer-workers, projects-and-worktrees
 footer: true
 ---
@@ -14,7 +14,7 @@ footer: true
 ## 开始之前
 
 - 已安装 Owlto。见[安装 Owlto](/docs/install/)。
-- 至少连接了一个智能体，并设置好了协调者。见[连接编程智能体](/docs/connect-agents/)。
+- 至少连接了一个智能体。见[连接编程智能体](/docs/connect-agents/)。
 - 你有一个至少提交过一次的 git 仓库，而且想让 Worker 看到的内容都已经提交。Worker 只从已提交的文件开始工作。
 
 第一次试用，选一个小而低风险的改动，放在一个出错也无所谓的仓库里。
@@ -24,7 +24,7 @@ footer: true
 点击**项目**侧栏里的添加按钮，选择其中一种：
 
 - **打开项目**：本机已有的文件夹（也可以按 `⌘O`）。
-- **打开 GitHub 项目**：把仓库克隆到 `~/Owlto/projects`。私有仓库可能需要先在**设置 → GitHub** 中连接 GitHub。
+- **打开 GitHub 项目**：把仓库克隆到 `~/Owlto/projects`。私有仓库可能需要先在**设置 → 开发者工具 → GitHub**中连接 GitHub。
 - **快速创建**：新建一个空项目，并初始化为 git 仓库，方便 Worker 使用 worktree。
 
 项目会出现在侧栏和全景地图上。
@@ -57,7 +57,7 @@ footer: true
 - **仅本次允许**：只允许这一次。
 - **拒绝**：不允许。Worker 会在没有这一步的情况下继续，或者汇报它被卡住了。
 
-没有“始终允许”按钮。想少被打扰，可以在**设置 → 协调者与 Worker → Worker** 中提高该智能体的权限。见[与 Worker 沟通并处理批准](/docs/steer-workers/)。
+没有“始终允许”按钮。想少被打扰，可以在**设置 → Agents** 中提高该智能体的权限。见[与 Worker 沟通并处理批准](/docs/steer-workers/)。
 
 ## 第 5 步：查看某个 Worker
 
@@ -79,7 +79,7 @@ Worker 完成后，协调者会汇总改了什么，并给出每个分支名。O
 git merge owlto/w_1a2b3c4d
 ```
 
-- **创建 Pull Request。**告诉协调者，例如“把 README 那个分支推上去并创建 PR”。Worker 会用你本机的 git 凭据推送，并用它的智能体可用的工具（例如 `gh` CLI）创建 PR。连接 GitHub 后，这个 PR 会出现在 **Pull requests** 页面。
+- **创建 Pull Request。**告诉协调者，例如“把 README 那个分支推上去并创建 PR”。Worker 会用你本机的 git 凭据推送，并用它的智能体可用的工具（例如 `gh` CLI）创建 PR。连接 GitHub 后，Worker 面板会显示这个 PR 和它的检查状态。
 - **让协调者合并到你的工作副本。**协调者可以派一个 Worker 直接在你的工作副本里合并某个分支。请先提交你自己的改动。
 
 如果两个分支改了同一处代码，合并第二个时 git 会报冲突。像处理普通合并冲突一样解决它，或者让协调者派一个 Worker 来解决。见[审阅并合并 Worker 的结果](/docs/review-and-merge/)。

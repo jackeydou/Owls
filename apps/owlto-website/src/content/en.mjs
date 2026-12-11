@@ -1,12 +1,12 @@
 // English copy. Keep facts in sync with the repository README.
 export default {
   meta: {
-    title: 'Owlto: your auto agent team for Claude Code, Codex, and Cursor on Mac',
+    title: 'Owlto: your auto agent team for Claude Code, Codex, Cursor, and Antigravity on Mac',
     description:
-      'Owlto (say "auto") is a free, open-source Mac app that runs Claude Code, Codex, and Cursor as one team: one Router owl plans, dispatches, and reports back.',
+      'Owlto (say "auto") is a free, open-source Mac app that runs Claude Code, Codex, Cursor, and Antigravity as one team: one Router owl plans, dispatches by model tier, and reports back. With notes and mini apps built in.',
     ogAlt: 'Owlto: your Owlto (auto) agent team',
     keywords:
-      'Owlto, AI coding agents, multi-agent orchestration, Claude Code, Codex, Cursor, macOS app, parallel coding agents, agent router'
+      'Owlto, AI coding agents, multi-agent orchestration, Claude Code, Codex, Cursor, Antigravity, macOS app, parallel coding agents, agent router, model tiers, mini apps'
   },
   nav: {
     skip: 'Skip to content',
@@ -79,7 +79,7 @@ export default {
       },
       {
         title: 'The Router plans and dispatches',
-        text: 'It splits the job across projects and sends each part to the right worker: Claude Code, Codex, or Cursor.'
+        text: 'It splits the job across projects and sends each part to the worker that fits how hard it is: Claude Code, Codex, Cursor, or Antigravity.'
       },
       {
         title: 'Workers run side by side',
@@ -289,6 +289,34 @@ export default {
     queued: 'queued',
     owlsWorking: 'owls working'
   },
+  highlights: {
+    kicker: "What's new",
+    title: 'More than a router.',
+    beta: 'Beta',
+    items: {
+      team: {
+        label: 'Model tiers',
+        title: 'Hard tasks get the strong model. Chores get the fast one.',
+        text: 'Line up agent, model, and effort as tiers. The Router sends each task to the tier that fits how hard it is, and each thread picks its own Router agent.',
+        chips: ['Model tiers', 'Router per thread', 'Claude Code · Codex · Cursor · Antigravity'],
+        alt: 'Owlto Settings showing model tiers: ordered rows of agent, model, and effort.'
+      },
+      notes: {
+        label: 'Notes',
+        title: 'Your agents take notes. You edit them live.',
+        text: 'Notes are plain Markdown files that edit in place. The Router and workers save and read them, and a note can hold its own HTML page.',
+        chips: ['Live Markdown', 'HTML pages in notes', 'iCloud sync'],
+        alt: 'An Owlto note open next to a Router thread, with Markdown and an embedded HTML page.'
+      },
+      apps: {
+        label: 'Mini apps',
+        title: 'Ask for a tool. Get a tiny app.',
+        text: 'Tell the Router what you need. A worker builds a small app that opens in its own window, or as a floating panel on a global hotkey.',
+        chips: ['Built by a worker', 'Global hotkey', 'Skill for your own agents'],
+        alt: 'An Owlto mini app built by a worker, open in a floating panel.'
+      }
+    }
+  },
   features: {
     kicker: 'Features',
     title: 'Everything a flock needs.',
@@ -311,19 +339,32 @@ export default {
         title: "Every worker's story",
         text: 'Open a worker to read its report first, then everything it did, with changed files and a side-by-side view of each change.'
       },
-      prs: {
-        title: 'Pull requests in one place',
-        text: 'Every pull request your owls opened, with merge, review, and check status, sorted by what needs you.',
+      browser: {
+        title: 'A browser inside Owlto',
+        text: 'Workers browse in an Owlto Browser panel you can watch, and hand you the tab when a sign-in or captcha needs you.',
+        url: 'github.com/login',
+        handoff: 'Your turn'
+      },
+      simulator: {
+        title: 'iOS Simulator panel',
+        text: 'Watch a booted simulator live while workers install, launch, and tap through your app.'
+      },
+      appStore: {
+        title: 'Release to the App Store',
+        text: 'Builds, TestFlight, review, and release for your iOS app, in a panel beside your project.',
+        steps: ['Build', 'TestFlight', 'Review', 'Live']
+      },
+      automations: {
+        title: 'Automations',
+        text: 'Schedule tasks for the Router, and send pull request follow-ups back to the worker that opened the PR.',
         rows: [
-          ['Dark mode toggle', 'Checks passing'],
-          ['Fix checkout race', 'Review requested'],
-          ['Node 22 upgrade', 'Merged']
+          ['Every day 9:00', 'Triage new issues'],
+          ['Mondays', 'Bump dependencies']
         ]
       },
-      notes: {
-        title: 'Notes and whiteboards',
-        text: 'Save useful answers as notes, sort them with tags, lay them out on boards, and attach them to new messages. ⌘K opens your notes.',
-        tags: ['architecture', 'release', 'ideas']
+      usage: {
+        title: 'Usage at a glance',
+        text: "See how much of each agent's plan you have left, with daily usage and estimated cost."
       },
       openIn: {
         title: 'Open in your favorite app',
@@ -338,19 +379,15 @@ export default {
           'Terminal',
           'Ghostty'
         ]
-      },
-      usage: {
-        title: 'Usage at a glance',
-        text: "See how much of each agent's plan you have left, with daily usage and estimated cost in Settings."
       }
     },
     more: [
-      'Mention a worker with @',
-      'Open a folder, clone a repo, or start empty',
+      'Type @ for a project, worker, agent, or note',
+      'Quote any reply into your next message',
+      'Notifications when a worker needs you',
       'Updates itself: stable or beta',
-      'Light and dark themes',
-      'English and Simplified Chinese',
-      'Nine owl logos for your Dock'
+      'Doodle style, light and dark themes',
+      'English and Simplified Chinese'
     ]
   },
   start: {
@@ -370,11 +407,11 @@ export default {
       },
       {
         title: 'Install at least one coding agent',
-        text: 'Workers run in the agents you already use. Install one or more and sign in once in Terminal. Cursor runs workers only; the Router needs Claude Code, Codex, or a model API key for the built-in engine.'
+        text: 'Workers run in the agents you already use: Claude Code, Codex, Cursor, or Antigravity. Install one or more and sign in once in Terminal. Any of them can also run the Router.'
       },
       {
         title: 'Connect it and start a conversation',
-        text: 'Open Settings (⌘,) → Agents, pick the agent, and click Connect. Choose who runs the Router under Settings → Router & Workers, then press ⌘N and tell the Router what you need.'
+        text: 'Open Settings (⌘,) → Agents, pick the agent, and click Connect. Press ⌘N, pick the Router agent under the message box, and tell it what you need.'
       }
     ],
     agents: [
@@ -438,7 +475,7 @@ export default {
     items: [
       {
         q: 'What is Owlto?',
-        a: 'Owlto is a free, open-source macOS desktop app for people who use AI coding agents. Instead of juggling several terminal windows, you chat with one Router owl. It plans the work, sends each part to a worker (Claude Code, Codex, or Cursor), keeps an eye on them, and comes back with one clear answer.'
+        a: 'Owlto is a free, open-source macOS desktop app for people who use AI coding agents. Instead of juggling several terminal windows, you chat with one Router owl. It plans the work, sends each part to a worker (Claude Code, Codex, Cursor, or Antigravity), keeps an eye on them, and comes back with one clear answer.'
       },
       {
         q: 'How do you pronounce Owlto?',
@@ -446,7 +483,7 @@ export default {
       },
       {
         q: 'Which coding agents does Owlto work with?',
-        a: 'Owlto works with Claude Code, Codex, and Cursor. You install and sign in to them yourself, then connect them in Settings → Agents. All three can run workers. The Router runs on Claude Code, Codex, or Owlto’s built-in engine, which uses a model API key or a local OpenAI-compatible endpoint you provide. Cursor can’t run the Router.'
+        a: 'Owlto works with Claude Code, Codex, Cursor, and Antigravity. You install and sign in to them yourself, then connect them in Settings → Agents. All four can run workers, and each thread picks which one runs its Router. Model tiers in Settings → Agents tell the Router which agent, model, and effort to use for easy and hard tasks.'
       },
       {
         q: 'Is Owlto free?',
@@ -454,7 +491,7 @@ export default {
       },
       {
         q: 'What do I need to run Owlto?',
-        a: 'A Mac with Apple silicon (M1 or later) running macOS 13 Ventura or later, and at least one of Claude Code, Codex, or Cursor installed and signed in to run workers. The Router runs on Claude Code or Codex; if you only use Cursor, give the built-in Router engine a model API key or a local endpoint.'
+        a: 'A Mac with Apple silicon (M1 or later) running macOS 13 Ventura or later, and at least one of Claude Code, Codex, Cursor, or Antigravity installed and signed in.'
       },
       {
         q: 'How do several agents work on the same project at once?',
@@ -462,7 +499,7 @@ export default {
       },
       {
         q: 'Does Owlto see my passwords or API tokens?',
-        a: 'Owlto runs on your Mac and uses the agents you installed and signed in to yourself. It never copies their passwords or sign-in tokens; it only reads your account status to show who you are signed in as. If you give the built-in Router engine an API key, or connect GitHub with a token, that key is stored on your Mac, encrypted with the macOS keychain.'
+        a: 'Owlto runs on your Mac and uses the agents you installed and signed in to yourself. It never copies their passwords or sign-in tokens; it only reads your account status to show who you are signed in as. If you connect GitHub or App Store Connect, those keys are stored on your Mac, encrypted with the macOS keychain.'
       },
       {
         q: 'What is the Router?',

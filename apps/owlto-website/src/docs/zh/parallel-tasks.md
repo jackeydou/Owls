@@ -4,7 +4,7 @@ navTitle: 跨项目并行任务
 description: 用一个需求同时处理多个仓库，帮协调者选对项目和智能体，并了解同时运行的 Worker 数量上限。
 group: guides
 order: 1
-updated: 2026-11-16
+updated: 2026-12-11
 related: projects-and-worktrees, router-and-workers, review-and-merge
 ---
 
@@ -37,16 +37,16 @@ related: projects-and-worktrees, router-and-workers, review-and-merge
 | 设置 | 位置 | 作用 |
 | --- | --- | --- |
 | 描述 | 基本信息 | 帮协调者为任务挑选合适的项目 |
-| 编码 Agent | 编码 Agent | 这个项目的任务由哪些智能体和模型来做，按从上到下的顺序 |
+| 模型梯队 | 编码 Agent | 打开**单独设置**后，这个项目使用自己的 agent、模型和思考强度梯队，而不是全局设置 |
 | 起始分支 | Git | 新 worktree 从哪个分支开始，例如用 `origin/main` 而不是你的当前分支 |
 | 任务说明 | 任务说明 | 通用、Code Review 和 Pull Request 方面的说明，会加到这个项目每个 Worker 的提示里 |
 
-你也可以直接在需求里说明，例如“API 任务用 Codex”或“从 origin/main 开始”。协调者派发每个 Worker 时，会传入智能体、模型、权限和起始点。
+你也可以直接在需求里说明，例如“API 任务用 Codex”或“从 origin/main 开始”，或者输入 `@` 选一个 agent。协调者派发每个 Worker 时，会传入梯队、权限和起始点。
 
 ## 并行的上限
 
 - 最多同时运行 **4 个 Worker**，另有最多 16 个排队，有空位时依次开始。
-- 只有每个改代码的 Worker 都拿到自己的 worktree 时，它们才会并行。这要求项目是至少有一次提交的 git 仓库，并且**设置 → 协调者与 Worker** 中的**改代码的 Worker 并行运行**处于开启状态（默认开启）。
+- 只有每个改代码的 Worker 都拿到自己的 worktree 时，它们才会并行。这要求项目是至少有一次提交的 git 仓库，并且**设置 → Agents → Workspace**中的**改代码的 Worker 并行运行**处于开启状态（默认开启）。
 - 共用项目文件夹的写入型 Worker（例如在没有 git 的文件夹里）在同一项目中一次只运行一个。只读 Worker 总是可以并行。
 
 ## 跟进进度
