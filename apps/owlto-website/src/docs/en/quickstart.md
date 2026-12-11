@@ -4,7 +4,7 @@ navTitle: Your first task
 description: Walk one request from start to finish. Add a project, ask the Router, answer approvals, review each worker's changes, merge its branch, and clean up.
 group: start
 order: 3
-updated: 2026-11-16
+updated: 2026-12-11
 related: review-and-merge, steer-workers, projects-and-worktrees
 footer: true
 ---
@@ -14,7 +14,7 @@ This walkthrough takes about ten minutes plus the time your agents spend on the 
 ## Before you begin
 
 - Owlto is installed. See [Install Owlto](/docs/install/).
-- At least one agent is connected and the Router is set up. See [Connect coding agents](/docs/connect-agents/).
+- At least one agent is connected. See [Connect coding agents](/docs/connect-agents/).
 - You have a git repository with at least one commit, and everything you want the workers to see is committed. Workers start from committed files only.
 
 Pick a small, low-risk change for your first run, in a repository where a mistake is cheap.
@@ -24,7 +24,7 @@ Pick a small, low-risk change for your first run, in a repository where a mistak
 Click the add button in the **Projects** sidebar and choose one of:
 
 - **Open project**: an existing folder on your Mac (`⌘O` also works).
-- **Open GitHub project**: clones a repository into `~/Owlto/projects`. Private repositories may need a GitHub connection in **Settings → GitHub**.
+- **Open GitHub project**: clones a repository into `~/Owlto/projects`. Private repositories may need a GitHub connection in **Settings → Developer Tools → GitHub**.
 - **Quick start**: a new empty project, set up as a git repository so workers can use worktrees.
 
 The project now appears in the sidebar and on the Overview map.
@@ -58,7 +58,7 @@ When a worker wants to do something its permission doesn't cover, such as runnin
 - **Allow once** lets it do this one thing.
 - **Decline** refuses. The worker carries on without it or reports that it is blocked.
 
-There is no "always allow" button. To ask less often, raise the worker's permission in **Settings → Router & Workers → Workers**. See [Steer workers and answer approvals](/docs/steer-workers/).
+There is no "always allow" button. To ask less often, raise the agent's permission in **Settings → Agents**. See [Steer workers and answer approvals](/docs/steer-workers/).
 
 ## Step 5: Check in on a worker
 
@@ -80,7 +80,7 @@ When the workers finish, the Router sums up what changed and names each branch. 
 git merge owlto/w_1a2b3c4d
 ```
 
-- **Open a pull request.** Ask the Router, for example "Push the README branch and open a pull request." The worker pushes with your git credentials and opens the PR with whatever tools its agent has, such as the `gh` CLI. The PR then shows on the **Pull requests** page if GitHub is connected.
+- **Open a pull request.** Ask the Router, for example "Push the README branch and open a pull request." The worker pushes with your git credentials and opens the PR with whatever tools its agent has, such as the `gh` CLI. If GitHub is connected, the worker's panel then shows the PR with its checks.
 - **Ask the Router to merge it into your checkout.** The Router can send a worker to work directly in your checkout to merge a branch. Commit your own changes first.
 
 If two branches touched the same lines, git reports a conflict when you merge the second one. Resolve it as you would any merge conflict, or ask the Router for a worker to do it. See [Review and merge worker results](/docs/review-and-merge/).

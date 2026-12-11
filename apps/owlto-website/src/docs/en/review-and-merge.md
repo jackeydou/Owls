@@ -1,10 +1,10 @@
 ---
 title: Review and merge coding agent changes
 navTitle: Review and merge results
-description: Read a worker's diff, open its worktree in your editor, merge its branch or open a pull request, follow PR status in Owlto, and clean up worktrees and branches.
+description: Read a worker's diff, open its worktree in your editor, merge its branch or open a pull request, follow PR status in the worker panel, and clean up worktrees and branches.
 group: guides
 order: 3
-updated: 2026-11-16
+updated: 2026-12-11
 related: projects-and-worktrees, quickstart, troubleshooting
 footer: true
 ---
@@ -56,14 +56,12 @@ To make a separate PR start from the remote default branch instead of your curre
 
 ## Follow pull requests in Owlto
 
-The **Pull requests** page lists the PRs your workers opened, with state (open, draft, merged, closed), merge conflicts, review decision, check status, and recent comments. Filter by merge state, checks, or project, and sort by **Needs attention**, **Recently updated**, **Newest**, or **Oldest**. It refreshes every minute.
+When a worker opens a pull request, its panel shows the PR with its state and checks. This needs:
 
-It needs:
-
-- A GitHub connection in **Settings → GitHub**, using the Owlto GitHub app, the `gh` CLI, or a personal access token. With the GitHub app, the app must also be installed on the repository.
+- A GitHub connection in **Settings → Developer Tools → GitHub**, using the Owlto GitHub app, the `gh` CLI, or a personal access token. With the GitHub app, the app must also be installed on the repository.
 - A project remote on github.com.
 
-With **Auto follow-up** on (the default), Owlto watches your workers' open PRs and sends actionable events, such as a merge conflict, back to the worker that opened the PR, at most 8 times per PR per day. You can turn the page off with **Pull requests page** in **Settings → GitHub**.
+With **Auto follow-up on pull requests** on (the default, in **Settings → Developer Tools → GitHub**), Owlto watches your workers' open PRs and sends actionable events, such as failing checks, requested changes, or new comments, back to the worker that opened the PR, at most 8 times per PR per day.
 
 ## Clean up worktrees and branches
 

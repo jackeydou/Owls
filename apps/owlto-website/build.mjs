@@ -116,7 +116,7 @@ ${t.faq.items[0].a}
 
 - Platform: macOS 13 Ventura or later, Apple silicon (M1 or later)
 - Price: free, open source (AGPL-3.0)
-- Works with: Claude Code, Codex, Cursor (installed and signed in by the user). All three run workers. The Router runs on Claude Code, Codex, or Owlto's built-in engine (your own model API key or a local OpenAI-compatible endpoint); Cursor can't run the Router.
+- Works with: Claude Code, Codex, Cursor, Antigravity (installed and signed in by the user). All four run workers, and each thread picks which one runs its Router. Model tiers decide which agent, model, and effort the Router uses for easy and hard tasks.
 - Languages: English, Simplified Chinese
 
 ## Docs
@@ -139,6 +139,9 @@ ${docLinks}
 }
 
 function llmsFull(t, locale, docs) {
+  const highlights = Object.values(t.highlights.items)
+    .map((item) => `- **${item.label}.** ${item.title} ${item.text}`)
+    .join('\n')
   const features = Object.values(t.features.items)
     .map((item) => `- **${item.title}.** ${item.text}`)
     .join('\n')
@@ -171,6 +174,10 @@ ${t.chaos.body}
 ## ${t.demo.kicker}
 
 ${how}
+
+## ${t.highlights.kicker}
+
+${highlights}
 
 ## ${t.features.kicker}
 

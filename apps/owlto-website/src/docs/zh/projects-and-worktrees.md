@@ -4,7 +4,7 @@ navTitle: 项目、Workspace 与 worktree
 description: 项目和 Workspace 文件夹如何工作，每个改代码的 Worker 如何获得自己的 git worktree 和分支，哪些内容会复制进去、哪些不会，以及 Worker 何时共用你的工作副本。
 group: concepts
 order: 2
-updated: 2026-11-16
+updated: 2026-12-11
 related: review-and-merge, parallel-tasks, troubleshooting
 footer: true
 ---
@@ -23,15 +23,15 @@ footer: true
 
 在**项目**侧栏添加项目：**打开项目**（本机已有文件夹）、**打开 GitHub 项目**（克隆到 `~/Owlto/projects`）或**快速创建**（新建一个空的 git 仓库）。
 
-克隆时会先使用你自己的 git 配置，所以公开仓库、SSH 或钥匙串凭据不连接 GitHub 也能用。如果通过 https 克隆私有仓库失败，Owlto 会改用你在**设置 → GitHub** 中的 GitHub 连接重试。
+克隆时会先使用你自己的 git 配置，所以公开仓库、SSH 或钥匙串凭据不连接 GitHub 也能用。如果通过 https 克隆私有仓库失败，Owlto 会改用你在**设置 → 开发者工具 → GitHub**中的 GitHub 连接重试。
 
-每个项目都有自己的设置：名称、图标、颜色、帮助协调者挑选项目的描述、新 worktree 的起始分支、远程仓库、使用哪些编码 Agent，以及会加到每个 Worker 提示里的任务说明。
+每个项目都有自己的设置：名称、图标、颜色、帮助协调者挑选项目的描述、新 worktree 的起始分支、远程仓库、自己的模型梯队，以及会加到每个 Worker 提示里的任务说明。
 
 ## Workspace
 
 不属于任何项目的任务，比如一个小脚本或一次调研，会在 Workspace 文件夹里运行。这些任务不使用 worktree，每个任务会被要求使用一个以任务命名的子文件夹。Workspace 在项目列表和地图上排在最前面。
 
-当 Workspace 下的某个一级文件夹变成 git 仓库时，Owlto 会提供**设为项目**，把它变成独立项目；**并回 Workspace** 则是反向操作。在**设置 → 协调者与 Worker → 工作目录**中可以更换文件夹。
+当 Workspace 下的某个一级文件夹变成 git 仓库时，Owlto 会提供**设为项目**，把它变成独立项目；**并回 Workspace** 则是反向操作。在**设置 → Agents → Workspace**中可以更换文件夹。
 
 ## Worker 如何获得自己的副本
 
@@ -61,7 +61,7 @@ Worker 知道这一点，会自行安装需要的东西。如果任务依赖本�
 
 - 文件夹不是 git 仓库，或仓库还没有任何提交
 - Worker 是只读的
-- **设置 → 协调者与 Worker** 中的**改代码的 Worker 并行运行**已关闭
+- **设置 → Agents → Workspace**中的**改代码的 Worker 并行运行**已关闭
 - 协调者有意选择你的工作副本，因为任务需要你未提交的改动，或者要把某个 Worker 的分支合并进来
 
 共用项目文件夹的写入型 Worker 在同一项目中一次只运行一个，避免同时修改同一批文件。
