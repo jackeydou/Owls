@@ -21,7 +21,7 @@ import { code } from '@streamdown/code'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
-import type { FilePreview } from '../../../shared/file-preview'
+import { type FilePreview, frontmatterAsCode } from '../../../shared/file-preview'
 import type { OpenInApp } from '../../../shared/open-in'
 import { failureMessage } from '../app/failures'
 import { markdownLinkComponents } from '../app/MarkdownLink'
@@ -337,7 +337,7 @@ function PreviewBody({
               components={markdownLinkComponents}
               remarkPlugins={markdownRemarkPlugins}
             >
-              {body.text}
+              {frontmatterAsCode(body.text)}
             </Streamdown>
           </div>
         </FileBaseContext.Provider>

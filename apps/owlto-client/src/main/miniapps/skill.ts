@@ -3,10 +3,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 import type { AgentProvider } from '../../shared/agents.js'
-import type {
-  MiniappSkillState,
-  MiniappSkillTarget,
-  MiniappSkillTargetId
+import {
+  MINIAPP_SKILL_NAME,
+  type MiniappSkillState,
+  type MiniappSkillTarget,
+  type MiniappSkillTargetId
 } from '../../shared/miniapps.js'
 import { miniappBuildArgs } from './builder.js'
 
@@ -16,9 +17,6 @@ import { miniappBuildArgs } from './builder.js'
  * scaffold and two scripts that stand in for them, with this Mac's Apps folder and Owlto's
  * esbuild written in. Only the user starts an install, from the Mini apps tab.
  */
-
-/** The skill's folder name, and the `name` in its frontmatter. */
-export const MINIAPP_SKILL_NAME = 'owlto-mini-app'
 
 /** Where the bundled SKILL.md carries the section about this Mac. */
 const THIS_MAC_MARKER = '<!-- owlto:this-mac -->'

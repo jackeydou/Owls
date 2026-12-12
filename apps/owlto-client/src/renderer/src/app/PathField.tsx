@@ -59,12 +59,15 @@ export function PathField({
   path,
   kind = 'folder',
   onReveal,
+  revealLabel: openLabel,
   children
 }: {
   path: string | null
   kind?: 'folder' | 'file'
   /** Opens the folder in the file manager; the path is plain text without it. */
   onReveal?: () => Promise<unknown>
+  /** What clicking the path does, when `onReveal` opens it somewhere other than the file manager. */
+  revealLabel?: string
   /** Actions after the path, such as `PathChangeButton` and `PathResetButton`. */
   children?: ReactNode
 }) {
@@ -100,7 +103,8 @@ export function PathField({
     </span>
   )
   const revealLabel =
-    window.owltoPlatform === 'darwin' ? t('pathField.revealFinder') : t('pathField.reveal')
+    openLabel ??
+    (window.owltoPlatform === 'darwin' ? t('pathField.revealFinder') : t('pathField.reveal'))
   return (
     <div className="owlto-path-field" data-kind={kind}>
       {path ? (

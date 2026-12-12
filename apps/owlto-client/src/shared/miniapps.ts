@@ -329,6 +329,9 @@ export type MiniappGrant = z.infer<typeof miniappGrantSchema>
 /** Opening an app builds it first; a failed build leaves the window or panel closed. */
 export type MiniappOpen = { opened: true } | { opened: false; build: MiniappBuild }
 
+/** The mini app skill's folder name, and the `name` in its frontmatter. */
+export const MINIAPP_SKILL_NAME = 'owlto-mini-app'
+
 /**
  * Where Owlto installs the mini app skill for coding agents the user runs on their own: one
  * user-level skills folder each, named by the agents that read it. `agents` is
