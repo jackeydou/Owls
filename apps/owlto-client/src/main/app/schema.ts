@@ -463,3 +463,13 @@ export const miniappAiCallsTable = sqliteTable(
   },
   (table) => [index('miniapp_ai_calls_app_started').on(table.appId, table.startedAt)]
 )
+/**
+ * This Mac's key for signing mini apps it shares: an Ed25519 key pair, one row. The private
+ * key is stored only encrypted with safeStorage. It is not the Remote Router key.
+ */
+export const miniappShareKeyTable = sqliteTable('miniapp_share_key', {
+  id: text('id').primaryKey(),
+  publicKey: text('public_key').notNull(),
+  secret: text('secret').notNull(),
+  createdAt: text('created_at').notNull()
+})

@@ -10,7 +10,8 @@ import {
   miniappAiCallsTable,
   miniappGrantsTable,
   miniappKvTable,
-  miniappSettingsTable
+  miniappSettingsTable,
+  miniappShareKeyTable
 } from '../app/schema.js'
 import type { OwltoStore } from '../app/store.js'
 
@@ -20,6 +21,9 @@ export const MINIAPP_KEY_LIMIT = 200
 export const MINIAPP_VALUE_BYTES = 1_000_000
 /** Most keys one app keeps. */
 export const MINIAPP_KEY_COUNT = 1_000
+
+/** The one row of `miniapp_share_key`. */
+const SHARE_KEY_ROW = 'self'
 
 /** How long the call log keeps a call. */
 const CALL_LOG_DAYS = 30
@@ -218,6 +222,29 @@ export class MiniappStore {
       tx.delete(miniappSettingsTable).where(eq(miniappSettingsTable.appId, appId)).run()
       tx.delete(miniappAiCallsTable).where(eq(miniappAiCallsTable.appId, appId)).run()
     })
+  }
+
+  /** This Mac's key for signing shared apps, with its private half encrypted; null before one. */
+  shareKey(): { publicKey: string; secret: string } | null {
+    return (
+      this.db
+        .select({
+          publicKey: miniappShareKeyTable.publicKey,
+          secret: miniappShareKeyTable.secret
+        })
+        .from(miniappShareKeyTable)
+        .where(eq(miniappShareKeyTable.id, SHARE_KEY_ROW))
+        .get() ?? null
+    )
+  }
+
+  saveShareKey(key: { publicKey: string; secret: string }): void {
+    const row = { id: SHARE_KEY_ROW, ...key, createdAt: this.now().toISOString() }
+    this.db
+      .insert(miniappShareKeyTable)
+      .values(row)
+      .onConflictDoUpdate({ target: miniappShareKeyTable.id, set: row })
+      .run()
   }
 
   private keyCount(appId: string): number {

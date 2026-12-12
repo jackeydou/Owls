@@ -356,6 +356,68 @@ export type MiniappSkillTarget = {
   state: MiniappSkillState
 }
 
+/** The extension of a shared app file. */
+export const MINIAPP_SHARE_EXTENSION = 'owltoapp'
+
+/**
+ * Why a shared app file was refused: `tooLarge`, past the size or file limits; `notShare`, not
+ * a shared app file this version reads; `badPath`, a file outside the allowed source files;
+ * `tampered`, the files do not match the digest; `badSignature`, the author's signature does
+ * not match; `badManifest`, `owlto.app.json` does not parse; `missingEntry`, no
+ * `owlto.app.json` or `src/main.tsx`.
+ */
+export type MiniappShareProblem =
+  | 'tooLarge'
+  | 'notShare'
+  | 'badPath'
+  | 'tampered'
+  | 'badSignature'
+  | 'badManifest'
+  | 'missingEntry'
+
+/** Who signed a shared app: the name they chose, and a short form of their key to compare. */
+export type MiniappShareAuthor = { name: string | null; fingerprint: string }
+
+/** A shared app file that passed every check, before the user installs it. */
+export type MiniappSharePreview = {
+  /** Names this preview when the user installs it. */
+  token: string
+  name: string
+  /** The id it installs under: its own, or a free one when that id is taken here. */
+  appId: string
+  /** The id the author gave it. */
+  sharedId: string
+  author: MiniappShareAuthor
+  /** Whether this Mac's own key signed it. */
+  mine: boolean
+  /** What it declares, sorted; it starts with none of it allowed. */
+  permissions: MiniappPermission[]
+  hosts: string[]
+  files: number
+  bytes: number
+}
+
+/** Exporting an app: written, canceled in the save dialog, or stopped before the dialog. */
+export type MiniappShareExport =
+  | { kind: 'saved'; fileName: string }
+  | { kind: 'canceled' }
+  | { kind: 'buildFailed'; build: MiniappBuild }
+  | { kind: 'invalid'; problem: MiniappShareProblem }
+
+/** Picking a shared app file to import. */
+export type MiniappShareOpen =
+  | { kind: 'ready'; preview: MiniappSharePreview }
+  | { kind: 'canceled' }
+  | { kind: 'invalid'; problem: MiniappShareProblem }
+
+/** Installing a previewed app; a failed build leaves nothing installed. */
+export type MiniappShareImport =
+  | { kind: 'imported'; appId: string }
+  | { kind: 'buildFailed'; build: MiniappBuild }
+  | { kind: 'expired' }
+
+export const miniappShareTokenSchema = z.string().uuid()
+
 /** `window.owlto.miniapps`. */
 export interface MiniappsAPI {
   list(): Promise<Reply<MiniappSummary[]>>
@@ -402,4 +464,13 @@ export interface MiniappsAPI {
   installSkill(target: MiniappSkillTargetId): Promise<Reply<MiniappSkillTarget[]>>
   /** Removes a copy of the skill Owlto wrote. */
   removeSkill(target: MiniappSkillTargetId): Promise<Reply<MiniappSkillTarget[]>>
+  /**
+   * Builds the app, then saves its source, signed with this Mac's key, as a shared app file
+   * where the user picks. Never includes build output or anything Owlto keeps for the app.
+   */
+  exportShare(appId: string): Promise<Reply<MiniappShareExport>>
+  /** Asks for a shared app file and checks it, without installing anything. */
+  openShare(): Promise<Reply<MiniappShareOpen>>
+  /** Installs the app last opened with `openShare`, with nothing allowed, and builds it. */
+  importShare(token: string): Promise<Reply<MiniappShareImport>>
 }

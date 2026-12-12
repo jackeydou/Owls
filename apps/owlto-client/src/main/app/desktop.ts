@@ -77,6 +77,7 @@ import { registerMiniappsIpc } from '../miniapps/ipc.js'
 import { miniappOpener } from '../miniapps/open.js'
 import { MiniappPanels } from '../miniapps/panels.js'
 import { MiniappService } from '../miniapps/service.js'
+import { MiniappSharing } from '../miniapps/sharing.js'
 import { MiniappSkillInstaller } from '../miniapps/skill.js'
 import { MiniappStore } from '../miniapps/store.js'
 import { MiniappSystem } from '../miniapps/system.js'
@@ -968,6 +969,16 @@ void app
         esbuild: esbuildBinary,
         skillFile: join(miniappResource('miniapp-skill'), 'SKILL.md'),
         templateDir: miniappResource('miniapp-template')
+      }),
+      new MiniappSharing({
+        miniapps,
+        store: miniappStore,
+        cipher: safeStorageCipher,
+        authorName: () => settings().profile.name?.trim() || null,
+        forgetSession: (appId) => {
+          miniappBridge.forgetApp(appId)
+          miniappSystem.forget(appId)
+        }
       })
     )
     if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())

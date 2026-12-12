@@ -299,6 +299,26 @@ export const FileIcon = createIcon(
     <path d="M9 2 L9 4.75 C9 5.302 9.448 5.75 10 5.75 L12.75 5.75" />
   </g>
 )
+export const FileExportIcon = createIcon(
+  'FileExport',
+  'outline',
+  <g>
+    <path d="M7.5 14 L5.25 14 C4.145 14 3.25 13.105 3.25 12 L3.25 4 C3.25 2.895 4.145 2 5.25 2 L9 2 L12.75 5.75 L12.75 6.75" />
+    <path d="M9 2 L9 4.75 C9 5.302 9.448 5.75 10 5.75 L12.75 5.75" />
+    <path d="M10.25 14.375 L10.25 13.125 A2.25 2.25 0 0 1 12.5 10.875 L14.5 10.875" />
+    <path d="M13 9.375 L14.5 10.875 L12.75 12.625" />
+  </g>
+)
+export const FileImportIcon = createIcon(
+  'FileImport',
+  'outline',
+  <g>
+    <path d="M4.25 8.5 L4.25 4 C4.25 2.895 5.145 2 6.25 2 L10 2 L13.75 5.75 L13.75 12 C13.75 13.105 12.855 14 11.75 14 L6.25 14 C5.145 14 4.25 13.105 4.25 12 L4.25 11.5" />
+    <path d="M10 2 L10 4.75 C10 5.302 10.448 5.75 11 5.75 L13.75 5.75" />
+    <line x1="1.75" y1="10" x2="9.25" y2="10" />
+    <path d="M7 7.75 L9.25 10 L7 12.25" />
+  </g>
+)
 export const FileCodeIcon = createIcon(
   'FileCode',
   'outline',
