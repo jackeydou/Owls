@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1200-beta.1
+
+### Highlights
+
+- New threads get a short title summarized from the first message.
+
+### Changes
+
+- Threads: a new thread gets a short title summarized from its first message, once; pick the agent and model in Settings → Agents. (#323)
+
+- Settings: Features → Mini apps shows the mini app skill; click it to read it in place; the file viewer now shows Markdown frontmatter as YAML. (#324)
+
+### Fixes
+
 ## 2026.12.1100
 
 ### Highlights
