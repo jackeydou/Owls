@@ -93,6 +93,7 @@ import {
   routerThreadHome,
   simulatorHome,
   taskArtifactsHome,
+  threadTitlesHome,
   workerWorktreesRoot,
   workspaceHome
 } from '../owlto-paths.js'
@@ -116,6 +117,11 @@ import {
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
 import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
+import {
+  THREAD_TITLE_INSTRUCTIONS,
+  THREAD_TITLE_PROMPT_VERSION,
+  ThreadTitler
+} from '../router/thread-titles.js'
 import { RouterToolServer } from '../router/tool-server.js'
 import { WorkerGitHub } from '../router/worker-github.js'
 import { activeWorker } from '../router/workers.js'
@@ -489,6 +495,28 @@ void app
       automations
     )
     service.attachRouter(router)
+    router.attachTitles(
+      new ThreadTitler({
+        engine: ephemeralEngineFactory(
+          {
+            ...engineDeps,
+            cwd: () => {
+              const home = threadTitlesHome(root)
+              mkdirSync(home, { recursive: true })
+              return home
+            }
+          },
+          {
+            instructions: THREAD_TITLE_INSTRUCTIONS,
+            promptVersion: THREAD_TITLE_PROMPT_VERSION,
+            tag: 'title',
+            replaceBase: true
+          }
+        ),
+        settings: () => settings().titles,
+        recordUsage
+      })
+    )
     const previewRouter = router
     previewRouter.attachArtifacts(new TaskArtifacts(root, taskArtifactsHome(root)))
     protocol.handle(PREVIEW_SCHEME, (request) => previewRouter.servePreview(request))

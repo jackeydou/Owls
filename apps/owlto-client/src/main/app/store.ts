@@ -21,6 +21,7 @@ import { defaultMiniappSettings } from '../../shared/miniapps.js'
 import { defaultProfile } from '../../shared/profile.js'
 import { defaultRouterSettings } from '../../shared/router.js'
 import { defaultSimulatorSettings } from '../../shared/simulator.js'
+import { defaultThreadTitleSettings } from '../../shared/thread-titles.js'
 import { loadDeviceIdentity } from '../sync/device-identity.js'
 import { logChange } from '../sync/sync-log.js'
 import { OwltoError } from './errors.js'
@@ -58,6 +59,7 @@ export class OwltoStore {
           router: defaultRouterSettings,
           memory: defaultMemorySettings,
           miniapps: defaultMiniappSettings,
+          titles: defaultThreadTitleSettings,
           layout: defaultLayoutSettings,
           experiments: defaultExperimentsSettings,
           features: defaultFeatureSettings,

@@ -31,6 +31,8 @@ import type {
   WorkerReport,
   WorkerStatus
 } from '../../shared/router.js'
+import { isAcpRouterEngine } from '../../shared/router.js'
+import { cleanThreadTitle, THREAD_TITLE_LIMIT } from '../../shared/thread-titles.js'
 import { totalTokens, type UsageEntry } from '../../shared/usage-stats.js'
 import type { AttachmentFile } from '../app/attachments.js'
 import { OwltoError } from '../app/errors.js'
@@ -66,6 +68,7 @@ import { WorkerReportServer } from './report-server.js'
 import type { RouterStore } from './store.js'
 import { PREVIEW_ENTRY_BYTES, type TaskArtifacts } from './task-artifacts.js'
 import { ThreadLog } from './thread-log.js'
+import type { ThreadTitles } from './thread-titles.js'
 import { RouterToolError, routerTools } from './tools.js'
 import { LocalWorkers, type WorkerTarget } from './worker-target.js'
 import type { WorkerTool } from './worker-tools.js'
@@ -118,7 +121,6 @@ type ActiveBatch = {
 const BUSY_WORKER: ReadonlySet<WorkerStatus> = new Set(['queued', 'starting', 'running', 'waiting'])
 /** Characters recall returns per call; longer text continues at `<id>@<offset>`. */
 const RECALL_PAGE = 4000
-const TITLE_LIMIT = 60
 const PREVIEW_LIMIT = 200
 /** Memory for a Router built without it, as in most tests. */
 const noMemory: RouterMemory = {
@@ -139,7 +141,7 @@ const cardRefs = (cards: AttachedCard[]) =>
 /** A short thread title: the first line with text, on one line. */
 function titleOf(text: string): string {
   const line = text.split('\n').find((l) => l.trim()) ?? text
-  return line.trim().replace(/\s+/g, ' ').slice(0, TITLE_LIMIT)
+  return line.trim().replace(/\s+/g, ' ').slice(0, THREAD_TITLE_LIMIT)
 }
 
 /** An update_automation call as a change to the stored automation. */
@@ -184,6 +186,16 @@ export class RouterService implements TurnProfiles {
   private artifacts: TaskArtifacts | null = null
   /** Cross-device collaboration; no peer tools or context until attached and active. */
   private peers: RouterPeers | null = null
+  /** Writes new threads' titles; without it a thread keeps its first message's first line. */
+  private titles: ThreadTitles | null = null
+  /**
+   * New threads still showing their first line, by id. While `summarizing`, a title the
+   * Router's own agent names is kept for when no summary comes; after that, it is used.
+   */
+  private readonly pendingTitles = new Map<
+    string,
+    { fallback: string; summarizing: boolean; agentTitle: string | null }
+  >()
 
   constructor(
     private readonly store: RouterStore,
@@ -332,7 +344,17 @@ export class RouterService implements TurnProfiles {
       ...(agents.length ? { agents } : {}),
       ...(mentions.length ? { mentions } : {})
     }
-    router.title ??= titleOf(input.text || attachments.map((a) => a.name).join(', '))
+    if (router.title === null) {
+      router.title = titleOf(input.text || attachments.map((a) => a.name).join(', '))
+      if (input.text.trim()) {
+        this.pendingTitles.set(router.id, {
+          fallback: router.title,
+          summarizing: true,
+          agentTitle: null
+        })
+        void this.summarizeTitle(router, input.text)
+      }
+    }
     this.put(router, {
       id: input.commandId,
       kind: 'user',
@@ -616,6 +638,7 @@ export class RouterService implements TurnProfiles {
     if (router.status === 'running' || this.active.has(router.id) || busy)
       throw new OwltoError('thread_busy', 'This thread is still working.')
     const workerIds = this.pool.dropThread(router.id)
+    this.pendingTitles.delete(router.id)
     this.engines.get(router.id)?.engine.abort()
     this.engines.delete(router.id)
     this.routers.delete(router.id)
@@ -795,6 +818,47 @@ export class RouterService implements TurnProfiles {
   /** The notes agents may use: none while Notes are off in Settings → Features. */
   private activeNotes(): AgentNotes | null {
     return this.host.settings().features.notes ? this.notes : null
+  }
+
+  /** Lets new threads get a summarized title from their first message. */
+  attachTitles(titles: ThreadTitles): void {
+    this.titles = titles
+  }
+
+  /**
+   * Replaces a new thread's first-line title once: with a summary, or when no agent can write
+   * one, with the title the Router's own agent named. A title the user set meanwhile wins.
+   */
+  private async summarizeTitle(router: Router, text: string): Promise<void> {
+    const title = (await this.titles?.summarize(text, router.engine).catch(() => null)) ?? null
+    const pending = this.pendingTitles.get(router.id)
+    if (!pending) return
+    if (title) return this.applyTitle(router, title)
+    if (pending.agentTitle) return this.applyTitle(router, pending.agentTitle)
+    // Only ACP agents name their sessions; other threads keep the first line.
+    if (isAcpRouterEngine(router.engine)) pending.summarizing = false
+    else this.pendingTitles.delete(router.id)
+  }
+
+  /** The Router's agent named its session; it titles the thread only when no summary will. */
+  private agentTitle(router: Router, title: string): void {
+    const pending = this.pendingTitles.get(router.id)
+    if (!pending || !isAcpRouterEngine(router.engine)) return
+    const clean = cleanThreadTitle(title)
+    if (!clean) return
+    if (pending.summarizing) pending.agentTitle ??= clean
+    else this.applyTitle(router, clean)
+  }
+
+  private applyTitle(router: Router, title: string): void {
+    const pending = this.pendingTitles.get(router.id)
+    this.pendingTitles.delete(router.id)
+    if (!pending || this.closed || router.title !== pending.fallback) return
+    if (this.routers.get(router.id) !== router || title === router.title) return
+    router.title = title
+    // Not `changed`: a title arriving later must not move the thread in the list.
+    this.dirty.add(router.id)
+    this.flush()
   }
 
   attachPeers(peers: RouterPeers): void {
@@ -1483,6 +1547,7 @@ export class RouterService implements TurnProfiles {
         this.put(router, item)
         if (item.kind === 'tool') this.showDispatches(router, batch)
       },
+      title: (title) => this.agentTitle(router, title),
       usage: (usage) => {
         const tokens = totalTokens(usage)
         batch.tokens += tokens

@@ -447,6 +447,22 @@ test('the Codex engine runs a locked-down thread, answers tool calls, and resume
   assert.equal(kept.native.threadId, 'thread-4')
   const restored = await make(3).run({ batchId: 'b_8', text: 'Hi', native: custom.native }, sink)
   assert.deepEqual(restored.native, { engine: 'codex', threadId: 'thread-5', promptVersion: 3 })
+  const titles = new CodexEngine({
+    server,
+    executable: '/bin/codex',
+    cwd: PROJECT.path,
+    model: null,
+    instructions: 'Name it.',
+    promptVersion: 1,
+    tools: [],
+    state: () => '',
+    ephemeral: true,
+    replaceBase: true
+  })
+  await titles.run({ batchId: 'b_9', text: 'Hi', native: null }, sink)
+  const baseStart = codex.requests.filter((r) => r.method === 'thread/start').at(-1).params
+  assert.equal(baseStart.baseInstructions, 'Name it.', 'short jobs replace the Codex prompt')
+  assert.equal(baseStart.developerInstructions, undefined)
   server.close()
 })
 

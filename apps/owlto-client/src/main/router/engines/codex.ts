@@ -208,6 +208,11 @@ export type CodexEngineOptions = {
   state: () => string
   /** Starts threads Codex does not keep, so they stay out of the user's thread list. */
   ephemeral?: boolean
+  /**
+   * Puts `instructions` in place of Codex's own base instructions instead of adding them as
+   * developer instructions, for short jobs that need none of Codex's coding guidance.
+   */
+  replaceBase?: boolean
 }
 
 type Turn = {
@@ -279,7 +284,9 @@ export class CodexEngine implements RouterEngine {
           await client.request('thread/start', {
             ...this.policy(),
             ephemeral: options.ephemeral ?? false,
-            developerInstructions: options.instructions,
+            ...(options.replaceBase
+              ? { baseInstructions: options.instructions }
+              : { developerInstructions: options.instructions }),
             dynamicTools: options.tools.map((tool) => ({
               type: 'function',
               name: tool.name,
