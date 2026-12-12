@@ -117,6 +117,11 @@ export function miniappAiHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'miniapp-ai')
 }
 
+/** The empty working directory thread titles are written in; they read no project. */
+export function threadTitlesHome(dataRoot = getDataRoot()): string {
+  return join(dataRoot, 'thread-titles')
+}
+
 function bootstrapPath(): string {
   return join(app.getPath('userData'), BOOTSTRAP_FILENAME)
 }

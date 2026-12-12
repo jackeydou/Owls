@@ -40,6 +40,7 @@ import type {
 } from '../../../shared/projects'
 import { defaultRouterSettings } from '../../../shared/router'
 import { defaultSimulatorSettings } from '../../../shared/simulator'
+import { defaultThreadTitleSettings } from '../../../shared/thread-titles'
 import { WORKSPACE_ID } from '../../../shared/workspace'
 import { useCardsStore } from '../cards/store'
 import { backend } from '../remote/backend'
@@ -330,6 +331,7 @@ export const useAppStore = create<State>((set, get) => {
       router: defaultRouterSettings,
       memory: defaultMemorySettings,
       miniapps: defaultMiniappSettings,
+      titles: defaultThreadTitleSettings,
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,
       features: defaultFeatureSettings,
@@ -788,6 +790,7 @@ export const useAppStore = create<State>((set, get) => {
           router: settings.router,
           memory: settings.memory,
           miniapps: settings.miniapps,
+          titles: settings.titles,
           layout: settings.layout,
           experiments: settings.experiments,
           features: settings.features,

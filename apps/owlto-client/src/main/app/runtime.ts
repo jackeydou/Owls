@@ -42,6 +42,7 @@ export {
 export { artifactLine, workerReportSchema } from '../../shared/router.js'
 export { ROUTER_INSTRUCTIONS } from '../../shared/router-instructions.js'
 export { keystrokesFor } from '../../shared/simulator-keys.js'
+export { cleanThreadTitle, threadTitleSettingsSchema } from '../../shared/thread-titles.js'
 export { buildWorkerMap, signalRoute, workerSignals } from '../../shared/worker-map.js'
 export {
   artifactFilePath,
@@ -171,6 +172,7 @@ export { WorkerReportServer } from '../router/report-server.js'
 export { RouterService } from '../router/service.js'
 export { RouterStore } from '../router/store.js'
 export { PREVIEW_SCHEME, previewCsp, TaskArtifacts } from '../router/task-artifacts.js'
+export { ThreadTitler, titleAgent } from '../router/thread-titles.js'
 export { RouterToolServer } from '../router/tool-server.js'
 export { routerTools } from '../router/tools.js'
 export { WorkerGitHub } from '../router/worker-github.js'

@@ -87,6 +87,7 @@ import {
   type SimulatorAPI,
   simulatorSettingsSchema
 } from './simulator.js'
+import { defaultThreadTitleSettings, threadTitleSettingsSchema } from './thread-titles.js'
 import { type UpdateSnapshot, updateChannelSchema } from './updates.js'
 import type { UsageOverview } from './usage.js'
 import type { UsageStats, UsageStatsRequest } from './usage-stats.js'
@@ -403,6 +404,10 @@ export const settingsSchema = z.object({
   memory: memorySettingsSchema.default(defaultMemorySettings),
   /** Added with mini apps, so older rows get the defaults. */
   miniapps: miniappSettingsSchema.default(defaultMiniappSettings),
+  /** How new threads get their titles; added later, so older rows get the defaults. */
+  titles: threadTitleSettingsSchema
+    .catch(defaultThreadTitleSettings)
+    .default(defaultThreadTitleSettings),
   /** Pane widths and the Projects sidebar; also added after the first release. */
   layout: layoutSettingsSchema.default(defaultLayoutSettings),
   /** Experimental features; added later, so older rows have them all off. */

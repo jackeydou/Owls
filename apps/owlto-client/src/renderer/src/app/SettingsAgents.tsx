@@ -9,6 +9,7 @@ import { type AgentProvider, effectiveTiers, providerSchema } from '../../../sha
 import { AgentIcon } from '../router/AgentIcon'
 import { RouterInstructionsDialog, useInstructionsPreview } from '../router/RouterInstructions'
 import { BuiltinEngineRows } from '../router/RouterSettings'
+import { ThreadTitleSection } from '../router/ThreadTitleSettings'
 import { AGENT_ACCOUNT_PANES, AgentConnectButton, useAgentSummary } from './AgentAccounts'
 import { AgentPermissionSelect, AgentToolRows } from './AgentDefaults'
 import { TierList, TiersHeading } from './AgentTiers'
@@ -169,6 +170,7 @@ export function AgentsSettingsPane() {
       <CodingAgents />
       <ModelTiers />
       <RouterCard />
+      <ThreadTitleSection />
     </section>
   )
 }

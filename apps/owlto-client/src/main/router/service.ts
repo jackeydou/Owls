@@ -31,6 +31,7 @@ import type {
   WorkerReport,
   WorkerStatus
 } from '../../shared/router.js'
+import { THREAD_TITLE_LIMIT } from '../../shared/thread-titles.js'
 import { totalTokens, type UsageEntry } from '../../shared/usage-stats.js'
 import type { AttachmentFile } from '../app/attachments.js'
 import { OwltoError } from '../app/errors.js'
@@ -66,6 +67,7 @@ import { WorkerReportServer } from './report-server.js'
 import type { RouterStore } from './store.js'
 import { PREVIEW_ENTRY_BYTES, type TaskArtifacts } from './task-artifacts.js'
 import { ThreadLog } from './thread-log.js'
+import type { ThreadTitles } from './thread-titles.js'
 import { RouterToolError, routerTools } from './tools.js'
 import { LocalWorkers, type WorkerTarget } from './worker-target.js'
 import type { WorkerTool } from './worker-tools.js'
@@ -118,7 +120,6 @@ type ActiveBatch = {
 const BUSY_WORKER: ReadonlySet<WorkerStatus> = new Set(['queued', 'starting', 'running', 'waiting'])
 /** Characters recall returns per call; longer text continues at `<id>@<offset>`. */
 const RECALL_PAGE = 4000
-const TITLE_LIMIT = 60
 const PREVIEW_LIMIT = 200
 /** Memory for a Router built without it, as in most tests. */
 const noMemory: RouterMemory = {
@@ -139,7 +140,7 @@ const cardRefs = (cards: AttachedCard[]) =>
 /** A short thread title: the first line with text, on one line. */
 function titleOf(text: string): string {
   const line = text.split('\n').find((l) => l.trim()) ?? text
-  return line.trim().replace(/\s+/g, ' ').slice(0, TITLE_LIMIT)
+  return line.trim().replace(/\s+/g, ' ').slice(0, THREAD_TITLE_LIMIT)
 }
 
 /** An update_automation call as a change to the stored automation. */
@@ -183,6 +184,8 @@ export class RouterService implements TurnProfiles {
   private artifacts: TaskArtifacts | null = null
   /** Cross-device collaboration; no peer tools or context until attached and active. */
   private peers: RouterPeers | null = null
+  /** Writes new threads' titles; without it a thread keeps its first message's first line. */
+  private titles: ThreadTitles | null = null
 
   constructor(
     private readonly store: RouterStore,
@@ -331,7 +334,10 @@ export class RouterService implements TurnProfiles {
       ...(agents.length ? { agents } : {}),
       ...(mentions.length ? { mentions } : {})
     }
-    router.title ??= titleOf(input.text || attachments.map((a) => a.name).join(', '))
+    if (router.title === null) {
+      router.title = titleOf(input.text || attachments.map((a) => a.name).join(', '))
+      void this.summarizeTitle(router, input.text, router.title)
+    }
     this.put(router, {
       id: input.commandId,
       kind: 'user',
@@ -788,6 +794,25 @@ export class RouterService implements TurnProfiles {
   /** The notes agents may use: none while Notes are off in Settings → Features. */
   private activeNotes(): AgentNotes | null {
     return this.host.settings().features.notes ? this.notes : null
+  }
+
+  /** Lets new threads get a summarized title from their first message. */
+  attachTitles(titles: ThreadTitles): void {
+    this.titles = titles
+  }
+
+  /**
+   * Replaces a new thread's first-line title with a summary, once. A title the user set
+   * meanwhile wins; the thread keeps its place in the list.
+   */
+  private async summarizeTitle(router: Router, text: string, fallback: string): Promise<void> {
+    if (!this.titles || !text.trim()) return
+    const title = await this.titles.summarize(text, router.engine)
+    if (!title || this.closed || router.title !== fallback || title === fallback) return
+    if (this.routers.get(router.id) !== router) return
+    router.title = title
+    this.dirty.add(router.id)
+    this.flush()
   }
 
   attachPeers(peers: RouterPeers): void {
