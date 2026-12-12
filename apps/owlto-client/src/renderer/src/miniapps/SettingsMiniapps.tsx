@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MINIAPP_SKILL_NAME } from '../../../shared/miniapps'
 import { PathChangeButton, PathField, PathResetButton } from '../app/PathField'
 import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'
-import { useFilesStore } from '../files/store'
+import { MiniappSkillViewer } from './MiniappSkillViewer'
 
 /** Settings → Features → Mini apps, while they are on: the Apps folder and the agent skill. */
 export function MiniappsFeatureSettings() {
@@ -16,23 +17,19 @@ export function MiniappsFeatureSettings() {
   )
 }
 
-/** The skill Owlto bundles for agents that build mini apps; clicking it opens the file viewer. */
+/** The skill Owlto bundles for agents that build mini apps; clicking it shows it here. */
 function SkillRow() {
   const { t } = useTranslation()
-  const leaveSettings = useAppStore((s) => s.leaveSettings)
-  const openFile = useFilesStore((s) => s.openFile)
+  const [open, setOpen] = useState(false)
   return (
     <SettingRow label={t('features.miniappSkill')}>
       <PathField
         path={`${MINIAPP_SKILL_NAME}/SKILL.md`}
         kind="file"
         revealLabel={t('features.miniappSkillOpen')}
-        onReveal={async () => {
-          // The viewer lives in the main window's right sidebar, which Settings covers.
-          leaveSettings()
-          openFile({ ref: 'SKILL.md', base: { kind: 'miniappSkill' } })
-        }}
+        onReveal={async () => setOpen(true)}
       />
+      {open ? <MiniappSkillViewer onClose={() => setOpen(false)} /> : null}
     </SettingRow>
   )
 }

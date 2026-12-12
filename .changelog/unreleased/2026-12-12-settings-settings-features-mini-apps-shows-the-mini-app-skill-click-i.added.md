@@ -1,1 +1,1 @@
-- Settings: Features → Mini apps shows the mini app skill; click it to read it in the file viewer, where Markdown frontmatter now shows as YAML. (#324)
+- Settings: Features → Mini apps shows the mini app skill; click it to read it in place; the file viewer now shows Markdown frontmatter as YAML. (#324)

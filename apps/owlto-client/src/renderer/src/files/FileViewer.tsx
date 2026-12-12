@@ -17,25 +17,19 @@ import {
   MenuTrigger
 } from '@renderer/components/ui/menu'
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
-import { code } from '@streamdown/code'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Streamdown } from 'streamdown'
-import { type FilePreview, frontmatterAsCode } from '../../../shared/file-preview'
+import type { FilePreview } from '../../../shared/file-preview'
 import type { OpenInApp } from '../../../shared/open-in'
 import { failureMessage } from '../app/failures'
-import { markdownLinkComponents } from '../app/MarkdownLink'
-import { mermaidRenderer } from '../app/MermaidDiagram'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from '../router/store'
 import { CodeView } from './CodeView'
-import { FileBaseContext } from './FileLink'
-import { markdownRemarkPlugins } from './remark-file-links'
+import { FileMarkdown } from './FileMarkdown'
 import { type FileTab, useFilesStore } from './store'
 import './files.css'
 import { useViewingRemote } from '../remote/viewing'
 
-const plugins = { code, renderers: [mermaidRenderer] }
 const MARKDOWN = /\.(md|mdx|markdown)$/i
 
 const tabName = (tab: FileTab) =>
@@ -329,18 +323,7 @@ function PreviewBody({
         </p>
       ) : null}
       {MARKDOWN.test(preview.name) && !source ? (
-        <FileBaseContext.Provider value={{ kind: 'file', path: preview.path }}>
-          <div className="owlto-markdown markdown-body file-viewer-markdown">
-            <Streamdown
-              plugins={plugins}
-              controls={false}
-              components={markdownLinkComponents}
-              remarkPlugins={markdownRemarkPlugins}
-            >
-              {frontmatterAsCode(body.text)}
-            </Streamdown>
-          </div>
-        </FileBaseContext.Provider>
+        <FileMarkdown text={body.text} path={preview.path} />
       ) : (
         <CodeView text={body.text} line={preview.line} />
       )}
