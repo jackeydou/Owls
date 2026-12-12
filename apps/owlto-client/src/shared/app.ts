@@ -380,6 +380,9 @@ export type Skin = z.infer<typeof skinSchema>
  */
 export const onboardingStateSchema = z.enum(['pending', 'skipped', 'done'])
 export type OnboardingState = z.infer<typeof onboardingStateSchema>
+/** The key that sends a message: `enter`, or `mod-enter` (Command-Enter); the other one starts a new line. */
+export const sendKeySchema = z.enum(['enter', 'mod-enter'])
+export type SendKey = z.infer<typeof sendKeySchema>
 /** Where notes live; see `settingsSchema.notesLocation`. */
 export const notesLocationSchema = z.enum(['local', 'icloud'])
 export type NotesLocation = z.infer<typeof notesLocationSchema>
@@ -391,6 +394,8 @@ export const settingsSchema = z.object({
   /** Added later, so older rows get `standard`. */
   skin: skinSchema.catch('standard').default('standard'),
   language: z.enum(['en', 'zh-CN']),
+  /** Added later, so older rows send with Enter. */
+  sendKey: sendKeySchema.catch('enter').default('enter'),
   /** Rows saved before the doodle owls name a logo that no longer exists; they get the default. */
   appLogo: appLogoSchema.catch(defaultAppLogo),
   sidebarCollapsed: z.boolean(),

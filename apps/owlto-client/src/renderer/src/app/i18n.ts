@@ -112,6 +112,11 @@ const en = {
   'agentsPage.modelOf': '{{agent}} model',
   'agentsPage.effortOf': '{{agent}} reasoning effort',
   'notifications.title': 'Notifications',
+  'messages.title': 'Messages',
+  sendKey: 'Send with',
+  sendKeyBody: 'The other one starts a new line.',
+  'sendKey.enter': 'Enter',
+  'sendKey.mod-enter': '⌘ Enter',
   requestNotifications: 'Notify me when needed',
   requestNotificationsBody:
     'While Owlto is in the background, show a notification and a dock badge when a worker asks for approval or has a question.',
@@ -323,6 +328,11 @@ const zh: Record<keyof typeof en, string> = {
   'agentsPage.modelOf': '{{agent}} 模型',
   'agentsPage.effortOf': '{{agent}} 思考强度',
   'notifications.title': '通知',
+  'messages.title': '消息',
+  sendKey: '发送消息',
+  sendKeyBody: '另一个用于换行。',
+  'sendKey.enter': 'Enter',
+  'sendKey.mod-enter': '⌘ Enter',
   requestNotifications: '需要我时通知我',
   requestNotificationsBody:
     'Owlto 在后台时，Worker 请求批准或提问会弹出通知，并在 Dock 图标上显示数量。',

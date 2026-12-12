@@ -1,7 +1,8 @@
+import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
-import { settingsSchema, skinSchema } from '../../../shared/app'
+import { type SendKey, sendKeySchema, settingsSchema, skinSchema } from '../../../shared/app'
 import { UpdatesSettings } from '../updates/SettingsUpdates'
 import { AppLogoSetting } from './AppLogoSetting'
 import { SettingRow } from './SettingRow'
@@ -71,6 +72,23 @@ function AppearanceSettings() {
   )
 }
 
+/** Which key sends a message from every message box; the other one starts a new line. */
+function SendKeyRow() {
+  const { t } = useTranslation()
+  const settings = useAppStore((s) => s.settings)
+  const saveSettings = useAppStore((s) => s.saveSettings)
+  return (
+    <SettingRow label={t('sendKey')} description={t('sendKeyBody')}>
+      <SegmentedControl<SendKey>
+        label={t('sendKey')}
+        value={settings.sendKey}
+        options={sendKeySchema.options.map((value) => ({ value, label: t(`sendKey.${value}`) }))}
+        onValueChange={(sendKey) => void saveSettings({ ...settings, sendKey })}
+      />
+    </SettingRow>
+  )
+}
+
 /** System notifications and the dock badge for workers waiting on the user. */
 function RequestNotificationsRow() {
   const { t } = useTranslation()
@@ -104,6 +122,8 @@ export function GeneralSettingsPane() {
       <ProfileSettings />
       <h3 className="owlto-settings-heading">{t('appearance')}</h3>
       <AppearanceSettings />
+      <h3 className="owlto-settings-heading">{t('messages.title')}</h3>
+      <SendKeyRow />
       <h3 className="owlto-settings-heading">{t('notifications.title')}</h3>
       <RequestNotificationsRow />
       <h3 className="owlto-settings-heading">{t('updates.title')}</h3>

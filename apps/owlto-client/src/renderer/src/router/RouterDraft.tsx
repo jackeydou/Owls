@@ -28,6 +28,7 @@ import { savedDraft, useDraftStore } from './drafts'
 import { chipsIn, MentionNode } from './MentionChip'
 import { ProjectIcon } from './ProjectIcon'
 import { type DraftQuote, withQuotes } from './quotes'
+import { isSendKeyEvent } from './send-key'
 import { type SendTarget, useRouterStore } from './store'
 import { WorkerDot } from './WorkerLink'
 
@@ -198,7 +199,6 @@ export function useRouterDraft({
   projectId,
   router,
   target,
-  isSendKey,
   disabled = false,
   onThread,
   linkedCards,
@@ -210,7 +210,6 @@ export function useRouterDraft({
   projectId: string | null
   router: Router | undefined
   target?: RouterWorker | null
-  isSendKey: (event: KeyboardEvent) => boolean
   disabled?: boolean
   /** Told which thread took the first message of a new one. */
   onThread?: (threadId: string) => void
@@ -227,6 +226,7 @@ export function useRouterDraft({
 }) {
   const { t } = useTranslation()
   const { createThread, send, sending } = useRouterStore()
+  const sendKey = useAppStore((s) => s.settings.sendKey)
   /** A thread made by a send that failed, so trying again does not leave another. */
   const created = useRef<Router | null>(null)
   // The draft left here last time, read once: the editor starts from it.
@@ -401,7 +401,7 @@ export function useRouterDraft({
       attachments.removeLast()
       return true
     }
-    if (isSendKey(event) && !event.isComposing) {
+    if (isSendKeyEvent(sendKey, event) && !event.isComposing) {
       event.preventDefault()
       void submit()
       return true
