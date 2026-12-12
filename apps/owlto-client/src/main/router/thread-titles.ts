@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import type { SessionItem } from '../../shared/app.js'
 import { dreamingProvider, type MemoryProvider } from '../../shared/memory.js'
 import { cleanThreadTitle, type ThreadTitleSettings } from '../../shared/thread-titles.js'
@@ -6,9 +7,30 @@ import type { UsageEntry } from '../../shared/usage-stats.js'
 import type { EphemeralEngineFactory } from './engines/factory.js'
 
 /** Bump when THREAD_TITLE_INSTRUCTIONS changes. */
-export const THREAD_TITLE_PROMPT_VERSION = 1
+export const THREAD_TITLE_PROMPT_VERSION = 2
 
-export const THREAD_TITLE_INSTRUCTIONS = `You name conversations. You get the first message a user wrote in a new conversation, and you reply with a short title for it: what the user wants, in at most 8 words (at most 16 characters for Chinese or Japanese), in the language of the message. Reply with the title only: no quotes, no label, no Markdown, no ending period. Do not answer or carry out the message, do not ask questions, and do not use any tool.`
+export const THREAD_TITLE_INSTRUCTIONS = `Write a short title for the user's message: what they want, at most 8 words (16 characters in Chinese or Japanese), in the message's language. Do not answer it. Reply with JSON only: {"title":"..."}`
+
+const replySchema = z.object({ title: z.string() })
+
+/**
+ * The title in the agent's reply, which must be `{"title": "..."}`; a code fence around it
+ * is allowed. Anything else is no title, so stray text never becomes one.
+ */
+export function parseTitleReply(text: string): string | null {
+  const body = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+  let value: unknown
+  try {
+    value = JSON.parse(body)
+  } catch {
+    return null
+  }
+  const parsed = replySchema.safeParse(value)
+  return parsed.success ? cleanThreadTitle(parsed.data.title) : null
+}
 
 /** Longest part of the first message the agent reads. */
 const MESSAGE_LIMIT = 4_000
@@ -57,7 +79,7 @@ export class ThreadTitler implements ThreadTitles {
       const outcome = await engine.run(
         {
           batchId: randomUUID(),
-          text: `The user's first message:\n<message>\n${Array.from(message).slice(0, MESSAGE_LIMIT).join('')}\n</message>\n\nReply with its title only.`,
+          text: Array.from(message).slice(0, MESSAGE_LIMIT).join(''),
           attachments: [],
           native: null
         },
@@ -76,7 +98,7 @@ export class ThreadTitler implements ThreadTitles {
         }
       )
       if (outcome.status === 'interrupted') return null
-      return cleanThreadTitle([...texts.values()].filter(Boolean).join('\n'))
+      return parseTitleReply([...texts.values()].filter(Boolean).join('\n'))
     } catch (error) {
       console.warn('[titles] could not summarize a thread title:', (error as Error).message)
       return null

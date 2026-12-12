@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url)
 const {
   ThreadTitler,
   cleanThreadTitle,
+  parseTitleReply,
   threadTitleSettingsSchema,
   titleAgent
 } = require('../../out/main/app/runtime.js')
@@ -71,8 +72,8 @@ test('the titler runs one turn on the chosen agent and cleans its reply', async 
       requests.push(request)
       return {
         async run(input, sink) {
-          assert.match(input.text, /<message>\nhello there\n<\/message>/)
-          sink.item({ id: 'a', kind: 'assistant', text: 'Title: "Say hello."' })
+          assert.equal(input.text, 'hello there')
+          sink.item({ id: 'a', kind: 'assistant', text: '```json\n{"title": "Say hello."}\n```' })
           sink.usage({
             input: 3,
             output: 2,
@@ -148,4 +149,13 @@ test('cleanThreadTitle keeps one short line without decoration', () => {
   assert.equal(cleanThreadTitle('   '), null)
   assert.equal(Array.from(cleanThreadTitle('长'.repeat(100))).length, 60)
   assert.deepEqual(threadTitleSettingsSchema.parse({}), on)
+})
+
+test('only a JSON reply with a title becomes a title', () => {
+  assert.equal(parseTitleReply('{"title":"修复 Safari 导出按钮"}'), '修复 Safari 导出按钮')
+  assert.equal(parseTitleReply(' ```\n{"title": "Plan the launch"}\n``` '), 'Plan the launch')
+  assert.equal(parseTitleReply('Sure! Here is a title: Plan the launch'), null)
+  assert.equal(parseTitleReply('{"title":"Plan"} and some more text'), null)
+  assert.equal(parseTitleReply('{"name":"Plan"}'), null)
+  assert.equal(parseTitleReply('{"title":"   "}'), null)
 })

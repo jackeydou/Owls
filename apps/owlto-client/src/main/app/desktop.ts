@@ -509,7 +509,8 @@ void app
           {
             instructions: THREAD_TITLE_INSTRUCTIONS,
             promptVersion: THREAD_TITLE_PROMPT_VERSION,
-            tag: 'title'
+            tag: 'title',
+            replaceBase: true
           }
         ),
         settings: () => settings().titles,

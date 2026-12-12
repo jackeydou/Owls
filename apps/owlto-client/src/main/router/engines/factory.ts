@@ -191,7 +191,13 @@ export type EphemeralEngineFactory = (request: EphemeralEngineRequest) => Router
  */
 export function ephemeralEngineFactory(
   deps: EngineDeps & { cwd: () => string },
-  prompt: { instructions: string; promptVersion: number; tag: string }
+  prompt: {
+    instructions: string
+    promptVersion: number
+    tag: string
+    /** The instructions replace the agent's own system prompt where it allows (Codex). */
+    replaceBase?: boolean
+  }
 ): EphemeralEngineFactory {
   const version = `${appPackage.version}+${prompt.tag}.${prompt.promptVersion}`
   return (request) => {
@@ -259,7 +265,8 @@ export function ephemeralEngineFactory(
       promptVersion: prompt.promptVersion,
       tools: request.tools,
       state: () => '',
-      ephemeral: true
+      ephemeral: true,
+      replaceBase: prompt.replaceBase ?? false
     })
   }
 }
