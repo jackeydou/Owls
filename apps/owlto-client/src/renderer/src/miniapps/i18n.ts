@@ -84,6 +84,8 @@ export const miniappsEn = {
   'miniapps.share.exportHint':
     'Saves the source, signed by this Mac. Its data and your permissions stay here.',
   'miniapps.share.exportFailed': 'Could not export the app.',
+  'miniapps.share.exportLabel': 'Export {{name}} as a file to share',
+  'miniapps.share.exportShort': 'Share as a file',
   'miniapps.share.buildFailed': 'The app does not build, so it cannot be shared yet.',
   'miniapps.share.import': 'Import app',
   'miniapps.share.importLabel': 'Import a shared mini app file',
@@ -203,6 +205,8 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.share.exported': '已保存 {{file}}',
   'miniapps.share.exportHint': '只导出源码，由这台 Mac 签名。数据和你给的权限留在本机。',
   'miniapps.share.exportFailed': '导出失败。',
+  'miniapps.share.exportLabel': '把 {{name}} 导出为文件分享',
+  'miniapps.share.exportShort': '导出分享',
   'miniapps.share.buildFailed': '这个小应用现在构建不通过，暂时不能分享。',
   'miniapps.share.import': '导入小应用',
   'miniapps.share.importLabel': '导入别人分享的小应用文件',

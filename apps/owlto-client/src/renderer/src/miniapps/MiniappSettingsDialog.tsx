@@ -3,7 +3,7 @@ import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { TrashIcon, UploadIcon, XIcon } from '@renderer/components/ui/icons'
+import { FileExportIcon, TrashIcon, XIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { ShortcutRecorder } from '@renderer/components/ui/shortcut-recorder'
 import { Switch } from '@renderer/components/ui/switch'
@@ -383,7 +383,7 @@ function ShareSection({ appId }: { appId: string }) {
         <ActionButton
           variant="outline"
           size="sm"
-          icon={<UploadIcon size={14} />}
+          icon={<FileExportIcon size={14} />}
           onAction={exportApp}
         >
           {t('miniapps.share.exportButton')}

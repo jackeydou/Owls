@@ -10,21 +10,28 @@
   align-items: center;
   gap: 10px;
 }
-/* The row's settings button sits over its right end; the open button keeps the whole row. */
+/* The row's export and settings buttons sit over its right end, shown on hover; the open
+   button keeps the whole row. */
 .router-right-cards.miniapps-list li > button:first-child {
-  padding-right: 40px;
+  padding-right: 70px;
 }
-.router-right-cards.miniapps-list .miniapps-settings {
+.router-right-cards.miniapps-list .miniapps-row-action {
   position: absolute;
-  right: 6px;
   justify-content: center;
   width: 28px;
   height: 28px;
   padding: 0;
   opacity: 0;
 }
-.router-right-cards.miniapps-list li:hover .miniapps-settings,
-.router-right-cards.miniapps-list .miniapps-settings:focus-visible {
+.router-right-cards.miniapps-list .miniapps-settings {
+  right: 6px;
+}
+.router-right-cards.miniapps-list .miniapps-export {
+  right: 36px;
+}
+.router-right-cards.miniapps-list li:hover .miniapps-row-action,
+.router-right-cards.miniapps-list .miniapps-row-action:focus-visible,
+.router-right-cards.miniapps-list .miniapps-row-action[aria-busy="true"] {
   opacity: 1;
 }
 .router-right-cards.miniapps-list button:disabled {

@@ -2,7 +2,8 @@ import { ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   BrainIcon,
-  DownloadIcon,
+  FileExportIcon,
+  FileImportIcon,
   LoaderIcon,
   SlidersIcon,
   SparklesIcon
@@ -35,7 +36,7 @@ export function MiniappsPane() {
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
   const [skillOpen, setSkillOpen] = useState(false)
   const [importing, setImporting] = useState<MiniappSharePreview | null>(null)
-  const [importProblem, setImportProblem] = useState<string | null>(null)
+  const [shareProblem, setShareProblem] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     const reply = await window.owlto.miniapps.list()
@@ -73,19 +74,38 @@ export function MiniappsPane() {
 
   // Opens a shared app file; a file that fails its checks says why under the header.
   const openShare = async () => {
-    setImportProblem(null)
+    setShareProblem(null)
     const reply = await window.owlto.miniapps.openShare()
     if (!reply.ok) {
-      setImportProblem(reply.error.message || t('miniapps.share.importFailed'))
+      setShareProblem(reply.error.message || t('miniapps.share.importFailed'))
       throw new Error(reply.error.message)
     }
     const result = reply.value
     if (result.kind === 'invalid') {
-      setImportProblem(t(`miniapps.share.problem.${result.problem}`))
+      setShareProblem(t(`miniapps.share.problem.${result.problem}`))
       throw new Error(result.problem)
     }
     if (result.kind === 'ready') setImporting(result.preview)
     return 'quiet' as const
+  }
+
+  // Exports an app from its row, as its settings do; a problem shows under the header.
+  const exportApp = async (app: MiniappSummary) => {
+    setShareProblem(null)
+    const reply = await window.owlto.miniapps.exportShare(app.id)
+    if (!reply.ok) {
+      setShareProblem(reply.error.message || t('miniapps.share.exportFailed'))
+      throw new Error(reply.error.message)
+    }
+    const result = reply.value
+    if (result.kind === 'canceled') return 'quiet' as const
+    if (result.kind === 'saved') return 'done' as const
+    setShareProblem(
+      result.kind === 'buildFailed'
+        ? t('miniapps.share.buildFailed')
+        : t(`miniapps.share.problem.${result.problem}`)
+    )
+    throw new Error(result.kind)
   }
 
   return (
@@ -97,7 +117,7 @@ export function MiniappsPane() {
           label={t('miniapps.share.importLabel')}
           tooltip={t('miniapps.share.import')}
           tooltipSide="left"
-          icon={<DownloadIcon size={16} />}
+          icon={<FileImportIcon size={16} />}
           onAction={openShare}
         />
         <IconButton
@@ -109,9 +129,9 @@ export function MiniappsPane() {
           onClick={() => setSkillOpen(true)}
         />
       </header>
-      {importProblem ? (
+      {shareProblem ? (
         <p className="miniapps-share-problem" role="alert">
-          {importProblem}
+          {shareProblem}
         </p>
       ) : null}
       {listing.kind === 'loading' ? (
@@ -151,8 +171,15 @@ export function MiniappsPane() {
                     </small>
                   </span>
                 </button>
+                <ActionIconButton
+                  className="miniapps-row-action miniapps-export"
+                  icon={<FileExportIcon size={15} />}
+                  label={t('miniapps.share.exportLabel', { name: app.name })}
+                  tooltip={t('miniapps.share.exportShort')}
+                  onAction={() => exportApp(app)}
+                />
                 <IconButton
-                  className="miniapps-settings"
+                  className="miniapps-row-action miniapps-settings"
                   icon={<SlidersIcon size={15} />}
                   label={t('miniapps.settings.open', { name: app.name })}
                   tooltip={t('miniapps.settings.openShort')}
