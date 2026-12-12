@@ -11,6 +11,28 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1200
+
+### Highlights
+
+- Stable release with everything since 2026.12.1100: new threads get a short summarized title, Enter now sends messages by default (choose Enter or Command-Enter in Settings → General), and mini apps can be shared and updated as signed .owltoapp files.
+
+### Changes
+
+- Mini apps (experiment): share an app as a signed .owltoapp file from its settings, and import one from the Mini apps tab. Only the source is shared; Owlto checks the signature, builds the app on your Mac, and the app starts with nothing allowed. (#328)
+
+- Mini apps (experiment): a newer shared file of an app you imported, signed by the same author, now updates it in place. The update shows what it newly asks for, which starts not allowed, and keeps the app's data and settings; older files are refused. (#330)
+
+- Messages: web links show the site's own icon when it has one, fetched once per site and cached; links without one keep the globe. (#331)
+
+- Settings: choose Enter or Command-Enter to send messages in General; Enter is the default, so the thread message box now sends with Enter. (#326)
+
+### Fixes
+
+- Mini apps (experiment): reading the selected text now works in Chrome and Electron apps such as Lark, Notion, and Cursor. When an app does not report its selection to Accessibility, Owlto presses ⌘C in it as the hotkey opens the panel and then puts your clipboard back as it was. (#327)
+
+- Messages: the globe icon before a link now lines up with the link text. (#329)
+
 ## 2026.12.1200-beta.1
 
 ### Highlights
