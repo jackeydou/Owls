@@ -44,6 +44,7 @@ import type {
   MemorySave,
   MemoryView
 } from '../../shared/memory.js'
+import { MINIAPP_SKILL_NAME } from '../../shared/miniapps.js'
 import type {
   CloneProject,
   CreateProject,
@@ -451,11 +452,22 @@ export class OwltoHost {
       if (!location || !(await atOrUnder(root.path, location))) roots.push(root)
     const artifacts = this.router?.artifactsRoot()
     if (artifacts) roots.push({ path: artifacts, name: basename(artifacts), resolved: true })
+    const skill = this.miniappSkillFolder()
+    if (skill) roots.push({ path: skill, name: MINIAPP_SKILL_NAME })
     return { roots, reserved: location ? [location] : [] }
+  }
+  /** The bundled mini app skill's folder, readable in the viewer while mini apps are on. */
+  private miniappSkillFolder(): string | null {
+    const file = this.router?.miniappSkillFile() ?? null
+    return file && this.miniappsEnabled() ? dirname(file) : null
   }
   /** The folders a relative path is tried under, most specific first. */
   private previewBases(base: FileBase): string[] {
     if (base.kind === 'none') return []
+    if (base.kind === 'miniappSkill') {
+      const skill = this.miniappSkillFolder()
+      return skill ? [skill] : []
+    }
     if (base.kind === 'file') return [dirname(base.path)]
     if (base.kind === 'worker') return [this.workerFolder(base)]
     const { workers, sessions, projects } = this.snapshot()

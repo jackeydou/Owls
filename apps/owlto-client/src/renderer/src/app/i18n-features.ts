@@ -14,7 +14,10 @@ export const featuresEn = {
     'Adds the Notes page and tab, and lets you save messages as notes. The Router and workers can read and save notes.',
   'features.miniapps': 'Turn on Mini apps',
   'features.miniappsHelp':
-    'Ask the Router for a small app, such as an English grammar helper, and use it in its own window. Adds the Apps project and a Mini apps tab in the right sidebar. Apps can use AI on your agent after you allow it.'
+    'Ask the Router for a small app, such as an English grammar helper, and use it in its own window. Adds the Apps project and a Mini apps tab in the right sidebar. Apps can use AI on your agent after you allow it.',
+  'features.miniappSkill': 'Mini app skill',
+  'features.miniappSkillOpen': 'View',
+  'features.miniappSkillMissing': 'Could not read the mini app skill.'
 }
 
 export const featuresZh: Record<keyof typeof featuresEn, string> = {
@@ -32,5 +35,8 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
     '加上笔记页面和右侧栏标签，可以把消息存成笔记。Router 和 worker 可以读取和保存笔记。',
   'features.miniapps': '启用小应用',
   'features.miniappsHelp':
-    '让 Router 帮你做一个小应用，比如英语语法助手，并在单独的窗口里使用。打开后会出现 Apps 项目和右侧栏的「小应用」标签。经你允许后，小应用可以通过你的 agent 使用 AI。'
+    '让 Router 帮你做一个小应用，比如英语语法助手，并在单独的窗口里使用。打开后会出现 Apps 项目和右侧栏的「小应用」标签。经你允许后，小应用可以通过你的 agent 使用 AI。',
+  'features.miniappSkill': '小应用技能',
+  'features.miniappSkillOpen': '查看',
+  'features.miniappSkillMissing': '读不到小应用技能。'
 }

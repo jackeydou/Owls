@@ -9,6 +9,7 @@ export { commandReceiptSchema, deviceCommandSchema } from '../../shared/device.j
 export { defaultDeviceIcon } from '../../shared/device-icons.js'
 export * as feedback from '../../shared/feedback.js'
 export {
+  frontmatterAsCode,
   isLocalHref,
   looksLikeFilePath,
   parseFileRef

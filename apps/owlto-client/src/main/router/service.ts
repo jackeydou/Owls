@@ -177,6 +177,7 @@ export class RouterService implements TurnProfiles {
   private browser: WorkerBrowser | null = null
   private simulator: WorkerSimulator | null = null
   private miniapps: WorkerMiniapps | null = null
+  private miniappSkill: string | null = null
   /** The user's Notes, for the note tools; the tools are left out until attached. */
   private notes: AgentNotes | null = null
   /** Task artifacts folders; workers get no previews until attached. */
@@ -774,10 +775,16 @@ export class RouterService implements TurnProfiles {
   /** Gives workers in the Apps project the `app_*` tools and names the skill that explains them. */
   attachMiniapps(miniapps: WorkerMiniapps, skillFile: string): void {
     this.miniapps = miniapps
+    this.miniappSkill = skillFile
     this.pool.attachMiniapps({
       skillFile,
       reportProblem: (appId) => miniapps.reportProblem(appId)
     })
+  }
+
+  /** The bundled mini app skill's SKILL.md; null until mini apps are attached. */
+  miniappSkillFile(): string | null {
+    return this.miniappSkill
   }
 
   /** Gives agents the note tools. Threads started before this pick it up on their next turn. */
