@@ -1,6 +1,6 @@
 {
   "name": "owlto",
-  "version": "2026.12.1200-beta.1",
+  "version": "2026.12.1200",
   "description": "",
   "main": "index.js",
   "scripts": {
