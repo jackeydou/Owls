@@ -73,7 +73,8 @@
   outline: 2px solid var(--owl-focus-ring);
   outline-offset: 2px;
 }
-.worker-state[data-state="done"] {
+.worker-state[data-state="done"],
+.worker-state[data-state="resolved"] {
   color: var(--owl-run);
 }
 .worker-state[data-state="waiting"],
