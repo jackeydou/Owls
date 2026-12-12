@@ -16,7 +16,8 @@ import SwiftUI
 ///                                                                       between devices
 ///   -OwltoDevThread <title>                                             with thread or worker:
 ///                                                                       the thread with this title
-///   -skin standard|doodle|night                                             override the Style setting
+///   -skin standard|doodle|night                                         override the Style setting
+///   -notesTab YES|NO                                                    override the Notes tab switch
 enum DevLaunch {
   static var pendingOpen: String? = UserDefaults.standard.string(forKey: "OwltoDevOpen")
   static let pendingThread: String? = UserDefaults.standard.string(forKey: "OwltoDevThread")
@@ -36,7 +37,7 @@ enum DevLaunch {
     }
     switch defaults.string(forKey: "OwltoDevTab") {
     case "inbox": nav.tab = .inbox
-    case "notes": nav.tab = .notes
+    case "notes": if defaults.bool(forKey: NotesTab.storageKey) { nav.tab = .notes }
     case "settings", "devices": nav.showSettings = true
     default: break
     }

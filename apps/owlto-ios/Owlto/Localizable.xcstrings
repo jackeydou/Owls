@@ -799,6 +799,16 @@
         }
       }
     },
+    "Features": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功能"
+          }
+        }
+      }
+    },
     "File not found": {
       "localizations": {
         "zh-Hans": {

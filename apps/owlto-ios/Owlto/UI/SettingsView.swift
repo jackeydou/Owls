@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Settings, opened from the top right of every tab: the paired Macs (which one is shown, who
-/// is online, pairing or removing one), the app's style and theme, and this phone's identity.
+/// is online, pairing or removing one), the app's style and theme, the optional tabs, and this
+/// phone's identity.
 /// Only two Macs show at once; the rest fold under "Other devices".
 struct SettingsView: View {
   @Environment(RemoteHub.self) private var hub
@@ -11,6 +12,7 @@ struct SettingsView: View {
   @State private var showOthers = false
   @AppStorage(Skin.storageKey) private var skin: Skin = .night
   @AppStorage(ColorMode.storageKey) private var colorMode: ColorMode = .system
+  @AppStorage(NotesTab.storageKey) private var notesTab = false
 
   var body: some View {
     let hosts = ordered
@@ -59,6 +61,17 @@ struct SettingsView: View {
 
         label("Theme").padding(.top, 10)
         SegmentedPills(selection: $colorMode, options: ColorMode.allCases.map { ($0, Text($0.label)) })
+
+        label("Features").padding(.top, 10)
+        Toggle(isOn: $notesTab) {
+          Label("Notes", systemImage: "doc.text")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Theme.foreground)
+        }
+        .tint(Theme.primary)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 52)
+        .owlCard(Theme.card, radius: 20)
 
         label("This phone").padding(.top, 10)
         VStack(spacing: 0) {
