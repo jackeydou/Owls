@@ -312,7 +312,10 @@ const api: OwltoAPI = {
     },
     skillTargets: () => ipcRenderer.invoke('owlto:miniapps-skill-targets'),
     installSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-install', target),
-    removeSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-remove', target)
+    removeSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-remove', target),
+    exportShare: (appId) => ipcRenderer.invoke('owlto:miniapps-share-export', appId),
+    openShare: () => ipcRenderer.invoke('owlto:miniapps-share-open'),
+    importShare: (token) => ipcRenderer.invoke('owlto:miniapps-share-import', token)
   }
 }
 // A stream port cannot cross the context bridge, so it goes to the page as a window message.

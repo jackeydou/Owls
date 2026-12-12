@@ -272,6 +272,8 @@ Release MR flow:
   rendering): `docs/TASK_PREVIEWS.md`.
 - Note directives (`::html{src=…}`, note assets folder, `owlto-note-asset://`):
   `docs/NOTE_DIRECTIVES.md`.
+- Mini app sharing (signed source-only `.owltoapp` files, import checks):
+  `docs/MINIAPP_SHARING.md`.
 - Agent app debugging: `apps/owlto-client/scripts/debug-app.mjs` and
   `.agents/skills/owlto-app-debug/SKILL.md`.
 

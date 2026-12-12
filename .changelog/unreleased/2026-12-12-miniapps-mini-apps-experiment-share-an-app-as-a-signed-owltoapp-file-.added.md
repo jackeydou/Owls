@@ -1,0 +1,1 @@
+- Mini apps (experiment): share an app as a signed .owltoapp file from its settings, and import one from the Mini apps tab. Only the source is shared; Owlto checks the signature, builds the app on your Mac, and the app starts with nothing allowed.

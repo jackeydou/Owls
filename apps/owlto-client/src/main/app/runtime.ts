@@ -120,6 +120,17 @@ export { saveMiniappSettings } from '../miniapps/details.js'
 export { miniappOpener } from '../miniapps/open.js'
 export { removeMiniapp } from '../miniapps/remove.js'
 export { MiniappService } from '../miniapps/service.js'
+export {
+  collectShareFiles,
+  freeAppId,
+  newShareKeyPair,
+  packShare,
+  readShare,
+  shareDigest,
+  shareFingerprint,
+  sharePathAllowed
+} from '../miniapps/share.js'
+export { MiniappSharing } from '../miniapps/sharing.js'
 export { MiniappSkillInstaller } from '../miniapps/skill.js'
 export { MiniappStore } from '../miniapps/store.js'
 export { COPY_TIMEOUT_MS, MiniappSystem, selectedTextIn } from '../miniapps/system.js'

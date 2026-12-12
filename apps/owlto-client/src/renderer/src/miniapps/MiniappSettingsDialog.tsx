@@ -3,7 +3,7 @@ import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { TrashIcon, XIcon } from '@renderer/components/ui/icons'
+import { TrashIcon, UploadIcon, XIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { ShortcutRecorder } from '@renderer/components/ui/shortcut-recorder'
 import { Switch } from '@renderer/components/ui/switch'
@@ -137,6 +137,7 @@ export function MiniappSettingsDialog({ appId, onClose }: { appId: string; onClo
             <PermissionsSection detail={detail} onGrant={grant} />
             <AiSection detail={detail} draft={draft} onChange={change} />
             <NetworkSection detail={detail} draft={draft} onChange={(hosts) => change({ hosts })} />
+            <ShareSection appId={appId} />
             <CallLog detail={detail} />
           </div>
           <footer className="miniapp-settings-foot">
@@ -346,6 +347,52 @@ function NetworkSection({
           />
         </SettingsLine>
       ))}
+    </SettingsGroup>
+  )
+}
+
+/** Exports the app's source as a signed file to send to someone; the result shows below. */
+function ShareSection({ appId }: { appId: string }) {
+  const { t } = useTranslation()
+  const [status, setStatus] = useState<{ text: string; problem: boolean } | null>(null)
+  const exportApp = async () => {
+    setStatus(null)
+    const reply = await window.owlto.miniapps.exportShare(appId)
+    if (!reply.ok) {
+      setStatus({ text: reply.error.message || t('miniapps.share.exportFailed'), problem: true })
+      throw new Error(reply.error.message)
+    }
+    const result = reply.value
+    if (result.kind === 'canceled') return 'quiet' as const
+    if (result.kind === 'saved') {
+      setStatus({ text: t('miniapps.share.exported', { file: result.fileName }), problem: false })
+      return 'done' as const
+    }
+    setStatus({
+      text:
+        result.kind === 'buildFailed'
+          ? t('miniapps.share.buildFailed')
+          : t(`miniapps.share.problem.${result.problem}`),
+      problem: true
+    })
+    throw new Error(result.kind)
+  }
+  return (
+    <SettingsGroup title={t('miniapps.share.title')}>
+      <SettingsLine label={t('miniapps.share.export')}>
+        <ActionButton
+          variant="outline"
+          size="sm"
+          icon={<UploadIcon size={14} />}
+          onAction={exportApp}
+        >
+          {t('miniapps.share.exportButton')}
+        </ActionButton>
+      </SettingsLine>
+      <SettingsLine
+        label={status?.text ?? t('miniapps.share.exportHint')}
+        tone={status?.problem ? 'problem' : 'muted'}
+      />
     </SettingsGroup>
   )
 }

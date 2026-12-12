@@ -96,7 +96,7 @@ const run = (binary: string, args: string[], cwd: string) =>
   })
 
 /** Small assets an app imports, inlined into its bundle: the page serves only the build. */
-const INLINE_ASSETS = ['.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp', '.woff', '.woff2']
+export const INLINE_ASSETS = ['.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp', '.woff', '.woff2']
 
 /**
  * esbuild's arguments for an app, run in its folder, writing to `outfile`. Shared with the

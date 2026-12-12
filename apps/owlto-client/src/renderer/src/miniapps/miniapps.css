@@ -159,3 +159,10 @@
   font-size: var(--owl-text-xs);
   white-space: pre-wrap;
 }
+/* The header's buttons sit together at its right end. */
+.miniapps-pane > header h2 {
+  margin-right: auto;
+}
+.router-right-pane.miniapps-pane > .miniapps-share-problem {
+  color: var(--color-destructive);
+}

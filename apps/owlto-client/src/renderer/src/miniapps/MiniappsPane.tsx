@@ -1,8 +1,16 @@
+import { ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { BrainIcon, LoaderIcon, SlidersIcon, SparklesIcon } from '@renderer/components/ui/icons'
+import {
+  BrainIcon,
+  DownloadIcon,
+  LoaderIcon,
+  SlidersIcon,
+  SparklesIcon
+} from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MiniappSummary } from '../../../shared/miniapps'
+import type { MiniappSharePreview, MiniappSummary } from '../../../shared/miniapps'
+import { MiniappImportDialog } from './MiniappImportDialog'
 import { MiniappSettingsDialog } from './MiniappSettingsDialog'
 import { MiniappSkillDialog } from './MiniappSkillDialog'
 import './miniapps.css'
@@ -26,6 +34,8 @@ export function MiniappsPane() {
   const [failure, setFailure] = useState<OpenFailure | null>(null)
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
   const [skillOpen, setSkillOpen] = useState(false)
+  const [importing, setImporting] = useState<MiniappSharePreview | null>(null)
+  const [importProblem, setImportProblem] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     const reply = await window.owlto.miniapps.list()
@@ -61,10 +71,35 @@ export function MiniappsPane() {
     }
   }
 
+  // Opens a shared app file; a file that fails its checks says why under the header.
+  const openShare = async () => {
+    setImportProblem(null)
+    const reply = await window.owlto.miniapps.openShare()
+    if (!reply.ok) {
+      setImportProblem(reply.error.message || t('miniapps.share.importFailed'))
+      throw new Error(reply.error.message)
+    }
+    const result = reply.value
+    if (result.kind === 'invalid') {
+      setImportProblem(t(`miniapps.share.problem.${result.problem}`))
+      throw new Error(result.problem)
+    }
+    if (result.kind === 'ready') setImporting(result.preview)
+    return 'quiet' as const
+  }
+
   return (
     <section className="router-right-pane miniapps-pane" aria-label={t('router.panel.miniapps')}>
       <header>
         <h2>{t('router.panel.miniapps')}</h2>
+        <ActionIconButton
+          size="sm"
+          label={t('miniapps.share.importLabel')}
+          tooltip={t('miniapps.share.import')}
+          tooltipSide="left"
+          icon={<DownloadIcon size={16} />}
+          onAction={openShare}
+        />
         <IconButton
           size="sm"
           label={t('miniapps.skill.openLabel')}
@@ -74,6 +109,11 @@ export function MiniappsPane() {
           onClick={() => setSkillOpen(true)}
         />
       </header>
+      {importProblem ? (
+        <p className="miniapps-share-problem" role="alert">
+          {importProblem}
+        </p>
+      ) : null}
       {listing.kind === 'loading' ? (
         <p>{t('miniapps.loading')}</p>
       ) : listing.kind === 'error' ? (
@@ -127,6 +167,9 @@ export function MiniappsPane() {
         <MiniappSettingsDialog appId={settingsFor} onClose={() => setSettingsFor(null)} />
       ) : null}
       {skillOpen ? <MiniappSkillDialog onClose={() => setSkillOpen(false)} /> : null}
+      {importing ? (
+        <MiniappImportDialog preview={importing} onClose={() => setImporting(null)} />
+      ) : null}
       {failure ? (
         <div className="miniapps-failure" role="alert">
           <p>{t('miniapps.openFailed', { name: failure.name })}</p>

@@ -219,6 +219,16 @@ export class MiniappService {
     return join(this.home(), appId)
   }
 
+  /** The Apps folder, where every app has its own folder. */
+  appsFolder(): string {
+    return this.home()
+  }
+
+  /** The app's folder, whether or not it exists. */
+  folder(appId: string): string {
+    return this.dir(miniappIdSchema.parse(appId))
+  }
+
   /**
    * The hosts the app's page may reach: those it declares under `network.hosts`, with the
    * `network` permission, that the user approved. Sorted, for a stable policy.
