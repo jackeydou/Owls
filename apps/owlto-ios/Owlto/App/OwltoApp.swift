@@ -30,6 +30,7 @@ struct RootView: View {
   @State private var nav = AppNav()
   @AppStorage(Skin.storageKey) private var skin: Skin = .night
   @AppStorage(ColorMode.storageKey) private var colorMode: ColorMode = .system
+  @AppStorage(NotesTab.storageKey) private var notesTab = false
 
   enum Tab: Hashable {
     case threads, inbox, notes
@@ -46,6 +47,9 @@ struct RootView: View {
       .environment(\.skin, skin)
       .environment(nav)
       .onChange(of: colorMode, initial: true) { _, mode in mode.apply() }
+      .onChange(of: notesTab, initial: true) { _, on in
+        if !on && nav.tab == .notes { nav.tab = .threads }
+      }
       .sheet(isPresented: Binding(get: { hub.justPaired != nil }, set: { if !$0 { hub.justPaired = nil } })) {
         if let result = hub.justPaired { SafetyCodeView(result: result) }
       }
@@ -71,7 +75,7 @@ struct RootView: View {
       TabView(selection: $nav.tab) {
         page(.threads) { ThreadsView() }
         page(.inbox) { NavigationStack { InboxView() } }
-        page(.notes) { NotesView() }
+        if notesTab { page(.notes) { NotesView() } }
       }
       .sideDock()
     }

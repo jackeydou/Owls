@@ -1,0 +1,1 @@
+- iOS: the Notes tab is now opt-in, turned on in Settings → Features → Notes (off by default, like on the Mac), and the bottom dock shows icons only. (#334)
