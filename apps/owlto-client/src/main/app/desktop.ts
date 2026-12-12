@@ -938,7 +938,11 @@ void app
       miniapps,
       windows: miniappWindows,
       panels: miniappPanels,
-      system: miniappSystem
+      system: miniappSystem,
+      readsSelection: (appId) => {
+        const read = miniapps.readManifest(appId)
+        return read.ok && read.manifest.permissions.includes('selection')
+      }
     })
     const hotkeys = new MiniappHotkeys((appId) => {
       if (appsHost.miniappsEnabled()) miniappOpen.pressed(appId)

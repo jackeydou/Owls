@@ -16,18 +16,23 @@ export function miniappOpener(deps: {
   windows: MiniappWindows
   panels: MiniappPanels
   system: MiniappSystem
+  /** Whether `appId` declares the `selection` permission, so its selection is read on open. */
+  readsSelection: (appId: string) => boolean
 }) {
-  const { miniapps, windows, panels, system } = deps
+  const { miniapps, windows, panels, system, readsSelection } = deps
   const open = async (appId: string): Promise<MiniappOpen> => {
     const summary = miniapps.list().find((candidate) => candidate.id === appId)
     if (!summary) throw new Error('That mini app does not exist.')
     // Before anything takes focus: the app in front is the one system calls act on.
     system.remember(appId)
+    // Also before: ⌘C must reach that app, not the panel. It runs while the app builds.
+    const selected = readsSelection(appId) ? system.readSelection(appId) : null
     const surface = miniapps.surface(appId)
     if (!(surface.kind === 'panel' && panels.has(appId))) {
       const built = await miniapps.build(appId)
       if (!built.ok) return { opened: false, build: built }
     }
+    await selected
     if (surface.kind === 'panel')
       panels.show({ id: appId, name: summary.name, size: surface.size }, system.source(appId))
     else windows.open({ id: appId, name: summary.name, size: surface.size })

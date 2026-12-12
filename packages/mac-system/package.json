@@ -1,7 +1,7 @@
 {
   "name": "@owlto/mac-system",
   "version": "0.1.0",
-  "description": "Reads the frontmost app and its selected text, and pastes into it, for Owlto's mini apps on macOS. Internal Owlto package.",
+  "description": "Reads the frontmost app and its selected text (through Accessibility or ⌘C, restoring the clipboard), and pastes into it, for Owlto's mini apps on macOS. Internal Owlto package.",
   "private": true,
   "main": "index.js",
   "types": "index.d.ts",
