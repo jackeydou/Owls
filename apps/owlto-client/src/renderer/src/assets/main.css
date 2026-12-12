@@ -875,7 +875,8 @@
     a[href]:not([data-owlto-local-file="true"]):not([data-owlto-web-link="true"])::before,
   .markdown-body button[data-streamdown="link"]::before {
     position: absolute;
-    top: 0.25em;
+    /* Center on the first line box, whatever line-height the surrounding text uses. */
+    top: calc((1lh - 0.95em) / 2);
     left: 0;
     display: block;
     width: 0.95em;
