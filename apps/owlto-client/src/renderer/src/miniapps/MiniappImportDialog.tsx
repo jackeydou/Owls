@@ -1,9 +1,10 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
+import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { XIcon } from '@renderer/components/ui/icons'
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   MINIAPP_SYSTEM_CAPABILITIES,
@@ -39,6 +40,23 @@ export function MiniappImportDialog({
   const [problem, setProblem] = useState<{ message: string; log: string | null } | null>(null)
   const asks = ORDER.filter((capability) => preview.permissions.includes(capability))
   const authorName = preview.author.name ?? t('miniapps.share.authorUnknown')
+  const update = preview.update
+  const isNew = (item: string) =>
+    update !== null &&
+    ((update.addedPermissions as string[]).includes(item) || update.addedHosts.includes(item))
+  const mark = (label: ReactNode, item: string) =>
+    isNew(item) ? (
+      <>
+        {label} <Badge>{t('miniapps.share.newBadge')}</Badge>
+      </>
+    ) : (
+      label
+    )
+  const asksHint = !update
+    ? t('miniapps.share.asksHint')
+    : update.addedPermissions.length + update.addedHosts.length > 0
+      ? t('miniapps.share.newHint')
+      : t('miniapps.share.updateKeepHint')
 
   const install = async () => {
     setProblem(null)
@@ -48,14 +66,19 @@ export function MiniappImportDialog({
       throw new Error(reply.error.message)
     }
     const result = reply.value
-    if (result.kind === 'imported') {
+    if (result.kind === 'imported' || result.kind === 'updated') {
       // The app showing up in the list is the result.
       onClose()
       return 'quiet' as const
     }
     setProblem(
       result.kind === 'buildFailed'
-        ? { message: t('miniapps.share.installBuildFailed'), log: result.build.log || null }
+        ? {
+            message: update
+              ? t('miniapps.share.updateBuildFailed')
+              : t('miniapps.share.installBuildFailed'),
+            log: result.build.log || null
+          }
         : { message: t('miniapps.share.expired'), log: null }
     )
     throw new Error(result.kind)
@@ -68,7 +91,11 @@ export function MiniappImportDialog({
       className="miniapp-settings miniapp-app-settings"
     >
       <header className="miniapp-settings-head">
-        <h2 id={titleId}>{t('miniapps.share.installTitle', { name: preview.name })}</h2>
+        <h2 id={titleId}>
+          {update
+            ? t('miniapps.share.updateTitle', { name: update.name })
+            : t('miniapps.share.installTitle', { name: preview.name })}
+        </h2>
         <IconButton
           icon={<XIcon size={16} />}
           label={t('miniapps.settings.close')}
@@ -101,32 +128,42 @@ export function MiniappImportDialog({
               {asks.map((capability) => (
                 <SettingsLine
                   key={capability}
-                  label={t(`miniapps.settings.capability.${capability}`)}
+                  label={mark(t(`miniapps.settings.capability.${capability}`), capability)}
                 />
               ))}
               {preview.hosts.map((host) => (
                 <SettingsLine
                   key={host}
-                  label={
+                  label={mark(
                     <>
                       {t('miniapps.share.network')} <code>{host}</code>
-                    </>
-                  }
+                    </>,
+                    host
+                  )}
                 />
               ))}
-              <SettingsLine label={t('miniapps.share.asksHint')} tone="muted" />
+              <SettingsLine label={asksHint} tone="muted" />
             </>
           )}
         </SettingsGroup>
         <SettingsGroup title={t('miniapps.share.app')}>
           <SettingsLine label={t('miniapps.share.id')}>
-            <span>
-              <code>{preview.appId}</code>
-              {preview.appId === preview.sharedId
-                ? null
-                : ` ${t('miniapps.share.renamed', { shared: preview.sharedId })}`}
-            </span>
+            {update ? (
+              <code>{update.appId}</code>
+            ) : (
+              <span>
+                <code>{preview.appId}</code>
+                {preview.appId === preview.sharedId
+                  ? null
+                  : ` ${t('miniapps.share.renamed', { shared: preview.sharedId })}`}
+              </span>
+            )}
           </SettingsLine>
+          {update ? (
+            <SettingsLine label={t('miniapps.share.changes')}>
+              <span>{t('miniapps.share.changesValue', update.files)}</span>
+            </SettingsLine>
+          ) : null}
           <SettingsLine label={t('miniapps.share.size')}>
             <span>
               {t('miniapps.share.sizeValue', {
@@ -135,6 +172,9 @@ export function MiniappImportDialog({
               })}
             </span>
           </SettingsLine>
+          {update?.locallyModified ? (
+            <SettingsLine label={t('miniapps.share.localChanges')} tone="problem" />
+          ) : null}
         </SettingsGroup>
       </div>
       <footer className="miniapp-settings-foot">
@@ -142,7 +182,7 @@ export function MiniappImportDialog({
           {t('miniapps.share.cancel')}
         </Button>
         <ActionButton size="sm" onAction={install}>
-          {t('miniapps.share.install')}
+          {update ? t('miniapps.share.update') : t('miniapps.share.install')}
         </ActionButton>
       </footer>
     </Dialog>

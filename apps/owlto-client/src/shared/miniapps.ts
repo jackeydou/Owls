@@ -364,7 +364,8 @@ export const MINIAPP_SHARE_EXTENSION = 'owltoapp'
  * a shared app file this version reads; `badPath`, a file outside the allowed source files;
  * `tampered`, the files do not match the digest; `badSignature`, the author's signature does
  * not match; `badManifest`, `owlto.app.json` does not parse; `missingEntry`, no
- * `owlto.app.json` or `src/main.tsx`.
+ * `owlto.app.json` or `src/main.tsx`; `notNewer`, an update to an installed app that is not
+ * newer than the version installed.
  */
 export type MiniappShareProblem =
   | 'tooLarge'
@@ -374,9 +375,29 @@ export type MiniappShareProblem =
   | 'badSignature'
   | 'badManifest'
   | 'missingEntry'
+  | 'notNewer'
 
 /** Who signed a shared app: the name they chose, and a short form of their key to compare. */
 export type MiniappShareAuthor = { name: string | null; fingerprint: string }
+
+/**
+ * A newer version of an app installed from the same author's file: same shared id, same key.
+ * It replaces the app's files and keeps its data and settings; what it newly asks for starts
+ * not allowed.
+ */
+export type MiniappShareUpdate = {
+  /** The installed app it replaces. */
+  appId: string
+  /** The installed app's name, which the new version may change. */
+  name: string
+  /** Permissions and hosts the installed version does not declare, sorted. */
+  addedPermissions: MiniappPermission[]
+  addedHosts: string[]
+  /** Source files the new version adds, changes, and drops. */
+  files: { added: number; changed: number; removed: number }
+  /** The installed app's source was changed on this Mac since it was imported. */
+  locallyModified: boolean
+}
 
 /** A shared app file that passed every check, before the user installs it. */
 export type MiniappSharePreview = {
@@ -395,6 +416,8 @@ export type MiniappSharePreview = {
   hosts: string[]
   files: number
   bytes: number
+  /** Set when it updates an installed app instead of installing a new one. */
+  update: MiniappShareUpdate | null
 }
 
 /** Exporting an app: written, canceled in the save dialog, or stopped before the dialog. */
@@ -410,9 +433,13 @@ export type MiniappShareOpen =
   | { kind: 'canceled' }
   | { kind: 'invalid'; problem: MiniappShareProblem }
 
-/** Installing a previewed app; a failed build leaves nothing installed. */
+/**
+ * Installing a previewed app; a failed build leaves nothing installed, and a failed update
+ * leaves the installed version as it was.
+ */
 export type MiniappShareImport =
   | { kind: 'imported'; appId: string }
+  | { kind: 'updated'; appId: string }
   | { kind: 'buildFailed'; build: MiniappBuild }
   | { kind: 'expired' }
 

@@ -67,8 +67,16 @@ function appFolder(root, id = 'translator') {
   return dir
 }
 
-const sharedText = (root, key = newShareKeyPair(), authorName = 'Yan') =>
-  packShare({ appId: 'translator', authorName, files: collectShareFiles(appFolder(root)), key })
+const EXPORTED = new Date('2026-12-10T00:00:00Z')
+
+const sharedText = (root, key = newShareKeyPair(), authorName = 'Yan', exportedAt = EXPORTED) =>
+  packShare({
+    appId: 'translator',
+    authorName,
+    files: collectShareFiles(appFolder(root)),
+    key,
+    exportedAt
+  })
 
 test('a share carries only the manifest and allowed source files', (t) => {
   const files = collectShareFiles(appFolder(tempDir(t)))
@@ -164,6 +172,15 @@ test('any change on the way is refused', (t) => {
     ),
     'badSignature'
   )
+  // A later export time would pass an old file off as an update.
+  assert.equal(
+    refusal(
+      edit((s) => {
+        s.app.exportedAt = '2027-01-01T00:00:00.000Z'
+      })
+    ),
+    'badSignature'
+  )
   assert.equal(
     refusal(
       edit((s) => {
@@ -193,7 +210,7 @@ test('any change on the way is refused', (t) => {
   assert.equal(
     refusal(
       edit((s) => {
-        s.format = 2
+        s.format = 1
       })
     ),
     'notShare'
@@ -213,14 +230,16 @@ test('a share an author signed whole still needs a manifest and entry', (t) => {
   const key = newShareKeyPair()
   const files = collectShareFiles(dir).filter((file) => file.path !== 'src/main.tsx')
   assert.equal(
-    refusal(packShare({ appId: 'translator', authorName: null, files, key })),
+    refusal(packShare({ appId: 'translator', authorName: null, files, key, exportedAt: EXPORTED })),
     'missingEntry'
   )
   const broken = collectShareFiles(dir).map((file) =>
     file.path === 'owlto.app.json' ? { ...file, data: Buffer.from('{"name": 3}') } : file
   )
   assert.equal(
-    refusal(packShare({ appId: 'translator', authorName: null, files: broken, key })),
+    refusal(
+      packShare({ appId: 'translator', authorName: null, files: broken, key, exportedAt: EXPORTED })
+    ),
     'badManifest'
   )
 })
@@ -242,6 +261,7 @@ test('a taken id gets the first free numbered one, within the id length', () => 
 })
 
 function sharing(t, { buildOk = true } = {}) {
+  const state = { buildOk }
   const root = tempDir(t)
   const home = join(root, 'Apps')
   mkdirSync(home)
@@ -254,7 +274,8 @@ function sharing(t, { buildOk = true } = {}) {
     folder: (id) => join(home, id),
     build: async (appId) => {
       seen.built.push(appId)
-      return { appId, ok: buildOk, durationMs: 1, log: buildOk ? '' : 'error: nope' }
+      const ok = state.buildOk
+      return { appId, ok, durationMs: 1, log: ok ? '' : 'error: nope' }
     },
     remove: async (appId) => {
       seen.removed.push(appId)
@@ -274,7 +295,7 @@ function sharing(t, { buildOk = true } = {}) {
     forgetSession: (id) => seen.forgotten.push(id),
     now: () => new Date('2026-12-12T00:00:00Z')
   })
-  return { root, home, store, seen, service }
+  return { root, home, store, seen, service, state }
 }
 
 test('an imported app installs under a free id, from source only, with nothing allowed', async (t) => {
@@ -343,4 +364,147 @@ test('an app that does not build is not exported', async (t) => {
   appFolder(home)
   const packed = await service.pack('translator')
   assert.equal(packed.kind, 'buildFailed')
+})
+
+/** A second version of the author's app: a changed entry, a new file, one dropped, and new asks. */
+function versionTwo(root) {
+  const dir = join(root, 'v2', 'translator')
+  write(
+    dir,
+    'owlto.app.json',
+    JSON.stringify({
+      name: 'Translator 2',
+      permissions: ['ai', 'network', 'screen'],
+      network: { hosts: ['api.example.com', 'cdn.example.com'] }
+    })
+  )
+  write(dir, 'src/main.tsx', 'export const v = 2\n')
+  write(dir, 'src/ui/App.tsx', 'export const App = () => null\n')
+  write(dir, 'src/extra.ts', 'export {}\n')
+  return collectShareFiles(dir)
+}
+
+async function installed(t, options) {
+  const context = sharing(t, options)
+  const key = newShareKeyPair()
+  const opened = await context.service.open(sharedText(join(context.root, 'author'), key))
+  assert.equal(opened.preview.update, null)
+  await context.service.install(opened.preview.token)
+  return { ...context, key }
+}
+
+test('a later export by the same key updates the app, keeping its data and settings', async (t) => {
+  const { root, home, store, service, key } = await installed(t)
+  store.set('translator', 'notes', ['kept'])
+  store.grant('translator', 'ai')
+  store.saveSettings('translator', {
+    ...store.settings('translator'),
+    hosts: ['api.example.com'],
+    perDay: 50
+  })
+  // Changed here since it was imported.
+  write(join(home, 'translator'), 'src/mine.ts', 'export {}\n')
+  const text = packShare({
+    appId: 'translator',
+    authorName: 'Yan',
+    files: versionTwo(root),
+    key,
+    exportedAt: new Date('2026-12-11T00:00:00Z')
+  })
+  const opened = await service.open(text)
+  assert.equal(opened.kind, 'ready')
+  assert.deepEqual(opened.preview.update, {
+    appId: 'translator',
+    name: 'Translator',
+    addedPermissions: ['screen'],
+    addedHosts: ['cdn.example.com'],
+    files: { added: 1, changed: 2, removed: 2 },
+    locallyModified: true
+  })
+  assert.deepEqual(await service.install(opened.preview.token), {
+    kind: 'updated',
+    appId: 'translator'
+  })
+  const dir = join(home, 'translator')
+  assert.equal(readFileSync(join(dir, 'src/main.tsx'), 'utf8'), 'export const v = 2\n')
+  assert.equal(existsSync(join(dir, 'src/logo.png')), false)
+  assert.equal(existsSync(join(dir, 'src/mine.ts')), false)
+  assert.equal(
+    JSON.parse(readFileSync(join(dir, '.owlto/source.json'), 'utf8')).exportedAt,
+    '2026-12-11T00:00:00.000Z'
+  )
+  // Data, settings, and the grant it still declares stay; what is new is not allowed.
+  assert.deepEqual(store.get('translator', 'notes'), ['kept'])
+  assert.equal(store.settings('translator').perDay, 50)
+  assert.deepEqual(store.settings('translator').hosts, ['api.example.com'])
+  assert.deepEqual(store.grants('translator'), ['ai'])
+  assert.deepEqual(readdirSync(home), ['translator'])
+})
+
+test('an update drops grants and hosts the new version no longer declares', async (t) => {
+  const { root, store, service, key } = await installed(t)
+  store.grant('translator', 'ai')
+  store.saveSettings('translator', { ...store.settings('translator'), hosts: ['api.example.com'] })
+  const dir = join(root, 'v3', 'translator')
+  write(dir, 'owlto.app.json', JSON.stringify({ name: 'Translator', permissions: [] }))
+  write(dir, 'src/main.tsx', 'export {}\n')
+  const opened = await service.open(
+    packShare({
+      appId: 'translator',
+      authorName: 'Yan',
+      files: collectShareFiles(dir),
+      key,
+      exportedAt: new Date('2026-12-11T00:00:00Z')
+    })
+  )
+  assert.equal(opened.preview.update.locallyModified, false)
+  await service.install(opened.preview.token)
+  assert.deepEqual(store.grants('translator'), [])
+  assert.deepEqual(store.settings('translator').hosts, [])
+})
+
+test('an older or same export of an installed app is refused', async (t) => {
+  const { root, service, key } = await installed(t)
+  const again = await service.open(sharedText(join(root, 'again'), key))
+  assert.deepEqual(again, { kind: 'invalid', problem: 'notNewer' })
+  const older = await service.open(
+    sharedText(join(root, 'older'), key, 'Yan', new Date('2026-12-01T00:00:00Z'))
+  )
+  assert.deepEqual(older, { kind: 'invalid', problem: 'notNewer' })
+})
+
+test('the same app signed by another key installs beside it, never over it', async (t) => {
+  const { root, home, service } = await installed(t)
+  const other = await service.open(
+    sharedText(join(root, 'other'), newShareKeyPair(), 'Yan', new Date('2026-12-11T00:00:00Z'))
+  )
+  assert.equal(other.preview.update, null)
+  assert.equal(other.preview.appId, 'translator-2')
+  await service.install(other.preview.token)
+  assert.deepEqual(readdirSync(home).sort(), ['translator', 'translator-2'])
+})
+
+test('an update that does not build leaves the installed version as it was', async (t) => {
+  const { root, home, store, service, state, key } = await installed(t)
+  store.set('translator', 'notes', ['kept'])
+  const before = readFileSync(join(home, 'translator', 'src/main.tsx'), 'utf8')
+  const opened = await service.open(
+    packShare({
+      appId: 'translator',
+      authorName: 'Yan',
+      files: versionTwo(root),
+      key,
+      exportedAt: new Date('2026-12-11T00:00:00Z')
+    })
+  )
+  state.buildOk = false
+  const result = await service.install(opened.preview.token)
+  assert.equal(result.kind, 'buildFailed')
+  assert.equal(readFileSync(join(home, 'translator', 'src/main.tsx'), 'utf8'), before)
+  assert.equal(
+    JSON.parse(readFileSync(join(home, 'translator', '.owlto/source.json'), 'utf8')).exportedAt,
+    EXPORTED.toISOString()
+  )
+  assert.deepEqual(store.get('translator', 'notes'), ['kept'])
+  assert.deepEqual(readdirSync(home), ['translator'])
 })

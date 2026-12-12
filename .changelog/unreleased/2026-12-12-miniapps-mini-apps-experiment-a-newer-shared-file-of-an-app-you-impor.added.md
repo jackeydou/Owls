@@ -1,0 +1,1 @@
+- Mini apps (experiment): a newer shared file of an app you imported, signed by the same author, now updates it in place. The update shows what it newly asks for, which starts not allowed, and keeps the app's data and settings; older files are refused.

@@ -36,13 +36,15 @@ import { INLINE_ASSETS } from './builder.js'
  * fetched or run to build one. The file is JSON, not an archive, so there is nothing to
  * unpack outside the app's folder.
  *
- * The author's Ed25519 key signs the app id, the author's name, and a digest of every file;
- * the receiver checks the digest and the signature before showing the app, so a changed byte
- * anywhere on the way is refused. A signature says who made the app, not that it is safe:
+ * The author's Ed25519 key signs the app id, when it was exported, the author's name, and a
+ * digest of every file; the receiver checks the digest and the signature before showing the
+ * app, so a changed byte anywhere on the way is refused. A later export of an app imported
+ * from the same key updates it in place; an earlier one is refused, so an old version cannot
+ * be slipped back in. A signature says who made the app, not that it is safe:
  * an imported app starts with nothing allowed, like a new one.
  */
 
-export const SHARE_FORMAT = 1
+export const SHARE_FORMAT = 2
 /** Most bytes of source one shared app may carry, and the largest file Owlto reads. */
 export const SHARE_SOURCE_LIMIT = 5 * 1024 * 1024
 export const SHARE_FILE_LIMIT = 8 * 1024 * 1024
@@ -99,8 +101,12 @@ export function shareDigest(files: ShareFile[]): string {
   return `sha256:${createHash('sha256').update(lines.join('')).digest('hex')}`
 }
 
-const signedBytes = (appId: string, authorName: string | null, digest: string) =>
-  Buffer.from(JSON.stringify([SIGNED_PREFIX, appId, authorName, digest]), 'utf8')
+const signedBytes = (
+  appId: string,
+  exportedAt: string,
+  authorName: string | null,
+  digest: string
+) => Buffer.from(JSON.stringify([SIGNED_PREFIX, appId, exportedAt, authorName, digest]), 'utf8')
 
 /** An Ed25519 key pair; the public half as 32 raw bytes in base64url. */
 export type ShareKeyPair = { privateKey: KeyObject; publicKey: string }
@@ -178,17 +184,24 @@ export function packShare(input: {
   authorName: string | null
   files: ShareFile[]
   key: ShareKeyPair
+  /** When it was exported; a later export of the same app by the same key is an update. */
+  exportedAt: Date
 }): string {
   const appId = miniappIdSchema.parse(input.appId)
+  const exportedAt = input.exportedAt.toISOString()
   const digest = shareDigest(input.files)
-  const signature = sign(null, signedBytes(appId, input.authorName, digest), input.key.privateKey)
+  const signature = sign(
+    null,
+    signedBytes(appId, exportedAt, input.authorName, digest),
+    input.key.privateKey
+  )
   const files: Record<string, string> = {}
   for (const file of [...input.files].sort((a, b) => (a.path < b.path ? -1 : 1)))
     files[file.path] = file.data.toString('base64')
   return `${JSON.stringify(
     {
       format: SHARE_FORMAT,
-      app: { id: appId },
+      app: { id: appId, exportedAt },
       author: { name: input.authorName, key: input.key.publicKey },
       files,
       digest,
@@ -201,7 +214,7 @@ export function packShare(input: {
 
 const shareSchema = z.object({
   format: z.literal(SHARE_FORMAT),
-  app: z.object({ id: miniappIdSchema }),
+  app: z.object({ id: miniappIdSchema, exportedAt: z.string().datetime() }),
   author: z.object({
     name: z.string().max(80).nullable(),
     key: z.string().regex(KEY_PATTERN)
@@ -214,6 +227,7 @@ const shareSchema = z.object({
 /** A shared app that passed every check. */
 export type SharedApp = {
   appId: string
+  exportedAt: string
   authorName: string | null
   authorKey: string
   digest: string
@@ -252,7 +266,7 @@ export function readShare(text: string): SharedApp {
     files.push({ path, data })
   }
   if (shareDigest(files) !== share.digest) throw new MiniappShareError('tampered')
-  const signed = signedBytes(share.app.id, share.author.name, share.digest)
+  const signed = signedBytes(share.app.id, share.app.exportedAt, share.author.name, share.digest)
   let valid = false
   try {
     const key = createPublicKey({
@@ -275,6 +289,7 @@ export function readShare(text: string): SharedApp {
   }
   return {
     appId: share.app.id,
+    exportedAt: share.app.exportedAt,
     authorName: share.author.name,
     authorKey: share.author.key,
     digest: share.digest,
@@ -296,12 +311,46 @@ export function freeAppId(wanted: string, taken: (id: string) => boolean): strin
 }
 
 /** Where an imported app came from, kept in its folder beside the build output. */
-export type ShareSource = {
-  format: typeof SHARE_FORMAT
-  sharedId: string
-  digest: string
-  author: { name: string | null; key: string }
-  importedAt: string
+const shareSourceSchema = z.object({
+  format: z.literal(SHARE_FORMAT),
+  sharedId: miniappIdSchema,
+  exportedAt: z.string().datetime(),
+  digest: z.string(),
+  author: z.object({ name: z.string().nullable(), key: z.string().regex(KEY_PATTERN) }),
+  importedAt: z.string()
+})
+export type ShareSource = z.infer<typeof shareSourceSchema>
+
+/** `.owlto/source.json` of the app in `appDir`, or null when it was not imported. */
+export function readShareSource(appDir: string): ShareSource | null {
+  try {
+    const parsed = shareSourceSchema.safeParse(
+      JSON.parse(readFileSync(join(appDir, '.owlto', 'source.json'), 'utf8'))
+    )
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
+/** Writes the app's files and its source record into `folder`, which must not exist. */
+function writeShare(folder: string, app: SharedApp, now: Date): void {
+  for (const file of app.files) {
+    if (!sharePathAllowed(file.path)) throw new MiniappShareError('badPath')
+    const full = join(folder, file.path)
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, file.data)
+  }
+  const source: ShareSource = {
+    format: SHARE_FORMAT,
+    sharedId: app.appId,
+    exportedAt: app.exportedAt,
+    digest: app.digest,
+    author: { name: app.authorName, key: app.authorKey },
+    importedAt: now.toISOString()
+  }
+  mkdirSync(join(folder, '.owlto'), { recursive: true })
+  writeFileSync(join(folder, '.owlto', 'source.json'), `${JSON.stringify(source, null, 2)}\n`)
 }
 
 /**
@@ -320,25 +369,59 @@ export function installShare(input: {
   mkdirSync(input.home, { recursive: true })
   const staging = join(input.home, `.import-${randomUUID()}`)
   try {
-    for (const file of input.app.files) {
-      if (!sharePathAllowed(file.path)) throw new MiniappShareError('badPath')
-      const full = join(staging, file.path)
-      mkdirSync(dirname(full), { recursive: true })
-      writeFileSync(full, file.data)
-    }
-    const source: ShareSource = {
-      format: SHARE_FORMAT,
-      sharedId: input.app.appId,
-      digest: input.app.digest,
-      author: { name: input.app.authorName, key: input.app.authorKey },
-      importedAt: input.now.toISOString()
-    }
-    mkdirSync(join(staging, '.owlto'), { recursive: true })
-    writeFileSync(join(staging, '.owlto', 'source.json'), `${JSON.stringify(source, null, 2)}\n`)
+    writeShare(staging, input.app, input.now)
     renameSync(staging, target)
   } catch (error) {
     rmSync(staging, { recursive: true, force: true })
     throw error
   }
   return target
+}
+
+/** A replaced app's old folder, kept aside until the new version builds. */
+export type ShareReplacement = {
+  /** Deletes the old folder: the new version stays. */
+  commit(): void
+  /** Puts the old folder, with its build output, back in place of the new version. */
+  restore(): void
+}
+
+/**
+ * Replaces the files of the installed app `appId` with a newer version: the new version is
+ * written beside it, then the two folders swap by rename. The old folder stays aside until the
+ * caller commits or restores, so a version that does not build leaves the app as it was.
+ * Owlto's data for the app is not in its folder, so it is kept either way.
+ */
+export function replaceShare(input: {
+  home: string
+  appId: string
+  app: SharedApp
+  now: Date
+}): ShareReplacement {
+  const appId = miniappIdSchema.parse(input.appId)
+  const target = join(input.home, appId)
+  if (!existsSync(target)) throw new Error(`There is no mini app "${appId}" to update.`)
+  const staging = join(input.home, `.import-${randomUUID()}`)
+  const old = join(input.home, `.replaced-${randomUUID()}`)
+  try {
+    writeShare(staging, input.app, input.now)
+  } catch (error) {
+    rmSync(staging, { recursive: true, force: true })
+    throw error
+  }
+  renameSync(target, old)
+  try {
+    renameSync(staging, target)
+  } catch (error) {
+    renameSync(old, target)
+    rmSync(staging, { recursive: true, force: true })
+    throw error
+  }
+  return {
+    commit: () => rmSync(old, { recursive: true, force: true }),
+    restore: () => {
+      rmSync(target, { recursive: true, force: true })
+      renameSync(old, target)
+    }
+  }
 }
