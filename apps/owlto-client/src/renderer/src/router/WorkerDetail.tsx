@@ -48,7 +48,8 @@ const STATE_ICONS: Record<WorkerState, IconComponent> = {
   done: CircleCheckIcon,
   progress: CircleCheckIcon,
   stopped: CircleMinusIcon,
-  failed: CircleXIcon
+  failed: CircleXIcon,
+  resolved: CircleCheckIcon
 }
 /** The worker's state as one icon; its name is the tooltip and the accessible label. */
 function WorkerStateIcon({ worker }: { worker: RouterWorker }) {

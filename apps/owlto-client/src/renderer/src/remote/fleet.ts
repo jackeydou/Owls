@@ -1,28 +1,17 @@
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
-import type { AppEvent, AppSnapshot, Project, Router } from '../../../shared/app'
-import type { PeerAskSummary } from '../../../shared/peers'
+import type { AppEvent, Router } from '../../../shared/app'
 import type { RemoteOverview } from '../../../shared/remote'
 import type { RouterWorker } from '../../../shared/router'
 import { useAppStore } from '../app/store'
 import { isWaitingOnUser, isWorking } from '../router/activity'
 import { useRemoteRouterEnabled } from './enabled'
+import { applyFleetEvent, type DeviceThreads, fromSnapshot, replayEvents } from './fleet-threads'
 import { useRemoteStore, watchRemote } from './store'
 import { viewingDevice } from './viewing'
 
-/**
- * Every device's threads at once, for the merged thread list and the map: this Mac's and
- * those of each paired device it drives. It keeps threads and workers, loaded from each
- * device's snapshot and kept current by its events, whichever device the window shows.
- * Projects come from the snapshot, and from the app store while the window shows the device.
- */
-export type DeviceThreads = {
-  routers: Router[]
-  workers: RouterWorker[]
-  projects: Project[]
-  /** The device's open and recent asks with linked Macs; empty from a host that predates them. */
-  asks: PeerAskSummary[]
-}
+export type { DeviceThreads } from './fleet-threads'
+export { applyFleetEvent }
 
 type FleetState = {
   local: DeviceThreads | null
@@ -52,43 +41,6 @@ export function useDeviceFilter(): string[] | null {
 /** Saves the devices the thread list and the map show: null or empty for all. */
 export function setDeviceFilter(deviceIds: string[] | null): void {
   useAppStore.getState().setThreadDevices(deviceIds)
-}
-
-const newerThread = (list: Router[], next: Router): Router[] => {
-  const current = list.find((x) => x.id === next.id)
-  if (current && current.rev > next.rev) return list
-  return [next, ...list.filter((x) => x.id !== next.id)]
-}
-const newerWorker = (list: RouterWorker[], next: RouterWorker): RouterWorker[] => {
-  const current = list.find((x) => x.id === next.id)
-  if (current && current.updatedAt > next.updatedAt) return list
-  return [next, ...list.filter((x) => x.id !== next.id)]
-}
-
-/** Applies one event to a device's threads; events that do not touch threads leave it as is. */
-export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): DeviceThreads {
-  if (event.type === 'router')
-    return { ...threads, routers: newerThread(threads.routers, event.router) }
-  if (event.type === 'worker')
-    return { ...threads, workers: newerWorker(threads.workers, event.worker) }
-  if (event.type === 'thread-removed')
-    return {
-      ...threads,
-      routers: threads.routers.filter((r) => r.id !== event.routerId),
-      workers: threads.workers.filter((w) => !event.workerIds.includes(w.id))
-    }
-  return threads
-}
-
-function fromSnapshot(
-  snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects'>
-): DeviceThreads {
-  return {
-    routers: snapshot.routers,
-    workers: snapshot.workers,
-    projects: snapshot.projects,
-    asks: []
-  }
 }
 
 /**
@@ -215,23 +167,34 @@ function start(): () => void {
       }, ASK_RELOAD_MS)
     )
   }
-  void window.owlto.snapshot().then((reply) => {
+  // Events that arrive while a device's snapshot loads, by device (`null` is this Mac). They
+  // are replayed over the snapshot, which may be older than they are.
+  const loading = new Map<string | null, AppEvent[]>()
+  const loadLocal = async () => {
+    loading.set(null, [])
+    const reply = await window.owlto.snapshot()
+    const events = loading.get(null) ?? []
+    loading.delete(null)
     if (closed || !reply.ok) return
-    useFleetStore.setState({ local: fromSnapshot(reply.value) })
+    useFleetStore.setState({ local: replayEvents(fromSnapshot(reply.value), events) })
     void loadAsks(null)
-  })
+  }
   const loadDevice = async (deviceId: string) => {
+    loading.set(deviceId, [])
     const reply = await window.owlto.remote.call({
       deviceId,
       method: 'snapshot',
       params: undefined
     })
+    const events = loading.get(deviceId) ?? []
+    loading.delete(deviceId)
     if (closed || !reply.ok) return
     useFleetStore.setState((state) => ({
-      remote: { ...state.remote, [deviceId]: fromSnapshot(reply.value) }
+      remote: { ...state.remote, [deviceId]: replayEvents(fromSnapshot(reply.value), events) }
     }))
     void loadAsks(deviceId)
   }
+  void loadLocal()
   const sync = (overview: RemoteOverview | null) => {
     if (!overview) return
     const paired = new Set(overview.devices.map((d) => d.deviceId))
@@ -250,6 +213,7 @@ function start(): () => void {
   sync(useRemoteStore.getState().overview)
   const offOverview = useRemoteStore.subscribe((state) => sync(state.overview))
   const offLocal = window.owlto.onEvent((event) => {
+    loading.get(null)?.push(event)
     const { local } = useFleetStore.getState()
     if (!local) return
     if (touchesAsks(local, event)) reloadAsks(null)
@@ -268,6 +232,7 @@ function start(): () => void {
     })
   })
   const offRemote = window.owlto.remote.onEvent(({ deviceId, event }) => {
+    loading.get(deviceId)?.push(event)
     const threads = useFleetStore.getState().remote[deviceId]
     if (!threads) return
     if (touchesAsks(threads, event)) reloadAsks(deviceId)

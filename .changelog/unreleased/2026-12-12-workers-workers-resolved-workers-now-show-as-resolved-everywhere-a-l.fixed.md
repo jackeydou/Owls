@@ -1,0 +1,1 @@
+- Workers: resolved workers now show as resolved everywhere, a late agent event no longer leaves a finished worker stuck on running, and statuses from other Macs catch up after a snapshot load or a reconnect.

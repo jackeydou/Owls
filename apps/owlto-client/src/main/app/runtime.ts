@@ -45,7 +45,14 @@ export { artifactLine, workerReportSchema } from '../../shared/router.js'
 export { ROUTER_INSTRUCTIONS } from '../../shared/router-instructions.js'
 export { keystrokesFor } from '../../shared/simulator-keys.js'
 export { cleanThreadTitle, threadTitleSettingsSchema } from '../../shared/thread-titles.js'
-export { buildWorkerMap, signalRoute, workerSignals } from '../../shared/worker-map.js'
+export {
+  buildWorkerMap,
+  isResolved,
+  signalRoute,
+  workerSignals,
+  workerState,
+  workerTone
+} from '../../shared/worker-map.js'
 export {
   artifactFilePath,
   isWithin,

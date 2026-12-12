@@ -882,7 +882,10 @@ export class WorkerPool implements TurnProfiles {
     }
     if (event.type !== 'session') return
     const worker = this.bySession(event.session.id)
-    if (!worker || worker.status === 'removed') return
+    // Only a turn in flight moves between running and waiting. A session event that arrives
+    // after the turn settled must not bring the worker back to running: nothing would settle
+    // it again, and it would stay stuck there.
+    if (!worker || !activeWorker(worker)) return
     const { session } = event
     if (session.status === 'waiting' && worker.status !== 'waiting') {
       worker.status = 'waiting'
