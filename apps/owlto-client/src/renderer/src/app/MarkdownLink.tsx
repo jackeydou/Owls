@@ -3,6 +3,7 @@ import { CheckIcon, CopyIcon, ExternalLinkIcon } from '@renderer/components/ui/i
 import { AnchoredPopover, type PopoverPoint } from '@renderer/components/ui/popover'
 import { type ComponentProps, type MouseEvent, type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { faviconHost, faviconUrl } from '../../../shared/favicons'
 import { isLocalHref } from '../../../shared/file-preview'
 import { FileLink, InlineFileCode } from '../files/FileLink'
 import { fileHrefPath } from '../files/remark-file-links'
@@ -39,6 +40,9 @@ function WebLink({ href, children }: { href: string; children: ReactNode }) {
   const anchorRef = useRef<HTMLAnchorElement | null>(null)
   const [point, setPoint] = useState<PopoverPoint | null>(null)
   const [copied, setCopied] = useState(false)
+  // The host whose icon has loaded; a link whose href changes falls back to the globe.
+  const [iconHost, setIconHost] = useState<string | null>(null)
+  const hasIcon = iconHost !== null && iconHost === faviconHost(href)
   const open = point !== null
   const close = (refocus: boolean) => {
     setPoint(null)
@@ -67,11 +71,13 @@ function WebLink({ href, children }: { href: string; children: ReactNode }) {
         ref={anchorRef}
         href={href}
         className="owlto-markdown-link"
+        data-owlto-web-link={hasIcon || undefined}
         data-open={open || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={onClick}
       >
+        <SiteIcon href={href} onLoaded={setIconHost} />
         {children}
       </a>
       <AnchoredPopover
@@ -124,3 +130,28 @@ function WebLink({ href, children }: { href: string; children: ReactNode }) {
  * make inline code that names a file open it in the file viewer.
  */
 export const markdownLinkComponents = { a: MarkdownLink, inlineCode: InlineFileCode }
+
+/**
+ * The site's own icon, from the main process's favicon cache. The link keeps its globe
+ * icon until this loads, and for good when the site has none.
+ */
+function SiteIcon({ href, onLoaded }: { href: string; onLoaded: (host: string | null) => void }) {
+  const host = faviconHost(href)
+  const [failedHost, setFailedHost] = useState<string | null>(null)
+  if (!host || failedHost === host) return null
+  return (
+    <img
+      key={host}
+      src={faviconUrl(host)}
+      alt=""
+      aria-hidden
+      draggable={false}
+      className="owlto-markdown-web-link-icon"
+      onLoad={() => onLoaded(host)}
+      onError={() => {
+        setFailedHost(host)
+        onLoaded(null)
+      }}
+    />
+  )
+}

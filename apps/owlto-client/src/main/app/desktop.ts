@@ -17,6 +17,7 @@ import {
   shell
 } from 'electron'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
+import { FAVICON_SCHEME } from '../../shared/favicons.js'
 import { dreamingProvider } from '../../shared/memory.js'
 import {
   MINIAPP_APPEARANCE_CHANNEL,
@@ -85,6 +86,7 @@ import {
   analyticsIdentityPath,
   attachmentsHome,
   browserHome,
+  faviconsHome,
   getDataRoot,
   memoryDreamingHome,
   miniappAiHome,
@@ -137,6 +139,8 @@ import { applyAppLogo } from './app-logo.js'
 import { WorkerAttention } from './attention.js'
 import { electronAttention } from './attention-electron.js'
 import { OwltoError, toFailure } from './errors.js'
+import { FaviconService } from './favicons.js'
+import { electronFaviconGet } from './favicons-electron.js'
 import { OwltoHost } from './host.js'
 import { registerIpc } from './ipc.js'
 import { applyAppMenu, type MenuDeps } from './menu.js'
@@ -173,12 +177,14 @@ let service: OwltoHost | null = null
 let router: RouterService | null = null
 // Task previews load in a sandboxed iframe from their own scheme. `standard` resolves their
 // relative links per worker host; `secure` and `corsEnabled` let module scripts load.
-protocol.registerSchemesAsPrivileged(
-  SANDBOXED_SCHEMES.map((scheme) => ({
+protocol.registerSchemesAsPrivileged([
+  ...SANDBOXED_SCHEMES.map((scheme) => ({
     scheme,
     privileges: { standard: true, secure: true, corsEnabled: true }
-  }))
-)
+  })),
+  // Site icons are plain images: `standard` gives their URLs a host, nothing more.
+  { scheme: FAVICON_SCHEME, privileges: { standard: true, secure: true } }
+])
 let triggers: DreamingTriggers | null = null
 let updater: AppUpdater | null = null
 /** Notifies the user when a worker waits on them while Owlto is in the background. */
@@ -647,6 +653,8 @@ void app
     service.attachCards(cards)
     router.attachNotes(cards)
     protocol.handle(NOTE_ASSET_SCHEME, (request) => cards.serveAsset(request))
+    const favicons = new FaviconService({ dir: faviconsHome(root), get: electronFaviconGet })
+    protocol.handle(FAVICON_SCHEME, (request) => favicons.serve(request))
     try {
       service.attachApps(miniappsHome(root))
     } catch (error) {
