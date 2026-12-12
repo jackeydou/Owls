@@ -113,6 +113,19 @@ export const miniappsEn = {
   'miniapps.share.installBuildFailed':
     'The app does not build on this Mac, so it was not installed.',
   'miniapps.share.expired': 'Open the file again to install it.',
+  'miniapps.share.updateTitle': 'Update {{name}}?',
+  'miniapps.share.update': 'Update',
+  'miniapps.share.changes': 'Changes',
+  'miniapps.share.changesValue': '{{added}} added · {{changed}} changed · {{removed}} removed',
+  'miniapps.share.newBadge': 'New',
+  'miniapps.share.newHint':
+    'New requests are not allowed until you say yes. Its data and settings stay.',
+  'miniapps.share.updateKeepHint': 'Its data, settings, and permissions stay.',
+  'miniapps.share.localChanges':
+    'You changed this app on this Mac. Updating replaces those changes.',
+  'miniapps.share.updateBuildFailed':
+    'The new version does not build on this Mac, so the app was left as it was.',
+  'miniapps.share.problem.notNewer': 'This Mac already has this version of the app or a newer one.',
   'miniapps.share.problem.tooLarge': 'This file is too large for a mini app.',
   'miniapps.share.problem.notShare': 'This is not a mini app file Owlto can read.',
   'miniapps.share.problem.badPath':
@@ -233,6 +246,16 @@ export const miniappsZh: Record<keyof typeof miniappsEn, string> = {
   'miniapps.share.installFailed': '安装失败。',
   'miniapps.share.installBuildFailed': '这个小应用在这台 Mac 上构建不通过，没有安装。',
   'miniapps.share.expired': '请重新打开文件再安装。',
+  'miniapps.share.updateTitle': '更新「{{name}}」？',
+  'miniapps.share.update': '更新',
+  'miniapps.share.changes': '改动',
+  'miniapps.share.changesValue': '新增 {{added}} · 修改 {{changed}} · 删除 {{removed}} 个文件',
+  'miniapps.share.newBadge': '新增',
+  'miniapps.share.newHint': '新增的请求在你同意之前不会放行。数据和设置会保留。',
+  'miniapps.share.updateKeepHint': '数据、设置和已给的权限都会保留。',
+  'miniapps.share.localChanges': '你在这台 Mac 上改过这个小应用，更新会覆盖这些改动。',
+  'miniapps.share.updateBuildFailed': '新版本在这台 Mac 上构建不通过，小应用保持原样。',
+  'miniapps.share.problem.notNewer': '这台 Mac 上已经是这个版本或更新的版本了。',
   'miniapps.share.problem.tooLarge': '文件太大，不是一个小应用的大小。',
   'miniapps.share.problem.notShare': '这不是 Owlto 能读取的小应用文件。',
   'miniapps.share.problem.badPath': '文件里带了小应用不允许分享的内容（比如构建产物），没有打开。',
