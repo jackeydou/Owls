@@ -7,6 +7,7 @@ export { nextAutomationRun, scheduleFromInput } from '../../shared/automations.j
 export { browserSettingsSchema, siteHost, siteRuleFor } from '../../shared/browser-panel.js'
 export { commandReceiptSchema, deviceCommandSchema } from '../../shared/device.js'
 export { defaultDeviceIcon } from '../../shared/device-icons.js'
+export { faviconHost } from '../../shared/favicons.js'
 export * as feedback from '../../shared/feedback.js'
 export {
   frontmatterAsCode,
@@ -206,6 +207,7 @@ export { detectAgents } from './agent-detection.js'
 export { AttachmentStore, safeAttachmentName, turnText } from './attachments.js'
 export { WorkerAttention } from './attention.js'
 export { OwltoError, toFailure } from './errors.js'
+export { FaviconService, faviconCandidates, iconContentType } from './favicons.js'
 export { previewFileRef } from './file-preview.js'
 export { OwltoHost } from './host.js'
 export { bundleIconFile, OPEN_IN_CATALOG, OpenInApps } from './open-in.js'
@@ -218,7 +220,7 @@ export {
   tokenCredentialConfig
 } from './project-sources.js'
 export { SANDBOXED_SCHEMES, sandboxedCsp, sandboxedNavigationAllowed } from './sandboxed-files.js'
-export { guardNoteNetwork, noteRequestAllowed, privateAddress } from './sandboxed-network.js'
+export { guardNoteNetwork, privateAddress, publicWebRequestAllowed } from './sandboxed-network.js'
 export { mergePaths, parseShellPath, readLoginShellPath } from './shell-path.js'
 export { OwltoStore } from './store.js'
 export { safeText } from './values.js'

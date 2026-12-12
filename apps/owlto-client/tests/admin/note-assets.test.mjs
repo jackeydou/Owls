@@ -28,7 +28,7 @@ const {
   noteAssetSegments,
   noteAssetUrl,
   noteFrameHeight,
-  noteRequestAllowed,
+  publicWebRequestAllowed,
   OwltoStore,
   parseNoteDirective,
   pendingNotes,
@@ -282,7 +282,7 @@ test('note page requests reach public https hosts only, never this machine or th
     if (!found) throw new Error('ENOTFOUND')
     return found
   }
-  const allowed = async (url) => noteRequestAllowed(url, resolve)
+  const allowed = async (url) => publicWebRequestAllowed(url, resolve)
   assert.equal(await allowed('https://example.com/data.json'), true)
   assert.equal(await allowed('wss://example.com/live'), true)
   assert.equal(await allowed('https://93.184.216.34/'), true)

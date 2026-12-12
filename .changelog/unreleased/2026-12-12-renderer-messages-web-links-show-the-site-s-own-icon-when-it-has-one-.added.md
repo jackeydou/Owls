@@ -1,0 +1,1 @@
+- Messages: web links show the site's own icon when it has one, fetched once per site and cached; links without one keep the globe. (#329)

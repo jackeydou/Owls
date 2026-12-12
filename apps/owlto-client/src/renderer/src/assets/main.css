@@ -903,7 +903,7 @@
   .markdown-body .owlto-markdown-web-link-icon,
   .owlto-inline-link .owlto-markdown-web-link-icon {
     position: absolute;
-    top: 0.25em;
+    top: calc((1lh - 0.95em) / 2);
     left: 0;
     display: block;
     width: 0.95em;
@@ -923,6 +923,11 @@
     margin: 0;
     border-radius: 0.18em;
     object-fit: contain;
+  }
+
+  /* A site icon stays hidden behind the globe until it has loaded. */
+  .markdown-body a:not([data-owlto-web-link="true"]) > img.owlto-markdown-web-link-icon {
+    visibility: hidden;
   }
 
   .markdown-body .owlto-markdown-table {

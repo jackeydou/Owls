@@ -77,10 +77,10 @@ const localName = (host: string): boolean =>
   !host.includes('.')
 
 /**
- * Whether a note page may make this web request: https or wss to a public host only.
- * Plain http and ws are refused too (the CSP already refuses them).
+ * Whether a request is https or wss to a public host: what note pages may reach, and what
+ * the main process fetches favicons from. Plain http and ws are refused.
  */
-export async function noteRequestAllowed(
+export async function publicWebRequestAllowed(
   url: string,
   resolve: ResolveHost = resolveHost
 ): Promise<boolean> {
@@ -116,7 +116,7 @@ const frameUrl = (frame: { url: string } | null | undefined): string => {
 }
 
 /**
- * Checks the web requests of note frames in `session` (`noteRequestAllowed`); every other
+ * Checks the web requests of note frames in `session` (`publicWebRequestAllowed`); every other
  * request passes untouched. A session takes one `onBeforeRequest` listener, so this must be
  * the only one on the app window's session.
  */
@@ -128,7 +128,7 @@ export function guardNoteNetwork(session: Session, resolve: ResolveHost = resolv
         callback({})
         return
       }
-      void noteRequestAllowed(details.url, resolve).then(
+      void publicWebRequestAllowed(details.url, resolve).then(
         (allowed) => callback({ cancel: !allowed }),
         () => callback({ cancel: true })
       )
