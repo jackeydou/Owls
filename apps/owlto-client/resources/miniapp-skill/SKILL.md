@@ -303,9 +303,13 @@ Owlto's own list there is none: `frontmostApp()` and `selection()` resolve to `n
 then press the hotkey).
 
 - `frontmostApp()` → `{ name, bundleId } | null`. No permission.
-- `selection()` → the selected text there, or `null` when nothing is selected or the app does
-  not report it (Chrome pages and many Electron apps do not). Needs `"selection"`. Always
-  offer a text field as the fallback.
+- `selection()` → the selected text there, or `null` when nothing is selected. Needs
+  `"selection"`. Owlto asks the app through Accessibility; apps that do not answer that way
+  (Chrome pages, Electron apps) get ⌘C, pressed by Owlto just before the panel shows, and
+  Owlto puts the clipboard back as it was. So for those apps the selection is the one from
+  when the hotkey was pressed, even if the user selects something else while the panel is
+  up. Some editors copy the whole line on ⌘C with nothing selected, so the result can be that
+  line. Still offer a text field as the fallback.
 - `insertText(text)` hides the panel and types `text` at the cursor in that app, through the
   clipboard, which Owlto restores. Up to 100,000 characters. Needs `"insert"`. Use it for a
   "Replace" or "Insert" button, after the user has seen the text; never insert on your own.

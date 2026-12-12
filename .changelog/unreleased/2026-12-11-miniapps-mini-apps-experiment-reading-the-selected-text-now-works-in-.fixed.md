@@ -1,0 +1,1 @@
+- Mini apps (experiment): reading the selected text now works in Chrome and Electron apps such as Lark, Notion, and Cursor. When an app does not report its selection to Accessibility, Owlto presses ⌘C in it as the hotkey opens the panel and then puts your clipboard back as it was.

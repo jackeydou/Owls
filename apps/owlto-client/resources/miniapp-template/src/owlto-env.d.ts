@@ -89,8 +89,9 @@ declare module '@owlto/app' {
       /** That app's name and bundle id, or null. Needs no permission. */
       frontmostApp(): Promise<SourceApp | null>
       /**
-       * The text selected in that app, or null when there is none or the app does not report
-       * it. Needs "selection" in permissions.
+       * The text selected in that app, or null when there is none. Read through Accessibility,
+       * or for apps that do not report it (Chrome, Electron apps) through ⌘C just before the
+       * panel showed, with the clipboard put back. Needs "selection" in permissions.
        */
       selection(): Promise<string | null>
       /**

@@ -16,6 +16,7 @@ type SystemBinding = {
   frontmostApp(): { pid: number; name?: string | null; bundleId?: string | null } | null
   accessibilityTrusted(): boolean
   selectedText(pid: number): Promise<string | null>
+  copySelectedText(pid: number, timeoutMs: number): Promise<string | null>
   activate(pid: number): boolean
   pressPaste(): boolean
 }
@@ -28,6 +29,11 @@ const CAPTURE_EDGE = 2560
 const FOCUS_SETTLE_MS = 120
 /** After ⌘V: apps read the clipboard after the key, so it is put back only then. */
 const PASTE_SETTLE_MS = 400
+/**
+ * How long ⌘C may take to change the clipboard before the selection counts as empty. Apps
+ * answer in well under 100 ms; this caps the wait on a hotkey press with nothing selected.
+ */
+export const COPY_TIMEOUT_MS = 250
 
 const SETTINGS_PANES: Record<MiniappMacAccess, string> = {
   accessibility: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
@@ -69,16 +75,20 @@ function loadBinding(): SystemBinding | null {
   }
 }
 
-type Source = { pid: number; app: MiniappSourceApp }
+type Source = {
+  pid: number
+  app: MiniappSourceApp
+  /** The selection read just before Owlto showed the app; undefined when it was not read. */
+  selected?: string | null
+}
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * Mini apps' system calls, which act on the app the user was in when Owlto showed the mini
- * app: its name, the text selected in it (through Accessibility only, never the clipboard),
- * writing text into it, and a capture of the screen. Owlto is the only app macOS knows here,
- * so it holds the Accessibility and Screen Recording access, and the bridge checks each mini
- * app's own grant before any of these run.
+ * app: its name, the text selected in it, writing text into it, and a capture of the screen.
+ * Owlto is the only app macOS knows here, so it holds the Accessibility and Screen Recording
+ * access, and the bridge checks each mini app's own grant before any of these run.
  */
 export class MiniappSystem {
   private loaded: SystemBinding | null | undefined
@@ -111,6 +121,24 @@ export class MiniappSystem {
     this.sources.delete(appId)
   }
 
+  /**
+   * Reads the selection in the app `remember` noted, before Owlto shows `appId` and while that
+   * app is still in front: through Accessibility, or else by pressing ⌘C there, taking the
+   * text, and putting the whole clipboard back. Apps that do not report their selection to
+   * Accessibility, such as Chrome pages and Electron apps, answer ⌘C. Never throws: without a
+   * source app, Accessibility access, or a selection, `selection` reads live instead.
+   */
+  async readSelection(appId: string): Promise<void> {
+    const source = this.sources.get(appId)
+    const native = this.native()
+    if (!source || !native?.accessibilityTrusted()) return
+    try {
+      source.selected = await selectedTextIn(native, source.pid)
+    } catch (error) {
+      console.warn('[miniapps] could not read the selection:', (error as Error).message)
+    }
+  }
+
   /** The app `appId`'s system calls act on, or null. */
   source(appId: string): MiniappSourceApp | null {
     return this.sources.get(appId)?.app ?? null
@@ -132,12 +160,18 @@ export class MiniappSystem {
     await shell.openExternal(SETTINGS_PANES[access])
   }
 
-  /** The text selected in the source app, or null with no source or no selection it reports. */
+  /**
+   * The text selected in the source app, or null with no source or no selection. Accessibility
+   * answers live, so a selection changed while the panel is up counts; an app that does not
+   * report it gets what `readSelection` copied before the panel showed. ⌘C is not pressed
+   * here: the panel may have the keyboard by now.
+   */
   async selection(appId: string): Promise<string | null> {
     const source = this.sources.get(appId)
     if (!source) return null
     const text = await this.accessible().selectedText(source.pid)
-    return text ? text.slice(0, MINIAPP_TEXT_LIMIT) : null
+    if (text) return text.slice(0, MINIAPP_TEXT_LIMIT)
+    return source.selected ?? null
   }
 
   /**
@@ -152,6 +186,8 @@ export class MiniappSystem {
         'There is no app to write into. Open this mini app with its hotkey from the app to write into.'
       )
     const native = this.accessible()
+    // The text written may replace the selection read on open.
+    source.selected = undefined
     const saved = await saveClipboard()
     await clipboard.writeText(text)
     hidePanel()
@@ -212,6 +248,20 @@ export class MiniappSystem {
     if (!native.accessibilityTrusted()) throw needsAccessibility()
     return native
   }
+}
+
+/**
+ * The text selected in the app with process id `pid`, through Accessibility, or else by ⌘C,
+ * which leaves the clipboard as it was. Null when neither finds any: ⌘C that does not change
+ * the clipboard means nothing is selected, not that what is already there is.
+ */
+export async function selectedTextIn(
+  native: Pick<SystemBinding, 'selectedText' | 'copySelectedText'>,
+  pid: number
+): Promise<string | null> {
+  const text =
+    (await native.selectedText(pid)) || (await native.copySelectedText(pid, COPY_TIMEOUT_MS))
+  return text ? text.slice(0, MINIAPP_TEXT_LIMIT) : null
 }
 
 /** A copy of everything on the clipboard, every type of every item; null if it cannot be read. */
