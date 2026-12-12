@@ -272,6 +272,9 @@ export const DraftMarkdown = Extension.create({
   addKeyboardShortcuts() {
     return {
       'Shift-Enter': () => newLine(this.editor.view),
+      'Mod-Enter': () => newLine(this.editor.view),
+      'Ctrl-Enter': () => newLine(this.editor.view),
+      'Alt-Enter': () => newLine(this.editor.view),
       Enter: () => newLine(this.editor.view)
     }
   },

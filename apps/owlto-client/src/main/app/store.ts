@@ -51,6 +51,7 @@ export class OwltoStore {
           theme: 'system',
           skin: 'standard',
           language: 'en',
+          sendKey: 'enter',
           appLogo: defaultAppLogo,
           sidebarCollapsed: false,
           claudeExecutablePath: null,

@@ -10,12 +10,9 @@ import { useQuoteStore, useThreadQuotes } from './quotes'
 import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDraft'
 import { ThreadRow } from './ThreadRow'
 
-const isCommandEnter = (event: KeyboardEvent) =>
-  event.key === 'Enter' && (event.metaKey || event.ctrlKey)
-
 /**
- * Where the user writes next: the thread's last line, not a box under it. Enter
- * is a new line, as in any editor; Command-Enter sends. A new thread has no
+ * Where the user writes next: the thread's last line, not a box under it. The send
+ * key is the user's pick in Settings → General; the other Enter starts a new line. A new thread has no
  * project until its message names one with `@`; until then its tasks run in the
  * workspace folder unless the Router names a project.
  */
@@ -33,6 +30,7 @@ export function ThreadEditor({
   const { t } = useTranslation()
   const hasProjects = useAppStore((s) => s.projects.length > 0)
   const notesOn = useAppStore((s) => s.settings.features.notes)
+  const sendKey = useAppStore((s) => s.settings.sendKey)
   const showThread = useAppStore((s) => s.showThread)
   const quotes = useThreadQuotes(router?.id)
   const { remove: removeQuote, clear: clearQuotes } = useQuoteStore()
@@ -40,7 +38,6 @@ export function ThreadEditor({
   const draft = useRouterDraft({
     projectId: null,
     router,
-    isSendKey: isCommandEnter,
     onThread: showThread,
     attachments,
     draftKey,
@@ -100,7 +97,7 @@ export function ThreadEditor({
                 <LoaderIcon size={15} className="animate-spin" />
               ) : null}
               {t(addressed ? 'router.sendWorker' : 'router.send')}
-              <kbd>⌘ ↵</kbd>
+              <kbd>{sendKey === 'mod-enter' ? '⌘ ↵' : '↵'}</kbd>
             </Button>
           ) : null}
         </div>
