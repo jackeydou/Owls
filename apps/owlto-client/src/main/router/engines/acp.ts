@@ -265,8 +265,11 @@ export class AcpRouterEngine implements RouterEngine {
     let changed = false
     if (method === 'session/update') {
       const parsed = notificationSchema.safeParse(params)
-      if (parsed.success && parsed.data.sessionId === run.sessionId)
-        changed = run.view.update(run.items, parsed.data.update)
+      if (parsed.success && parsed.data.sessionId === run.sessionId) {
+        const title = sessionInfoTitle(parsed.data.update)
+        if (title) run.sink.title?.(title)
+        else changed = run.view.update(run.items, parsed.data.update)
+      }
     } else if (this.options.agent.extensions)
       changed = this.options.agent.extensions.notification(run.view, run.items, method, params)
     if (changed) this.flush(run, null)
@@ -364,4 +367,12 @@ function routerToolsUnsupported(label: string): OwltoError {
     'native_error',
     `${label} cannot take Owlto's Router tools: it does not accept MCP servers over HTTP. Update ${label}, or choose another Router engine.`
   )
+}
+
+/** The title in a `session_info_update`; null for any other update or one without a title. */
+function sessionInfoTitle(
+  update: { sessionUpdate: string } & Record<string, unknown>
+): string | null {
+  if (update.sessionUpdate !== 'session_info_update') return null
+  return typeof update.title === 'string' && update.title.trim() ? update.title : null
 }

@@ -31,7 +31,8 @@ import type {
   WorkerReport,
   WorkerStatus
 } from '../../shared/router.js'
-import { THREAD_TITLE_LIMIT } from '../../shared/thread-titles.js'
+import { isAcpRouterEngine } from '../../shared/router.js'
+import { cleanThreadTitle, THREAD_TITLE_LIMIT } from '../../shared/thread-titles.js'
 import { totalTokens, type UsageEntry } from '../../shared/usage-stats.js'
 import type { AttachmentFile } from '../app/attachments.js'
 import { OwltoError } from '../app/errors.js'
@@ -186,6 +187,14 @@ export class RouterService implements TurnProfiles {
   private peers: RouterPeers | null = null
   /** Writes new threads' titles; without it a thread keeps its first message's first line. */
   private titles: ThreadTitles | null = null
+  /**
+   * New threads still showing their first line, by id. While `summarizing`, a title the
+   * Router's own agent names is kept for when no summary comes; after that, it is used.
+   */
+  private readonly pendingTitles = new Map<
+    string,
+    { fallback: string; summarizing: boolean; agentTitle: string | null }
+  >()
 
   constructor(
     private readonly store: RouterStore,
@@ -336,7 +345,14 @@ export class RouterService implements TurnProfiles {
     }
     if (router.title === null) {
       router.title = titleOf(input.text || attachments.map((a) => a.name).join(', '))
-      void this.summarizeTitle(router, input.text, router.title)
+      if (input.text.trim()) {
+        this.pendingTitles.set(router.id, {
+          fallback: router.title,
+          summarizing: true,
+          agentTitle: null
+        })
+        void this.summarizeTitle(router, input.text)
+      }
     }
     this.put(router, {
       id: input.commandId,
@@ -621,6 +637,7 @@ export class RouterService implements TurnProfiles {
     if (router.status === 'running' || this.active.has(router.id) || busy)
       throw new OwltoError('thread_busy', 'This thread is still working.')
     const workerIds = this.pool.dropThread(router.id)
+    this.pendingTitles.delete(router.id)
     this.engines.get(router.id)?.engine.abort()
     this.engines.delete(router.id)
     this.routers.delete(router.id)
@@ -802,15 +819,37 @@ export class RouterService implements TurnProfiles {
   }
 
   /**
-   * Replaces a new thread's first-line title with a summary, once. A title the user set
-   * meanwhile wins; the thread keeps its place in the list.
+   * Replaces a new thread's first-line title once: with a summary, or when no agent can write
+   * one, with the title the Router's own agent named. A title the user set meanwhile wins.
    */
-  private async summarizeTitle(router: Router, text: string, fallback: string): Promise<void> {
-    if (!this.titles || !text.trim()) return
-    const title = await this.titles.summarize(text, router.engine)
-    if (!title || this.closed || router.title !== fallback || title === fallback) return
-    if (this.routers.get(router.id) !== router) return
+  private async summarizeTitle(router: Router, text: string): Promise<void> {
+    const title = (await this.titles?.summarize(text, router.engine).catch(() => null)) ?? null
+    const pending = this.pendingTitles.get(router.id)
+    if (!pending) return
+    if (title) return this.applyTitle(router, title)
+    if (pending.agentTitle) return this.applyTitle(router, pending.agentTitle)
+    // Only ACP agents name their sessions; other threads keep the first line.
+    if (isAcpRouterEngine(router.engine)) pending.summarizing = false
+    else this.pendingTitles.delete(router.id)
+  }
+
+  /** The Router's agent named its session; it titles the thread only when no summary will. */
+  private agentTitle(router: Router, title: string): void {
+    const pending = this.pendingTitles.get(router.id)
+    if (!pending || !isAcpRouterEngine(router.engine)) return
+    const clean = cleanThreadTitle(title)
+    if (!clean) return
+    if (pending.summarizing) pending.agentTitle ??= clean
+    else this.applyTitle(router, clean)
+  }
+
+  private applyTitle(router: Router, title: string): void {
+    const pending = this.pendingTitles.get(router.id)
+    this.pendingTitles.delete(router.id)
+    if (!pending || this.closed || router.title !== pending.fallback) return
+    if (this.routers.get(router.id) !== router || title === router.title) return
     router.title = title
+    // Not `changed`: a title arriving later must not move the thread in the list.
     this.dirty.add(router.id)
     this.flush()
   }
@@ -1501,6 +1540,7 @@ export class RouterService implements TurnProfiles {
         this.put(router, item)
         if (item.kind === 'tool') this.showDispatches(router, batch)
       },
+      title: (title) => this.agentTitle(router, title),
       usage: (usage) => {
         const tokens = totalTokens(usage)
         batch.tokens += tokens

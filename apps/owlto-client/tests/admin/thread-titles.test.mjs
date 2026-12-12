@@ -9,7 +9,7 @@ const {
   cleanThreadTitle,
   parseTitleReply,
   threadTitleSettingsSchema,
-  titleAgent
+  titleAgents
 } = require('../../out/main/app/runtime.js')
 
 const on = { summarize: true, provider: null, claudeModel: null, codexModel: null }
@@ -128,18 +128,95 @@ test('the titler stays quiet when off, disconnected, or the agent fails', async 
   assert.equal(await broken.summarize('hi', 'claude-code'), null)
 })
 
-test('titles follow the thread agent unless the user picked one', () => {
-  assert.deepEqual(titleAgent({ ...on, claudeModel: 'haiku' }, 'claude-code'), {
+test('titles follow the thread agent unless the user picked one, then try the other', () => {
+  const first = (settings, engine) => titleAgents(settings, engine)[0]
+  assert.deepEqual(first({ ...on, claudeModel: 'haiku' }, 'claude-code'), {
     provider: 'claude-code',
     model: 'haiku'
   })
-  assert.deepEqual(titleAgent({ ...on, codexModel: 'mini' }, 'codex'), {
-    provider: 'codex',
-    model: 'mini'
+  assert.deepEqual(titleAgents({ ...on, codexModel: 'mini' }, 'codex'), [
+    { provider: 'codex', model: 'mini' },
+    { provider: 'claude-code', model: null }
+  ])
+  // Cursor and Antigravity never write titles: ACP keeps every session and their prompt.
+  assert.equal(first(on, 'cursor').provider, 'claude-code')
+  assert.equal(first({ ...on, provider: 'codex' }, 'claude-code').provider, 'codex')
+})
+
+test('the titler moves on to the other agent when the first is not connected', async () => {
+  const tried = []
+  const titler = new ThreadTitler({
+    engine: (request) => {
+      tried.push(request.provider)
+      if (request.provider === 'claude-code') return { code: 'claude_not_connected', message: '' }
+      return {
+        async run(_input, sink) {
+          sink.item({ id: 'a', kind: 'assistant', text: '{"title":"From Codex"}' })
+          return { status: 'completed', error: null, native: null }
+        },
+        steer: async () => 'not_running',
+        abort() {}
+      }
+    },
+    settings: () => on
   })
-  // Cursor and Antigravity threads fall back to Claude Code: ACP keeps every session.
-  assert.equal(titleAgent(on, 'cursor').provider, 'claude-code')
-  assert.equal(titleAgent({ ...on, provider: 'codex' }, 'claude-code').provider, 'codex')
+  assert.equal(await titler.summarize('hi', 'cursor'), 'From Codex')
+  assert.deepEqual(tried, ['claude-code', 'codex'])
+})
+
+/** A Router engine that names its session the way Cursor's ACP agent does. */
+function namingEngine(name) {
+  return () => ({
+    async run(input, sink) {
+      sink.title?.(name)
+      sink.item({
+        id: `reply-${input.batchId}`,
+        kind: 'assistant',
+        status: 'completed',
+        text: 'ok',
+        detail: '',
+        turnId: input.batchId
+      })
+      return { status: 'completed', error: null, native: { engine: 'owlto' } }
+    },
+    steer: async () => 'not_running',
+    abort() {}
+  })
+}
+
+test("with no summary, an ACP thread takes the title its agent named, after the turn's start", async () => {
+  const { service, router, current } = harness([], { factory: namingEngine('Cursor named it') })
+  router.engine = 'cursor'
+  const { calls, titles } = pendingTitles()
+  service.attachTitles(titles)
+  await send(service, router, 'first message')
+  await waitFor(() => current().status === 'idle', 'turn')
+  assert.equal(current().title, 'first message', 'the summary goes first')
+  calls[0].resolve(null)
+  await waitFor(() => current().title === 'Cursor named it', 'agent title')
+  service.close()
+})
+
+test("a summary wins over the agent's own title, and other threads ignore agent titles", async () => {
+  const acp = harness([], { factory: namingEngine('Cursor named it') })
+  acp.router.engine = 'cursor'
+  const first = pendingTitles()
+  acp.service.attachTitles(first.titles)
+  await send(acp.service, acp.router, 'first message')
+  await waitFor(() => acp.current().status === 'idle', 'turn')
+  first.calls[0].resolve('Summarized')
+  await waitFor(() => acp.current().title === 'Summarized', 'summary')
+  acp.service.close()
+
+  const claude = harness([], { factory: namingEngine('Not used') })
+  const second = pendingTitles()
+  claude.service.attachTitles(second.titles)
+  await send(claude.service, claude.router, 'first message')
+  await waitFor(() => claude.current().status === 'idle', 'turn')
+  second.calls[0].resolve(null)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(claude.current().title, 'first message')
+  claude.service.close()
 })
 
 test('cleanThreadTitle keeps one short line without decoration', () => {

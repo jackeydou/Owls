@@ -4,6 +4,7 @@ import type { SessionItem } from '../../shared/app.js'
 import { dreamingProvider, type MemoryProvider } from '../../shared/memory.js'
 import { cleanThreadTitle, type ThreadTitleSettings } from '../../shared/thread-titles.js'
 import type { UsageEntry } from '../../shared/usage-stats.js'
+import type { RouterEngine } from './engine.js'
 import type { EphemeralEngineFactory } from './engines/factory.js'
 
 /** Bump when THREAD_TITLE_INSTRUCTIONS changes. */
@@ -49,16 +50,20 @@ export type ThreadTitlerDeps = {
   timeoutMs?: number
 }
 
-/** The agent and model that write titles: the user's pick, or the thread's own agent. */
-export function titleAgent(
+/**
+ * The agents that may write a title, in order: the user's pick (or the thread's own agent),
+ * then the other one, for when the first is not connected. Each runs on its own model setting.
+ */
+export function titleAgents(
   settings: ThreadTitleSettings,
   threadEngine: string
-): { provider: MemoryProvider; model: string | null } {
-  const provider = dreamingProvider(settings.provider, threadEngine)
-  return {
+): { provider: MemoryProvider; model: string | null }[] {
+  const first = dreamingProvider(settings.provider, threadEngine)
+  const other: MemoryProvider = first === 'claude-code' ? 'codex' : 'claude-code'
+  return [first, other].map((provider) => ({
     provider,
     model: provider === 'claude-code' ? settings.claudeModel : settings.codexModel
-  }
+  }))
 }
 
 /** Writes thread titles with one short turn on one of the user's agents. */
@@ -69,9 +74,19 @@ export class ThreadTitler implements ThreadTitles {
     const settings = this.deps.settings()
     const message = text.trim()
     if (!settings.summarize || !message) return null
-    const { provider, model } = titleAgent(settings, threadEngine)
-    const engine = this.deps.engine({ provider, model, tools: [] })
-    if ('code' in engine) return null
+    // The first agent that is connected writes it; none connected means no title.
+    for (const { provider, model } of titleAgents(settings, threadEngine)) {
+      const engine = this.deps.engine({ provider, model, tools: [] })
+      if (!('code' in engine)) return this.write(engine, provider, message)
+    }
+    return null
+  }
+
+  private async write(
+    engine: RouterEngine,
+    provider: MemoryProvider,
+    message: string
+  ): Promise<string | null> {
     const timer = setTimeout(() => engine.abort(), this.deps.timeoutMs ?? TIMEOUT_MS)
     timer.unref?.()
     const texts = new Map<string, string>()
