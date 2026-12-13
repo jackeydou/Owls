@@ -62,6 +62,7 @@ import { applyAppLogo } from './app-logo.js'
 import { OwltoError, toFailure } from './errors.js'
 import type { OwltoHost } from './host.js'
 import { nodeOpenInPlatform, OpenInApps } from './open-in.js'
+import { startupGuide } from './startup-guide.js'
 
 /**
  * Since Electron 43 an open dialog without `defaultPath` starts in Downloads and no longer
@@ -83,7 +84,8 @@ export function registerIpc(
   updates: Pick<AppUpdater, 'snapshot' | 'check' | 'install' | 'channelChanged'>,
   settingsSaved: (settings: AppSettings, previous: AppSettings) => void,
   /** Null in builds without analytics. */
-  analytics: Pick<Analytics, 'flag' | 'ipcSucceeded'> | null
+  analytics: Pick<Analytics, 'flag' | 'ipcSucceeded'> | null,
+  firstRun = false
 ): IpcHandle {
   let lastProjectParent = app.getPath('home')
   const openIn = new OpenInApps(nodeOpenInPlatform(macAppIcon))
@@ -115,7 +117,12 @@ export function registerIpc(
       }
     )
   }
-  handle('snapshot', () => host.snapshot())
+  // Only the first renderer snapshot can open the guide. Reloads and device changes cannot.
+  const offerGuide = startupGuide(firstRun)
+  handle('snapshot', () => {
+    const snapshot = host.snapshot()
+    return { ...snapshot, openGuide: offerGuide(snapshot.settings) }
+  })
   handle('connect', () => host.connect())
   handle('connect-claude', () => host.connectClaude())
   handle('connect-cursor', () => host.connectCursor())

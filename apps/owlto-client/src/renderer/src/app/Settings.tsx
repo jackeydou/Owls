@@ -204,6 +204,7 @@ function SettingsNav() {
   const { t } = useTranslation()
   const current = useAppStore((s) => s.settingsTab)
   const showSettings = useAppStore((s) => s.showSettings)
+  const fromGuide = useAppStore((s) => s.lastView === 'guide')
   const leaveSettings = useAppStore((s) => s.leaveSettings)
   // Shares the main sidebar's width, so switching to Settings keeps the same edge.
   const { width, handle } = usePaneWidth('sidebar', 'right')
@@ -226,7 +227,7 @@ function SettingsNav() {
           onClick={leaveSettings}
         >
           <ArrowLeftIcon size={17} />
-          {t('back')}
+          {t(fromGuide ? 'guide.return' : 'back')}
         </Button>
       </div>
       <h1>{t('settingsTitle')}</h1>

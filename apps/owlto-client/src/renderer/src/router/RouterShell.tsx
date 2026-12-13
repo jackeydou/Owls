@@ -14,6 +14,7 @@ import { CardsView } from '../cards/CardsView'
 import { useCardsStore, watchCards } from '../cards/store'
 import { FeedbackButton } from '../feedback/FeedbackButton'
 import { watchDreaming } from '../memory/dreaming'
+import { GuideEntry, Onboarding } from '../onboarding/Onboarding'
 import { ProjectsView } from '../projects/ProjectsView'
 import { watchSimulator } from '../simulator/store'
 import { ForwardDialog } from './ForwardDialog'
@@ -48,12 +49,14 @@ function Stage({
     s.view === 'cards' && !s.settings.features.notes ? 'chat' : s.view
   )
   const threadId = useAppStore((s) => s.threadId)
+  const hidden = useAppStore((s) => s.settings.guide.hidden)
   const panelOpen = useRouterStore((s) => s.panel?.kind === 'router')
   const { width, handle } = usePaneWidth('panel', 'left')
   return (
     <div
       className={[
         'router-stage',
+        !hidden ? 'has-guide' : null,
         sidebarHidden ? 'sidebar-hidden' : null,
         projectsHidden ? 'projects-hidden' : null
       ]
@@ -61,7 +64,9 @@ function Stage({
         .join(' ')}
       style={{ '--owl-panel-width': `${width}px` } as React.CSSProperties}
     >
-      {view === 'map' ? (
+      {view === 'guide' ? (
+        <Onboarding />
+      ) : view === 'map' ? (
         <MapView />
       ) : view === 'cards' ? (
         <CardsView />
@@ -72,9 +77,12 @@ function Stage({
       ) : (
         <RouterChat key={threadId ?? 'new'} />
       )}
-      {view === 'cards' ? null : <Panel />}
+      {view === 'cards' || view === 'guide' ? null : <Panel />}
       {/* A sibling over the panel's left edge, so neither detail view has to carry it. */}
-      {panelOpen ? <ResizeHandle {...handle} className="router-panel-resize" /> : null}
+      {panelOpen && view !== 'guide' ? (
+        <ResizeHandle {...handle} className="router-panel-resize" />
+      ) : null}
+      <GuideEntry />
     </div>
   )
 }
@@ -116,6 +124,7 @@ const MENU_SHORTCUTS = new Set(window.owltoPlatform === 'darwin' ? [',', 'b', 'n
 function stepBack() {
   const { panel, showPanel } = useRouterStore.getState()
   const { view, showChat, leaveSettings } = useAppStore.getState()
+  if (view === 'guide') return useAppStore.getState().leaveGuide()
   const cards = useCardsStore.getState()
   if (view !== 'settings' && cards.openCardId) {
     // Escape in a note's fields leaves the field, so an unsaved edit is not closed away.
@@ -135,7 +144,7 @@ export function RouterShell() {
   const { t } = useTranslation()
   const view = useAppStore((s) => s.view)
   const collapsed = useAppStore((s) => s.settings.sidebarCollapsed)
-  const projectsOpen = useAppStore((s) => s.settings.layout.projectsOpen)
+  const projectsOpen = useAppStore((s) => s.settings.layout.projectsOpen) && view !== 'guide'
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const sidebarLabel = t(collapsed ? 'router.showSidebar' : 'router.hideSidebar')
   useEffect(() => watchCards(), [])
@@ -225,8 +234,12 @@ export function RouterShell() {
         icon={<SidebarLeftIcon size={18} />}
         onClick={toggleSidebar}
       />
-      <FeedbackButton />
-      <RightSidebarToggle />
+      {view !== 'guide' ? (
+        <>
+          <FeedbackButton />
+          <RightSidebarToggle />
+        </>
+      ) : null}
       <ForwardDialog />
       <CaptureDialog />
       <SendCardsDialog />

@@ -309,12 +309,12 @@ shared/
   （RFC 第 6 节）。`degraded` 时说明内容取自原始输出。
 - **启动**：打开 `updatedAt` 最新的 Router，没有时打开第一个项目，都没有时显示选择文件夹。
   不新增设置项，也不需要记住「上次的项目」。
-- **首次引导**：首次启动且什么都没配置时，全屏显示引导（`onboarding/Onboarding.tsx`），风格同官网首页，
-  底部是会跟随鼠标、可点击的猫头鹰。第一步连接编码 Agent，第二步选择协调者引擎（Worker 用默认值），
-  完成后提示可在设置中修改。右上角 Skip 弹窗确认，未完成的步骤不保存。状态存在 `settings.onboarding`
-  （`pending` / `skipped` / `done`）。跳过后编辑行上方显示带猫头鹰的设置卡片（`SetupCard`），点击重新打开
-  引导；只要配置了任何一项（连接任一 Agent 或设置协调者），状态变为 `done`，卡片不再出现。
-  其余情况下 Router 未就绪时，提示以一条 Router 消息显示在编辑行上方（`RouterSetupNotice`），保留一键切换。
+- **配置指南**：第一次创建本机数据库时，在主窗口右侧打开指南，关闭后回到项目页。已有数据库即使仍是
+  `pending` 也不会触发。顶部入口可继续上次的步骤，返回时恢复原视图。「设置 → 通用」可恢复主动隐藏的入口。
+  依次连接编码 Agent、添加项目、设置 Worker 模型梯队、探索功能与开发者工具。第三步与「设置 → Agents」
+  共用 `ModelTiers` 和 `settings.agentTiers`。步骤、确认和隐藏状态保存在 `settings.guide`，跳过和完成
+  记录在 `settings.onboarding`，不改变入口可见性。
+  Router 未就绪时，提示以一条 Router 消息显示在编辑行上方（`RouterSetupNotice`），保留一键切换。
   一键切换后，`RouterService.settingsChanged` 清除旧设置留下的失败，并发出等待中的消息，用户不用重发。
 - **设置**：`defaults` 分组改名为「Worker 默认值」，`TaskOptions` 从输入框挪到这里。
 - **无障碍**：节点容器使用 `role="tree"`，方向键移动焦点，所有操作都有键盘路径。信号和颜色都不是

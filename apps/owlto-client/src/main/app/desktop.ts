@@ -392,7 +392,10 @@ void app
     const shellPath = adoptLoginShellPath()
     const root = getDataRoot()
     mkdirSync(root, { recursive: true })
-    const store = new OwltoStore(join(root, 'owlto.db'), migrationsFolder())
+    const database = join(root, 'owlto.db')
+    // Older releases left onboarding pending even on Macs with years of history.
+    const firstRun = !existsSync(database)
+    const store = new OwltoStore(database, migrationsFolder())
     const analyticsConfig = analyticsBuildConfig()
     if (analyticsConfig) {
       const identityPath = analyticsIdentityPath(root)
@@ -911,7 +914,8 @@ void app
         )
           applyAppMenu(saved, menu)
       },
-      analytics
+      analytics,
+      firstRun
     )
     registerRemoteIpc(handle, remote, peers)
     registerNotesStorageIpc(handle, notesStorage)

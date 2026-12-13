@@ -1,0 +1,1 @@
+- Setup: A four-step guide helps you connect coding agents, add projects, and rank worker models. Reopen it from the title bar or Settings → General.
