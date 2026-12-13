@@ -475,6 +475,8 @@ export const settingsSchema = z.object({
   openInApp: openInAppIdSchema.nullable().catch(null).default(null),
   /** The user's name and avatar; added later, and saved only through `saveProfile`. */
   profile: profileSchema.catch(defaultProfile),
+  /** Only new databases opt in. Missing on upgrades, even when onboarding is pending. */
+  initialRouterPending: z.boolean().default(false),
   guide: guideSchema.catch(defaultGuide).default(defaultGuide),
   onboarding: onboardingStateSchema.catch('pending').default('pending'),
   /**
@@ -537,6 +539,7 @@ export const projectSchema = z.object({
 })
 export const settingsUpdateSchema = settingsSchema
   .omit({
+    initialRouterPending: true,
     guide: true,
     onboarding: true,
     executablePath: true,
@@ -554,6 +557,7 @@ export const settingsUpdateSchema = settingsSchema
     browserDownloadsPath: true,
     notesLocation: true
   })
+  .partial({ router: true })
   .strict()
   // Guide navigation never writes a stale copy of model tiers or other preferences.
   .or(z.object({ guide: guideSchema, onboarding: onboardingStateSchema }).strict())
@@ -670,6 +674,7 @@ export type AppSnapshot = {
   github: GitHubAccount
 }
 export type AppEvent =
+  | { type: 'initial-router'; engine: AgentProvider }
   | { type: 'connection'; connection: CodexConnection }
   | { type: 'claude-connection'; connection: ClaudeConnection }
   | { type: 'cursor-connection'; connection: AcpAgentConnection }

@@ -106,7 +106,17 @@ function Connections() {
         <SettingRow
           label={t('guide.router')}
           htmlFor="guide-router"
-          description={available ? t('guide.routerHelp') : t('guide.disconnected')}
+          description={
+            <>
+              {t('guide.routerHelp')}
+              {!available ? (
+                <>
+                  <br />
+                  {t('guide.disconnected')}
+                </>
+              ) : null}
+            </>
+          }
         >
           <Select
             id="guide-router"
@@ -216,7 +226,6 @@ export function Onboarding() {
   const index = steps.indexOf(step)
   const live = effectiveTiers(settings.agentTiers).some((row) => ready.includes(row.provider))
   const engine = settings.router.engine
-  const [askRouter, setAskRouter] = useState(false)
   const checks = {
     agents:
       ready.length > 0 &&
@@ -297,10 +306,6 @@ export function Onboarding() {
             ) : (
               <ActionButton
                 onAction={async () => {
-                  if (step === 'agents' && ready.length && !checks.agents) {
-                    setAskRouter(true)
-                    return
-                  }
                   await updateGuide({
                     step: steps[index + 1],
                     reviewed: step === 'tiers' ? live : reviewed
@@ -319,40 +324,6 @@ export function Onboarding() {
               </ActionButton>
             )}
           </footer>
-          {askRouter && step === 'agents' && ready[0] ? (
-            <Dialog aria-label={t('guide.router')} onClose={() => setAskRouter(false)}>
-              <h2>{t('guide.router')}</h2>
-              <p>{t('guide.disconnected')}</p>
-              <div className="mt-5 flex justify-end gap-2">
-                <ActionButton
-                  size="sm"
-                  variant="ghost"
-                  onAction={() => {
-                    setAskRouter(false)
-                    return updateGuide({ step: 'projects' })
-                  }}
-                >
-                  {t('guide.defer')}
-                </ActionButton>
-                <ActionButton
-                  size="sm"
-                  onAction={async () => {
-                    setAskRouter(false)
-                    const { settings, saveSettings } = useAppStore.getState()
-                    if (
-                      await saveSettings({
-                        ...settings,
-                        router: { ...settings.router, engine: ready[0], model: null }
-                      })
-                    )
-                      await updateGuide({ step: 'projects' })
-                  }}
-                >
-                  {t('guide.use', { agent: t(`agent.${ready[0]}`) })}
-                </ActionButton>
-              </div>
-            </Dialog>
-          ) : null}
         </section>
       </div>
     </main>

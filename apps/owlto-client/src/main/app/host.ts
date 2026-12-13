@@ -365,7 +365,15 @@ export class OwltoHost {
     const routerChanged = JSON.stringify(settings.router) !== JSON.stringify(previous.router)
     if (routerChanged && this.router?.isRunning())
       throw new OwltoError('busy', 'Wait for the Router to finish before changing it.')
-    const saved = this.codex.saveSettings(settings)
+    // An explicit pick while another agent is still connecting wins across restarts.
+    const picked =
+      settings.router.engine !== previous.router.engine ||
+      settings.router.model !== previous.router.model
+    const saved = this.codex.saveSettings(
+      picked && settings.initialRouterPending
+        ? { ...settings, initialRouterPending: false }
+        : settings
+    )
     if (routerChanged) this.router?.settingsChanged()
     return saved
   }

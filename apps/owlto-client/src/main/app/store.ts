@@ -76,6 +76,7 @@ export class OwltoStore {
           connectedAgents: [],
           openInApp: null,
           profile: defaultProfile,
+          initialRouterPending: false,
           guide: defaultGuide,
           onboarding: 'pending',
           remoteAccess: false,

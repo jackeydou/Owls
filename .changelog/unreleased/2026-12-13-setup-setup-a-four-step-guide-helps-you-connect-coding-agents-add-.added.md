@@ -1,1 +1,1 @@
-- Setup: A four-step guide helps you connect coding agents, add projects, and rank worker models. Reopen it from the title bar or Settings → General.
+- Setup: A four-step guide helps you connect coding agents, add projects, and rank worker models. On first setup, Owlto picks a connected Router agent for new threads. You can change it before sending your first message.

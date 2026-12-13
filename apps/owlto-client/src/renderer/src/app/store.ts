@@ -356,6 +356,7 @@ export const useAppStore = create<State>((set, get) => {
       connectedAgents: [],
       openInApp: null,
       profile: defaultProfile,
+      initialRouterPending: false,
       guide: defaultGuide,
       onboarding: 'pending',
       remoteAccess: false,
@@ -485,6 +486,16 @@ export const useAppStore = create<State>((set, get) => {
       if (event.type === 'github-account') {
         gitHubEvents++
         set({ github: event.account })
+        return
+      }
+      if (event.type === 'initial-router') {
+        set(({ settings }) => ({
+          settings: {
+            ...settings,
+            initialRouterPending: false,
+            router: { ...settings.router, engine: event.engine, model: null }
+          }
+        }))
         return
       }
       if (event.type === 'profile') {
@@ -828,7 +839,8 @@ export const useAppStore = create<State>((set, get) => {
           sendKey: settings.sendKey,
           appLogo: settings.appLogo,
           sidebarCollapsed: settings.sidebarCollapsed,
-          router: settings.router,
+          // An unrelated save in flight during the first connection must not restore the factory default.
+          ...(settings.router === get().settings.router ? {} : { router: settings.router }),
           memory: settings.memory,
           miniapps: settings.miniapps,
           titles: settings.titles,

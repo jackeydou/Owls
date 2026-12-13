@@ -1,6 +1,4 @@
 export const onboardingEn = {
-  'guide.defer': 'Choose later',
-  'guide.use': 'Use {{agent}}',
   'guide.title': 'Setup guide',
   'guide.close': 'Close',
   'guide.hide': 'Hide the setup guide shortcut?',
@@ -18,11 +16,13 @@ export const onboardingEn = {
   'guide.agentsBody':
     'One is enough to get started. Connect more so the Router can choose the right agent for each task.',
   'guide.connected': 'Connected',
-  'guide.router': 'Router for new threads',
-  'guide.routerHelp': 'The Router breaks work into tasks and assigns them to workers.',
+  'guide.router': 'Set the default Router agent',
+  'guide.routerHelp':
+    'New threads use this agent. You can still change the Router agent and model at the bottom of a new thread before sending your first message. Existing threads keep their settings.',
   'guide.disconnected':
-    'This agent isn’t connected. Choose a connected agent to start new threads.',
-  'guide.account': 'Owlto uses the accounts on this Mac. Tasks count toward your usage.',
+    'The default Router agent is offline. Reconnect it or choose a connected agent.',
+  'guide.account':
+    'Connect an agent to set the default Router agent. Tasks count toward usage on your local account.',
   'guide.projectsTitle': 'Where should workers run?',
   'guide.projectsBody': 'Open or create a project. Tasks outside a project run in Workspace.',
   'guide.tiersTitle': 'Rank worker models by task difficulty',
@@ -45,8 +45,6 @@ export const onboardingEn = {
   'guide.count': '{{count}} connected'
 }
 export const onboardingZh: Record<keyof typeof onboardingEn, string> = {
-  'guide.defer': '稍后设置',
-  'guide.use': '使用 {{agent}}',
   'guide.title': '配置指南',
   'guide.close': '关闭',
   'guide.hide': '隐藏顶部的配置指南？',
@@ -62,10 +60,11 @@ export const onboardingZh: Record<keyof typeof onboardingEn, string> = {
   'guide.agentsTitle': '把常用的编码 Agent 连到 Owlto',
   'guide.agentsBody': '一个就能开始。多连几个，协调者就能把不同任务交给不同的 Agent。',
   'guide.connected': '已连接',
-  'guide.router': '新对话的协调者',
-  'guide.routerHelp': '它负责拆分任务，再交给 Worker 执行。',
-  'guide.disconnected': '当前协调者未连接。请为新对话选择一个已连接的 Agent。',
-  'guide.account': '连接会使用本机账号。执行任务时计入相应账号用量。',
+  'guide.router': '设置默认 Router Agent',
+  'guide.routerHelp':
+    '新对话默认使用此 Agent。发送第一条消息前，你仍可在对话底部更改 Router Agent 和模型。已有对话不受影响。',
+  'guide.disconnected': '默认 Router Agent 未连接。请重新连接或选择其他已连接的 Agent。',
+  'guide.account': '连接后即可设置默认 Router Agent。执行任务时计入本机账号用量。',
   'guide.projectsTitle': 'Worker 在哪里工作？',
   'guide.projectsBody': '打开或新建项目，Worker 就能在里面工作。非项目任务使用 Workspace。',
   'guide.tiersTitle': '按任务难度排列 Worker 模型',

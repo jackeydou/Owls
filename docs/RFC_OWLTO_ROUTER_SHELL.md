@@ -314,6 +314,8 @@ shared/
   依次连接编码 Agent、添加项目、设置 Worker 模型梯队、探索功能与开发者工具。第三步与「设置 → Agents」
   共用 `ModelTiers` 和 `settings.agentTiers`。步骤、确认和隐藏状态保存在 `settings.guide`，跳过和完成
   记录在 `settings.onboarding`，不改变入口可见性。
+  新数据库仅在首次连接成功时为新对话设置默认 Router Agent。升级、重新打开指南和断线重连不会重选。
+  可在第一步或新对话底部更改默认 Agent。发送第一条消息后，该对话的 Agent 和模型固定。
   Router 未就绪时，提示以一条 Router 消息显示在编辑行上方（`RouterSetupNotice`），保留一键切换。
   一键切换后，`RouterService.settingsChanged` 清除旧设置留下的失败，并发出等待中的消息，用户不用重发。
 - **设置**：`defaults` 分组改名为「Worker 默认值」，`TaskOptions` 从输入框挪到这里。
