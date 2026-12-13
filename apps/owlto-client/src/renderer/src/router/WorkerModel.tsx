@@ -39,7 +39,7 @@ export function WorkerModel({
           {label}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{detail}</TooltipContent>
+      <TooltipContent side="top">{detail}</TooltipContent>
     </Tooltip>
   )
 }

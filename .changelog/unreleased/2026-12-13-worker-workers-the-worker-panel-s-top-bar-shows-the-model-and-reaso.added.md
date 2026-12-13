@@ -1,1 +1,1 @@
-- Workers: the worker panel's top bar shows the model and reasoning effort the worker runs on, under its title.
+- Workers: the worker panel shows the model, reasoning effort and branch the worker runs on in a line above its message box; the "not pushed" note is gone and the message box has no focus outline.
