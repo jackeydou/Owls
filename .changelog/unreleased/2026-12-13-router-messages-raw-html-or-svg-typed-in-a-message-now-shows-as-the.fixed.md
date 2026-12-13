@@ -1,0 +1,1 @@
+- Messages: raw HTML or SVG typed in a message now shows as the text you typed instead of vanishing into blank lines. (#336)
