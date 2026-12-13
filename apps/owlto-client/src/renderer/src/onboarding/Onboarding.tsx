@@ -1,18 +1,14 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { Dialog } from '@renderer/components/ui/dialog'
-import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   AppStoreIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
   ChevronRightIcon,
-  EllipsisIcon,
   FolderOpenIcon,
   FolderPlusIcon,
   GlobeIcon,
-  ListIcon,
   SmartphoneIcon,
   ToggleIcon,
   XIcon
@@ -28,68 +24,6 @@ import { CodingAgents, ModelTiers, useReadyAgents } from '../app/SettingsAgents'
 import { useAppStore } from '../app/store'
 import { NewProjectDialog, type NewProjectSource } from '../router/AddProjectMenu'
 import './onboarding.css'
-
-export function GuideEntry() {
-  const { t } = useTranslation()
-  const guide = useAppStore((s) => s.settings.guide)
-  const view = useAppStore((s) => s.view)
-  const showGuide = useAppStore((s) => s.showGuide)
-  const leaveGuide = useAppStore((s) => s.leaveGuide)
-  const updateGuide = useAppStore((s) => s.updateGuide)
-  const [confirm, setConfirm] = useState(false)
-  const active = view === 'guide'
-  return (
-    <div className="guide-entry" data-active={active}>
-      {!guide.hidden ? (
-        <>
-          {active ? (
-            <span className="inline-flex items-center gap-2 rounded-(--owl-radius-sm) bg-card-muted px-3 h-8 text-(length:--owl-text-xs) font-semibold">
-              <ListIcon size={15} />
-              {t('guide.title')}
-            </span>
-          ) : (
-            <Button size="sm" variant="ghost" onClick={showGuide}>
-              <ListIcon size={15} />
-              {t('guide.title')}
-            </Button>
-          )}
-          <IconButton
-            size="sm"
-            label={t('guide.hide')}
-            icon={<EllipsisIcon size={16} />}
-            onClick={() => setConfirm(true)}
-          />
-        </>
-      ) : null}
-      {active ? (
-        <Button variant="ghost" size="sm" onClick={() => leaveGuide()}>
-          {t('guide.close')}
-          <XIcon size={14} />
-        </Button>
-      ) : null}
-      {confirm ? (
-        <Dialog aria-label={t('guide.hide')} onClose={() => setConfirm(false)}>
-          <h2 className="font-semibold">{t('guide.hide')}</h2>
-          <p className="my-4 text-muted-foreground">{t('guide.hideHelp')}</p>
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
-              {t('cancel')}
-            </Button>
-            <ActionButton
-              size="sm"
-              onAction={async () => {
-                await updateGuide({ hidden: true })
-                setConfirm(false)
-              }}
-            >
-              {t('guide.confirm')}
-            </ActionButton>
-          </div>
-        </Dialog>
-      ) : null}
-    </div>
-  )
-}
 
 function Connections() {
   const { t } = useTranslation()
@@ -236,7 +170,12 @@ export function Onboarding() {
   }
   return (
     <main className="owlto-settings-page guide">
-      <header className="owlto-topbar" />
+      <header className="owlto-topbar justify-end">
+        <ActionButton variant="ghost" size="sm" onAction={() => leaveGuide()}>
+          {t('guide.close')}
+          <XIcon size={14} />
+        </ActionButton>
+      </header>
       <div className="owlto-settings-scroll" key={step}>
         <section className="owlto-settings-content owlto-settings-section owlto-agents-page">
           <nav aria-label={t('guide.title')}>
@@ -297,12 +236,12 @@ export function Onboarding() {
             {step === 'tiers' ? <small>{t('guide.saved')}</small> : null}
             <span className="grow" />
             {step !== 'more' ? (
-              <Button size="sm" variant="ghost" onClick={() => leaveGuide()}>
+              <ActionButton size="sm" variant="ghost" onAction={() => leaveGuide()}>
                 {t('guide.later')}
-              </Button>
+              </ActionButton>
             ) : null}
             {step === 'more' ? (
-              <Button onClick={() => leaveGuide(true)}>{t('guide.finish')}</Button>
+              <ActionButton onAction={() => leaveGuide(true)}>{t('guide.finish')}</ActionButton>
             ) : (
               <ActionButton
                 onAction={async () => {

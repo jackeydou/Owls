@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { showGuideEntry } from '../../src/renderer/src/onboarding/visibility.ts'
 import { harness } from '../fixtures/router-harness.mjs'
 
 const { settingsSchema, settingsUpdateSchema, startupGuide, withInitialRouter } = createRequire(
@@ -154,4 +155,17 @@ test('the saved first connection affects only future threads and leaves worker t
   assert.equal(next.engine, 'codex')
   assert.equal(next.model, null)
   assert.deepEqual(settings.agentTiers, tiers)
+})
+
+test('only a skipped, visible guide has a shortcut outside setup and settings', () => {
+  const skipped = { ...initial, onboarding: 'skipped' }
+  const hidden = { ...skipped, guide: { ...guide, hidden: true } }
+  for (const view of ['chat', 'map', 'projects', 'cards', 'automations']) {
+    assert.equal(showGuideEntry(initial, view), false)
+    assert.equal(showGuideEntry(skipped, view), true)
+    assert.equal(showGuideEntry(hidden, view), false)
+    assert.equal(showGuideEntry({ ...skipped, onboarding: 'done' }, view), false)
+  }
+  assert.equal(showGuideEntry(skipped, 'guide'), false)
+  assert.equal(showGuideEntry(skipped, 'settings'), false)
 })

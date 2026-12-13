@@ -14,7 +14,9 @@ import { CardsView } from '../cards/CardsView'
 import { useCardsStore, watchCards } from '../cards/store'
 import { FeedbackButton } from '../feedback/FeedbackButton'
 import { watchDreaming } from '../memory/dreaming'
-import { GuideEntry, Onboarding } from '../onboarding/Onboarding'
+import { GuideEntry } from '../onboarding/GuideEntry'
+import { Onboarding } from '../onboarding/Onboarding'
+import { showGuideEntry } from '../onboarding/visibility'
 import { ProjectsView } from '../projects/ProjectsView'
 import { watchSimulator } from '../simulator/store'
 import { ForwardDialog } from './ForwardDialog'
@@ -49,14 +51,14 @@ function Stage({
     s.view === 'cards' && !s.settings.features.notes ? 'chat' : s.view
   )
   const threadId = useAppStore((s) => s.threadId)
-  const hidden = useAppStore((s) => s.settings.guide.hidden)
+  const showEntry = useAppStore((s) => showGuideEntry(s.settings, s.view))
   const panelOpen = useRouterStore((s) => s.panel?.kind === 'router')
   const { width, handle } = usePaneWidth('panel', 'left')
   return (
     <div
       className={[
         'router-stage',
-        !hidden ? 'has-guide' : null,
+        showEntry ? 'has-guide' : null,
         sidebarHidden ? 'sidebar-hidden' : null,
         projectsHidden ? 'projects-hidden' : null
       ]
@@ -82,7 +84,7 @@ function Stage({
       {panelOpen && view !== 'guide' ? (
         <ResizeHandle {...handle} className="router-panel-resize" />
       ) : null}
-      <GuideEntry />
+      {showEntry ? <GuideEntry /> : null}
     </div>
   )
 }
@@ -124,7 +126,7 @@ const MENU_SHORTCUTS = new Set(window.owltoPlatform === 'darwin' ? [',', 'b', 'n
 function stepBack() {
   const { panel, showPanel } = useRouterStore.getState()
   const { view, showChat, leaveSettings } = useAppStore.getState()
-  if (view === 'guide') return useAppStore.getState().leaveGuide()
+  if (view === 'guide') return void useAppStore.getState().leaveGuide()
   const cards = useCardsStore.getState()
   if (view !== 'settings' && cards.openCardId) {
     // Escape in a note's fields leaves the field, so an unsaved edit is not closed away.

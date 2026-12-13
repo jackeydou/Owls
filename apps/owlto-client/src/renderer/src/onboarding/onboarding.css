@@ -6,14 +6,14 @@
   height: var(--owl-bar-height);
   display: flex;
   align-items: center;
-  gap: 3px;
+
   -webkit-app-region: no-drag;
 }
-.projects-hidden .guide-entry[data-active="false"] {
+.projects-hidden .guide-entry {
   right: calc(var(--owl-toggle-right) + var(--owl-right-toggles-width) + 6px);
 }
 .router-stage.has-guide :is(.owlto-topbar, .map-hud, .cards-hud, .router-panel > header) {
-  padding-right: calc(var(--owl-projects-toggle-room, 0px) + 165px);
+  padding-right: calc(var(--owl-projects-toggle-room, 0px) + 132px);
 }
 .guide .owlto-settings-content {
   margin: auto;

@@ -127,7 +127,7 @@ type State = {
   view: State['lastView'] | 'settings'
   guideReturn: 'chat' | 'map' | 'cards' | 'projects' | 'automations'
   showGuide(): void
-  leaveGuide(done?: boolean): void
+  leaveGuide(done?: boolean): Promise<void>
   updateGuide(
     change: Partial<AppSettings['guide']>,
     result?: AppSettings['onboarding']
@@ -558,10 +558,13 @@ export const useAppStore = create<State>((set, get) => {
         error: null
       })
     },
-    leaveGuide: (done = false) => {
+    leaveGuide: async (done = false) => {
       const { guideReturn, settings, updateGuide } = get()
-      set({ view: guideReturn })
-      if (done || settings.onboarding === 'pending') void updateGuide({}, done ? 'done' : 'skipped')
+      // Commit completion before returning so a previously skipped shortcut never flashes.
+      if (settings.onboarding !== 'done' && (done || settings.onboarding === 'pending')) {
+        if (!(await updateGuide({}, done ? 'done' : 'skipped'))) return
+      }
+      if (get().view === 'guide') set({ view: guideReturn })
     },
     updateGuide: async (change, result) => {
       const { guide, onboarding } = get().settings
