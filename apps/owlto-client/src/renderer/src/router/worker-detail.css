@@ -85,16 +85,30 @@
 .worker-state[data-state="failed"] {
   color: var(--owl-bad);
 }
-/* The branch sits under the head, above its pull request, so the head stays one line. */
-.worker-branch {
+/* What the worker runs on, pinned above the input: model and effort, then its branch. */
+.worker-context {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
   min-width: 0;
-  padding: 10px 20px 4px;
+  padding: 8px 20px 6px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
+}
+.worker-model {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  border-radius: var(--owl-radius-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.worker-branch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 .worker-branch > code {
   overflow: hidden;
@@ -546,9 +560,12 @@ button.worker-artifact-name:hover {
 .owlto-app .worker-composer .router-draft-input:focus-visible {
   outline: none;
 }
+/* The input shows no focus outline: the caret is enough, and it is the panel's only field. */
 .worker-composer .owlto-composer:focus-within {
-  border-color: var(--owl-field-focus-border);
-  box-shadow: var(--owl-field-focus-shadow);
+  border-color: var(--color-border);
+}
+html[data-skin="doodle"] .worker-composer .owlto-composer:focus-within {
+  box-shadow: var(--doodle-shadow);
 }
 .worker-composer .router-mentions {
   bottom: calc(100% - 10px);

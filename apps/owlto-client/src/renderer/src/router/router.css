@@ -1676,7 +1676,7 @@ html[data-theme="dark"] .router-automation-run a {
 }
 .router-github {
   flex-shrink: 0;
-  padding: 0 20px 12px;
+  padding: 10px 20px 12px;
   font-size: var(--owl-text-xs);
 }
 .router-github a {

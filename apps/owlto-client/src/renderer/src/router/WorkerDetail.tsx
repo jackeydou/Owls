@@ -34,6 +34,7 @@ import { useRouterStore } from './store'
 import { WorkerComposer } from './WorkerComposer'
 import { WorkerConversation } from './WorkerConversation'
 import { WorkerGitHub } from './WorkerGitHub'
+import { WorkerModel } from './WorkerModel'
 import './worker-detail.css'
 import { useViewingRemote } from '../remote/viewing'
 
@@ -260,12 +261,6 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           className="worker-actions"
         />
       </header>
-      {worktree ? (
-        <p className="worker-branch">
-          <GitBranchIcon size={12} aria-hidden />
-          <code>{worktree}</code>
-        </p>
-      ) : null}
       <WorkerGitHub worker={worker} />
       <div className="worker-body">
         <div
@@ -298,6 +293,20 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           />
         ) : null}
       </div>
+      {/* What the worker runs on, pinned above the input. */}
+      {session || worktree ? (
+        <div className="worker-context">
+          {session ? (
+            <WorkerModel provider={worker.provider} model={session.model} effort={session.effort} />
+          ) : null}
+          {worktree ? (
+            <span className="worker-branch">
+              <GitBranchIcon size={12} aria-hidden />
+              <code>{worktree}</code>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <WorkerComposer key={worker.id} worker={worker} />
     </section>
   )

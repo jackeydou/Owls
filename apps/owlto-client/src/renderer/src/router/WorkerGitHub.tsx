@@ -110,7 +110,8 @@ export function WorkerGitHub({ worker }: { worker: RouterWorker }) {
     () => (hasWorktree ? watchGitHub(routerId, id) : undefined),
     [hasWorktree, id, routerId, watchGitHub]
   )
-  if (!hasWorktree || status?.kind === 'unsupported') return null
+  // Whether the branch was pushed yet is not worth a line; the branch shows above the input.
+  if (!hasWorktree || status?.kind === 'unsupported' || status?.kind === 'not-pushed') return null
   return (
     <section className="router-github" aria-label={t('github.title')}>
       {!status ? <Note>{t('github.loading')}</Note> : null}
@@ -138,7 +139,6 @@ export function WorkerGitHub({ worker }: { worker: RouterWorker }) {
       {status?.kind === 'no-access' ? (
         <Note>{t('github.noAccess', { repository: `${status.owner}/${status.name}` })}</Note>
       ) : null}
-      {status?.kind === 'not-pushed' ? <Note>{t('github.notPushed')}</Note> : null}
       {status?.kind === 'no-pull-request' ? <Note>{t('github.noPullRequest')}</Note> : null}
       {status?.kind === 'failed' ? <Note>{t(`github.failed.${status.reason}`)}</Note> : null}
       {status?.kind === 'pull-request' ? (
