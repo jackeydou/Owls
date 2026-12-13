@@ -34,6 +34,7 @@ import { useRouterStore } from './store'
 import { WorkerComposer } from './WorkerComposer'
 import { WorkerConversation } from './WorkerConversation'
 import { WorkerGitHub } from './WorkerGitHub'
+import { WorkerModel } from './WorkerModel'
 import './worker-detail.css'
 import { useViewingRemote } from '../remote/viewing'
 
@@ -230,28 +231,41 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           onClick={() => showPanel(null)}
         />
         <div className="worker-title">
-          <h2>
-            <WorkerStateIcon worker={worker} />
-            <span>{title}</span>
-          </h2>
-          {changed ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="worker-changes-toggle"
-                  aria-pressed={showChanges}
-                  aria-label={t(showChanges ? 'worker.hideChanges' : 'worker.showChanges', stats)}
-                  onClick={() => setView(showChanges ? 'conversation' : 'changes')}
-                >
-                  <DiffCounts stats={stats} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {t(showChanges ? 'worker.hideChanges' : 'worker.showChanges', stats)}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
+          <WorkerStateIcon worker={worker} />
+          {/* Title and change counts over what the worker runs on, both inside the bar's height. */}
+          <div className="worker-heading">
+            <div className="worker-heading-line">
+              <h2>{title}</h2>
+              {changed ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="worker-changes-toggle"
+                      aria-pressed={showChanges}
+                      aria-label={t(
+                        showChanges ? 'worker.hideChanges' : 'worker.showChanges',
+                        stats
+                      )}
+                      onClick={() => setView(showChanges ? 'conversation' : 'changes')}
+                    >
+                      <DiffCounts stats={stats} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t(showChanges ? 'worker.hideChanges' : 'worker.showChanges', stats)}
+                  </TooltipContent>
+                </Tooltip>
+              ) : null}
+            </div>
+            {session ? (
+              <WorkerModel
+                provider={worker.provider}
+                model={session.model}
+                effort={session.effort}
+              />
+            ) : null}
+          </div>
         </div>
         <OverflowBar
           actions={actions}

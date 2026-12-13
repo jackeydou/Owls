@@ -14,7 +14,7 @@
   padding: 0 8px 0 6px;
   border-bottom: 1px solid var(--color-border);
 }
-/* One line: the title shrinks first, then its change counts. */
+/* The state icon beside two short lines: the title with its change counts, then the model. */
 .worker-title {
   display: flex;
   flex: 1;
@@ -22,18 +22,27 @@
   gap: 8px;
   min-width: 0;
 }
-.router-right-pane.worker-panel > header h2 {
+.worker-heading {
   display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
   min-width: 0;
+}
+/* The title shrinks first, then its change counts. */
+.worker-heading-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 18px;
+}
+.router-right-pane.worker-panel > header h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--color-foreground);
   font-size: var(--owl-text-sm);
   font-weight: 600;
-}
-.worker-panel h2 > span {
-  overflow: hidden;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -676,4 +685,17 @@ p.worker-composer-removed {
 /* View in browser: amber while the worker's tab waits on the user. */
 .worker-browser-button[data-needs] {
   color: var(--owl-browser-handoff, #e8a200);
+}
+
+/* What the worker runs on, under the title; cut at the end when the bar is narrow. */
+.worker-model {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--owl-radius-xs);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

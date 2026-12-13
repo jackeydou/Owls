@@ -1,0 +1,1 @@
+- Workers: the worker panel's top bar shows the model and reasoning effort the worker runs on, under its title.
