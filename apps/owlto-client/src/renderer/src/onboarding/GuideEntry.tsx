@@ -10,12 +10,12 @@ function GuideIcon() {
     <svg
       aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
+      width="18"
+      height="18"
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="0.833"
+      strokeWidth={16 / 18}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -57,10 +57,12 @@ export function GuideEntry() {
         if (open === 'hover') timer.current = setTimeout(close, 200)
       }}
     >
+      {/* Keep the original 108 × 32 hit area around the 28px toolbar button. */}
       <Button
         ref={setAnchor}
         variant="ghost"
-        size="sm"
+        size="custom"
+        className="relative h-(--owl-toggle-size) min-w-[108px] gap-1.5 px-4 text-(length:--owl-text-2xs) font-normal text-foreground before:absolute before:inset-x-0 before:-inset-y-0.5"
         aria-haspopup="dialog"
         aria-expanded={!!open}
         aria-keyshortcuts="ArrowDown"
@@ -74,7 +76,7 @@ export function GuideEntry() {
         }}
       >
         <GuideIcon />
-        {t('guide.title')}
+        <span className="text-foreground/70">{t('guide.title')}</span>
       </Button>
       <AnchoredPopover
         open={!!open}
