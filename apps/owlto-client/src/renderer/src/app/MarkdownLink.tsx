@@ -23,7 +23,14 @@ const isMac = () => document.documentElement.dataset.platform === 'darwin'
  * right sidebar's file viewer. Anything else, including a link still streaming in, is
  * plain text.
  */
-export function MarkdownLink({ href = '', children }: ComponentProps<'a'>) {
+export function MarkdownLink({
+  href = '',
+  children,
+  siteIcon = true
+}: ComponentProps<'a'> & {
+  /** False when the surrounding layout already shows the site's icon, as the artifacts list does. */
+  siteIcon?: boolean
+}) {
   const filePath = fileHrefPath(href) ?? (isLocalHref(href) ? href : null)
   if (filePath !== null)
     return (
@@ -32,10 +39,22 @@ export function MarkdownLink({ href = '', children }: ComponentProps<'a'>) {
       </FileLink>
     )
   if (!WEB_URL.test(href)) return <span className="owlto-markdown-link-text">{children}</span>
-  return <WebLink href={href}>{children}</WebLink>
+  return (
+    <WebLink href={href} siteIcon={siteIcon}>
+      {children}
+    </WebLink>
+  )
 }
 
-function WebLink({ href, children }: { href: string; children: ReactNode }) {
+function WebLink({
+  href,
+  siteIcon,
+  children
+}: {
+  href: string
+  siteIcon: boolean
+  children: ReactNode
+}) {
   const { t } = useTranslation()
   const anchorRef = useRef<HTMLAnchorElement | null>(null)
   const [point, setPoint] = useState<PopoverPoint | null>(null)
@@ -77,7 +96,7 @@ function WebLink({ href, children }: { href: string; children: ReactNode }) {
         aria-expanded={open}
         onClick={onClick}
       >
-        <SiteIcon href={href} onLoaded={setIconHost} />
+        {siteIcon ? <SiteIcon href={href} onLoaded={setIconHost} /> : null}
         {children}
       </a>
       <AnchoredPopover

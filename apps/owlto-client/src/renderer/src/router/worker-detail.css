@@ -264,6 +264,30 @@
   margin-top: 3px;
   color: var(--color-muted-foreground);
 }
+.worker-artifact-site {
+  position: relative;
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: var(--color-muted-foreground);
+}
+.worker-artifact-site > svg {
+  display: block;
+}
+/* The site icon waits behind the globe until it has loaded. */
+.worker-artifact-site > img {
+  position: absolute;
+  inset: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: contain;
+  visibility: hidden;
+}
+.worker-artifact-site > img[data-loaded] {
+  visibility: visible;
+}
 .worker-artifact-ref {
   display: flex;
   flex-wrap: wrap;
