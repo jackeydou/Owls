@@ -29,6 +29,8 @@ export class BrowserHost implements WorkerBrowser {
       endpoint: (key: string) => Promise<string>
       /** Resolves false if the user still holds the worker's tab after `timeoutMs`. */
       waitForAgent: (key: string, timeoutMs: number) => Promise<boolean>
+      /** Keeps the worker's browser session alive until the current tool call ends. */
+      beginRun: (key: string) => () => void
       shotsDir: () => string
       handoff: (key: string, reason: string, timeoutMs: number) => Promise<HandoffResult>
       /** Downloads the worker's pages finished since its last call. */
@@ -38,8 +40,13 @@ export class BrowserHost implements WorkerBrowser {
 
   async handoff(key: string, reason: string, timeoutMs: number): Promise<ReportToolResult> {
     if (this.closed) return { ok: false, text: 'Owlto is quitting.' }
-    const result = await this.paths.handoff(key, reason, timeoutMs)
-    return withDownloads(handoffText(result), this.paths.takeDownloads(key))
+    const finish = this.paths.beginRun(key)
+    try {
+      const result = await this.paths.handoff(key, reason, timeoutMs)
+      return withDownloads(handoffText(result), this.paths.takeDownloads(key))
+    } finally {
+      finish()
+    }
   }
 
   async run(
@@ -49,6 +56,20 @@ export class BrowserHost implements WorkerBrowser {
     mode: BrowserRunMode
   ): Promise<ReportToolResult> {
     if (this.closed) return { ok: false, text: 'Owlto is quitting.' }
+    const finish = this.paths.beginRun(key)
+    try {
+      return await this.runScript(key, code, budgetMs, mode)
+    } finally {
+      finish()
+    }
+  }
+
+  private async runScript(
+    key: string,
+    code: string,
+    budgetMs: number,
+    mode: BrowserRunMode
+  ): Promise<ReportToolResult> {
     const started = Date.now()
     if (!(await this.paths.waitForAgent(key, budgetMs)))
       return {

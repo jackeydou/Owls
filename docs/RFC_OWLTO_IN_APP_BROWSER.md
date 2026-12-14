@@ -153,8 +153,10 @@ tool takes its place by default.
   may open more tabs (pop-ups, `context.newPage()`); they are all its own.
 - Calls on one tab run in order (the host's per-key queue stays).
 - The user's own tabs (the + button) are never visible to workers.
-- A tab closes when its worker is removed, and after 30 idle minutes as
-  today; a tab the user took over stays until the user closes it.
+- A worker's tabs close when the worker is removed or its browser session has
+  been idle for 30 minutes. A tab the user is holding stays open and becomes a
+  user tab if the worker is removed. Closing the last tab dismisses the Browser
+  panel, which the user can still open to start a new tab.
 - Control is a small state machine per tab: `agent → user` (Take over),
   `user → agent` (Hand back), `agent → handoff` (tool), `handoff → agent`
   (Done). Take over during a running call lets the current CDP command

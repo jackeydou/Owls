@@ -31,7 +31,9 @@ Input: `code`, the body of an async function, and optional `timeoutMs`
 (1 s to 5 min, default 60 s). In scope:
 
 - `page`: the worker's own Playwright `Page`. The same worker keeps the same
-  tab between calls; another worker gets another tab.
+  tab between calls and across turns until it is closed or goes idle. Use
+  `await page.close()` to close it in Owlto when you finish with it. When the
+  last tab closes, the right sidebar returns to Projects if Browser was selected.
 - `context`: a `BrowserContext` holding only this worker's tabs. All tabs share
   one persistent session (`<dataRoot>/browser/session`), so sign-ins persist and
   are shared by all workers.
@@ -90,7 +92,10 @@ on first use.
 `main/browser/runner.ts` starts `browser/host.js` as an Electron utility
 process on first use. The host connects to the worker's gate endpoint and runs
 one worker's scripts in order. While the user holds a worker's tab, a call
-waits for the hand-back up to its timeout. Pages idle for 30 minutes close. A
+waits for the hand-back up to its timeout. After 30 minutes without a browser
+tool call, Owlto closes the worker's tabs that the user isn't holding and drops
+that worker's connection. A page the user is holding stays open. If the worker
+is removed, the held page becomes the user's own tab. A
 script that outlives its timeout fails the call; if the host stops answering
 15 s past that, the main process kills it, and the next call starts a new host.
 

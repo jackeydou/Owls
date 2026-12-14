@@ -10,41 +10,36 @@ import type { BrowserHostReply, BrowserHostRequest } from './protocol.js'
 import { runBrowserCode } from './run-code.js'
 import { runRestrictedBrowserCode } from './sandbox.js'
 
-const PAGE_IDLE_MS = 30 * 60_000
-
 /** One worker: its connection to the gate, its page, and its queue of scripts. */
 type Slot = {
+  endpoint: string
   browser: Promise<Browser> | null
   page: Page | null
-  used: number
   queue: Promise<unknown>
 }
 
 const slots = new Map<string, Slot>()
 let shotSeq = 0
 
-function connect(slot: Slot, endpoint: string): Promise<Browser> {
-  slot.browser ??= chromium.connectOverCDP(endpoint).then(
+function connect(slot: Slot, key: string): Promise<Browser> {
+  const forget = () => {
+    if (slots.get(key) === slot) slots.delete(key)
+  }
+  slot.browser ??= chromium.connectOverCDP(slot.endpoint).then(
     (browser) => {
-      browser.on('disconnected', () => {
-        slot.browser = null
-        slot.page = null
-      })
+      browser.once('disconnected', forget)
       return browser
     },
     (error: unknown) => {
-      slot.browser = null
+      forget()
       throw error
     }
   )
   return slot.browser
 }
 
-async function pageFor(
-  slot: Slot,
-  endpoint: string
-): Promise<{ page: Page; context: BrowserContext }> {
-  const browser = await connect(slot, endpoint)
+async function pageFor(slot: Slot, key: string): Promise<{ page: Page; context: BrowserContext }> {
+  const browser = await connect(slot, key)
   const context = browser.contexts()[0]
   if (!context) throw new Error('Owlto’s browser is not ready. Try again.')
   if (!slot.page || slot.page.isClosed())
@@ -54,7 +49,7 @@ async function pageFor(
 
 async function run(slot: Slot, request: BrowserHostRequest): Promise<BrowserHostReply> {
   try {
-    const { page, context } = await pageFor(slot, request.endpoint)
+    const { page, context } = await pageFor(slot, request.key)
     const runCode = request.mode === 'full' ? runBrowserCode : runRestrictedBrowserCode
     const outcome = await runCode(
       request.code,
@@ -82,33 +77,15 @@ async function run(slot: Slot, request: BrowserHostRequest): Promise<BrowserHost
 /** Runs one worker's scripts in order, so two calls never race on the same page. */
 function enqueue(request: BrowserHostRequest): void {
   let slot = slots.get(request.key)
-  if (!slot) {
-    slot = { browser: null, page: null, used: Date.now(), queue: Promise.resolve() }
+  if (!slot || slot.endpoint !== request.endpoint) {
+    slot = { endpoint: request.endpoint, browser: null, page: null, queue: Promise.resolve() }
     slots.set(request.key, slot)
   }
   const current = slot
-  current.used = Date.now()
   const next = current.queue.then(() => run(current, request))
   current.queue = next.catch(() => {})
-  void next.then((reply) => {
-    current.used = Date.now()
-    process.parentPort.postMessage(reply)
-  })
+  void next.then((reply) => process.parentPort.postMessage(reply))
 }
-
-/** Closes a worker's page, which closes its tab in the panel, and drops its connection. */
-async function release(key: string): Promise<void> {
-  const slot = slots.get(key)
-  slots.delete(key)
-  if (slot?.page && !slot.page.isClosed()) await slot.page.close().catch(() => {})
-  const browser = await slot?.browser?.catch(() => null)
-  await browser?.close().catch(() => {})
-}
-
-setInterval(() => {
-  const now = Date.now()
-  for (const [key, slot] of slots) if (now - slot.used > PAGE_IDLE_MS) void release(key)
-}, 60_000).unref()
 
 process.parentPort.on('message', (event) => {
   const request = event.data as BrowserHostRequest

@@ -511,6 +511,7 @@ void app
       entry: join(__dirname, 'browser/host.js'),
       endpoint: (key) => gate.endpoint(key),
       waitForAgent: (key, timeoutMs) => tabs.waitForAgent(key, timeoutMs),
+      beginRun: (key) => tabs.beginRun(key),
       shotsDir: () => join(browserHome(), 'screenshots'),
       handoff: (key, reason, timeoutMs) => tabs.handoff(key, reason, timeoutMs),
       takeDownloads: (key) => tabs.takeDownloads(key)

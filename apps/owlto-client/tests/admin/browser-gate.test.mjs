@@ -125,6 +125,11 @@ test('page sessions reach their tab, but not browser-wide commands or held tabs'
     fake.held.add(tab.id)
     const input = await client.call('Input.dispatchMouseEvent', { type: 'mousePressed' }, sessionId)
     assert.match(input.error.message, /hand it back/)
+    const targetClose = await client.call('Target.closeTarget', { targetId: `target-${tab.id}` })
+    assert.match(targetClose.error.message, /hand it back/)
+    const pageClose = await client.call('Page.close', {}, sessionId)
+    assert.match(pageClose.error.message, /hand it back/)
+    assert.deepEqual(fake.tabs, [tab])
     // A child session (a frame or worker) announced by the tab is routed to it by id.
     gate.tabEvent(tab.id, 'Target.attachedToTarget', { sessionId: 'child-1' })
     await client.call('Runtime.enable', {}, 'child-1')
