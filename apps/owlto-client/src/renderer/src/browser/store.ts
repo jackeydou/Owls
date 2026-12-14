@@ -51,13 +51,10 @@ export function showBrowserTab(tabId: string): void {
  */
 export function watchBrowser(): () => void {
   const apply = (snapshot: BrowserSnapshot) => {
-    const previous = useBrowserStore.getState().tabs
-    const before = new Set(previous.map(tabNeed).filter(Boolean))
+    const before = new Set(useBrowserStore.getState().tabs.map(tabNeed).filter(Boolean))
     useBrowserStore.setState(snapshot)
-    const app = useAppStore.getState()
-    if (previous.length > 0 && snapshot.tabs.length === 0) app.dismissRightPanel('browser')
-    else if (snapshot.tabs.some((tab) => tabNeed(tab) && !before.has(tabNeed(tab))))
-      app.showRightPanel('browser')
+    if (snapshot.tabs.some((tab) => tabNeed(tab) && !before.has(tabNeed(tab))))
+      useAppStore.getState().showRightPanel('browser')
   }
   let useInitialSnapshot = true
   const unsubscribe = window.owlto.browser.onChanged((snapshot) => {

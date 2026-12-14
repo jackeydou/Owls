@@ -155,8 +155,9 @@ tool takes its place by default.
 - The user's own tabs (the + button) are never visible to workers.
 - A worker's tabs close when the worker is removed or its browser session has
   been idle for 30 minutes. A tab the user is holding stays open and becomes a
-  user tab if the worker is removed. Closing the last tab dismisses the Browser
-  panel, which the user can still open to start a new tab.
+  user tab if the worker is removed. Closing the last tab leaves the current
+  sidebar panel selected. The Browser panel shows its empty state with the
+  **New tab** button until a page opens.
 - Control is a small state machine per tab: `agent → user` (Take over),
   `user → agent` (Hand back), `agent → handoff` (tool), `handoff → agent`
   (Done). Take over during a running call lets the current CDP command

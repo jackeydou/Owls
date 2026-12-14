@@ -20,6 +20,7 @@ async function until(predicate, message) {
 
 async function verifyBrowser() {
   const window = new BrowserWindow({ show: false })
+  const shellViews = [...window.contentView.children]
   let snapshot = { activeId: null, tabs: [] }
   const owners = new Set(['a', 'b'])
   const tabs = new BrowserManager({
@@ -74,7 +75,7 @@ async function verifyBrowser() {
     await run('b', 'await page.close({ runBeforeUnload: true }); return null')
     await until(() => snapshot.tabs.length === 0 && contentsB.isDestroyed(), 'Page B stayed open')
     assert.equal(snapshot.activeId, null)
-    assert.ok(!window.contentView.children.includes(viewB))
+    assert.deepEqual(window.contentView.children, shellViews, 'An empty Browser needs no page view')
 
     const user = tabs.newUserTab()
     await run('b', 'return null')

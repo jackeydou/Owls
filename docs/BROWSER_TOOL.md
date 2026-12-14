@@ -32,8 +32,9 @@ Input: `code`, the body of an async function, and optional `timeoutMs`
 
 - `page`: the worker's own Playwright `Page`. The same worker keeps the same
   tab between calls and across turns until it is closed or goes idle. Use
-  `await page.close()` to close it in Owlto when you finish with it. When the
-  last tab closes, the right sidebar returns to Projects if Browser was selected.
+  `await page.close()` to close it in Owlto when you finish with it. If Browser
+  is showing when its last page closes, it stays open with its empty state and
+  the New tab button. The button opens a page when the user clicks it.
 - `context`: a `BrowserContext` holding only this worker's tabs. All tabs share
   one persistent session (`<dataRoot>/browser/session`), so sign-ins persist and
   are shared by all workers.

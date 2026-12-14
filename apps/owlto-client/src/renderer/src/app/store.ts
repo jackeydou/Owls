@@ -219,8 +219,6 @@ type State = {
   openRightSidebar(): void
   /** Opens the right-hand sidebar on one of its lists. */
   showRightPanel(panel: RightPanel): void
-  /** Returns a dismissed list to Projects without changing the sidebar's open state. */
-  dismissRightPanel(panel: RightPanel): void
   /** Lays out the Notes page as tiles or as rows, and remembers it. */
   setNotesView(view: NotesView): void
   /** Persists the devices the merged thread list and the map show: null for all. */
@@ -706,13 +704,6 @@ export const useAppStore = create<State>((set, get) => {
       if (cards.openCardId) cards.openCard(null)
       if (settings.layout.projectsOpen && settings.layout.rightPanel === rightPanel) return
       const layout = { ...settings.layout, projectsOpen: true, rightPanel }
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
-    },
-    dismissRightPanel: (panel) => {
-      const { settings, saveSettings } = get()
-      if (settings.layout.rightPanel !== panel) return
-      const layout = { ...settings.layout, rightPanel: 'projects' as const }
       set({ settings: { ...settings, layout } })
       void saveSettings({ ...settings, layout })
     },
