@@ -1,0 +1,1 @@
+- Workers are prompted to stop the temporary services they started before reporting back and to explain which services are still running.

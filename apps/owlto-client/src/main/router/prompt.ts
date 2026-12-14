@@ -1,7 +1,7 @@
 import type { ProjectInstructions } from '../../shared/projects.js'
 
 /** Bumped whenever the Router or Worker instructions change; recorded on each batch. */
-export const ROUTER_PROMPT_VERSION = 26
+export const ROUTER_PROMPT_VERSION = 27
 
 export const WORKER_INSTRUCTIONS = `You are running as a worker for the Owlto Router. Work only on the task you were given.
 
