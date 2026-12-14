@@ -1,1 +1,1 @@
-- The Browser panel stays open when its last tab closes. Owlto closes idle worker tabs after 30 minutes and keeps tabs you’re holding open.
+- The Browser panel stays open when its last tab closes. Owlto closes idle worker tabs after 30 minutes and keeps tabs you’re holding open. (#341)
