@@ -1,12 +1,13 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { FolderIcon, GitBranchIcon } from '@renderer/components/ui/icons'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkspaceFolder } from '../../../shared/workspace'
 import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
+import { WorktreesRow } from '../router/RouterSettings'
+import { PathChangeButton, PathField, PathResetButton } from './PathField'
 import { SettingRow } from './SettingRow'
-import { WorkspaceFolderRow } from './SettingsRouterWorkers'
 import { useAppStore } from './store'
 import { useWorkspaceStore } from './workspace'
 
@@ -69,6 +70,36 @@ function FolderRow({ folder }: { folder: WorkspaceFolder }) {
   )
 }
 
+/** The folder for tasks outside any project, with the default spelled out until the user picks one. */
+function WorkspaceFolderRow() {
+  const { t } = useTranslation()
+  const custom = useAppStore((s) => s.settings.workspacePath)
+  const workspaceFolder = useAppStore((s) => s.workspaceFolder)
+  const selectWorkspaceFolder = useAppStore((s) => s.selectWorkspaceFolder)
+  const resetWorkspaceFolder = useAppStore((s) => s.resetWorkspaceFolder)
+  const revealFolder = useAppStore((s) => s.revealFolder)
+  const [folder, setFolder] = useState<string | null>(null)
+  // Reads the folder again whenever the saved choice changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `custom` is the trigger, not an input.
+  useEffect(() => {
+    let live = true
+    void workspaceFolder().then((path) => {
+      if (live) setFolder(path)
+    })
+    return () => {
+      live = false
+    }
+  }, [custom, workspaceFolder])
+  return (
+    <SettingRow label={t('workspaceFolder')} description={t('workspaceFolderBody')}>
+      <PathField path={folder} onReveal={() => revealFolder({ kind: 'workspace' })}>
+        {custom ? <PathResetButton onAction={resetWorkspaceFolder} /> : null}
+        <PathChangeButton onAction={selectWorkspaceFolder} />
+      </PathField>
+    </SettingRow>
+  )
+}
+
 /** The Workspace: where project-less tasks run, and which of its folders are projects. */
 export function WorkspaceSettingsPane() {
   const { t } = useTranslation()
@@ -85,6 +116,7 @@ export function WorkspaceSettingsPane() {
       <h2>{t('workspace.page.title')}</h2>
       <p>{t('workspace.page.body')}</p>
       <WorkspaceFolderRow />
+      <WorktreesRow />
       <SettingRow
         label={t('workspace.folders')}
         description={t('workspace.foldersBody')}

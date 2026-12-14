@@ -88,6 +88,8 @@ async function prompt(params) {
   if (input.includes('route the batch')) {
     // Plays a Router: an edit it is refused, then a Router tool call it is allowed to make.
     const server = (sessionServers.get(sessionId) ?? []).find((s) => s.type === 'http')
+    // Cursor names a session once, from its first message.
+    update(sessionId, { sessionUpdate: 'session_info_update', title: 'Route the batch' })
     update(sessionId, {
       sessionUpdate: 'tool_call',
       toolCallId: 'call_edit',

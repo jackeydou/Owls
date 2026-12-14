@@ -17,13 +17,22 @@ extension EnvironmentValues {
 
 /// A note directive drawn as a block. In a note, `::html{src=…}` shows the note's own page in
 /// a web view that runs like the Mac's sandboxed frame (`NoteHTMLWebView`); in a message, or
-/// when the line names no page, it is a card that says so.
+/// when the line names no page, it is a card that says so. `::app{id=…}` is always a card:
+/// mini apps run only in Owlto on the Mac.
 struct NoteDirectiveBlock: View {
   let directive: NoteDirective
   @Environment(\.noteAssets) private var scope
   @State private var reloads = 0
 
   var body: some View {
+    if directive.name == "app" {
+      NoteAppCard(directive: directive)
+    } else {
+      page
+    }
+  }
+
+  @ViewBuilder private var page: some View {
     let source = directive.attributes["src"] ?? ""
     let label = directive.attributes["title"].flatMap { $0.isEmpty ? nil : $0 } ?? (source.isEmpty ? String(localized: "HTML page") : source)
     let url = scope?.noteId.flatMap { NoteAssets.url(noteId: $0, path: source) }
@@ -77,6 +86,39 @@ struct NoteDirectiveBlock: View {
     return (directive.attributes["src"] ?? "").isEmpty
       ? "Add src=\"page.html\" naming a file in this note's files folder."
       : "src must name a file in this note's files folder, such as \"page.html\"."
+  }
+}
+
+/// An `::app{id=…}` line: a card naming the mini app. The phone cannot open mini apps, so it
+/// says where the app runs instead of offering a button.
+private struct NoteAppCard: View {
+  let directive: NoteDirective
+
+  var body: some View {
+    let title = [directive.attributes["title"], directive.attributes["id"]]
+      .compactMap { $0 }
+      .first { !$0.isEmpty }
+    HStack(spacing: 10) {
+      Image(systemName: "sparkles")
+        .font(.body)
+        .frame(width: 28, height: 28)
+        .background(Theme.code, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+      VStack(alignment: .leading, spacing: 2) {
+        if let title {
+          Text(verbatim: title).font(.subheadline.weight(.semibold)).lineLimit(1)
+        } else {
+          Text("Mini app").font(.subheadline.weight(.semibold))
+        }
+        Text("Opens in Owlto on your Mac.")
+          .font(.caption)
+          .foregroundStyle(Theme.secondary)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.code, lineWidth: 1))
+    .accessibilityElement(children: .combine)
   }
 }
 

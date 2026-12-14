@@ -1,0 +1,1 @@
+- Threads: a new thread gets a short title summarized from its first message, once; pick the agent and model in Settings → Agents. (#323)

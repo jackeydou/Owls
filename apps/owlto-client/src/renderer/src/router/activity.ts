@@ -1,53 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import type { AgentRequest, Router, Session, SessionItem } from '../../../shared/app'
 import type { RouterWorker } from '../../../shared/router'
-import { isInPlay } from '../../../shared/worker-map'
+import { isInPlay, workerState, workerTone } from '../../../shared/worker-map'
 
-export type WorkerState =
-  | 'queued'
-  | 'running'
-  | 'waiting'
-  | 'done'
-  | 'blocked'
-  | 'needs_input'
-  | 'progress'
-  | 'stopped'
-  | 'failed'
-/** Status colors. Project branches use their own hues, so these always mean state. */
-export type WorkerTone = 'run' | 'wait' | 'bad' | 'queue' | 'done'
-
-/** One state per worker: `idle` is `reported` after the Router read it, so both show the report. */
-export function workerState(worker: RouterWorker): WorkerState {
-  switch (worker.status) {
-    case 'queued':
-      return 'queued'
-    case 'starting':
-    case 'running':
-      return 'running'
-    case 'waiting':
-      return 'waiting'
-    case 'failed':
-      return 'failed'
-    case 'stopped':
-    case 'removed':
-      return 'stopped'
-    case 'reported':
-    case 'idle':
-      return worker.report?.status ?? 'done'
-  }
-}
-const TONES: Record<WorkerState, WorkerTone> = {
-  queued: 'queue',
-  running: 'run',
-  waiting: 'wait',
-  blocked: 'wait',
-  needs_input: 'wait',
-  failed: 'bad',
-  done: 'done',
-  progress: 'done',
-  stopped: 'done'
-}
-export const workerTone = (worker: RouterWorker): WorkerTone => TONES[workerState(worker)]
+export type { WorkerState, WorkerTone } from '../../../shared/worker-map'
+export { workerState, workerTone }
 export const workerTitle = (worker: RouterWorker): string =>
   worker.title ?? worker.goal.split('\n')[0]
 export const isWorking = (worker: RouterWorker): boolean => workerState(worker) === 'running'

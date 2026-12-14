@@ -11,6 +11,8 @@ export type RouterSink = {
   /** Inserts or replaces the item with the same id. */
   item(item: SessionItem): void
   usage(usage: RouterUsage): void
+  /** A session title the agent named itself (ACP `session_info_update`); most agents send none. */
+  title?(title: string): void
 }
 
 export type RouterBatchInput = {

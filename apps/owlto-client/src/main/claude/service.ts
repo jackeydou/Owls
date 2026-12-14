@@ -140,7 +140,7 @@ export class ClaudeService {
   private profiles: TurnProfiles | null = null
   private recordUsage: WorkerUsageRecorder = () => {}
   private workspaceFolder: (() => string) | null = null
-  private notesFolder: string | null = null
+  private notesFolder: () => string | null = () => null
   private closed = false
   private connection: ClaudeConnection = {
     status: 'disconnected',
@@ -184,8 +184,8 @@ export class ClaudeService {
   setWorkspaceFolder(folder: () => string): void {
     this.workspaceFolder = folder
   }
-  /** The user's notes folder, which sessions may read but not edit with file tools. */
-  setNotesFolder(folder: string): void {
+  /** The user's notes folder, which sessions may read but not edit with file tools; null while Notes are off. */
+  setNotesFolder(folder: () => string | null): void {
     this.notesFolder = folder
   }
   owns(sessionId: string): boolean {
@@ -851,13 +851,14 @@ export class ClaudeService {
       session.permission,
       supportsAutoMode(this.connection.models, session.model)
     )
+    const notesFolder = this.notesFolder()
     const { additionalDirectories, editDenied } = this.workspaceFolder
       ? folderAccess({
           cwd: session.cwd,
           projectPath: session.projectPath,
           workspace: this.workspaceFolder(),
           projects: this.store.projects().map((project) => project.path),
-          readOnly: this.notesFolder ? [this.notesFolder] : [],
+          readOnly: notesFolder ? [notesFolder] : [],
           writable
         })
       : { additionalDirectories: [...writable].sort(), editDenied: [] }

@@ -11,6 +11,144 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1300
+
+### Highlights
+
+- Stable release with everything since 2026.12.1200: a four-step setup guide you can pick up again from the title bar, the worker panel shows the model, effort and branch above its message box, and worker statuses stay current.
+
+### Changes
+
+- Setup: a four-step guide helps you connect coding agents, add projects, and rank worker models. On first setup, Owlto picks a connected Router agent for new threads; you can change it before sending your first message. If you skip setup, resume it from User guide in the title bar or hide the shortcut for good. (#337)
+
+- Workers: the worker panel shows the model, reasoning effort and branch the worker runs on in a line above its message box; the "not pushed" note is gone and the message box has no focus outline. (#335)
+
+- iOS: the Notes tab is now opt-in, turned on in Settings → Features → Notes (off by default, like on the Mac), and the bottom dock shows icons only. (#334)
+
+### Fixes
+
+- Workers: resolved workers now show as resolved everywhere, a late agent event no longer leaves a finished worker stuck on running, and statuses from other Macs catch up after a snapshot load or a reconnect. (#333)
+
+- Messages: raw HTML or SVG typed in a message now shows as the text you typed instead of vanishing into blank lines. (#336)
+
+- Worker artifacts: web links show one small site icon in place of the globe, on the same line as the link. (#338)
+
+## 2026.12.1200
+
+### Highlights
+
+- Stable release with everything since 2026.12.1100: new threads get a short summarized title, Enter now sends messages by default (choose Enter or Command-Enter in Settings → General), and mini apps can be shared and updated as signed .owltoapp files.
+
+### Changes
+
+- Mini apps (experiment): share an app as a signed .owltoapp file from its settings, and import one from the Mini apps tab. Only the source is shared; Owlto checks the signature, builds the app on your Mac, and the app starts with nothing allowed. (#328)
+
+- Mini apps (experiment): a newer shared file of an app you imported, signed by the same author, now updates it in place. The update shows what it newly asks for, which starts not allowed, and keeps the app's data and settings; older files are refused. (#330)
+
+- Messages: web links show the site's own icon when it has one, fetched once per site and cached; links without one keep the globe. (#331)
+
+- Settings: choose Enter or Command-Enter to send messages in General; Enter is the default, so the thread message box now sends with Enter. (#326)
+
+### Fixes
+
+- Mini apps (experiment): reading the selected text now works in Chrome and Electron apps such as Lark, Notion, and Cursor. When an app does not report its selection to Accessibility, Owlto presses ⌘C in it as the hotkey opens the panel and then puts your clipboard back as it was. (#327)
+
+- Messages: the globe icon before a link now lines up with the link text. (#329)
+
+## 2026.12.1200-beta.1
+
+### Highlights
+
+- New threads get a short title summarized from the first message.
+
+### Changes
+
+- Threads: a new thread gets a short title summarized from its first message, once; pick the agent and model in Settings → Agents. (#323)
+
+- Settings: Features → Mini apps shows the mini app skill; click it to read it in place; the file viewer now shows Markdown frontmatter as YAML. (#324)
+
+### Fixes
+
+## 2026.12.1100
+
+### Highlights
+
+- Stable release with everything since 2026.12.300: one Agents page with model tiers the Router picks from, a Router agent and model per thread (Cursor and Antigravity can run the Router too), and Mini apps.
+- Settings has a Features page; Notes and the Memory page are off until turned on there.
+- Remote Router, Devices, the iPhone app, and collaboration between Macs stay with Macs on the beta update channel.
+
+### Changes
+
+### Fixes
+
+## 2026.12.1100-beta.3
+
+### Highlights
+
+- Mini apps: cleaner app settings with permission switches that save as you go, and the Apps folder now lives in Settings → Features → Mini apps.
+
+### Changes
+
+- Mini apps: app settings are cleaner, with permissions as switches and changes saved as you make them. (#320)
+
+- Mini apps: the Apps folder is set in Settings → Features → Mini apps; the Apps project no longer has its own settings pages. (#317)
+
+- Settings: folder and file paths show as one compact line with ~ for home, Show in Finder on click, and Change / Use default inside it. (#319)
+
+## 2026.12.1100-beta.2
+
+### Highlights
+
+- Settings: a Features page with grouped switches for Memory, Notes and Mini apps, and Agents now holds Workspace and Usage stats as sub-pages.
+
+### Changes
+
+- Settings: Experiments is now Features, grouped into Memory, Notes and Mini apps with Beta badges on switches that may still change. The Memory page and Notes are off until turned on there (Notes off also removes the agents' note tools); Mini apps are on by default. GitHub moved into Developer Tools as its first tab. (#314)
+
+- Settings: Workspace settings and Usage stats moved under Agents, which folds open in the sidebar. (#315)
+
+### Fixes
+
+- Settings: the reasoning effort select in the model tiers is wider and no longer runs over the remove button. (#313)
+
+## 2026.12.1100-beta.1
+
+### Highlights
+
+- Settings: one Agents page with model tiers, an ordered list of agent, model, and effort that the Router picks from by how hard the task is.
+
+### Changes
+
+- Mini apps (experiment): install an owlto-mini-app skill into Claude Code, Codex, Cursor, and Antigravity from the Mini apps tab, so agents outside Owlto can build mini apps; apps can now import small images and fonts. (#306)
+
+- GitHub: removed the Pull requests page and its sidebar and menu entries; worker pull request status and auto follow-up stay, and the auto follow-up switch moved to Settings → GitHub. (#309)
+
+- Mini apps (experiment): delete an app from its settings, after confirming; this removes its folder (code and build) and all data Owlto keeps for it (storage, permissions, settings, hotkey, AI call log). (#308)
+
+- Settings: one Agents page lists every coding agent with its account and access, then the model tiers: an ordered list of agent, model, and effort that the Router picks from by how hard the task is, harder tasks higher up. Projects can keep their own tiers. The Router & Workers page and the Workers' highest-permission cap are gone. (#310)
+
+### Fixes
+
+- Settings: the Back button and the sidebar toggle sit further from the macOS window controls, so their hover background no longer touches the green light; the left sidebar's thread list scrolls without showing a scrollbar. (#307)
+
+## 2026.12.900-beta.1
+
+### Highlights
+
+- Mini apps (experiment): ask the Router for a small app, a worker builds it, and it opens in its own window or as a floating panel with a global hotkey.
+
+### Changes
+
+- Mini apps (experiment): turn on Settings → Experiments → Mini apps, then ask the Router for a small app such as an English grammar helper; a worker builds it in the new Apps project and it opens in its own window from the Mini apps tab or the worker's report, where it can use AI on your agent after you allow it. Each app's settings choose its agent and model, cap its AI requests per minute and per day, show its recent requests, and turn on the websites its manifest asks to reach; apps can stream AI answers and send images. An app can also open as a floating panel over every app that hides when you click elsewhere or press Esc, and any app can get a global hotkey in its settings. (#301)
+
+- Mini apps (experiment): apps can read the text selected in the app you were in, write text back into it, see its name, and capture the screen, each after you allow it; Owlto needs macOS Accessibility or Screen Recording access for these and offers to open System Settings. App settings show and take back these permissions. (#302)
+
+- Mini apps (experiment): apps follow Owlto's own theme and language instead of only macOS's, and update as soon as you change them; the app window's permission prompts are in Owlto's language too. (#303)
+
+- Mini apps (experiment): a line such as ::app{id="english-grammar"} in a note or a Router reply shows the app as a card with an Open button that opens its window; the Router uses it for apps workers report. On iPhone the card names the app and says it opens on the Mac. (#304)
+
+### Fixes
+
 ## 2026.12.700-beta.1
 
 ### Highlights

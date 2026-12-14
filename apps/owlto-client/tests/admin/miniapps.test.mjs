@@ -24,13 +24,16 @@ const {
   MiniappStore,
   OwltoStore,
   artifactLine,
+  removeMiniapp,
   isMiniappHotkey,
+  miniappAppearance,
   miniappHostSchema,
   miniappImage,
   miniappManifestSchema,
   miniappTools,
   saveMiniappSettings,
   sandboxedCsp,
+  withMiniappAppearance,
   workerReportSchema
 } = require('../../out/main/app/runtime.js')
 
@@ -497,6 +500,58 @@ function appsHome(t, apps) {
   return new MiniappService(() => home)
 }
 
+test("app pages follow Owlto's theme and language, with system following macOS", () => {
+  assert.deepEqual(miniappAppearance({ theme: 'system', language: 'zh-CN' }, true), {
+    theme: 'dark',
+    locale: 'zh-CN'
+  })
+  assert.deepEqual(miniappAppearance({ theme: 'system', language: 'en' }, false), {
+    theme: 'light',
+    locale: 'en'
+  })
+  assert.deepEqual(miniappAppearance({ theme: 'light', language: 'en' }, true), {
+    theme: 'light',
+    locale: 'en'
+  })
+  const page = Buffer.from('<!doctype html>\n<html>\n<head></head>\n</html>\n')
+  assert.equal(
+    withMiniappAppearance(page, { theme: 'dark', locale: 'zh-CN' }).toString(),
+    '<!doctype html>\n<html lang="zh-CN" data-theme="dark">\n<head></head>\n</html>\n'
+  )
+  const other = Buffer.from('<html lang="fr"><body></body></html>')
+  assert.equal(withMiniappAppearance(other, { theme: 'dark', locale: 'en' }), other)
+})
+
+test('served app pages are marked with the current appearance, other files are not', async (t) => {
+  // The real path: files are served only from inside it, and macOS's temp folder is a link.
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-apps-')))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const build = join(home, 'notes', '.owlto', 'build')
+  mkdirSync(build, { recursive: true })
+  writeFileSync(join(home, 'notes', 'owlto.app.json'), JSON.stringify({ name: 'Notes' }))
+  writeFileSync(join(build, 'index.html'), '<!doctype html>\n<html>\n</html>\n')
+  writeFileSync(join(build, 'bundle.js'), 'console.log("<html>")\n')
+  let appearance = { theme: 'light', locale: 'en' }
+  const service = new MiniappService(
+    () => home,
+    () => {},
+    () => {},
+    () => [],
+    () => appearance
+  )
+  const get = async (path) =>
+    (await service.serve({ url: `owlto-miniapp://notes/${path}`, method: 'GET' })).text()
+  assert.match(await get('index.html'), /<html lang="en" data-theme="light">/)
+  appearance = { theme: 'dark', locale: 'zh-CN' }
+  assert.match(await get('index.html'), /<html lang="zh-CN" data-theme="dark">/)
+  assert.equal(await get('bundle.js'), 'console.log("<html>")\n')
+  const unmarked = new MiniappService(() => home)
+  assert.match(
+    await (await unmarked.serve({ url: 'owlto-miniapp://notes/index.html', method: 'GET' })).text(),
+    /<html>/
+  )
+})
+
 test('an app opens as a panel when its manifest declares one, within size limits', (t) => {
   const service = appsHome(t, {
     plain: { name: 'Plain' },
@@ -539,6 +594,90 @@ test('two apps cannot share a hotkey, and saved hotkeys are listed for registeri
   ])
   saveMiniappSettings(service, kv, 'one', settings(null))
   assert.deepEqual(kv.hotkeys(), [{ appId: 'two', hotkey: 'Command+Shift+G' }])
+})
+
+test('deleting an app removes its folder and all its data, and leaves other apps alone', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  const home = mkdtempSync(join(tmpdir(), 'owlto-apps-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  for (const id of ['gone', 'kept']) {
+    mkdirSync(join(home, id, '.owlto', 'build'), { recursive: true })
+    writeFileSync(join(home, id, 'owlto.app.json'), JSON.stringify({ name: id }))
+    writeFileSync(join(home, id, '.owlto', 'build', 'index.html'), '<p>built</p>')
+    kv.set(id, 'draft', { text: id })
+    kv.grant(id, 'ai')
+    kv.recordCall(id, {
+      id: `${id}-call`,
+      method: 'ai.complete',
+      agent: 'codex',
+      model: null,
+      startedAt: new Date().toISOString(),
+      durationMs: 5,
+      status: 'ok',
+      error: null,
+      inputTokens: 1,
+      outputTokens: 1,
+      costUsd: null
+    })
+  }
+  let changed = 0
+  const service = new MiniappService(
+    () => home,
+    () => {},
+    () => changed++
+  )
+  kv.saveSettings('gone', { ...kv.settings('gone'), hotkey: 'Alt+Space', hosts: ['a.example'] })
+  kv.saveSettings('kept', { ...kv.settings('kept'), hotkey: 'Alt+K' })
+  const seen = { closed: [], forgot: [], hotkeys: null }
+  await removeMiniapp(
+    {
+      miniapps: service,
+      store: kv,
+      close: (id) => seen.closed.push(id),
+      forget: (id) => seen.forgot.push(id),
+      syncHotkeys: (entries) => {
+        seen.hotkeys = entries
+      }
+    },
+    'gone'
+  )
+  assert.equal(existsSync(join(home, 'gone')), false)
+  assert.deepEqual(
+    service.list().map((app) => app.id),
+    ['kept']
+  )
+  assert.equal(changed, 1)
+  assert.deepEqual(kv.keys('gone'), [])
+  assert.deepEqual(kv.grants('gone'), [])
+  assert.deepEqual(kv.calls('gone', 10), [])
+  assert.deepEqual(kv.settings('gone').hosts, [])
+  assert.equal(kv.settings('gone').hotkey, null)
+  assert.deepEqual(seen.closed, ['gone'])
+  assert.deepEqual(seen.forgot, ['gone'])
+  assert.deepEqual(seen.hotkeys, [{ appId: 'kept', hotkey: 'Alt+K' }])
+  // The other app keeps everything.
+  assert.deepEqual(kv.get('kept', 'draft'), { text: 'kept' })
+  assert.deepEqual(kv.grants('kept'), ['ai'])
+  assert.equal(kv.calls('kept', 10).length, 1)
+  assert.equal(existsSync(join(home, 'kept', '.owlto', 'build', 'index.html')), true)
+})
+
+test('deleting an app that is not there changes nothing', async (t) => {
+  const { store } = tempStore(t)
+  const kv = new MiniappStore(store.db)
+  kv.set('ghost', 'k', 1)
+  const service = appsHome(t, {})
+  const deps = {
+    miniapps: service,
+    store: kv,
+    close: () => {},
+    forget: () => {},
+    syncHotkeys: () => {}
+  }
+  await assert.rejects(removeMiniapp(deps, 'ghost'), /no mini app "ghost"/)
+  assert.equal(kv.get('ghost', 'k'), 1)
+  await assert.rejects(removeMiniapp(deps, '../escape'))
 })
 
 test('manifests may declare the system permissions', () => {
@@ -587,7 +726,7 @@ test('an app page may reach only its allowed hosts', () => {
   assert.doesNotMatch(csp, /connect-src[^;]*https:(;| )/)
 })
 
-test('the Apps project is created once, moves with its folder, cannot be removed, and hides with its experiment', (t) => {
+test('the Apps project is created once, moves with its folder, cannot be removed, and hides while Mini apps are off', (t) => {
   const { root, store } = tempStore(t)
   const codex = new CodexService(store, () => {})
   const first = join(root, 'apps')
@@ -603,13 +742,19 @@ test('the Apps project is created once, moves with its folder, cannot be removed
   assert.equal(moved.path, realpathSync(second))
   assert.equal(store.allProjects().filter((p) => p.fixed === 'apps').length, 1)
   assert.throws(() => codex.removeProject(apps.id))
-  // Hidden while the experiment is off; the row and its id stay for when it comes back on.
+  // Mini apps are on by default. Turned off, the project hides; its row and id stay for
+  // when they come back on.
+  assert.equal(
+    store.projects().some((p) => p.id === apps.id),
+    true
+  )
+  const settings = store.settings()
+  store.saveSettings({ ...settings, features: { ...settings.features, miniapps: false } })
   assert.equal(
     store.projects().some((p) => p.id === apps.id),
     false
   )
-  const settings = store.settings()
-  store.saveSettings({ ...settings, experiments: { ...settings.experiments, miniapps: true } })
+  store.saveSettings({ ...settings, features: { ...settings.features, miniapps: true } })
   assert.equal(
     store.projects().some((p) => p.id === apps.id),
     true

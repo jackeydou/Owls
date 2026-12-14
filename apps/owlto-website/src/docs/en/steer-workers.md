@@ -4,7 +4,7 @@ navTitle: Steer workers and approvals
 description: Message a worker directly, queue or steer messages while it works, answer permission requests with Allow once or Decline, and stop or remove workers.
 group: guides
 order: 2
-updated: 2026-11-16
+updated: 2026-12-11
 related: router-and-workers, quickstart, shortcuts
 ---
 
@@ -40,11 +40,11 @@ A worker asks before doing anything its permission doesn't allow. The request ap
 
 For a permission request, choose **Allow once** or **Decline**. For a question or a proposed plan, choose **Continue** or **Cancel**. The Router can't approve anything for you.
 
-There is no "always allow" option. To get fewer requests, raise the agent's permission in **Settings → Router & Workers → Workers**:
+There is no "always allow" option. To get fewer requests, raise the agent's permission in **Settings → Agents**:
 
-- **Read only**: the worker can read and search.
-- **Workspace access** (default): the worker can edit files in its task folder and asks before going further.
-- **Full access**: the worker acts on its own where its agent allows it.
+- **Read only**: the worker reads files only and makes no changes.
+- **Approve for me**: the worker edits project files; safe steps beyond that are approved for you, and it asks about the rest.
+- **Full access**: the worker works beyond the project and still asks when needed.
 
 ## Stop or remove a worker
 

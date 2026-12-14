@@ -1,6 +1,6 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { ChevronDownIcon, ChevronRightIcon, FolderOpenIcon } from '@renderer/components/ui/icons'
+import { ChevronDownIcon, ChevronRightIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useId, useState } from 'react'
@@ -15,8 +15,8 @@ import {
 } from '../../../shared/projects'
 import { isWithin, normalizePath } from '../../../shared/workspace'
 import { ProjectAppStorePage } from '../app-store/SettingsAppStore'
-import { AgentModelRows } from './AgentModelRows'
 import { DraftText } from './DraftText'
+import { PathField } from './PathField'
 import { ProjectIconSetting } from './ProjectIconSetting'
 import { SettingRow } from './SettingRow'
 import { ProjectAgentsPage } from './SettingsProjectAgents'
@@ -37,6 +37,7 @@ function useProjectSaver(project: Project) {
 function GeneralPage({ project }: { project: Project }) {
   const { t } = useTranslation()
   const save = useProjectSaver(project)
+  const revealFolder = useAppStore((s) => s.revealFolder)
   const descriptionLabel = useId()
   return (
     <section className="owlto-settings-section">
@@ -57,18 +58,12 @@ function GeneralPage({ project }: { project: Project }) {
         />
       </SettingRow>
       <ProjectIconSetting project={project} onSave={(settings) => void save({ settings })} />
-      {project.fixed === 'apps' ? (
-        <>
-          <AppsFolderRow path={project.path} />
-          <MiniappAiRows />
-        </>
-      ) : (
-        <SettingRow
-          label={t('projectSettings.location')}
-          description={t('projectSettings.locationHelp')}
-          detail={<code className="owlto-path">{project.path}</code>}
+      <SettingRow label={t('projectSettings.location')}>
+        <PathField
+          path={project.path}
+          onReveal={() => revealFolder({ kind: 'project', projectId: project.id })}
         />
-      )}
+      </SettingRow>
       <SettingRow
         label={t('projectSettings.description')}
         labelId={descriptionLabel}
@@ -117,83 +112,12 @@ function MergeBackRow({ project }: { project: Project }) {
 const withSaved = (list: string[], saved: string | null) =>
   saved && !list.includes(saved) ? [saved, ...list] : list
 
-/**
- * The Apps project's folder, which the user may move. Apps already in the old folder stay
- * there; the row says so before the user picks.
- */
-function AppsFolderRow({ path }: { path: string }) {
-  const { t } = useTranslation()
-  const custom = useAppStore((s) => s.settings.appsPath)
-  const selectAppsFolder = useAppStore((s) => s.selectAppsFolder)
-  const resetAppsFolder = useAppStore((s) => s.resetAppsFolder)
-  return (
-    <SettingRow
-      label={t('projectSettings.appsFolder')}
-      description={t('projectSettings.appsFolderHelp')}
-      detail={<code className="owlto-path">{path}</code>}
-    >
-      <div className="owlto-settings-actions">
-        {custom ? (
-          <ActionButton size="sm" variant="ghost" onAction={resetAppsFolder}>
-            {t('projectSettings.appsFolderReset')}
-          </ActionButton>
-        ) : null}
-        <ActionButton
-          size="sm"
-          variant="outline"
-          icon={<FolderOpenIcon size={16} />}
-          // The new path appears in the row, so the button only needs to show it is working.
-          onAction={async () => void (await selectAppsFolder())}
-        >
-          {t('projectSettings.appsFolderChoose')}
-        </ActionButton>
-      </div>
-    </SettingRow>
-  )
-}
-
-/** Which agent and model answer mini apps' AI calls; a smaller model answers much faster. */
-function MiniappAiRows() {
-  const { t } = useTranslation()
-  const settings = useAppStore((s) => s.settings)
-  const saveSettings = useAppStore((s) => s.saveSettings)
-  const miniapps = settings.miniapps
-  return (
-    <AgentModelRows
-      id="miniapp-ai"
-      value={{
-        provider: miniapps.aiProvider,
-        claudeModel: miniapps.aiClaudeModel,
-        codexModel: miniapps.aiCodexModel
-      }}
-      onChange={(next) =>
-        void saveSettings({
-          ...settings,
-          miniapps: {
-            aiProvider: next.provider === undefined ? miniapps.aiProvider : next.provider,
-            aiClaudeModel:
-              next.claudeModel === undefined ? miniapps.aiClaudeModel : next.claudeModel,
-            aiCodexModel: next.codexModel === undefined ? miniapps.aiCodexModel : next.codexModel
-          }
-        })
-      }
-      labels={{
-        provider: t('projectSettings.miniappAiProvider'),
-        providerDefault: 'projectSettings.miniappAiProviderDefault',
-        model: t('projectSettings.miniappAiModel'),
-        providerHelp: t('projectSettings.miniappAiProviderHelp'),
-        modelHelp: t('projectSettings.miniappAiModelHelp')
-      }}
-    />
-  )
-}
-
 function GitPage({ project }: { project: Project }) {
   const { t } = useTranslation()
   const save = useProjectSaver(project)
   const projectGitRefs = useAppStore((s) => s.projectGitRefs)
   const worktrees = useAppStore((s) => s.settings.router.worktrees)
-  const showRouterSettings = useAppStore((s) => s.showRouterSettings)
+  const showSettings = useAppStore((s) => s.showSettings)
   const [refs, setRefs] = useState<ProjectGitRefs | null | 'loading'>('loading')
   useEffect(() => {
     let live = true
@@ -226,7 +150,7 @@ function GitPage({ project }: { project: Project }) {
             size="custom"
             variant="link"
             className="owlto-inline-link"
-            onClick={() => showRouterSettings('workers')}
+            onClick={() => showSettings('workspace')}
           >
             {t('projectSettings.openRouterSettings')}
           </Button>

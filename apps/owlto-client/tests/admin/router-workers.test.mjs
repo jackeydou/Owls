@@ -507,6 +507,26 @@ test('resolving a blocked worker holds until it runs again', async () => {
   service.close()
 })
 
+test('a session event after the turn settled does not bring the worker back to running', async () => {
+  const { service, engine, current } = await withTools(async (call) => [
+    await call('dispatch_task', { goal: 'Check the build' })
+  ])
+  const worker = service.snapshot().workers[0]
+  const latest = () => service.snapshot().workers.find((w) => w.id === worker.id)
+  service.settled(worker.sessionId, report('Built.'))
+  await waitFor(() => engine.runs.length === 2 && current().status === 'idle', 'report batch')
+  const settled = latest().status
+  assert.ok(settled === 'reported' || settled === 'idle')
+  // A late running or waiting event from the finished turn: no turn would settle it again.
+  for (const status of ['running', 'waiting'])
+    service.observe({
+      type: 'session',
+      session: { id: worker.sessionId, status, requests: [] }
+    })
+  assert.equal(latest().status, settled)
+  service.close()
+})
+
 test('removing a worker goes through the host and rejects unknown workers', async () => {
   const { service, router, current, fake } = await withTools(async (call) => [
     await call('dispatch_task', { goal: 'Short job' })

@@ -176,29 +176,29 @@ function TokenMethod({ account }: { account: GitHubAccount }) {
 
 const METHOD_BODIES = { app: AppMethod, 'gh-cli': CliMethod, token: TokenMethod }
 
-/** Whether the sidebar offers the Pull requests page. */
-function PullRequestsSetting() {
+/** Whether changes on agents' pull requests go back to the worker that opened them. */
+function FollowUpsSetting() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const saveSettings = useAppStore((s) => s.saveSettings)
   return (
     <SettingRow
-      label={t('pulls.setting')}
-      htmlFor="github-pull-requests"
-      description={t('pulls.settingHelp')}
+      label={t('github.followUps')}
+      htmlFor="github-follow-ups"
+      description={t('github.followUpsHelp')}
     >
       <Switch
-        id="github-pull-requests"
-        checked={settings.pullRequestsVisible}
-        onCheckedChange={(pullRequestsVisible) =>
-          void saveSettings({ ...settings, pullRequestsVisible })
+        id="github-follow-ups"
+        checked={settings.pullRequestFollowUps}
+        onCheckedChange={(pullRequestFollowUps) =>
+          void saveSettings({ ...settings, pullRequestFollowUps })
         }
       />
     </SettingRow>
   )
 }
 
-export function GitHubSettingsPane() {
+export function GitHubSettings() {
   const { t } = useTranslation()
   const account = useAppStore((s) => s.github)
   const active = account.status === 'signed-in' ? account.method : null
@@ -207,9 +207,8 @@ export function GitHubSettingsPane() {
     if (active) setSelected(active)
   }, [active])
   return (
-    <section className="owlto-settings-section">
-      <h2>{t('github.title')}</h2>
-      <p>{t('github.body')}</p>
+    <>
+      <p className="owlto-settings-tab-body">{t('github.body')}</p>
       <div className="github-methods" role="radiogroup" aria-label={t('github.methods')}>
         {METHODS.map((method) => {
           const Body = METHOD_BODIES[method]
@@ -238,7 +237,7 @@ export function GitHubSettingsPane() {
           )
         })}
       </div>
-      <PullRequestsSetting />
-    </section>
+      <FollowUpsSetting />
+    </>
   )
 }

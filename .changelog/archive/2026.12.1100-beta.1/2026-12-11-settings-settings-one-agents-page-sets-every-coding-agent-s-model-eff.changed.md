@@ -1,0 +1,1 @@
+- Settings: one Agents page lists every coding agent with its account and access, then the model tiers: an ordered list of agent, model, and effort that the Router picks from by how hard the task is, harder tasks higher up. Projects can keep their own tiers. The Router & Workers page and the Workers' highest-permission cap are gone. (#310)

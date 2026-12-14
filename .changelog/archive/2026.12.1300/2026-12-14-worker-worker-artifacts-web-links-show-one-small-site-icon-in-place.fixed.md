@@ -1,0 +1,1 @@
+- Worker artifacts: web links show one small site icon in place of the globe, on the same line as the link.

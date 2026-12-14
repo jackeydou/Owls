@@ -7,6 +7,7 @@ import test from 'node:test'
 
 const require = createRequire(import.meta.url)
 const {
+  frontmatterAsCode,
   isLocalHref,
   layoutSettingsSchema,
   looksLikeFilePath,
@@ -34,6 +35,17 @@ test('a reference splits into its path and the line it points at', () => {
     line: null
   })
   assert.deepEqual(parseFileRef('notes.md'), { path: 'notes.md', line: null })
+})
+
+test('Markdown frontmatter shows as a YAML block, and only at the start', () => {
+  assert.equal(
+    frontmatterAsCode('---\nname: owlto-mini-app\ndescription: Build apps\n---\n# Title\n'),
+    '```yaml\nname: owlto-mini-app\ndescription: Build apps\n```\n\n# Title\n'
+  )
+  assert.equal(frontmatterAsCode('---\r\nname: a\r\n---\r\nBody'), '```yaml\nname: a\n```\n\nBody')
+  assert.equal(frontmatterAsCode('---\nx: "```"\n---\n'), '~~~yaml\nx: "```"\n~~~\n\n')
+  for (const text of ['# Title\n\n---\nname: a\n---\n', 'Intro\n---\n', '---\nno end'])
+    assert.equal(frontmatterAsCode(text), text)
 })
 
 test('file paths are told apart from code, branches, and web links', () => {

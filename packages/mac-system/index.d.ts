@@ -6,6 +6,15 @@ export declare function accessibilityTrusted(): boolean
 /** Brings the app with this process id forward. False when it has quit. */
 export declare function activate(pid: number): boolean
 
+/**
+ * The text selected in the app with this process id, read by pressing ⌘C in it: waits up to
+ * `timeoutMs` for the clipboard to change, takes its text, and writes back everything that
+ * was on the clipboard before, every type of every item. Null when the clipboard did not
+ * change in time (nothing selected, or the app ignored ⌘C), when what was copied has no text,
+ * or without Accessibility access. Call it while that app is still in front.
+ */
+export declare function copySelectedText(pid: number, timeoutMs: number): Promise<string | null>
+
 /** The app in front, the one that gets the user's keys. Cheap; safe on the main thread. */
 export declare function frontmostApp(): FrontmostApp | null
 

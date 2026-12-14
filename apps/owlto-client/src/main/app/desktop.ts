@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk/core'
 import { is } from '@electron-toolkit/utils'
@@ -7,6 +8,7 @@ import {
   BrowserWindow,
   dialog,
   Notification,
+  nativeTheme,
   powerMonitor,
   powerSaveBlocker,
   protocol,
@@ -15,8 +17,14 @@ import {
   shell
 } from 'electron'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
+import { DEVICE_LIST_LIMIT, DEVICE_TEXT_LIMIT } from '../../shared/devices.js'
+import { FAVICON_SCHEME } from '../../shared/favicons.js'
 import { dreamingProvider } from '../../shared/memory.js'
-import { MINIAPP_SCHEME } from '../../shared/miniapps.js'
+import {
+  MINIAPP_APPEARANCE_CHANNEL,
+  MINIAPP_SCHEME,
+  miniappAppearance
+} from '../../shared/miniapps.js'
 import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
 import {
@@ -36,6 +44,7 @@ import { registerAppStoreIpc } from '../app-store/ipc.js'
 import { AppStoreService } from '../app-store/service.js'
 import { AscAccountStore } from '../app-store/store.js'
 import { AppStoreWatcher } from '../app-store/watcher.js'
+import { AgentPullRequests } from '../automations/agent-pull-requests.js'
 import { PullRequestWatcher } from '../automations/pull-request-events.js'
 import { AutomationService } from '../automations/service.js'
 import { AutomationStore } from '../automations/store.js'
@@ -64,18 +73,21 @@ import { DreamingTriggers } from '../memory/triggers.js'
 import { MINIAPP_AI_INSTRUCTIONS, MINIAPP_AI_PROMPT_VERSION, MiniappAi } from '../miniapps/ai.js'
 import { MiniappWindows } from '../miniapps/app-windows.js'
 import { MiniappBridge } from '../miniapps/bridge.js'
-import { miniappResource } from '../miniapps/builder.js'
+import { esbuildBinary, miniappResource } from '../miniapps/builder.js'
 import { MiniappHotkeys } from '../miniapps/hotkeys.js'
 import { registerMiniappsIpc } from '../miniapps/ipc.js'
 import { miniappOpener } from '../miniapps/open.js'
 import { MiniappPanels } from '../miniapps/panels.js'
 import { MiniappService } from '../miniapps/service.js'
+import { MiniappSharing } from '../miniapps/sharing.js'
+import { MiniappSkillInstaller } from '../miniapps/skill.js'
 import { MiniappStore } from '../miniapps/store.js'
 import { MiniappSystem } from '../miniapps/system.js'
 import {
   analyticsIdentityPath,
   attachmentsHome,
   browserHome,
+  faviconsHome,
   getDataRoot,
   memoryDreamingHome,
   miniappAiHome,
@@ -85,9 +97,11 @@ import {
   routerThreadHome,
   simulatorHome,
   taskArtifactsHome,
+  threadTitlesHome,
   workerWorktreesRoot,
   workspaceHome
 } from '../owlto-paths.js'
+import { DeviceDirectoryCache } from '../remote/device-directory.js'
 import { connectFrames } from '../remote/frames.js'
 import { remoteHostApi } from '../remote/host-api.js'
 import { registerRemoteIpc } from '../remote/ipc.js'
@@ -105,10 +119,14 @@ import {
   type EngineDeps,
   ephemeralEngineFactory
 } from '../router/engines/factory.js'
-import { ProjectPullRequests } from '../router/project-pull-requests.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
 import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
+import {
+  THREAD_TITLE_INSTRUCTIONS,
+  THREAD_TITLE_PROMPT_VERSION,
+  ThreadTitler
+} from '../router/thread-titles.js'
 import { RouterToolServer } from '../router/tool-server.js'
 import { WorkerGitHub } from '../router/worker-github.js'
 import { activeWorker } from '../router/workers.js'
@@ -123,6 +141,8 @@ import { applyAppLogo } from './app-logo.js'
 import { WorkerAttention } from './attention.js'
 import { electronAttention } from './attention-electron.js'
 import { OwltoError, toFailure } from './errors.js'
+import { FaviconService } from './favicons.js'
+import { electronFaviconGet } from './favicons-electron.js'
 import { OwltoHost } from './host.js'
 import { registerIpc } from './ipc.js'
 import { applyAppMenu, type MenuDeps } from './menu.js'
@@ -134,6 +154,7 @@ import {
 } from './sandboxed-files.js'
 import { guardNoteNetwork } from './sandboxed-network.js'
 import { adoptLoginShellPath } from './shell-path.js'
+import { withInitialRouter } from './startup-guide.js'
 import { OwltoStore } from './store.js'
 import { safeText } from './values.js'
 import { WINDOW_STATE_FILENAME } from './window-state.js'
@@ -159,12 +180,14 @@ let service: OwltoHost | null = null
 let router: RouterService | null = null
 // Task previews load in a sandboxed iframe from their own scheme. `standard` resolves their
 // relative links per worker host; `secure` and `corsEnabled` let module scripts load.
-protocol.registerSchemesAsPrivileged(
-  SANDBOXED_SCHEMES.map((scheme) => ({
+protocol.registerSchemesAsPrivileged([
+  ...SANDBOXED_SCHEMES.map((scheme) => ({
     scheme,
     privileges: { standard: true, secure: true, corsEnabled: true }
-  }))
-)
+  })),
+  // Site icons are plain images: `standard` gives their URLs a host, nothing more.
+  { scheme: FAVICON_SCHEME, privileges: { standard: true, secure: true } }
+])
 let triggers: DreamingTriggers | null = null
 let updater: AppUpdater | null = null
 /** Notifies the user when a worker waits on them while Owlto is in the background. */
@@ -179,6 +202,7 @@ let appStoreWatcher: AppStoreWatcher | null = null
 let simulatorHost: SimulatorHostClient | null = null
 let remote: RemoteService | null = null
 let peers: PeerService | null = null
+let devices: DeviceDirectoryCache | null = null
 let remoteStarted = false
 
 /**
@@ -213,7 +237,7 @@ const miniappWindows = new MiniappWindows()
 const miniappSystem = new MiniappSystem()
 /** Mini apps' floating panels, one per app that declares one, kept once made. */
 const miniappPanels = new MiniappPanels()
-/** The global hotkeys users give mini apps; registered while the experiment is on. */
+/** The global hotkeys users give mini apps; registered while Mini apps are on. */
 let miniappHotkeys: MiniappHotkeys | null = null
 
 function migrationsFolder(): string {
@@ -372,7 +396,12 @@ void app
     const shellPath = adoptLoginShellPath()
     const root = getDataRoot()
     mkdirSync(root, { recursive: true })
-    const store = new OwltoStore(join(root, 'owlto.db'), migrationsFolder())
+    const database = join(root, 'owlto.db')
+    // Older releases left onboarding pending even on Macs with years of history.
+    const firstRun = !existsSync(database)
+    const store = new OwltoStore(database, migrationsFolder())
+    if (firstRun) store.saveSettings({ ...store.settings(), initialRouterPending: true })
+    const emitAgent = withInitialRouter(store, emit)
     const analyticsConfig = analyticsBuildConfig()
     if (analyticsConfig) {
       const identityPath = analyticsIdentityPath(root)
@@ -389,11 +418,11 @@ void app
         }
       })
     }
-    const claude = new ClaudeService(store, emit, { query, createSdkMcpServer })
-    const cursor = new AcpAgentService(store, emit, cursorAgent)
-    const antigravity = new AcpAgentService(store, emit, antigravityAgent)
+    const claude = new ClaudeService(store, emitAgent, { query, createSdkMcpServer })
+    const cursor = new AcpAgentService(store, emitAgent, cursorAgent)
+    const antigravity = new AcpAgentService(store, emitAgent, antigravityAgent)
     service = new OwltoHost(
-      new CodexService(store, emit),
+      new CodexService(store, emitAgent),
       claude,
       cursor,
       antigravity,
@@ -404,6 +433,9 @@ void app
     )
     claude.setWorkspaceFolder(() => service?.workspaceFolder() ?? workspaceHome(root))
     const notesHost = service
+    // Agents may read the notes folder only while Notes are on.
+    let notesFolder: string | null = null
+    const readableNotes = () => (notesHost.snapshot().settings.features.notes ? notesFolder : null)
     const notesStorage = new NotesStorageService({
       localFolder: notesHome(root),
       icloud: createICloudAccess(),
@@ -412,14 +444,13 @@ void app
         notesHost.saveSettings({ ...notesHost.snapshot().settings, notesLocation })
       },
       folderChanged: (folder) => {
-        claude.setNotesFolder(folder)
-        cursor.setNotesFolder(folder)
-        antigravity.setNotesFolder(folder)
+        notesFolder = folder
       }
     })
-    claude.setNotesFolder(notesStorage.startFolder())
-    cursor.setNotesFolder(notesStorage.startFolder())
-    antigravity.setNotesFolder(notesStorage.startFolder())
+    notesFolder = notesStorage.startFolder()
+    claude.setNotesFolder(readableNotes)
+    cursor.setNotesFolder(readableNotes)
+    antigravity.setNotesFolder(readableNotes)
     const usage = new UsageLedger(store)
     service.attachUsage(usage)
     const recordUsage = (entry: UsageEntry) => usage.record(entry)
@@ -480,6 +511,28 @@ void app
       automations
     )
     service.attachRouter(router)
+    router.attachTitles(
+      new ThreadTitler({
+        engine: ephemeralEngineFactory(
+          {
+            ...engineDeps,
+            cwd: () => {
+              const home = threadTitlesHome(root)
+              mkdirSync(home, { recursive: true })
+              return home
+            }
+          },
+          {
+            instructions: THREAD_TITLE_INSTRUCTIONS,
+            promptVersion: THREAD_TITLE_PROMPT_VERSION,
+            tag: 'title',
+            replaceBase: true
+          }
+        ),
+        settings: () => settings().titles,
+        recordUsage
+      })
+    )
     const previewRouter = router
     previewRouter.attachArtifacts(new TaskArtifacts(root, taskArtifactsHome(root)))
     protocol.handle(PREVIEW_SCHEME, (request) => previewRouter.servePreview(request))
@@ -610,6 +663,8 @@ void app
     service.attachCards(cards)
     router.attachNotes(cards)
     protocol.handle(NOTE_ASSET_SCHEME, (request) => cards.serveAsset(request))
+    const favicons = new FaviconService({ dir: faviconsHome(root), get: electronFaviconGet })
+    protocol.handle(FAVICON_SCHEME, (request) => favicons.serve(request))
     try {
       service.attachApps(miniappsHome(root))
     } catch (error) {
@@ -617,6 +672,17 @@ void app
     }
     const appsHost = service
     const miniappStore = new MiniappStore(store.db)
+    const currentMiniappAppearance = () =>
+      miniappAppearance(settings(), nativeTheme.shouldUseDarkColors)
+    // Open app windows and panels follow Owlto's theme and language as they change.
+    const sendMiniappAppearance = () => {
+      const appearance = currentMiniappAppearance()
+      miniappPanels.setTheme(appearance.theme)
+      for (const contents of [...miniappWindows.contents(), ...miniappPanels.contents()])
+        contents.send(MINIAPP_APPEARANCE_CHANNEL, appearance)
+    }
+    miniappPanels.setTheme(currentMiniappAppearance().theme)
+    nativeTheme.on('updated', sendMiniappAppearance)
     const miniapps = new MiniappService(
       () => appsHost.appsFolder(),
       (appId) => {
@@ -626,7 +692,8 @@ void app
       () => {
         if (window && !window.isDestroyed()) window.webContents.send('owlto:miniapps-changed')
       },
-      (appId) => miniappStore.settings(appId).hosts
+      (appId) => miniappStore.settings(appId).hosts,
+      currentMiniappAppearance
     )
     protocol.handle(MINIAPP_SCHEME, (request) =>
       appsHost.miniappsEnabled() ? miniapps.serve(request) : sandboxedNotFound()
@@ -691,7 +758,7 @@ void app
     const workerGitHub: WorkerGitHub = new WorkerGitHub(router, github, (workerId, status) =>
       emit({ type: 'worker-github', workerId, status })
     )
-    const pullRequests = new ProjectPullRequests(
+    const pullRequests = new AgentPullRequests(
       {
         projects,
         workers: () => router?.snapshot().workers ?? [],
@@ -730,7 +797,6 @@ void app
     service.attachGitHub({
       auth: github,
       workers: workerGitHub,
-      pullRequests,
       feedback,
       watcher
     })
@@ -796,8 +862,27 @@ void app
         peers
           ? peers.handle(deviceId, method, params)
           : Promise.reject(new OwltoError('remote_unsupported')),
-      connectionsChanged: () => peers?.connectionsChanged(),
-      peerLinks: () => peers?.links() ?? []
+      connectionsChanged: () => {
+        peers?.connectionsChanged()
+        devices?.connectionsChanged()
+      },
+      peerLinks: () => peers?.links() ?? [],
+      directory: () => ({
+        projects: store
+          .projects()
+          .filter((project) => !project.fixed)
+          .slice(0, DEVICE_LIST_LIMIT)
+          .map((project) => ({
+            name: project.name.slice(0, DEVICE_TEXT_LIMIT),
+            description: (project.settings?.description ?? '').slice(0, DEVICE_TEXT_LIMIT)
+          })),
+        miniapps: appsHost.miniappsEnabled()
+          ? miniapps
+              .list()
+              .slice(0, DEVICE_LIST_LIMIT)
+              .map((app) => app.name.slice(0, DEVICE_TEXT_LIMIT))
+          : []
+      })
     })
     const remoteService = remote
     peers = new PeerService({
@@ -825,6 +910,17 @@ void app
       projectRemoteUrl: (project) => peerRouter.projectRemoteUrl(project)
     })
     peerRouter.attachPeers(peers)
+    const deviceList = new DeviceDirectoryCache({
+      transport: remoteService.directoryTransport(),
+      enabled: () => remoteStarted
+    })
+    devices = deviceList
+    peerRouter.attachDevices({
+      devices: () => deviceList.devices(),
+      refresh: () => deviceList.refresh(),
+      // Peers ride on Remote Router connections, like the collaboration experiment itself.
+      handoff: () => remoteStarted && store.settings().experiments.crossDevice
+    })
     const handle = registerIpc(
       service,
       () => window,
@@ -835,8 +931,8 @@ void app
           attention?.settingsChanged()
         if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
           peers?.settingsChanged()
-        if (saved.experiments.miniapps !== previous.experiments.miniapps) {
-          if (saved.experiments.miniapps) {
+        if (saved.features.miniapps !== previous.features.miniapps) {
+          if (saved.features.miniapps) {
             appsHost.miniappsTurnedOn()
             miniappHotkeys?.sync(miniappStore.hotkeys())
           } else {
@@ -845,15 +941,18 @@ void app
             miniappPanels.closeAll()
           }
         }
+        if (saved.theme !== previous.theme || saved.language !== previous.language)
+          sendMiniappAppearance()
         if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
         analytics?.settingsChanged(saved, previous)
         if (
           saved.language !== previous.language ||
-          saved.pullRequestsVisible !== previous.pullRequestsVisible
+          saved.features.notes !== previous.features.notes
         )
           applyAppMenu(saved, menu)
       },
-      analytics
+      analytics,
+      firstRun
     )
     registerRemoteIpc(handle, remote, peers)
     registerNotesStorageIpc(handle, notesStorage)
@@ -889,7 +988,11 @@ void app
       miniapps,
       windows: miniappWindows,
       panels: miniappPanels,
-      system: miniappSystem
+      system: miniappSystem,
+      readsSelection: (appId) => {
+        const read = miniapps.readManifest(appId)
+        return read.ok && read.manifest.permissions.includes('selection')
+      }
     })
     const hotkeys = new MiniappHotkeys((appId) => {
       if (appsHost.miniappsEnabled()) miniappOpen.pressed(appId)
@@ -907,7 +1010,25 @@ void app
       },
       miniappOpen,
       hotkeys,
-      miniappSystem
+      miniappSystem,
+      currentMiniappAppearance,
+      new MiniappSkillInstaller({
+        home: () => homedir(),
+        appsFolder: () => appsHost.appsFolder(),
+        esbuild: esbuildBinary,
+        skillFile: join(miniappResource('miniapp-skill'), 'SKILL.md'),
+        templateDir: miniappResource('miniapp-template')
+      }),
+      new MiniappSharing({
+        miniapps,
+        store: miniappStore,
+        cipher: safeStorageCipher,
+        authorName: () => settings().profile.name?.trim() || null,
+        forgetSession: (appId) => {
+          miniappBridge.forgetApp(appId)
+          miniappSystem.forget(appId)
+        }
+      })
     )
     if (appsHost.miniappsEnabled()) hotkeys.sync(miniappStore.hotkeys())
     applyAppMenu(store.settings(), menu)

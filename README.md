@@ -63,8 +63,9 @@ When an owl is busy, you'll see it typing away on its laptop:
 - **Projects made easy.** Open a folder, clone a GitHub repository, or start an
   empty project in one click. Give each project its own icon, color, and notes
   for the workers.
-- **Pull requests in one place.** See every pull request your owls opened, with
-  merge, review, and check status, and sort by what needs your attention.
+- **Pull requests followed up.** Each worker shows its pull request's review
+  and check status, and failing checks or review comments go back to the owl
+  that opened it.
 - **Notes and whiteboards.** Save useful answers as notes, sort them with tags,
   lay them out on boards, and attach them to new messages. Press `⌘K` to open
   your notes. Each note is a Markdown file in `~/Owlto/Notes`, so you can edit

@@ -47,7 +47,6 @@ export const routerSettingsSchema = z.object({
   /** The model the next new thread starts with; null uses the agent's default. */
   model: routerModelSchema.default(null),
   owlto: owltoModelSchema.nullable(),
-  maxPermission: z.enum(permissionValues),
   /** Workers that can write run in their own git worktree when the project is a repository. */
   worktrees: z.boolean(),
   /**
@@ -70,7 +69,6 @@ export const defaultRouterSettings: RouterSettings = {
   engine: BUILTIN_ROUTER_ENABLED ? 'owlto' : 'claude-code',
   model: null,
   owlto: null,
-  maxPermission: 'workspace-write',
   worktrees: true,
   instructions: null
 }

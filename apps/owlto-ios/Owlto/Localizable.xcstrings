@@ -799,6 +799,16 @@
         }
       }
     },
+    "Features": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "功能"
+          }
+        }
+      }
+    },
     "File not found": {
       "localizations": {
         "zh-Hans": {
@@ -1045,6 +1055,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "消息发到 Mac 上的 Router，Worker 在那台 Mac 上用它的 Agent 运行，结果显示在这里。手机不保存对话。"
+          }
+        }
+      }
+    },
+    "Mini app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小应用"
           }
         }
       }
@@ -1376,6 +1396,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Mac 上打开这条笔记查看页面。"
+          }
+        }
+      }
+    },
+    "Opens in Owlto on your Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上的 Owlto 里打开。"
           }
         }
       }

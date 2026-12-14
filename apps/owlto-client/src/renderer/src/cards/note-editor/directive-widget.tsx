@@ -52,7 +52,8 @@ class DirectiveWidget extends WidgetType {
     return dom
   }
   get estimatedHeight(): number {
-    return 360
+    // An app is a one-row card; a page starts at its frame height.
+    return this.directive.name === 'app' ? 64 : 360
   }
   // The block handles its own clicks; a click must not move the caret into the line.
   ignoreEvent(): boolean {
@@ -106,5 +107,5 @@ const directiveField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
-/** Draws note directives (`::html{src=…}`) in the note editor. */
+/** Draws note directives (`::html{src=…}`, `::app{id=…}`) in the note editor. */
 export const noteDirectivePreview: Extension = directiveField

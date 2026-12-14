@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:net'
 import { z } from 'zod'
 import type { Failure } from '../../shared/app.js'
+import type { DeviceDirectory } from '../../shared/devices.js'
 import {
   formatRelayCode,
   formatRemoteInvite,
@@ -89,6 +90,13 @@ export type RegisterPush = z.infer<typeof registerPushSchema>
 export const PAIR_BACK_METHOD = 'pairBack'
 export const pairBackSchema = z.object({ invite: z.string().max(2048) })
 
+/**
+ * Sent by a Mac that drives this one, outside the Router API: the names of this Mac's
+ * projects and mini apps, so its Router knows what lives here. A host that predates it
+ * answers `remote_unsupported`.
+ */
+export const DIRECTORY_METHOD = 'directory'
+
 export type HostServerDeps = {
   store: RemoteStore
   me: () => Promise<Me>
@@ -112,6 +120,8 @@ export type HostServerDeps = {
   relayLogin: () => string | null
   /** Pairs back with a Mac that just paired with this one, from the invite it sent. */
   pairBack: (deviceId: string, invite: string) => Promise<void>
+  /** This Mac's projects and mini apps by name, for the Macs that drive it. */
+  directory?: () => DeviceDirectory
 }
 
 /** An invite opened for another Mac rather than for the user; `mailbox` names an account Mac. */
@@ -396,6 +406,10 @@ export class HostServer {
     if (method === PAIR_BACK_METHOD) {
       await this.deps.pairBack(deviceId, pairBackSchema.parse(params).invite)
       return null
+    }
+    if (method === DIRECTORY_METHOD) {
+      if (!this.deps.directory) throw new OwltoError('remote_unsupported')
+      return this.deps.directory()
     }
     if (method === REGISTER_PUSH_METHOD) {
       await this.deps.registerPush(deviceId, registerPushSchema.parse(params ?? null))

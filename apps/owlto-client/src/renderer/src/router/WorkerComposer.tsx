@@ -11,8 +11,6 @@ import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDra
 import { useRouterStore } from './store'
 import { isBusy, WorkerPendingQueue } from './WorkerPendingQueue'
 
-const isEnter = (event: KeyboardEvent) => event.key === 'Enter' && !event.shiftKey
-
 /**
  * Writes to one worker from its panel. The message goes straight to the worker, not
  * through the Router, and may carry pasted images and picked files. It is written
@@ -29,7 +27,6 @@ export function WorkerComposer({ worker }: { worker: RouterWorker }) {
     projectId: worker.projectId,
     router,
     target: worker,
-    isSendKey: isEnter,
     attachments
   })
   const picker = useRef<HTMLInputElement>(null)

@@ -19,6 +19,10 @@ import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown, type StreamdownProps } from 'streamdown'
 import type { AgentRequest, SessionItem } from '../../../shared/app'
+import {
+  messageDirectiveRenderer,
+  remarkMessageDirectives
+} from '../cards/note-directives/remark-note-directives'
 import { FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { markdownLinkComponents } from './MarkdownLink'
@@ -26,7 +30,8 @@ import { mermaidRenderer } from './MermaidDiagram'
 import { type AgentSpeaker, OwlAvatar } from './OwlAvatar'
 import { useAppStore } from './store'
 
-const plugins = { code, renderers: [mermaidRenderer] }
+const plugins = { code, renderers: [mermaidRenderer, messageDirectiveRenderer] }
+const remarkPlugins = [...markdownRemarkPlugins, remarkMessageDirectives]
 /** How a caller extends assistant Markdown, such as the Router's worker references. */
 export type MarkdownExtension = Pick<
   StreamdownProps,
@@ -69,7 +74,7 @@ export function ConversationItem({
             isAnimating={item.status === 'running'}
             allowedTags={markdown?.allowedTags}
             components={components}
-            remarkPlugins={markdownRemarkPlugins}
+            remarkPlugins={remarkPlugins}
             literalTagContent={markdown?.literalTagContent}
           >
             {markdown ? markdown.prepare(item.text) : item.text}

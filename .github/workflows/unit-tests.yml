@@ -58,6 +58,23 @@ jobs:
       - name: Build
         run: pnpm --dir apps/owlto-client exec electron-vite build
 
+      # The tests require `electron`, whose binary is downloaded the first time it is
+      # required (the install scripts do not fetch it). Download it once here, from a cache and with
+      # retries, so the parallel test files do not all download and extract it at once.
+      - name: Read Electron version
+        id: electron
+        working-directory: apps/owlto-client
+        run: echo "version=$(node -p "require('electron/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Electron download
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron.outputs.version }}
+
+      - name: Install Electron binary
+        run: node apps/owlto-client/scripts/ensure-electron.mjs
+
       - name: Run unit tests
         working-directory: apps/owlto-client
         run: node --experimental-strip-types --test tests/admin/*.test.mjs
@@ -128,8 +145,16 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # The postinstall rebuilds better-sqlite3 against Electron's headers, a download that
+      # sometimes times out on the runner; a second or third try usually gets through.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          for attempt in 1 2 3; do
+            pnpm install --frozen-lockfile && exit 0
+            echo "::warning::pnpm install failed (attempt $attempt of 3)"
+            sleep $((attempt * 15))
+          done
+          exit 1
 
       - name: Read Rust toolchain version
         id: rust
@@ -157,6 +182,23 @@ jobs:
 
       - name: Build
         run: pnpm --dir apps/owlto-client exec electron-vite build
+
+      # The tests require `electron`, whose binary is downloaded the first time it is
+      # required (the install scripts do not fetch it). Download it once here, from a cache and with
+      # retries, so the parallel test files do not all download and extract it at once.
+      - name: Read Electron version
+        id: electron
+        working-directory: apps/owlto-client
+        run: echo "version=$(node -p "require('electron/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Electron download
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron.outputs.version }}
+
+      - name: Install Electron binary
+        run: node apps/owlto-client/scripts/ensure-electron.mjs
 
       - name: Run unit tests
         working-directory: apps/owlto-client

@@ -31,6 +31,8 @@ import type {
   WorkerReport,
   WorkerStatus
 } from '../../shared/router.js'
+import { isAcpRouterEngine } from '../../shared/router.js'
+import { cleanThreadTitle, THREAD_TITLE_LIMIT } from '../../shared/thread-titles.js'
 import { totalTokens, type UsageEntry } from '../../shared/usage-stats.js'
 import type { AttachmentFile } from '../app/attachments.js'
 import { OwltoError } from '../app/errors.js'
@@ -53,8 +55,9 @@ import {
 import type { RouterMemory } from '../memory/service.js'
 import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
-import { batchAgents, withPickedAgents } from './agent-choice.js'
+import { batchAgents } from './agent-choice.js'
 import type { RouterCredentials } from './credentials.js'
+import { type RouterDevices, renderDevices, suggestDeviceTool } from './devices.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
 import type { EngineFactory } from './engines/factory.js'
 import { builtinRouterModels, catalog, OWLTO_PROVIDERS } from './engines/owlto-models.js'
@@ -66,6 +69,7 @@ import { WorkerReportServer } from './report-server.js'
 import type { RouterStore } from './store.js'
 import { PREVIEW_ENTRY_BYTES, type TaskArtifacts } from './task-artifacts.js'
 import { ThreadLog } from './thread-log.js'
+import type { ThreadTitles } from './thread-titles.js'
 import { RouterToolError, routerTools } from './tools.js'
 import { LocalWorkers, type WorkerTarget } from './worker-target.js'
 import type { WorkerTool } from './worker-tools.js'
@@ -118,7 +122,6 @@ type ActiveBatch = {
 const BUSY_WORKER: ReadonlySet<WorkerStatus> = new Set(['queued', 'starting', 'running', 'waiting'])
 /** Characters recall returns per call; longer text continues at `<id>@<offset>`. */
 const RECALL_PAGE = 4000
-const TITLE_LIMIT = 60
 const PREVIEW_LIMIT = 200
 /** Memory for a Router built without it, as in most tests. */
 const noMemory: RouterMemory = {
@@ -139,7 +142,7 @@ const cardRefs = (cards: AttachedCard[]) =>
 /** A short thread title: the first line with text, on one line. */
 function titleOf(text: string): string {
   const line = text.split('\n').find((l) => l.trim()) ?? text
-  return line.trim().replace(/\s+/g, ' ').slice(0, TITLE_LIMIT)
+  return line.trim().replace(/\s+/g, ' ').slice(0, THREAD_TITLE_LIMIT)
 }
 
 /** An update_automation call as a change to the stored automation. */
@@ -177,12 +180,27 @@ export class RouterService implements TurnProfiles {
   private browser: WorkerBrowser | null = null
   private simulator: WorkerSimulator | null = null
   private miniapps: WorkerMiniapps | null = null
+  private miniappSkill: string | null = null
   /** The user's Notes, for the note tools; the tools are left out until attached. */
   private notes: AgentNotes | null = null
   /** Task artifacts folders; workers get no previews until attached. */
   private artifacts: TaskArtifacts | null = null
   /** Cross-device collaboration; no peer tools or context until attached and active. */
   private peers: RouterPeers | null = null
+  /** The user's other Macs and what lives on each; no list or hand-off until attached. */
+  private devices: RouterDevices | null = null
+  /** Threads whose next batch waits for the other Macs' lists to be read. */
+  private readonly readingDevices = new Set<string>()
+  /** Writes new threads' titles; without it a thread keeps its first message's first line. */
+  private titles: ThreadTitles | null = null
+  /**
+   * New threads still showing their first line, by id. While `summarizing`, a title the
+   * Router's own agent names is kept for when no summary comes; after that, it is used.
+   */
+  private readonly pendingTitles = new Map<
+    string,
+    { fallback: string; summarizing: boolean; agentTitle: string | null }
+  >()
 
   constructor(
     private readonly store: RouterStore,
@@ -243,7 +261,7 @@ export class RouterService implements TurnProfiles {
       workspaces,
       (sessionId) => this.reports.endpoint(sessionId),
       (worker) => this.workerTools(worker),
-      () => this.notes?.folder() ?? null,
+      () => this.activeNotes()?.folder() ?? null,
       codexStartGapMs
     )
     this.reports = new WorkerReportServer((sessionId) => this.pool.profile(sessionId))
@@ -331,7 +349,17 @@ export class RouterService implements TurnProfiles {
       ...(agents.length ? { agents } : {}),
       ...(mentions.length ? { mentions } : {})
     }
-    router.title ??= titleOf(input.text || attachments.map((a) => a.name).join(', '))
+    if (router.title === null) {
+      router.title = titleOf(input.text || attachments.map((a) => a.name).join(', '))
+      if (input.text.trim()) {
+        this.pendingTitles.set(router.id, {
+          fallback: router.title,
+          summarizing: true,
+          agentTitle: null
+        })
+        void this.summarizeTitle(router, input.text)
+      }
+    }
     this.put(router, {
       id: input.commandId,
       kind: 'user',
@@ -615,6 +643,7 @@ export class RouterService implements TurnProfiles {
     if (router.status === 'running' || this.active.has(router.id) || busy)
       throw new OwltoError('thread_busy', 'This thread is still working.')
     const workerIds = this.pool.dropThread(router.id)
+    this.pendingTitles.delete(router.id)
     this.engines.get(router.id)?.engine.abort()
     this.engines.delete(router.id)
     this.routers.delete(router.id)
@@ -774,10 +803,16 @@ export class RouterService implements TurnProfiles {
   /** Gives workers in the Apps project the `app_*` tools and names the skill that explains them. */
   attachMiniapps(miniapps: WorkerMiniapps, skillFile: string): void {
     this.miniapps = miniapps
+    this.miniappSkill = skillFile
     this.pool.attachMiniapps({
       skillFile,
       reportProblem: (appId) => miniapps.reportProblem(appId)
     })
+  }
+
+  /** The bundled mini app skill's SKILL.md; null until mini apps are attached. */
+  miniappSkillFile(): string | null {
+    return this.miniappSkill
   }
 
   /** Gives agents the note tools. Threads started before this pick it up on their next turn. */
@@ -785,8 +820,60 @@ export class RouterService implements TurnProfiles {
     this.notes = notes
   }
 
+  /** The notes agents may use: none while Notes are off in Settings → Features. */
+  private activeNotes(): AgentNotes | null {
+    return this.host.settings().features.notes ? this.notes : null
+  }
+
+  /** Lets new threads get a summarized title from their first message. */
+  attachTitles(titles: ThreadTitles): void {
+    this.titles = titles
+  }
+
+  /**
+   * Replaces a new thread's first-line title once: with a summary, or when no agent can write
+   * one, with the title the Router's own agent named. A title the user set meanwhile wins.
+   */
+  private async summarizeTitle(router: Router, text: string): Promise<void> {
+    const title = (await this.titles?.summarize(text, router.engine).catch(() => null)) ?? null
+    const pending = this.pendingTitles.get(router.id)
+    if (!pending) return
+    if (title) return this.applyTitle(router, title)
+    if (pending.agentTitle) return this.applyTitle(router, pending.agentTitle)
+    // Only ACP agents name their sessions; other threads keep the first line.
+    if (isAcpRouterEngine(router.engine)) pending.summarizing = false
+    else this.pendingTitles.delete(router.id)
+  }
+
+  /** The Router's agent named its session; it titles the thread only when no summary will. */
+  private agentTitle(router: Router, title: string): void {
+    const pending = this.pendingTitles.get(router.id)
+    if (!pending || !isAcpRouterEngine(router.engine)) return
+    const clean = cleanThreadTitle(title)
+    if (!clean) return
+    if (pending.summarizing) pending.agentTitle ??= clean
+    else this.applyTitle(router, clean)
+  }
+
+  private applyTitle(router: Router, title: string): void {
+    const pending = this.pendingTitles.get(router.id)
+    this.pendingTitles.delete(router.id)
+    if (!pending || this.closed || router.title !== pending.fallback) return
+    if (this.routers.get(router.id) !== router || title === router.title) return
+    router.title = title
+    // Not `changed`: a title arriving later must not move the thread in the list.
+    this.dirty.add(router.id)
+    this.flush()
+  }
+
   attachPeers(peers: RouterPeers): void {
     this.peers = peers
+    this.dropIdleEngines()
+  }
+
+  /** Lists the user's other Macs in the Router's context, with `suggest_device` when allowed. */
+  attachDevices(devices: RouterDevices): void {
+    this.devices = devices
     this.dropIdleEngines()
   }
 
@@ -872,7 +959,7 @@ export class RouterService implements TurnProfiles {
     input: SaveNoteInput,
     origin: { router: Router; projectId: string | null; workerId: string | null }
   ) {
-    const notes = this.notes
+    const notes = this.activeNotes()
     if (!notes) throw new Error('Notes are not available.')
     let note: Card
     try {
@@ -901,7 +988,7 @@ export class RouterService implements TurnProfiles {
 
   /** Changes a note an agent asked to edit. */
   private editNote(input: EditNoteInput) {
-    const notes = this.notes
+    const notes = this.activeNotes()
     if (!notes) throw new Error('Notes are not available.')
     let note: Card
     try {
@@ -937,7 +1024,7 @@ export class RouterService implements TurnProfiles {
         : []
     const router = this.routers.get(worker.routerId)
     const notes =
-      this.notes && router
+      this.activeNotes() && router
         ? workerNoteTools({
             save: (input) =>
               this.saveNote(input, { router, projectId: worker.projectId, workerId: worker.id }),
@@ -1198,6 +1285,18 @@ export class RouterService implements TurnProfiles {
   private async pump(routerId: string): Promise<void> {
     const router = this.routers.get(routerId)
     if (!router || !this.local(router) || router.status === 'running' || this.closed) return
+    if (this.readingDevices.has(routerId)) return
+    if (this.devices && this.store.events(routerId, 'pending').length) {
+      // A Mac's list a minute old is read again first; events that arrive meanwhile join this batch.
+      this.readingDevices.add(routerId)
+      try {
+        await this.devices.refresh()
+      } finally {
+        this.readingDevices.delete(routerId)
+      }
+      const current = this.routers.get(routerId)
+      if (current !== router || current.status === 'running' || this.closed) return
+    }
     const events = this.store.events(routerId, 'pending')
     if (!events.length) return
     const engine = this.engine(router)
@@ -1238,7 +1337,7 @@ export class RouterService implements TurnProfiles {
         this.host.projects(),
         router.projectId,
         this.connectedAgents(),
-        this.host.settings().workspaceAgents
+        this.host.settings().agentTiers
       )
     )
     // A context that gets the state reads the list there.
@@ -1376,8 +1475,9 @@ export class RouterService implements TurnProfiles {
   private engine(router: Router): RouterEngine | Failure {
     const settings = this.host.settings().router
     const memory = this.memory.enabled()
-    const notes = this.notes !== null
+    const notes = this.activeNotes() !== null
     const peers = this.peers?.active() ?? null
+    const handoff = this.handoffReady()
     // The next-thread default does not touch a thread that already has its own agent.
     const { engine: _next, model: _nextModel, ...shared } = settings
     const key = JSON.stringify([
@@ -1386,7 +1486,8 @@ export class RouterService implements TurnProfiles {
       shared,
       memory,
       notes,
-      peers?.key ?? null
+      peers?.key ?? null,
+      handoff
     ])
     const cached = this.engines.get(router.id)
     if (cached?.key === key) return cached.engine
@@ -1399,7 +1500,8 @@ export class RouterService implements TurnProfiles {
             const result = await this.workers.dispatch({
               routerId: router.id,
               defaultProjectId: router.projectId,
-              input: withPickedAgents(input, this.active.get(router.id)?.agents ?? []),
+              input,
+              picked: this.active.get(router.id)?.agents ?? [],
               seen: this.dispatched.get(router.id)
             })
             this.active.get(router.id)?.dispatches.add(result.workerId)
@@ -1429,7 +1531,8 @@ export class RouterService implements TurnProfiles {
                 toolFailure(() => this.editNote(input), 'The note could not be edited.')
             })
           : []),
-        ...(peers && this.peers ? this.peers.tools(router.id) : [])
+        ...(peers && this.peers ? this.peers.tools(router.id) : []),
+        ...(handoff ? [suggestDeviceTool((input) => this.suggestDevice(router.id, input))] : [])
       ].sort((a, b) => a.name.localeCompare(b.name)),
       history: this.store.messages(router.id),
       state: () => this.stateOf(router, true),
@@ -1470,6 +1573,7 @@ export class RouterService implements TurnProfiles {
         this.put(router, item)
         if (item.kind === 'tool') this.showDispatches(router, batch)
       },
+      title: (title) => this.agentTitle(router, title),
       usage: (usage) => {
         const tokens = totalTokens(usage)
         batch.tokens += tokens
@@ -1620,10 +1724,52 @@ export class RouterService implements TurnProfiles {
    * lacks them. A context the engine trimmed also lost the memory block, so it
    * gets a line naming the categories it can still search.
    */
-  /** Adds the linked Macs line while cross-device collaboration is active. */
+  /**
+   * Adds the user's other Macs and, while cross-device collaboration is active, the linked
+   * Macs line.
+   */
   private withPeers(projects: string): string {
+    const devices = this.devices ? renderDevices(this.devices.devices(), this.handoffReady()) : null
     const peers = this.peers?.active()
-    return peers ? `${projects}\n${peers.summary}` : projects
+    return [projects, devices, peers?.summary].filter((part) => part).join('\n')
+  }
+  /** Whether the Router gets `suggest_device`: collaboration is on and another Mac is known. */
+  private handoffReady(): boolean {
+    return Boolean(this.devices?.handoff() && this.devices.devices().length > 0)
+  }
+  /** Puts a button in the thread that sends the user's latest message to another Mac. */
+  private suggestDevice(
+    routerId: string,
+    input: { device: string; reason: string }
+  ): { shown: true; device: string } | { shown: false; error: string } {
+    const router = this.routers.get(routerId)
+    if (!router || !this.local(router)) return { shown: false, error: 'This thread is gone.' }
+    const wanted = input.device.trim().toLowerCase()
+    const device = this.devices
+      ?.devices()
+      .find((d) => d.deviceId.toLowerCase() === wanted || d.name.trim().toLowerCase() === wanted)
+    if (!device)
+      return {
+        shown: false,
+        error: `No Mac named "${input.device}" in the user's other Macs list.`
+      }
+    const message = latestUserMessage(
+      this.log(router)
+        .after(-1)
+        .map((entry) => entry.item)
+    )
+    if (!message) return { shown: false, error: 'There is no user message in this thread to send.' }
+    this.put(router, {
+      id: crypto.randomUUID(),
+      kind: 'handoff',
+      status: 'completed',
+      text: input.reason,
+      detail: '',
+      turnId: null,
+      handoff: { deviceId: device.deviceId, name: device.name, itemId: message.id }
+    })
+    this.changed(router)
+    return { shown: true, device: device.name }
   }
   private connectedAgents(): AgentProvider[] {
     return providerSchema.options.filter((p) => this.host.providerReady(p))
@@ -1635,7 +1781,7 @@ export class RouterService implements TurnProfiles {
         list,
         router.projectId,
         this.connectedAgents(),
-        this.host.settings().workspaceAgents
+        this.host.settings().agentTiers
       )
     )
     const workers = renderState(this.pool.list(router.id), (worker) =>
@@ -1690,4 +1836,13 @@ export class RouterService implements TurnProfiles {
     this.dirty.clear()
     this.dirtyItems.clear()
   }
+}
+
+/** The user's own latest message in a thread: not an automation run, GitHub activity, or one sent to a worker. */
+function latestUserMessage(items: SessionItem[]): SessionItem | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]
+    if (item.kind === 'user' && !item.workerId && !item.automation && !item.github) return item
+  }
+  return null
 }

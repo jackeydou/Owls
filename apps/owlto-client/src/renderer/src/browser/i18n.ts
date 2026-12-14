@@ -53,10 +53,7 @@ export const browserEn = {
   'browserSettings.askBeforeSubmitHelp':
     'A worker waits for your OK before it submits a form on a site you are signed in to, unless the site is set to Allow.',
   'browserSettings.downloads': 'Downloads folder',
-  'browserSettings.downloadsHelp':
-    'Each worker’s downloads go to a folder of its own in here, and the worker gets the file paths.',
-  'browserSettings.reveal': 'Show',
-  'browserSettings.choose': 'Choose…',
+  'browserSettings.downloadsHelp': 'Each worker downloads into its own subfolder here.',
   'browserSettings.signIns': 'Sign-ins',
   'browserSettings.signInsHelp':
     'Sites you sign in to in Owlto’s browser stay signed in for every worker. Clearing signs you out everywhere.',
@@ -118,10 +115,7 @@ export const browserZh: Record<keyof typeof browserEn, string> = {
   'browserSettings.askBeforeSubmitHelp':
     'Worker 在你已登录的网站提交表单前会等你确认，设为「允许」的网站除外。',
   'browserSettings.downloads': '下载目录',
-  'browserSettings.downloadsHelp':
-    '每个 Worker 的下载会放在这里各自的子文件夹，并把文件路径告诉 Worker。',
-  'browserSettings.reveal': '打开',
-  'browserSettings.choose': '选择…',
+  'browserSettings.downloadsHelp': '每个 Worker 下载到这里的独立子文件夹。',
   'browserSettings.signIns': '登录状态',
   'browserSettings.signInsHelp':
     '在 Owlto 浏览器里登录的网站，所有 Worker 共用。清除后会在所有网站退出登录。',

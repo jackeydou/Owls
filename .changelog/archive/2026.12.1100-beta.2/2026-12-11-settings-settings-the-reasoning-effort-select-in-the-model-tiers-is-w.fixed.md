@@ -1,0 +1,1 @@
+- Settings: the reasoning effort select in the model tiers is wider and no longer runs over the remove button. (#313)

@@ -1,14 +1,17 @@
 export {
   layoutSettingsSchema,
   migrateConnectedAgents,
-  settingsSchema
+  settingsSchema,
+  settingsUpdateSchema
 } from '../../shared/app.js'
 export { nextAutomationRun, scheduleFromInput } from '../../shared/automations.js'
 export { browserSettingsSchema, siteHost, siteRuleFor } from '../../shared/browser-panel.js'
 export { commandReceiptSchema, deviceCommandSchema } from '../../shared/device.js'
 export { defaultDeviceIcon } from '../../shared/device-icons.js'
+export { faviconHost } from '../../shared/favicons.js'
 export * as feedback from '../../shared/feedback.js'
 export {
+  frontmatterAsCode,
   isLocalHref,
   looksLikeFilePath,
   parseFileRef
@@ -16,10 +19,13 @@ export {
 export { mapAsks } from '../../shared/map-asks.js'
 export {
   isMiniappHotkey,
+  miniappAppearance,
   miniappHostSchema,
   miniappManifestSchema
 } from '../../shared/miniapps.js'
 export {
+  directiveAppId,
+  MESSAGE_DIRECTIVE_NAMES,
   NOTE_ASSET_SCHEME,
   noteAssetSegments,
   noteAssetUrl,
@@ -28,11 +34,6 @@ export {
 } from '../../shared/note-directives.js'
 export { peerAskSummaries } from '../../shared/peers.js'
 export { parseGitHubRepo, saveProjectSchema } from '../../shared/projects.js'
-export {
-  countPullRequests,
-  listPullRequests,
-  sortPullRequests
-} from '../../shared/pull-request-list.js'
 export {
   formatRemoteInvite,
   normalizePairingCode,
@@ -44,7 +45,15 @@ export {
 export { artifactLine, workerReportSchema } from '../../shared/router.js'
 export { ROUTER_INSTRUCTIONS } from '../../shared/router-instructions.js'
 export { keystrokesFor } from '../../shared/simulator-keys.js'
-export { buildWorkerMap, signalRoute, workerSignals } from '../../shared/worker-map.js'
+export { cleanThreadTitle, threadTitleSettingsSchema } from '../../shared/thread-titles.js'
+export {
+  buildWorkerMap,
+  isResolved,
+  signalRoute,
+  workerSignals,
+  workerState,
+  workerTone
+} from '../../shared/worker-map.js'
 export {
   artifactFilePath,
   isWithin,
@@ -66,6 +75,7 @@ export { ascToken } from '../app-store/jwt.js'
 export { AppStoreService, ascAccountId } from '../app-store/service.js'
 export { AscAccountStore } from '../app-store/store.js'
 export { AppStoreWatcher, appStoreChanges, changeNotice } from '../app-store/watcher.js'
+export { AgentPullRequests, reportedPullRequests } from '../automations/agent-pull-requests.js'
 export { PullRequestWatcher, pullRequestChanges } from '../automations/pull-request-events.js'
 export { AutomationService } from '../automations/service.js'
 export { AutomationStore } from '../automations/store.js'
@@ -116,12 +126,29 @@ export { MemorySweeper } from '../memory/sweep.js'
 export { DreamingTriggers } from '../memory/triggers.js'
 export { MiniappAi, miniappImage } from '../miniapps/ai.js'
 export { MiniappBridge } from '../miniapps/bridge.js'
+export { miniappBuildArgs, withMiniappAppearance } from '../miniapps/builder.js'
 export { saveMiniappSettings } from '../miniapps/details.js'
+export { miniappOpener } from '../miniapps/open.js'
+export { removeMiniapp } from '../miniapps/remove.js'
 export { MiniappService } from '../miniapps/service.js'
+export {
+  collectShareFiles,
+  freeAppId,
+  newShareKeyPair,
+  packShare,
+  readShare,
+  shareDigest,
+  shareFingerprint,
+  sharePathAllowed
+} from '../miniapps/share.js'
+export { MiniappSharing } from '../miniapps/sharing.js'
+export { MiniappSkillInstaller } from '../miniapps/skill.js'
 export { MiniappStore } from '../miniapps/store.js'
+export { COPY_TIMEOUT_MS, MiniappSystem, selectedTextIn } from '../miniapps/system.js'
 export { miniappTools } from '../miniapps/tool.js'
 export { HostLinks, linkFailure } from '../remote/client.js'
 export { FrameCipher, generateKeyPair, newPairingCode } from '../remote/crypto.js'
+export { DeviceDirectoryCache } from '../remote/device-directory.js'
 export { connectFrames, SocketFrames } from '../remote/frames.js'
 export { HandshakeError, initiate, respond } from '../remote/handshake.js'
 export { remoteHostApi } from '../remote/host-api.js'
@@ -140,6 +167,7 @@ export { openFromClient, openPush, sealForHost, sealPush } from '../remote/seale
 export { HostServer, tcpListen } from '../remote/server.js'
 export { listAddresses, RemoteService } from '../remote/service.js'
 export { RemoteStore } from '../remote/store.js'
+export { chooseAgent } from '../router/agent-choice.js'
 export { RouterCredentials } from '../router/credentials.js'
 export { AcpRouterEngine, routerToolName } from '../router/engines/acp.js'
 export { ClaudeEngine } from '../router/engines/claude.js'
@@ -150,7 +178,6 @@ export {
   routerInstructions
 } from '../router/engines/factory.js'
 export { OwltoEngine } from '../router/engines/owlto.js'
-export { ProjectPullRequests, reportedPullRequests } from '../router/project-pull-requests.js'
 export { projectInstructions, ROUTER_PROMPT_VERSION } from '../router/prompt.js'
 export {
   cardsText,
@@ -171,6 +198,7 @@ export { WorkerReportServer } from '../router/report-server.js'
 export { RouterService } from '../router/service.js'
 export { RouterStore } from '../router/store.js'
 export { PREVIEW_SCHEME, previewCsp, TaskArtifacts } from '../router/task-artifacts.js'
+export { parseTitleReply, ThreadTitler, titleAgents } from '../router/thread-titles.js'
 export { RouterToolServer } from '../router/tool-server.js'
 export { routerTools } from '../router/tools.js'
 export { WorkerGitHub } from '../router/worker-github.js'
@@ -190,6 +218,7 @@ export { detectAgents } from './agent-detection.js'
 export { AttachmentStore, safeAttachmentName, turnText } from './attachments.js'
 export { WorkerAttention } from './attention.js'
 export { OwltoError, toFailure } from './errors.js'
+export { FaviconService, faviconCandidates, iconContentType } from './favicons.js'
 export { previewFileRef } from './file-preview.js'
 export { OwltoHost } from './host.js'
 export { bundleIconFile, OPEN_IN_CATALOG, OpenInApps } from './open-in.js'
@@ -202,8 +231,9 @@ export {
   tokenCredentialConfig
 } from './project-sources.js'
 export { SANDBOXED_SCHEMES, sandboxedCsp, sandboxedNavigationAllowed } from './sandboxed-files.js'
-export { guardNoteNetwork, noteRequestAllowed, privateAddress } from './sandboxed-network.js'
+export { guardNoteNetwork, privateAddress, publicWebRequestAllowed } from './sandboxed-network.js'
 export { mergePaths, parseShellPath, readLoginShellPath } from './shell-path.js'
+export { startupGuide, withInitialRouter } from './startup-guide.js'
 export { OwltoStore } from './store.js'
 export { safeText } from './values.js'
 export { readWindowState, restorableBounds, writeWindowState } from './window-state.js'

@@ -1,6 +1,9 @@
+import { Button } from '@renderer/components/ui/button'
+import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { Select } from '@renderer/components/ui/select'
+import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
-import { settingsSchema, skinSchema } from '../../../shared/app'
+import { type SendKey, sendKeySchema, settingsSchema, skinSchema } from '../../../shared/app'
 import { UpdatesSettings } from '../updates/SettingsUpdates'
 import { AppLogoSetting } from './AppLogoSetting'
 import { SettingRow } from './SettingRow'
@@ -70,8 +73,51 @@ function AppearanceSettings() {
   )
 }
 
+/** Which key sends a message from every message box; the other one starts a new line. */
+function SendKeyRow() {
+  const { t } = useTranslation()
+  const settings = useAppStore((s) => s.settings)
+  const saveSettings = useAppStore((s) => s.saveSettings)
+  return (
+    <SettingRow label={t('sendKey')} description={t('sendKeyBody')}>
+      <SegmentedControl<SendKey>
+        label={t('sendKey')}
+        value={settings.sendKey}
+        options={sendKeySchema.options.map((value) => ({ value, label: t(`sendKey.${value}`) }))}
+        onValueChange={(sendKey) => void saveSettings({ ...settings, sendKey })}
+      />
+    </SettingRow>
+  )
+}
+
+/** System notifications and the dock badge for workers waiting on the user. */
+function RequestNotificationsRow() {
+  const { t } = useTranslation()
+  const settings = useAppStore((s) => s.settings)
+  const saveSettings = useAppStore((s) => s.saveSettings)
+  return (
+    <SettingRow
+      label={t('requestNotifications')}
+      htmlFor="worker-request-notifications"
+      description={t('requestNotificationsBody')}
+    >
+      <Switch
+        id="worker-request-notifications"
+        checked={settings.requestNotifications}
+        onCheckedChange={(requestNotifications) =>
+          void saveSettings({ ...settings, requestNotifications })
+        }
+      />
+    </SettingRow>
+  )
+}
+
 /** The user's profile, how the app looks, and its updates, one after another. */
 export function GeneralSettingsPane() {
+  const skipped = useAppStore((s) => s.settings.onboarding === 'skipped')
+  const hidden = useAppStore((s) => s.settings.guide.hidden)
+  const update = useAppStore((s) => s.updateGuide)
+  const show = useAppStore((s) => s.showGuide)
   const { t } = useTranslation()
   return (
     // Fills the page, so the Updates device id sits at the very bottom.
@@ -81,6 +127,24 @@ export function GeneralSettingsPane() {
       <ProfileSettings />
       <h3 className="owlto-settings-heading">{t('appearance')}</h3>
       <AppearanceSettings />
+      <SettingRow label={t('guide.title')}>
+        <Button size="sm" variant="outline" onClick={show}>
+          {t('guide.open')}
+        </Button>
+      </SettingRow>
+      {skipped ? (
+        <SettingRow label={t('guide.visible')} htmlFor="show-guide">
+          <Switch
+            id="show-guide"
+            checked={!hidden}
+            onCheckedChange={(visible) => void update({ hidden: !visible })}
+          />
+        </SettingRow>
+      ) : null}
+      <h3 className="owlto-settings-heading">{t('messages.title')}</h3>
+      <SendKeyRow />
+      <h3 className="owlto-settings-heading">{t('notifications.title')}</h3>
+      <RequestNotificationsRow />
       <h3 className="owlto-settings-heading">{t('updates.title')}</h3>
       <UpdatesSettings />
     </section>

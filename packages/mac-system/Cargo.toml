@@ -13,7 +13,8 @@ napi-derive = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSPasteboard", "NSPasteboardItem", "NSRunningApplication", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSString"] }
 
 [build-dependencies]
 napi-build = "2"
@@ -21,4 +22,6 @@ napi-build = "2"
 [profile.release]
 lto = true
 codegen-units = 1
-strip = "symbols"
+# Cargo's own strip can leave a string pool that recent dyld refuses to load ("mis-aligned
+# LINKEDIT string pool"); build.rs has the linker drop the symbols instead.
+strip = false

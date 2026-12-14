@@ -106,6 +106,16 @@ final class MarkdownParserTests: XCTestCase {
     ])
   }
 
+  func testAppDirectiveLinesBecomeBlocks() {
+    XCTAssertEqual(
+      MarkdownParser.parse("::app{id=\"english-grammar\" title='英语语法'}\n\n> ::app{id=\"hello\"}"),
+      [
+        .directive(NoteDirective(name: "app", attributes: ["id": "english-grammar", "title": "英语语法"])),
+        .quote([.paragraph("::app{id=\"hello\"}")]),
+      ]
+    )
+  }
+
   func testDirectiveSharingAParagraphStaysText() {
     XCTAssertEqual(
       MarkdownParser.parse("::html{src=\"a.html\"}\nmore text"),

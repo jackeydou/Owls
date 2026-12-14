@@ -1,0 +1,1 @@
+- Mini apps: delete an app from its settings, after confirming; this removes its folder (code and build) and all data Owlto keeps for it (storage, permissions, settings, hotkey, AI call log). (#308)

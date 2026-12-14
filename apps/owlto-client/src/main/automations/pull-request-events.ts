@@ -1,6 +1,7 @@
-import type { AgentPullRequest, PullRequestOverview } from '../../shared/github.js'
+import type { AgentPullRequest } from '../../shared/github.js'
+import type { AgentPullRequestsRead } from './agent-pull-requests.js'
 
-/** How often agent pull requests are read for changes. One GraphQL request per project. */
+/** How often agent pull requests are read for changes. One GraphQL request per project with workers. */
 export const PULL_REQUEST_POLL_MS = 120_000
 /** Follow-up turns one pull request may start per local day, so a loop stays contained. */
 export const DAILY_FOLLOW_UP_LIMIT = 8
@@ -111,7 +112,7 @@ export function pullRequestChanges(
 }
 
 export type PullRequestWatcherDeps = {
-  read(): Promise<PullRequestOverview>
+  read(): Promise<AgentPullRequestsRead>
   /** The user's switch for follow-ups. */
   enabled(): boolean
   /** The signed-in GitHub login; workers push and comment as this user. */
@@ -165,26 +166,23 @@ export class PullRequestWatcher {
     }
     this.running = true
     try {
-      const overview = await this.deps.read()
-      if (overview.kind !== 'ready') return
+      const read = await this.deps.read()
+      if (read.kind !== 'ready') return
       const viewer = this.deps.viewer()?.toLowerCase() ?? null
       const activeNow = new Set<string>()
-      for (const { status } of overview.projects) {
-        if (status.kind !== 'ready') continue
-        for (const pr of status.pullRequests) {
-          const key = `${pr.owner}/${pr.name}#${pr.number}`.toLowerCase()
-          const active = this.deps.workerActive(pr.workerId) || this.activeBefore.has(pr.workerId)
-          if (this.deps.workerActive(pr.workerId)) activeNow.add(pr.workerId)
-          const events = pullRequestChanges(
-            this.seen.get(key),
-            pr,
-            (author) => active && viewer !== null && author?.toLowerCase() === viewer
-          )
-          this.seen.set(key, seenOf(pr))
-          if (!events.length) continue
-          const followUp = events.some(actionableEvent) && this.take(key)
-          await this.deps.deliver(pr, events, followUp).catch(() => {})
-        }
+      for (const pr of read.pullRequests) {
+        const key = `${pr.owner}/${pr.name}#${pr.number}`.toLowerCase()
+        const active = this.deps.workerActive(pr.workerId) || this.activeBefore.has(pr.workerId)
+        if (this.deps.workerActive(pr.workerId)) activeNow.add(pr.workerId)
+        const events = pullRequestChanges(
+          this.seen.get(key),
+          pr,
+          (author) => active && viewer !== null && author?.toLowerCase() === viewer
+        )
+        this.seen.set(key, seenOf(pr))
+        if (!events.length) continue
+        const followUp = events.some(actionableEvent) && this.take(key)
+        await this.deps.deliver(pr, events, followUp).catch(() => {})
       }
       this.activeBefore = activeNow
     } finally {

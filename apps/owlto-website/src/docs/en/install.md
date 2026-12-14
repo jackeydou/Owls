@@ -4,7 +4,7 @@ navTitle: Install Owlto
 description: System requirements, downloading the .dmg, update channels, and where Owlto keeps its files.
 group: start
 order: 1
-updated: 2026-11-16
+updated: 2026-12-11
 related: connect-agents, quickstart, troubleshooting
 footer: true
 ---
@@ -13,7 +13,7 @@ footer: true
 
 - A Mac with Apple silicon (M1 or later). Owlto is built for Apple silicon only; there is no Intel, Windows, or Linux build.
 - macOS 13 Ventura or later.
-- At least one coding agent to run the workers: Claude Code, Codex, or Cursor. You install and sign in to it yourself. See [Connect coding agents](/docs/connect-agents/).
+- At least one coding agent: Claude Code, Codex, Cursor, or Antigravity. You install and sign in to it yourself. See [Connect coding agents](/docs/connect-agents/).
 - `git`. Workers that edit code use git worktrees, so your projects should be git repositories with at least one commit. Owlto still works in folders without git, but workers then share one folder. See [Projects, Workspace, and worktrees](/docs/projects-and-worktrees/).
 
 Owlto itself is free and open source under the GNU AGPL-3.0 license. The coding agents use your own accounts and plans and follow their own terms.
@@ -44,7 +44,7 @@ There are two channels, **Stable** and **Beta**. You get the channel of the buil
 | `~/Owlto/worktrees` | The git worktrees workers use, one folder per worker |
 | `~/Owlto/Notes` | Your notes, one Markdown file per note |
 
-You can choose another Workspace folder in **Settings → Router & Workers → Workspace folder**. API keys you enter in Owlto (for the built-in Router engine or a GitHub token) are encrypted with the macOS keychain.
+You can choose another Workspace folder in **Settings → Agents → Workspace**. Keys you enter in Owlto, such as a GitHub token or an App Store Connect key, are encrypted with the macOS keychain.
 
 ## Uninstall
 

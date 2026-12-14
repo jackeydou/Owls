@@ -5,6 +5,7 @@ import type { BrowserSnapshot } from '../shared/browser-panel.js'
 import type { MenuCommand } from '../shared/menu.js'
 import type {
   MiniappAccessNeeded,
+  MiniappAppearance,
   MiniappAsk,
   MiniappPanelOpen,
   MiniappStreamText
@@ -35,6 +36,8 @@ const api: OwltoAPI = {
   saveProfile: (update) => ipcRenderer.invoke('owlto:profile', update),
   applyGitHubAvatar: () => ipcRenderer.invoke('owlto:profile-github-avatar'),
   pickProject: () => ipcRenderer.invoke('owlto:pick-project'),
+  homeFolder: () => ipcRenderer.invoke('owlto:home-folder'),
+  revealFolder: (target) => ipcRenderer.invoke('owlto:reveal-folder', target),
   projectsFolder: () => ipcRenderer.invoke('owlto:projects-folder'),
   chooseProjectsFolder: () => ipcRenderer.invoke('owlto:choose-projects-folder'),
   workspaceFolder: () => ipcRenderer.invoke('owlto:workspace-folder'),
@@ -85,7 +88,6 @@ const api: OwltoAPI = {
   gitHubSignOut: () => ipcRenderer.invoke('owlto:github-sign-out'),
   watchWorkerGitHub: (input) => ipcRenderer.invoke('owlto:github-watch-worker', input),
   unwatchWorkerGitHub: (input) => ipcRenderer.invoke('owlto:github-unwatch-worker', input),
-  pullRequests: () => ipcRenderer.invoke('owlto:github-pull-requests'),
   feedbackDiagnostics: () => ipcRenderer.invoke('owlto:feedback-diagnostics'),
   sendFeedback: (input) => ipcRenderer.invoke('owlto:feedback-send', input),
   agentUsage: (refresh: boolean) => ipcRenderer.invoke('owlto:agent-usage', refresh),
@@ -132,6 +134,7 @@ const api: OwltoAPI = {
     removeBoard: (boardId) => ipcRenderer.invoke('owlto:cards-remove-board', boardId),
     reveal: (cardId) => ipcRenderer.invoke('owlto:cards-reveal', cardId),
     storage: () => ipcRenderer.invoke('owlto:cards-storage'),
+    revealStorage: () => ipcRenderer.invoke('owlto:cards-reveal-storage'),
     setStorage: (location) => ipcRenderer.invoke('owlto:cards-set-storage', location),
     onChanged: (listener) => {
       const handler = () => listener()
@@ -284,7 +287,8 @@ const api: OwltoAPI = {
     },
     detail: (appId) => ipcRenderer.invoke('owlto:miniapps-detail', appId),
     saveSettings: (update) => ipcRenderer.invoke('owlto:miniapps-save-settings', update),
-    revoke: (input) => ipcRenderer.invoke('owlto:miniapps-revoke', input),
+    setGrant: (input) => ipcRenderer.invoke('owlto:miniapps-set-grant', input),
+    remove: (appId) => ipcRenderer.invoke('owlto:miniapps-remove', appId),
     openSystemSettings: (access) =>
       ipcRenderer.invoke('owlto:miniapps-open-system-settings', access),
     onAccessNeeded: (listener) => {
@@ -293,12 +297,25 @@ const api: OwltoAPI = {
       ipcRenderer.on('owlto:miniapps-access-needed', handler)
       return () => ipcRenderer.removeListener('owlto:miniapps-access-needed', handler)
     },
+    appearance: () => ipcRenderer.invoke('owlto:miniapps-appearance'),
+    onAppearance: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, appearance: MiniappAppearance) =>
+        listener(appearance)
+      ipcRenderer.on('owlto:miniapps-appearance', handler)
+      return () => ipcRenderer.removeListener('owlto:miniapps-appearance', handler)
+    },
     hidePanel: () => ipcRenderer.invoke('owlto:miniapps-hide-panel'),
     onPanelOpen: (listener) => {
       const handler = (_: Electron.IpcRendererEvent, open: MiniappPanelOpen) => listener(open)
       ipcRenderer.on('owlto:miniapps-panel-open', handler)
       return () => ipcRenderer.removeListener('owlto:miniapps-panel-open', handler)
-    }
+    },
+    skillTargets: () => ipcRenderer.invoke('owlto:miniapps-skill-targets'),
+    installSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-install', target),
+    removeSkill: (target) => ipcRenderer.invoke('owlto:miniapps-skill-remove', target),
+    exportShare: (appId) => ipcRenderer.invoke('owlto:miniapps-share-export', appId),
+    openShare: () => ipcRenderer.invoke('owlto:miniapps-share-open'),
+    importShare: (token) => ipcRenderer.invoke('owlto:miniapps-share-import', token)
   }
 }
 // A stream port cannot cross the context bridge, so it goes to the page as a window message.

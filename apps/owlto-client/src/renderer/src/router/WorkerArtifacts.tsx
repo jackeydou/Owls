@@ -11,11 +11,13 @@ import {
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
+import { faviconHost, faviconUrl } from '../../../shared/favicons'
 import type { WorkerReport } from '../../../shared/router'
 import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
 import { FileBaseContext, FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { useFilesStore } from '../files/store'
+import { useMiniappOpen } from '../miniapps/use-miniapps'
 
 type Artifact = WorkerReport['artifacts'][number]
 
@@ -116,16 +118,10 @@ function PreviewArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'pre
  */
 function AppArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'app' }> }) {
   const { t } = useTranslation()
-  const [failure, setFailure] = useState<string | null>(null)
-  const open = async () => {
-    setFailure(null)
-    const reply = await window.owlto.miniapps.open(entry.ref)
-    if (!reply.ok) setFailure(reply.error.message)
-    else if (!reply.value.opened)
-      setFailure(reply.value.build.log || t('miniapps.openFailed', { name: entry.title }))
-    // The window itself is the result; a failure shows its reason below.
-    return reply.ok && reply.value.opened ? 'done' : 'quiet'
-  }
+  const { failure, open } = useMiniappOpen(
+    entry.ref,
+    t('miniapps.openFailed', { name: entry.title })
+  )
   return (
     <span className="worker-artifact-ref worker-artifact-preview">
       <span className="worker-artifact-name">{entry.title}</span>
@@ -155,10 +151,40 @@ function ArtifactBody({ entry, projectPath }: { entry: Artifact; projectPath: st
   if (entry.kind === 'url')
     return (
       <span className="worker-artifact-ref">
-        <MarkdownLink href={entry.ref.trim()}>{urlLabel(entry.ref.trim())}</MarkdownLink>
+        <MarkdownLink href={entry.ref.trim()} siteIcon={false}>
+          {urlLabel(entry.ref.trim())}
+        </MarkdownLink>
       </span>
     )
   return <FileArtifact entry={entry} projectPath={projectPath} />
+}
+
+/**
+ * A link's kind mark: the site's own icon once it loads, the globe until then and for
+ * good when the site has none.
+ */
+function SiteKindIcon({ href, label }: { href: string; label: string }) {
+  const host = faviconHost(href)
+  const [state, setState] = useState<{ host: string; loaded: boolean } | null>(null)
+  const current = state?.host === host ? state : null
+  const failed = current !== null && !current.loaded
+  return (
+    <span className="worker-artifact-site" role="img" aria-label={label}>
+      {current?.loaded ? null : <GlobeIcon size={14} aria-hidden />}
+      {host && !failed ? (
+        <img
+          key={host}
+          src={faviconUrl(host)}
+          alt=""
+          aria-hidden
+          draggable={false}
+          data-loaded={current?.loaded || undefined}
+          onLoad={() => setState({ host, loaded: true })}
+          onError={() => setState({ host, loaded: false })}
+        />
+      ) : null}
+    </span>
+  )
 }
 
 const ICONS = {
@@ -197,7 +223,14 @@ export function WorkerArtifacts({
               <span className="worker-artifact-index" aria-hidden>
                 {index + 1}
               </span>
-              <Icon size={14} aria-label={t(`worker.artifactKind.${entry.kind}`)} />
+              {entry.kind === 'url' ? (
+                <SiteKindIcon
+                  href={entry.ref.trim()}
+                  label={t(`worker.artifactKind.${entry.kind}`)}
+                />
+              ) : (
+                <Icon size={14} aria-label={t(`worker.artifactKind.${entry.kind}`)} />
+              )}
               <ArtifactBody entry={entry} projectPath={projectPath} />
             </li>
           )

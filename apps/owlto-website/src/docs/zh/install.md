@@ -4,7 +4,7 @@ navTitle: 安装 Owlto
 description: 系统要求、下载 .dmg、更新渠道，以及 Owlto 把文件存放在哪里。
 group: start
 order: 1
-updated: 2026-11-16
+updated: 2026-12-11
 related: connect-agents, quickstart, troubleshooting
 footer: true
 ---
@@ -13,7 +13,7 @@ footer: true
 
 - 搭载 Apple 芯片（M1 及以上）的 Mac。Owlto 只提供 Apple 芯片版本，没有 Intel、Windows 或 Linux 版本。
 - macOS 13 Ventura 及以上。
-- 至少一个用来运行 Worker 的编程智能体：Claude Code、Codex 或 Cursor，需要你自行安装并登录。见[连接编程智能体](/docs/connect-agents/)。
+- 至少一个编程智能体：Claude Code、Codex、Cursor 或 Antigravity，需要你自行安装并登录。见[连接编程智能体](/docs/connect-agents/)。
 - `git`。改代码的 Worker 使用 git worktree，所以你的项目最好是至少有一次提交的 git 仓库。没有 git 的文件夹也能用，但 Worker 会共用同一个文件夹。见[项目、Workspace 与 worktree](/docs/projects-and-worktrees/)。
 
 Owlto 本身免费，并以 GNU AGPL-3.0 协议开源。各编程智能体使用你自己的账号和套餐，并遵循各自的条款。
@@ -44,7 +44,7 @@ Owlto 在启动约 30 秒后检查更新，之后每两小时检查一次。新�
 | `~/Owlto/worktrees` | Worker 使用的 git worktree，每个 Worker 一个文件夹 |
 | `~/Owlto/Notes` | 你的笔记，每条笔记是一个 Markdown 文件 |
 
-可以在**设置 → 协调者与 Worker → 工作目录**中换一个 Workspace 文件夹。你在 Owlto 中填写的 API key（内置协调者引擎或 GitHub token）会通过 macOS 钥匙串加密保存。
+可以在**设置 → Agents → Workspace**中换一个工作目录。你在 Owlto 中填写的密钥（例如 GitHub token 或 App Store Connect 密钥）会通过 macOS 钥匙串加密保存。
 
 ## 卸载
 

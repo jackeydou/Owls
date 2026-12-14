@@ -1,16 +1,19 @@
+import { MINIAPP_ID_MAX_LENGTH, MINIAPP_ID_PATTERN } from './miniapps.js'
+
 /**
  * Note directives: one line such as `::html{src="chart.html" height=360}` that a note body
- * holds on its own, which Owlto draws as a block (an HTML page in a sandboxed frame).
- * The file it names sits in the note's own assets folder, `assets/<noteId>/` next to the
- * note files, so a long page stays out of the note's Markdown.
+ * holds on its own, which Owlto draws as a block. `::html` is an HTML page in a sandboxed
+ * frame; the file it names sits in the note's own assets folder, `assets/<noteId>/` next to
+ * the note files, so a long page stays out of the note's Markdown. `::app{id=…}` is a card
+ * for a mini app that opens the app's window; it never runs the app inside the note.
  *
  * The syntax is a subset of the generic directives proposal (leaf directives): a name, then
  * `key="value"`, `key='value'`, or `key=value` attributes in braces. Anything else on the
  * line, or a name Owlto does not know, leaves the line as ordinary text.
  */
 
-/** The directives Owlto draws. */
-export const NOTE_DIRECTIVE_NAMES = ['html'] as const
+/** The directives Owlto draws, sorted. */
+export const NOTE_DIRECTIVE_NAMES = ['app', 'html'] as const
 export type NoteDirectiveName = (typeof NOTE_DIRECTIVE_NAMES)[number]
 
 export type NoteDirective = {
@@ -98,6 +101,19 @@ export function noteFrameHeight(value: string | undefined): number {
   const height = value === undefined ? Number.NaN : Number.parseInt(value, 10)
   if (!Number.isFinite(height)) return NOTE_FRAME_DEFAULT_HEIGHT
   return Math.min(NOTE_FRAME_MAX_HEIGHT, Math.max(NOTE_FRAME_MIN_HEIGHT, height))
+}
+
+/**
+ * The directives a Router or worker message draws. A message has no files folder, so only
+ * directives that need none: `::app`.
+ */
+export const MESSAGE_DIRECTIVE_NAMES: readonly NoteDirectiveName[] = ['app']
+
+/** The mini app an `::app` directive names, or null when its `id` is missing or not an app id. */
+export function directiveAppId(directive: NoteDirective): string | null {
+  if (directive.name !== 'app') return null
+  const id = directive.attrs.id ?? ''
+  return id.length <= MINIAPP_ID_MAX_LENGTH && MINIAPP_ID_PATTERN.test(id) ? id : null
 }
 
 /** The message a note asset page posts to the app with its content height. */

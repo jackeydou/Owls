@@ -6,7 +6,12 @@ import StarterKit from '@tiptap/starter-kit'
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
-import { type AgentProvider, allowedAgents, providerSchema } from '../../../shared/agents'
+import {
+  type AgentProvider,
+  projectTiers,
+  providerSchema,
+  tierAgents
+} from '../../../shared/agents'
 import type { Project, Router } from '../../../shared/app'
 import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '../../../shared/cards'
 import { MENTION_CHIP_LIMIT, type MentionChip } from '../../../shared/mentions'
@@ -23,8 +28,12 @@ import { savedDraft, useDraftStore } from './drafts'
 import { chipsIn, MentionNode } from './MentionChip'
 import { ProjectIcon } from './ProjectIcon'
 import { type DraftQuote, withQuotes } from './quotes'
+import { isSendKeyEvent } from './send-key'
 import { type SendTarget, useRouterStore } from './store'
 import { WorkerDot } from './WorkerLink'
+
+/** Mentions offer no notes while Notes are off. */
+const NO_CARDS: Card[] = []
 
 const MENTION = /(?:^|\s)@([^\s@]*)$/
 /** Most options each kind shows at once; typing after `@` searches every one of them. */
@@ -106,12 +115,12 @@ function useAgentChoices(projectId: string | null): AgentProvider[] {
   const project = useAppStore((s) =>
     projectId ? s.projects.find((p) => p.id === projectId) : undefined
   )
+  const defaults = useAppStore((s) => s.settings.agentTiers)
   return useMemo(() => {
-    const agents = project?.settings.agents
-    if (!agents) return ready
-    // The project's own order, so its preferred agent comes first.
-    return allowedAgents(agents).filter((p) => ready.includes(p))
-  }, [ready, project])
+    // The agents in the project's tiers (or the app's), in the order they first appear.
+    const tiers = projectTiers(project?.settings.agents ?? null, defaults)
+    return tierAgents(tiers).filter((p) => ready.includes(p))
+  }, [ready, project, defaults])
 }
 
 function useMentions(
@@ -123,7 +132,9 @@ function useMentions(
   const { t } = useTranslation()
   const workers = useRouterStore((s) => s.workers)
   const projects = useAppStore((s) => s.projects)
-  const cards = useCardsStore((s) => s.cards)
+  const notesOn = useAppStore((s) => s.settings.features.notes)
+  const allCards = useCardsStore((s) => s.cards)
+  const cards = notesOn ? allCards : NO_CARDS
   return useMemo(() => {
     if (query === null) return []
     const needle = query.toLocaleLowerCase()
@@ -188,7 +199,6 @@ export function useRouterDraft({
   projectId,
   router,
   target,
-  isSendKey,
   disabled = false,
   onThread,
   linkedCards,
@@ -200,7 +210,6 @@ export function useRouterDraft({
   projectId: string | null
   router: Router | undefined
   target?: RouterWorker | null
-  isSendKey: (event: KeyboardEvent) => boolean
   disabled?: boolean
   /** Told which thread took the first message of a new one. */
   onThread?: (threadId: string) => void
@@ -217,6 +226,7 @@ export function useRouterDraft({
 }) {
   const { t } = useTranslation()
   const { createThread, send, sending } = useRouterStore()
+  const sendKey = useAppStore((s) => s.settings.sendKey)
   /** A thread made by a send that failed, so trying again does not leave another. */
   const created = useRef<Router | null>(null)
   // The draft left here last time, read once: the editor starts from it.
@@ -391,7 +401,7 @@ export function useRouterDraft({
       attachments.removeLast()
       return true
     }
-    if (isSendKey(event) && !event.isComposing) {
+    if (isSendKeyEvent(sendKey, event) && !event.isComposing) {
       event.preventDefault()
       void submit()
       return true

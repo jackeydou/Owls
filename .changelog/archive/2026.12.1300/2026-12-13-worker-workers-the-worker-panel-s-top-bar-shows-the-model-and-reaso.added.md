@@ -1,0 +1,1 @@
+- Workers: the worker panel shows the model, reasoning effort and branch the worker runs on in a line above its message box; the "not pushed" note is gone and the message box has no focus outline.

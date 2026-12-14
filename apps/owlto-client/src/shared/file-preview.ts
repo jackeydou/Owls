@@ -4,13 +4,14 @@ import { type PreviewFormat, workerActionSchema } from './router.js'
 
 /**
  * Where a relative path in a message is looked up: the worker's folder for its own
- * conversation, the thread's folders for the Router, or the folder of a file already
- * open in the viewer for a link inside it.
+ * conversation, the thread's folders for the Router, the folder of a file already
+ * open in the viewer for a link inside it, or the bundled mini app skill's folder.
  */
 export const fileBaseSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('thread'), routerId: z.string().uuid() }),
   workerActionSchema.extend({ kind: z.literal('worker') }),
   z.object({ kind: z.literal('file'), path: z.string().min(1).max(4096) }),
+  z.object({ kind: z.literal('miniappSkill') }),
   z.object({ kind: z.literal('none') })
 ])
 export type FileBase = z.infer<typeof fileBaseSchema>
@@ -168,4 +169,18 @@ export function isLocalHref(href: string): boolean {
     !value.startsWith('#') &&
     !value.startsWith('//')
   )
+}
+
+/** YAML frontmatter at the very start of a Markdown file, as skills and notes carry. */
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
+
+/**
+ * Markdown with its frontmatter shown as a YAML block, as GitHub does, instead of the closing
+ * `---` turning the fields into one large heading.
+ */
+export function frontmatterAsCode(text: string): string {
+  const match = FRONTMATTER.exec(text)
+  if (!match) return text
+  const fence = match[1].includes('```') ? '~~~' : '```'
+  return `${fence}yaml\n${match[1]}\n${fence}\n\n${text.slice(match[0].length)}`
 }

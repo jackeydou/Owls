@@ -1,29 +1,26 @@
 ---
-title: 在 Owlto 中连接 Claude Code、Codex 和 Cursor
+title: 在 Owlto 中连接 Claude Code、Codex、Cursor 和 Antigravity
 navTitle: 连接编程智能体
-description: 哪些智能体能运行协调者和 Worker，如何安装并连接每个智能体，如何设置内置协调者引擎，以及如何选择 Worker 权限。
+description: 哪些智能体能运行协调者和 Worker，如何安装并连接每个智能体，如何为每个对话选协调者，以及模型梯队和权限怎么用。
 group: start
 order: 2
-updated: 2026-11-16
+updated: 2026-12-11
 related: router-and-workers, quickstart, troubleshooting
 footer: true
 ---
 
-Owlto 不自带编程智能体。Worker 运行在你已经在用的智能体里，使用你自己的账号。协调者（Router）可以运行在其中某个智能体里，也可以使用 Owlto 的内置引擎。
+Owlto 不自带编程智能体。协调者（Router）和 Worker 都运行在你已经在用的智能体里，使用你自己的账号。
 
 ## 每个智能体能做什么
 
 | | 运行 Worker | 运行协调者 |
 | --- | --- | --- |
-| Claude Code | 可以 | 可以，使用你的 Claude Code 账号 |
-| Codex | 可以 | 可以，使用你的 Codex 账号 |
-| Cursor | 可以 | 不可以 |
-| Owlto（内置） | 不可以 | 可以，使用你提供的模型 API key 或本地端点 |
+| Claude Code | 可以 | 可以 |
+| Codex | 可以 | 可以 |
+| Cursor | 可以 | 可以 |
+| Antigravity | 可以 | 可以 |
 
-你需要至少一个已连接的智能体来运行 Worker，再加上一种运行协调者的方式：
-
-- **有 Claude Code 或 Codex**：同一个智能体就能同时运行协调者和 Worker。
-- **只有 Cursor**：Cursor 运行 Worker，协调者使用内置引擎。Cursor 不能运行协调者。
+连接一个智能体就够了：它可以同时运行协调者和 Worker。
 
 ## 安装智能体
 
@@ -54,45 +51,50 @@ curl https://cursor.com/install -fsS | bash
 cursor-agent login
 ```
 
-这些命令来自各厂商自己的安装说明，可能会变化。如果某条命令失败，请使用 Owlto 中该智能体标签页上的**查看安装说明**链接。
+**Antigravity**
+
+按照 [Google 的 Antigravity 文档](https://antigravity.google/docs/cli/reference/)安装 Antigravity CLI，然后运行 `agy`，用 Google 账号登录。
+
+这些命令来自各厂商自己的安装说明，可能会变化。如果某条命令失败，请使用 Owlto 中该智能体那一行的**查看安装说明**链接。
 
 ## 在 Owlto 中连接智能体
 
 1. 按 `⌘,` 打开**设置**，选择 **Agents**。
-2. 选择智能体的标签页：**Claude Code**、**Codex** 或 **Cursor**。
+2. 在**编码 Agent** 里找到这个智能体。
 3. 点击**连接**。
 
-连接成功后，标签页会显示你当前登录的账号。Owlto 每次启动都会自动重新连接智能体，除非你点过**断开连接**。
+连接成功后，这一行会显示你当前登录的账号。Owlto 每次启动都会自动重新连接智能体，除非你点过**断开连接**。
 
-要切换账号，先在终端里用另一个账号登录（Claude Code 运行 `claude`，Cursor 运行 `cursor-agent login`），再点击**重新连接**。
+要切换账号，先在终端里用另一个账号登录（Claude Code 运行 `claude`，Cursor 运行 `cursor-agent login`，Antigravity 运行 `agy`），再点击**重新连接**。
 
 ### Owlto 如何找到智能体
 
 Owlto 先在 `PATH` 里查找每个智能体的命令，再查找常见安装目录，例如 `~/.local/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`。对于 Codex，还会检查 Codex 和 ChatGPT 应用内附带的版本。Owlto 使用它启动时拿到的 `PATH`，不会读取你的 shell 配置文件。
 
-如果智能体装在别处，点击**位置**旁边的**选择文件**，选中可执行文件：`claude`、`codex` 或 `cursor-agent`。
+如果智能体装在别处，展开它那一行，点击**位置**旁边的**选择文件**，选中可执行文件：`claude`、`codex`、`cursor-agent` 或 `agy`。
 
 ## 选择由谁运行协调者
 
-打开**设置 → 协调者与 Worker → 协调者**，选择**协调者引擎**：
+每个对话自己选协调者。新对话的输入框下方有一栏，显示协调者将使用的 agent 和模型，点一下就能换。发出第一条消息后，这个对话就固定使用这个 agent 和模型；下一个新对话默认沿用你上次的选择。
 
-- **Claude Code** 或 **Codex**：协调者使用该智能体和你在其中登录的账号。该智能体必须已连接（Codex 还需要已登录）。
-- **Owlto（内置）**：协调者使用你配置的模型。选择**模型提供方**（Anthropic、OpenAI、Google、DeepSeek、OpenRouter，或自定义的 OpenAI 兼容端点），填写**模型**和 **API key**。本地端点可以不填 API key。
+如果选中的 agent 没有连接，输入框上方会提示，例如**为协调者连接 Claude Code**。
 
-首次启动的引擎引导问的也是这个问题（**由谁运行协调者？**）。如果你跳过了引导，输入框上方会提示缺少什么，例如**为协调者选择模型**或**为协调者连接 Claude Code**。
+无论用哪个 agent，协调者都不会自己改文件，只负责规划、派发 Worker 和汇报。想改它的提示词，在**设置 → Agents** 的**协调者**里点**编辑提示词**。见[协调者与 Worker](/docs/router-and-workers/)。
 
-无论使用哪种引擎，协调者都不会自己改文件。它只负责规划、派发 Worker 和汇报。见[协调者与 Worker](/docs/router-and-workers/)。
+## 设置模型梯队
 
-## 设置 Worker 的模型和权限
+**设置 → Agents** 里的**模型梯队**是一份按顺序排列的 agent、模型和思考强度，从上面的**难**排到下面的**易**。协调者按任务难度为每个任务挑一档：越难的任务用越靠上的档。同一个 agent 可以出现在多档里，比如强模型放最上面，快模型放靠下。拖动可以调整顺序，点**添加**可以再加一档。
 
-打开**设置 → 协调者与 Worker → Worker**，可以为每个智能体设置默认模型、推理强度（Reasoning effort）和权限。权限决定 Worker 在需要问你之前能做什么：
+项目可以有自己的梯队：打开项目设置，进入**编码 Agent**，打开**单独设置**。想让某条消息只用某个 agent，输入 `@` 选它即可。
+
+## 设置权限
+
+每个智能体的权限在**编码 Agent** 里它那一行设置，决定它的 Worker 在需要问你之前能做什么：
 
 | 权限 | Worker 能做什么 |
 | --- | --- |
-| 只读 | 读取和搜索，不允许修改。 |
-| 工作区访问 | 修改任务文件夹里的文件，超出范围的操作会先问你。这是默认值。 |
-| 完全访问 | 在智能体允许的范围内自行操作。具体行为因智能体而异，Owlto 会在每个选项下给出简短说明。 |
+| 只读 | 只读取文件，不做任何修改。 |
+| 替我批准 | 可编辑项目文件；超出范围的安全操作会自动批准，其余先询问你。 |
+| 完全访问 | 可在项目外操作，必要时仍会询问。 |
 
-同一标签页**所有 Worker** 下的 **Worker 最高权限**限制了协调者能申请的最高权限。Worker 使用智能体自己的权限时不受这个限制，智能体设成“完全访问”就是完全访问。默认上限是“工作区访问”。
-
-要指定某个项目使用哪些智能体，打开该项目的设置，进入**编码 Agent**。勾选的智能体按从上到下的顺序接任务；一个都不勾选时，任何已连接的智能体都可以接。见[跨项目并行运行任务](/docs/parallel-tasks/)。
+这个权限是该智能体上 Worker 能拿到的上限：协调者可以申请更低的权限，但不能更高。

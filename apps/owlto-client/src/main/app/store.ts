@@ -3,11 +3,13 @@ import Database from 'better-sqlite3'
 import { desc, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { defaultAgentConfigs, defaultProjectAgents } from '../../shared/agents.js'
+import { defaultAgentConfigs } from '../../shared/agents.js'
 import type { AppSettings, Project, Session } from '../../shared/app.js'
 import {
   defaultAppLogo,
   defaultExperimentsSettings,
+  defaultFeatureSettings,
+  defaultGuide,
   defaultLayoutSettings,
   migrateConnectedAgents,
   projectSchema,
@@ -20,6 +22,7 @@ import { defaultMiniappSettings } from '../../shared/miniapps.js'
 import { defaultProfile } from '../../shared/profile.js'
 import { defaultRouterSettings } from '../../shared/router.js'
 import { defaultSimulatorSettings } from '../../shared/simulator.js'
+import { defaultThreadTitleSettings } from '../../shared/thread-titles.js'
 import { loadDeviceIdentity } from '../sync/device-identity.js'
 import { logChange } from '../sync/sync-log.js'
 import { OwltoError } from './errors.js'
@@ -49,6 +52,7 @@ export class OwltoStore {
           theme: 'system',
           skin: 'standard',
           language: 'en',
+          sendKey: 'enter',
           appLogo: defaultAppLogo,
           sidebarCollapsed: false,
           claudeExecutablePath: null,
@@ -57,20 +61,23 @@ export class OwltoStore {
           router: defaultRouterSettings,
           memory: defaultMemorySettings,
           miniapps: defaultMiniappSettings,
+          titles: defaultThreadTitleSettings,
           layout: defaultLayoutSettings,
           experiments: defaultExperimentsSettings,
+          features: defaultFeatureSettings,
           updateChannel: null,
-          pullRequestsVisible: true,
           pullRequestFollowUps: true,
           requestNotifications: true,
           usageData: true,
           workspacePath: null,
           appsPath: null,
           workspaceDismissed: [],
-          workspaceAgents: defaultProjectAgents,
+          agentTiers: [],
           connectedAgents: [],
           openInApp: null,
           profile: defaultProfile,
+          initialRouterPending: false,
+          guide: defaultGuide,
           onboarding: 'pending',
           remoteAccess: false,
           remoteRelay: false,
@@ -126,10 +133,10 @@ export class OwltoStore {
   }
   /**
    * The projects Owlto shows and dispatches to. The Apps project is left out while the mini
-   * apps experiment is off; its row stays, so turning it back on brings its threads back.
+   * apps switch is off; its row stays, so turning it back on brings its threads back.
    */
   projects(): Project[] {
-    const miniapps = this.settings().experiments.miniapps
+    const miniapps = this.settings().features.miniapps
     return this.allProjects().filter((project) => miniapps || project.fixed !== 'apps')
   }
   /** Every project row, hidden ones included. */

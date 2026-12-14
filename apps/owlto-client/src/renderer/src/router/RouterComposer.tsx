@@ -8,8 +8,6 @@ import type { RouterWorker } from '../../../shared/router'
 import { DraftCards, DraftInput, DraftTarget, MentionMenu, useRouterDraft } from './RouterDraft'
 import { useRouterStore } from './store'
 
-const isEnter = (event: KeyboardEvent) => event.key === 'Enter' && !event.shiftKey
-
 /** The map's and the board's one-line input. It follows their selection. */
 export function RouterComposer({
   projectId,
@@ -38,7 +36,6 @@ export function RouterComposer({
     projectId,
     router,
     target,
-    isSendKey: isEnter,
     linkedCards,
     onSent,
     onThread

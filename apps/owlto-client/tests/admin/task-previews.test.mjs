@@ -759,7 +759,12 @@ test('reads loop over short reads up to the bound, so nothing is cut or marked c
   assert.equal(viewed.preview.body.truncated, false)
 })
 
-test('a file the viewer cannot read is reported as unreadable, not as an empty binary', async (t) => {
+/** Root reads any file whatever its mode, so a chmod 000 file is not unreadable there. */
+const permissionsIgnored = process.getuid?.() === 0 && 'root ignores file permissions'
+
+test('a file the viewer cannot read is reported as unreadable, not as an empty binary', {
+  skip: permissionsIgnored
+}, async (t) => {
   const { artifacts, folder } = artifactsRoot(t)
   const locked = join(folder, 'locked.txt')
   writeFileSync(locked, 'secret')
@@ -911,7 +916,9 @@ test('an image that shrinks while it is read is a read error, not an empty image
   assert.equal(result.status, 'unreadable')
 })
 
-test('a file behind a folder without search permission is unreadable, not missing', async (t) => {
+test('a file behind a folder without search permission is unreadable, not missing', {
+  skip: permissionsIgnored
+}, async (t) => {
   const { artifacts, folder } = artifactsRoot(t)
   const locked = join(folder, 'locked-folder')
   mkdirSync(locked)
@@ -954,7 +961,9 @@ test('a user root that overlaps the artifacts root cannot bring back folder list
   assert.equal(listed, 0, 'no listing call was made')
 })
 
-test('a denied relative candidate does not hide a readable one later in the list', async (t) => {
+test('a denied relative candidate does not hide a readable one later in the list', {
+  skip: permissionsIgnored
+}, async (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-bases-')))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const first = join(base, 'first')
@@ -1018,7 +1027,7 @@ test('a folder renamed or replaced right after it is listed returns no stale lis
 })
 
 /** A real OwltoHost on fake runtimes, with a thin router over a real TaskArtifacts. */
-function previewHost(artifacts, projects, workspace, sessions = []) {
+function previewHost(artifacts, projects, workspace, sessions = [], miniapps = null) {
   const runtime = (snapshot) => ({
     setTurnProfiles() {},
     connectionState: () => ({ status: 'ready', account: { kind: 'unknown' } }),
@@ -1028,7 +1037,11 @@ function previewHost(artifacts, projects, workspace, sessions = []) {
   })
   const host = new OwltoHost(
     runtime({
-      snapshot: () => ({ sessions, projects, settings: { workspacePath: workspace } })
+      snapshot: () => ({
+        sessions,
+        projects,
+        settings: { workspacePath: workspace, features: { miniapps: miniapps?.on ?? false } }
+      })
     }),
     runtime({}),
     runtime({}),
@@ -1041,10 +1054,39 @@ function previewHost(artifacts, projects, workspace, sessions = []) {
     snapshot: () => ({ routers: [], workers: [] }),
     artifactsRoot: () => artifacts.trustedRoot(),
     artifactsLocation: () => artifacts.location(),
-    taskPreview: async () => null
+    taskPreview: async () => null,
+    miniappSkillFile: () => miniapps?.skillFile ?? null
   })
   return host
 }
+
+test('the bundled mini app skill opens in the viewer only while mini apps are on', async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-skill-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const data = join(base, 'data')
+  const workspace = join(base, 'workspace')
+  const skillDir = join(base, 'resources', 'miniapp-skill')
+  mkdirSync(data)
+  mkdirSync(workspace)
+  mkdirSync(skillDir, { recursive: true })
+  const skillFile = join(skillDir, 'SKILL.md')
+  writeFileSync(skillFile, '---\nname: owlto-mini-app\n---\n# Owlto mini apps\n')
+  const artifacts = new TaskArtifacts(data, join(data, 'task-artifacts'))
+  const target = { ref: 'SKILL.md', base: { kind: 'miniappSkill' } }
+
+  const on = previewHost(artifacts, [], workspace, [], { on: true, skillFile })
+  const shown = await on.previewFile(target)
+  assert.equal(shown.status, 'ok')
+  assert.equal(shown.preview.label, 'owlto-mini-app/SKILL.md')
+  assert.match(shown.preview.body.text, /# Owlto mini apps/)
+
+  const off = previewHost(artifacts, [], workspace, [], { on: false, skillFile })
+  assert.equal((await off.previewFile(target)).status, 'missing')
+  assert.equal(
+    (await off.previewFile({ ref: skillFile, base: { kind: 'none' } })).status,
+    'outside'
+  )
+})
 
 test('the host keeps the artifacts location out of user roots even after the root is redirected', async (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-host-')))

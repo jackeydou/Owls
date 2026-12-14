@@ -4,7 +4,7 @@ navTitle: 键盘快捷键
 description: Owlto 的全部键盘快捷键，涵盖对话、全景地图、笔记、设置、@ 菜单和输入框。
 group: reference
 order: 1
-updated: 2026-11-16
+updated: 2026-12-11
 related: steer-workers, quickstart
 footer: true
 ---
@@ -15,7 +15,7 @@ footer: true
 | --- | --- |
 | `⌘N` | 新建对话 |
 | `⌘J` | 打开全景地图，再按一次返回 |
-| `⌘K` | 打开笔记，再按一次返回 |
+| `⌘K` | 打开笔记（需在**设置 → 功能**中打开笔记），再按一次返回 |
 | `⌘,` | 打开设置 |
 | `⌘B` | 显示或隐藏侧栏 |
 | `⌥⌘B` | 显示或隐藏右侧栏 |
@@ -30,7 +30,7 @@ footer: true
 | `Enter` | 对话 | 换行 |
 | `Enter` | Worker 面板 | 发送给 Worker |
 | `Shift+Enter` | Worker 面板 | 换行 |
-| `@` | 对话 | 提到某个 Worker、笔记或项目 |
+| `@` | 对话 | 提到某个 Worker、agent、笔记或项目 |
 | `Backspace` | 对话，输入框为空时 | 取消发给所提到的 Worker |
 
 ## @ 菜单

@@ -1,17 +1,26 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
-import { useEffect, useRef, useState } from 'react'
+import i18next from 'i18next'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MiniappAsk, MiniappMacAccess } from '../../../shared/miniapps'
+import type { MiniappAppearance, MiniappAsk, MiniappMacAccess } from '../../../shared/miniapps'
 import { type MiniappEvents, MiniappFrame } from './MiniappFrame'
 import './miniapps.css'
 
 export type MiniappSurfaceKind = 'app' | 'panel'
 
+/** Shows this page in Owlto's theme and language, as the main window does. */
+function applyAppearance({ theme, locale }: MiniappAppearance): void {
+  document.documentElement.dataset.theme = theme
+  document.documentElement.style.colorScheme = theme
+  document.documentElement.lang = locale
+  void i18next.changeLanguage(locale)
+}
+
 /**
  * The page of a window that shows one mini app: the app's own window, or its floating panel.
  * Each time main shows a panel it tells this page, which passes `open` on to the app; Escape
- * hides the panel again.
+ * hides the panel again. Owlto's theme and language reach the app as `theme` and `locale`.
  */
 export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSurfaceKind }) {
   const { t } = useTranslation()
@@ -19,6 +28,30 @@ export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSu
   const frame = useRef<HTMLIFrameElement>(null)
   const [asks, setAsks] = useState<MiniappAsk[]>([])
   const [access, setAccess] = useState<MiniappMacAccess | null>(null)
+  const appearance = useRef<MiniappAppearance | null>(null)
+  // The app's page is served already marked with the appearance; these keep it current.
+  const tellApp = useCallback(() => {
+    if (!appearance.current) return
+    events.current?.('theme', appearance.current.theme)
+    events.current?.('locale', appearance.current.locale)
+  }, [])
+  useEffect(() => {
+    let live = true
+    const update = (next: MiniappAppearance) => {
+      appearance.current = next
+      applyAppearance(next)
+      tellApp()
+    }
+    const stop = window.owlto.miniapps.onAppearance(update)
+    void window.owlto.miniapps.appearance().then((reply) => {
+      // A change that arrived meanwhile is newer than this answer.
+      if (live && reply.ok && !appearance.current) update(reply.value)
+    })
+    return () => {
+      live = false
+      stop()
+    }
+  }, [tellApp])
   useEffect(
     () =>
       window.owlto.miniapps.onAsk((ask) => {
@@ -70,6 +103,7 @@ export function MiniappSurface({ appId, kind }: { appId: string; kind: MiniappSu
         events={events}
         frameRef={frame}
         onEscape={kind === 'panel' ? () => void window.owlto.miniapps.hidePanel() : undefined}
+        onLoad={tellApp}
       />
     </main>
   )

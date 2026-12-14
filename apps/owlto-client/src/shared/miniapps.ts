@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type AgentProvider, providerSchema } from './agents.js'
-import type { Reply } from './app.js'
+import type { AppSettings, Reply } from './app.js'
 import { memoryProviderSchema } from './memory.js'
 
 /**
@@ -11,10 +11,10 @@ import { memoryProviderSchema } from './memory.js'
 
 export const MINIAPP_SCHEME = 'owlto-miniapp'
 
-export const miniappIdSchema = z
-  .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  .max(64)
+/** A mini app's id: its folder name in the Apps folder, lowercase words joined by hyphens. */
+export const MINIAPP_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const MINIAPP_ID_MAX_LENGTH = 64
+export const miniappIdSchema = z.string().regex(MINIAPP_ID_PATTERN).max(MINIAPP_ID_MAX_LENGTH)
 export const miniappCallSchema = z.object({
   appId: miniappIdSchema,
   method: z.string().min(1).max(64),
@@ -53,6 +53,24 @@ export const MINIAPP_ESCAPE_MESSAGE = 'owlto-miniapp:escape'
 export const MINIAPP_STREAM_CHANNEL = 'owlto:miniapps-stream'
 /** The whole answer so far of a streamed call, sent to the window that made it. */
 export type MiniappStreamText = { streamId: string; text: string }
+
+/** The event channel main sends `MiniappAppearance` on; spelled out in the preload. */
+export const MINIAPP_APPEARANCE_CHANNEL = 'owlto:miniapps-appearance'
+
+/**
+ * Owlto's theme, resolved to light or dark, and its language. Main sends it to every app window
+ * and panel, whose page passes it on to the app as the `theme` and `locale` events.
+ */
+export type MiniappAppearance = { theme: 'light' | 'dark'; locale: AppSettings['language'] }
+
+/** The appearance for Owlto's settings; `system` follows macOS. */
+export function miniappAppearance(
+  settings: Pick<AppSettings, 'theme' | 'language'>,
+  systemDark: boolean
+): MiniappAppearance {
+  const theme = settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme
+  return { theme, locale: settings.language }
+}
 
 /** The event channel main sends `MiniappPanelOpen` on; the preload spells it out, as it
  * cannot load this file (zod). */
@@ -300,14 +318,132 @@ export const MINIAPP_ACCESS_CHANNEL = 'owlto:miniapps-access-needed'
 /** A system call failed because macOS does not give Owlto `access`; the window offers Settings. */
 export type MiniappAccessNeeded = { appId: string; access: MiniappMacAccess }
 
-export const miniappRevokeSchema = z.object({
+/** Allows a capability the app declares, or takes it back so the app asks again next time. */
+export const miniappGrantSchema = z.object({
   appId: miniappIdSchema,
-  capability: miniappCapabilitySchema
+  capability: miniappCapabilitySchema,
+  allowed: z.boolean()
 })
-export type MiniappRevoke = z.infer<typeof miniappRevokeSchema>
+export type MiniappGrant = z.infer<typeof miniappGrantSchema>
 
 /** Opening an app builds it first; a failed build leaves the window or panel closed. */
 export type MiniappOpen = { opened: true } | { opened: false; build: MiniappBuild }
+
+/** The mini app skill's folder name, and the `name` in its frontmatter. */
+export const MINIAPP_SKILL_NAME = 'owlto-mini-app'
+
+/**
+ * Where Owlto installs the mini app skill for coding agents the user runs on their own: one
+ * user-level skills folder each, named by the agents that read it. `agents` is
+ * `~/.agents/skills`, which Codex and Cursor both read.
+ */
+export const miniappSkillTargetSchema = z.enum(['claude', 'agents', 'gemini'])
+export type MiniappSkillTargetId = z.infer<typeof miniappSkillTargetSchema>
+
+/**
+ * The skill in one folder: `missing`; `current`, as Owlto would write it now; `outdated`,
+ * written by Owlto for another version or other folders; `foreign`, a skill of the same name
+ * Owlto did not write, which it never overwrites or removes.
+ */
+export type MiniappSkillState = 'missing' | 'current' | 'outdated' | 'foreign'
+
+export type MiniappSkillTarget = {
+  id: MiniappSkillTargetId
+  /** The agents that read this folder, in a fixed order. */
+  agents: AgentProvider[]
+  /** The skill's folder, with the home folder shortened to `~`. */
+  folder: string
+  state: MiniappSkillState
+}
+
+/** The extension of a shared app file. */
+export const MINIAPP_SHARE_EXTENSION = 'owltoapp'
+
+/**
+ * Why a shared app file was refused: `tooLarge`, past the size or file limits; `notShare`, not
+ * a shared app file this version reads; `badPath`, a file outside the allowed source files;
+ * `tampered`, the files do not match the digest; `badSignature`, the author's signature does
+ * not match; `badManifest`, `owlto.app.json` does not parse; `missingEntry`, no
+ * `owlto.app.json` or `src/main.tsx`; `notNewer`, an update to an installed app that is not
+ * newer than the version installed.
+ */
+export type MiniappShareProblem =
+  | 'tooLarge'
+  | 'notShare'
+  | 'badPath'
+  | 'tampered'
+  | 'badSignature'
+  | 'badManifest'
+  | 'missingEntry'
+  | 'notNewer'
+
+/** Who signed a shared app: the name they chose, and a short form of their key to compare. */
+export type MiniappShareAuthor = { name: string | null; fingerprint: string }
+
+/**
+ * A newer version of an app installed from the same author's file: same shared id, same key.
+ * It replaces the app's files and keeps its data and settings; what it newly asks for starts
+ * not allowed.
+ */
+export type MiniappShareUpdate = {
+  /** The installed app it replaces. */
+  appId: string
+  /** The installed app's name, which the new version may change. */
+  name: string
+  /** Permissions and hosts the installed version does not declare, sorted. */
+  addedPermissions: MiniappPermission[]
+  addedHosts: string[]
+  /** Source files the new version adds, changes, and drops. */
+  files: { added: number; changed: number; removed: number }
+  /** The installed app's source was changed on this Mac since it was imported. */
+  locallyModified: boolean
+}
+
+/** A shared app file that passed every check, before the user installs it. */
+export type MiniappSharePreview = {
+  /** Names this preview when the user installs it. */
+  token: string
+  name: string
+  /** The id it installs under: its own, or a free one when that id is taken here. */
+  appId: string
+  /** The id the author gave it. */
+  sharedId: string
+  author: MiniappShareAuthor
+  /** Whether this Mac's own key signed it. */
+  mine: boolean
+  /** What it declares, sorted; it starts with none of it allowed. */
+  permissions: MiniappPermission[]
+  hosts: string[]
+  files: number
+  bytes: number
+  /** Set when it updates an installed app instead of installing a new one. */
+  update: MiniappShareUpdate | null
+}
+
+/** Exporting an app: written, canceled in the save dialog, or stopped before the dialog. */
+export type MiniappShareExport =
+  | { kind: 'saved'; fileName: string }
+  | { kind: 'canceled' }
+  | { kind: 'buildFailed'; build: MiniappBuild }
+  | { kind: 'invalid'; problem: MiniappShareProblem }
+
+/** Picking a shared app file to import. */
+export type MiniappShareOpen =
+  | { kind: 'ready'; preview: MiniappSharePreview }
+  | { kind: 'canceled' }
+  | { kind: 'invalid'; problem: MiniappShareProblem }
+
+/**
+ * Installing a previewed app; a failed build leaves nothing installed, and a failed update
+ * leaves the installed version as it was.
+ */
+export type MiniappShareImport =
+  | { kind: 'imported'; appId: string }
+  | { kind: 'updated'; appId: string }
+  | { kind: 'buildFailed'; build: MiniappBuild }
+  | { kind: 'expired' }
+
+export const miniappShareTokenSchema = z.string().uuid()
 
 /** `window.owlto.miniapps`. */
 export interface MiniappsAPI {
@@ -325,16 +461,43 @@ export interface MiniappsAPI {
   /** One app's manifest, settings, AI permission, and call log. */
   detail(appId: string): Promise<Reply<MiniappDetail>>
   saveSettings(update: MiniappAppSettingsUpdate): Promise<Reply<MiniappDetail>>
-  /** Takes back what the user allowed the app; it asks again the next time it needs it. */
-  revoke(input: MiniappRevoke): Promise<Reply<MiniappDetail>>
+  /**
+   * Allows the app a capability it declares, or takes it back; taken back, it asks again the
+   * next time it needs it.
+   */
+  setGrant(input: MiniappGrant): Promise<Reply<MiniappDetail>>
+  /**
+   * Deletes the app for good: its folder (source and build output) and everything Owlto keeps
+   * for it (storage, permissions, settings, hotkey, call log). Returns the apps left.
+   */
+  remove(appId: string): Promise<Reply<MiniappSummary[]>>
   /** Opens the macOS privacy setting for `access`, first asking macOS to list Owlto there. */
   openSystemSettings(access: MiniappMacAccess): Promise<Reply<void>>
   /** Fires in an app's window or panel when a system call needs macOS access Owlto lacks. */
   onAccessNeeded(listener: (needed: MiniappAccessNeeded) => void): () => void
   /** Fires when apps were added or rebuilt, so a list can read them again. */
   onChanged(listener: () => void): () => void
+  /** Owlto's theme and language, for an app window or panel to show its app in. */
+  appearance(): Promise<Reply<MiniappAppearance>>
+  /** Fires in app windows and panels when Owlto's theme or language changes. */
+  onAppearance(listener: (appearance: MiniappAppearance) => void): () => void
   /** Hides the floating panel that calls it, such as on Escape. */
   hidePanel(): Promise<Reply<void>>
   /** Fires in a panel's page each time the panel shows. */
   onPanelOpen(listener: (open: MiniappPanelOpen) => void): () => void
+  /** Where the mini app skill can go for coding agents, and whether it is there. */
+  skillTargets(): Promise<Reply<MiniappSkillTarget[]>>
+  /** Writes the skill into one target's folder, replacing an older copy Owlto wrote. */
+  installSkill(target: MiniappSkillTargetId): Promise<Reply<MiniappSkillTarget[]>>
+  /** Removes a copy of the skill Owlto wrote. */
+  removeSkill(target: MiniappSkillTargetId): Promise<Reply<MiniappSkillTarget[]>>
+  /**
+   * Builds the app, then saves its source, signed with this Mac's key, as a shared app file
+   * where the user picks. Never includes build output or anything Owlto keeps for the app.
+   */
+  exportShare(appId: string): Promise<Reply<MiniappShareExport>>
+  /** Asks for a shared app file and checks it, without installing anything. */
+  openShare(): Promise<Reply<MiniappShareOpen>>
+  /** Installs the app last opened with `openShare`, with nothing allowed, and builds it. */
+  importShare(token: string): Promise<Reply<MiniappShareImport>>
 }

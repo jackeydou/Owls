@@ -1,0 +1,1 @@
+- Messages: the globe icon before a link now lines up with the link text. (#329)

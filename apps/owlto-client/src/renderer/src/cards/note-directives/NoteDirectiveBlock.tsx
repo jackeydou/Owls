@@ -3,6 +3,7 @@ import { FileCodeIcon, PencilIcon, RefreshIcon } from '@renderer/components/ui/i
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  directiveAppId,
   NOTE_FRAME_HEIGHT_MESSAGE,
   NOTE_FRAME_MAX_HEIGHT,
   NOTE_FRAME_MIN_HEIGHT,
@@ -10,6 +11,7 @@ import {
   noteAssetUrl,
   noteFrameHeight
 } from '../../../../shared/note-directives'
+import { MiniappCard } from '../../miniapps/MiniappCard'
 import './note-directives.css'
 
 type Props = {
@@ -22,13 +24,28 @@ type Props = {
   onEditSource?: () => void
 }
 
+/** A note directive drawn as a block: an `::html` page, or an `::app` card. */
+export function NoteDirectiveBlock(props: Props) {
+  const { directive, live, onEditSource } = props
+  if (directive.name === 'app')
+    return (
+      <MiniappCard
+        appId={directiveAppId(directive)}
+        title={directive.attrs.title}
+        interactive={live}
+        onEditSource={onEditSource}
+      />
+    )
+  return <HtmlDirectiveBlock {...props} />
+}
+
 /**
- * A note directive drawn as a block: `::html{src=…}` shows the note's own HTML file in a
- * sandboxed frame (scripts and the note's files only, no network, no app access; main
- * serves it under a strict policy). The frame grows to the page's height within range.
- * Files are served uncached, so reloading (or reopening the note) shows their latest text.
+ * `::html{src=…}` shows the note's own HTML file in a sandboxed frame (scripts and the
+ * note's files only, no network, no app access; main serves it under a strict policy). The
+ * frame grows to the page's height within range. Files are served uncached, so reloading
+ * (or reopening the note) shows their latest text.
  */
-export function NoteDirectiveBlock({ directive, noteId, live, onEditSource }: Props) {
+function HtmlDirectiveBlock({ directive, noteId, live, onEditSource }: Props) {
   const { t } = useTranslation()
   const [reloads, setReloads] = useState(0)
   const src = directive.attrs.src ?? ''

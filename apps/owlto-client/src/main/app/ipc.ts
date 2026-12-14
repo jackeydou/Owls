@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { featureFlagKeySchema } from '../../shared/analytics.js'
 import {
   type AppSettings,
+  folderTargetSchema,
   providerSchema,
   type Reply,
   respondSchema,
@@ -61,6 +62,7 @@ import { applyAppLogo } from './app-logo.js'
 import { OwltoError, toFailure } from './errors.js'
 import type { OwltoHost } from './host.js'
 import { nodeOpenInPlatform, OpenInApps } from './open-in.js'
+import { startupGuide } from './startup-guide.js'
 
 /**
  * Since Electron 43 an open dialog without `defaultPath` starts in Downloads and no longer
@@ -82,7 +84,8 @@ export function registerIpc(
   updates: Pick<AppUpdater, 'snapshot' | 'check' | 'install' | 'channelChanged'>,
   settingsSaved: (settings: AppSettings, previous: AppSettings) => void,
   /** Null in builds without analytics. */
-  analytics: Pick<Analytics, 'flag' | 'ipcSucceeded'> | null
+  analytics: Pick<Analytics, 'flag' | 'ipcSucceeded'> | null,
+  firstRun = false
 ): IpcHandle {
   let lastProjectParent = app.getPath('home')
   const openIn = new OpenInApps(nodeOpenInPlatform(macAppIcon))
@@ -114,7 +117,12 @@ export function registerIpc(
       }
     )
   }
-  handle('snapshot', () => host.snapshot())
+  // Only the first renderer snapshot can open the guide. Reloads and device changes cannot.
+  const offerGuide = startupGuide(firstRun)
+  handle('snapshot', () => {
+    const snapshot = host.snapshot()
+    return { ...snapshot, openGuide: offerGuide(snapshot.settings) }
+  })
   handle('connect', () => host.connect())
   handle('connect-claude', () => host.connectClaude())
   handle('connect-cursor', () => host.connectCursor())
@@ -231,7 +239,6 @@ export function registerIpc(
   handle('github-unwatch-worker', (input) =>
     host.unwatchWorkerGitHub(workerActionSchema.parse(input))
   )
-  handle('github-pull-requests', () => host.pullRequests())
   handle('feedback-diagnostics', () => host.feedbackDiagnostics())
   handle('feedback-send', (input) => host.sendFeedback(feedbackInputSchema.parse(input)))
   handle('agent-usage', (input) => host.usage(z.boolean().parse(input)))
@@ -294,6 +301,11 @@ export function registerIpc(
     if (result.canceled || !result.filePaths[0]) return null
     lastProjectParent = dirname(result.filePaths[0])
     return host.addProject(result.filePaths[0])
+  })
+  handle('home-folder', () => app.getPath('home'))
+  handle('reveal-folder', async (input) => {
+    const failure = await shell.openPath(host.folderFor(folderTargetSchema.parse(input)))
+    if (failure) throw new OwltoError('request_unavailable', failure)
   })
   handle('projects-folder', () => host.projectsFolder())
   handle('choose-projects-folder', async () => {

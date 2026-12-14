@@ -11,6 +11,7 @@ import type {
   AppSnapshot,
   ClaudeConnection,
   CodexConnection,
+  FolderTarget,
   Project,
   RespondRequest,
   Router,
@@ -32,7 +33,7 @@ import type {
 } from '../../shared/cards.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from '../../shared/feedback.js'
 import type { FileBase, FilePreviewResult, FileTarget } from '../../shared/file-preview.js'
-import type { GitHubAccount, PullRequestOverview } from '../../shared/github.js'
+import type { GitHubAccount } from '../../shared/github.js'
 import type {
   MemoryCategoryAction,
   MemoryExportFormat,
@@ -43,6 +44,7 @@ import type {
   MemorySave,
   MemoryView
 } from '../../shared/memory.js'
+import { MINIAPP_SKILL_NAME } from '../../shared/miniapps.js'
 import type {
   CloneProject,
   CreateProject,
@@ -79,7 +81,6 @@ import type { DreamingRunner } from '../memory/dreaming.js'
 import type { MemoryService } from '../memory/service.js'
 import type { MemorySweeper } from '../memory/sweep.js'
 import type { DreamingTriggers } from '../memory/triggers.js'
-import type { ProjectPullRequests } from '../router/project-pull-requests.js'
 import type { RouterService, WorkerHost } from '../router/service.js'
 import type { WorkerGitHub } from '../router/worker-github.js'
 import type { UsageLedger } from '../usage/ledger.js'
@@ -114,7 +115,6 @@ export class OwltoHost {
   private github: {
     auth: GitHubAuth
     workers: WorkerGitHub
-    pullRequests: ProjectPullRequests
     feedback: FeedbackSender
     /** Turns changes on agent pull requests into follow-ups. */
     watcher: PullRequestWatcher
@@ -365,7 +365,15 @@ export class OwltoHost {
     const routerChanged = JSON.stringify(settings.router) !== JSON.stringify(previous.router)
     if (routerChanged && this.router?.isRunning())
       throw new OwltoError('busy', 'Wait for the Router to finish before changing it.')
-    const saved = this.codex.saveSettings(settings)
+    // An explicit pick while another agent is still connecting wins across restarts.
+    const picked =
+      settings.router.engine !== previous.router.engine ||
+      settings.router.model !== previous.router.model
+    const saved = this.codex.saveSettings(
+      picked && settings.initialRouterPending
+        ? { ...settings, initialRouterPending: false }
+        : settings
+    )
     if (routerChanged) this.router?.settingsChanged()
     return saved
   }
@@ -452,11 +460,22 @@ export class OwltoHost {
       if (!location || !(await atOrUnder(root.path, location))) roots.push(root)
     const artifacts = this.router?.artifactsRoot()
     if (artifacts) roots.push({ path: artifacts, name: basename(artifacts), resolved: true })
+    const skill = this.miniappSkillFolder()
+    if (skill) roots.push({ path: skill, name: MINIAPP_SKILL_NAME })
     return { roots, reserved: location ? [location] : [] }
+  }
+  /** The bundled mini app skill's folder, readable in the viewer while mini apps are on. */
+  private miniappSkillFolder(): string | null {
+    const file = this.router?.miniappSkillFile() ?? null
+    return file && this.miniappsEnabled() ? dirname(file) : null
   }
   /** The folders a relative path is tried under, most specific first. */
   private previewBases(base: FileBase): string[] {
     if (base.kind === 'none') return []
+    if (base.kind === 'miniappSkill') {
+      const skill = this.miniappSkillFolder()
+      return skill ? [skill] : []
+    }
     if (base.kind === 'file') return [dirname(base.path)]
     if (base.kind === 'worker') return [this.workerFolder(base)]
     const { workers, sessions, projects } = this.snapshot()
@@ -537,9 +556,6 @@ export class OwltoHost {
       entry.at = Date.now()
     })
     return value
-  }
-  pullRequests(): Promise<PullRequestOverview> {
-    return this.requireGitHub().pullRequests.read()
   }
   feedbackDiagnostics(): FeedbackDiagnostics {
     return this.requireGitHub().feedback.diagnostics()
@@ -634,6 +650,14 @@ export class OwltoHost {
     if (!project) throw new OwltoError('project_required', 'This project no longer exists.')
     return this.router ? this.router.gitRefs(project.path) : null
   }
+  /** The folder behind a Settings path row; a project must still exist. */
+  folderFor(target: FolderTarget): string {
+    if (target.kind === 'workspace') return this.workspaceFolder()
+    if (target.kind === 'apps') return this.appsFolder()
+    const project = this.codex.snapshot().projects.find((p) => p.id === target.projectId)
+    if (!project) throw new OwltoError('request_unavailable', 'That project no longer exists.')
+    return project.path
+  }
   projectsFolder(): string {
     return this.projectsHome
   }
@@ -646,16 +670,16 @@ export class OwltoHost {
     return this.saveSettings({ ...this.codex.snapshot().settings, workspacePath: path })
   }
   /** Gives the host the default Apps folder, and keeps the Apps project at the current one. */
-  /** Mini apps run only while their experiment is on. */
+  /** Mini apps run only while their switch in Features is on. */
   miniappsEnabled(): boolean {
-    return this.codex.snapshot().settings.experiments.miniapps
+    return this.codex.snapshot().settings.features.miniapps
   }
   /** Sets the default Apps folder, and makes the Apps project if mini apps are on. */
   attachApps(defaultHome: string): void {
     this.appsHome = defaultHome
     if (this.miniappsEnabled()) this.ensureAppsProject()
   }
-  /** Called when the experiment turns on: the Apps project may not exist yet. */
+  /** Called when Mini apps turn on: the Apps project may not exist yet. */
   miniappsTurnedOn(): void {
     if (this.appsHome) this.ensureAppsProject()
   }

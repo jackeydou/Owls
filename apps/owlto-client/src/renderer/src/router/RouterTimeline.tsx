@@ -26,6 +26,7 @@ import { runReason } from '../memory/SettingsMemory'
 import { useViewingRemote } from '../remote/viewing'
 import { DispatchGroup } from './DispatchGroup'
 import { MessageAttachments } from './DraftAttachments'
+import { HandoffMessage } from './HandoffMessage'
 import { PeerMessage } from './PeerMessage'
 import { isSetupFailure } from './RouterSetup'
 import { SelectionActions } from './SelectionActions'
@@ -394,6 +395,11 @@ export function RouterTimeline({
                         <ForwardedMessage item={entry.item} />
                       ) : entry.item.kind === 'peer' ? (
                         <PeerMessage item={entry.item} />
+                      ) : entry.item.kind === 'handoff' ? (
+                        <HandoffMessage
+                          item={entry.item}
+                          source={sourceOf(threadItems, entry.item.handoff?.itemId)}
+                        />
                       ) : entry.item.kind === 'user' && entry.item.automation ? (
                         <AutomationRun item={entry.item} />
                       ) : entry.item.kind === 'user' && entry.item.github ? (
@@ -500,4 +506,12 @@ export function RouterTimeline({
       </FileBaseContext.Provider>
     </RouterIdContext.Provider>
   )
+}
+
+/** The message a hand-off sends, from the thread's loaded items. */
+function sourceOf(
+  items: { item: SessionItem }[] | undefined,
+  itemId: string | undefined
+): SessionItem | undefined {
+  return itemId ? items?.find((entry) => entry.item.id === itemId)?.item : undefined
 }

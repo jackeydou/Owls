@@ -9,14 +9,12 @@ import { cipher, memoryRouterStore, staleSecret } from '../fixtures/router-store
 
 const require = createRequire(import.meta.url)
 const {
-  countPullRequests,
+  AgentPullRequests,
   GitHubAuth,
   GitWorkspaces,
-  listPullRequests,
   lookupPullRequest,
   lookupPullRequests,
   parseGitHubRemote,
-  ProjectPullRequests,
   reportedPullRequests,
   WorkerGitHub
 } = require('../../out/main/app/runtime.js')
@@ -369,6 +367,8 @@ function gitRepository() {
   run(root, 'init', '--quiet', '--initial-branch=main', repo)
   run(repo, 'config', 'user.email', 'owl@example.test')
   run(repo, 'config', 'user.name', 'Owl')
+  // A global signing setup (a key the machine lacks) must not fail the test's commit.
+  run(repo, 'config', 'commit.gpgsign', 'false')
   writeFileSync(join(repo, 'file'), 'one')
   run(repo, 'add', 'file')
   run(repo, 'commit', '--quiet', '-m', 'first')
@@ -608,10 +608,10 @@ const project = (id, path, remote = null) => ({
   path,
   settings: { git: { baseBranch: null, remote, deletePushedBranches: false } }
 })
-function overviewFor({ workers, remotes, branches = {}, http, token = 't', method = 'app' }) {
+function readerFor({ workers, remotes, branches = {}, http, token = 't', method = 'app' }) {
   const links = []
   let invalidated = 0
-  const reader = new ProjectPullRequests(
+  const reader = new AgentPullRequests(
     {
       projects: () => Object.keys(remotes).map((id) => project(id, `/p/${id}`)),
       workers: () => workers,
@@ -634,7 +634,7 @@ const projectWorker = (id, overrides = {}) =>
     ...overrides
   })
 
-test('the project list finds pull requests by branch, saved link, and report link', async () => {
+test('agent pull requests are found by branch, saved link, and report link', async () => {
   const { calls, http } = fakeHttp({
     graphql: [
       [
@@ -662,24 +662,22 @@ test('the project list finds pull requests by branch, saved link, and report lin
     }),
     projectWorker('w_4', { projectId: 'p_2' })
   ]
-  const { reader, links } = overviewFor({
+  const { reader, links } = readerFor({
     workers,
     remotes: { p_1: 'git@github.com:o/r.git', p_2: '/srv/repo.git' },
     // w_3's worktree has a branch that was never pushed, so it is not asked about.
     branches: { w_3: { remoteUrl: 'git@github.com:o/r.git', branch: 'owlto/w_3', pushed: false } },
     http
   })
-  const overview = await reader.read()
+  const read = await reader.read()
+  // One request for the GitHub project; the project not on GitHub is skipped.
   assert.equal(calls.length, 1)
   const body = JSON.parse(calls[0].body)
   assert.deepEqual([body.variables.b0, body.variables.b1], ['owlto/w_1', undefined])
-  assert.equal(overview.kind, 'ready')
-  const [first, second] = overview.projects
-  assert.deepEqual(second, { projectId: 'p_2', status: { kind: 'unsupported' } })
-  assert.equal(first.status.kind, 'ready')
+  assert.equal(read.kind, 'ready')
   // Newest activity first, then the higher number.
   assert.deepEqual(
-    first.status.pullRequests.map((pr) => [pr.number, pr.workerId]),
+    read.pullRequests.map((pr) => [pr.number, pr.workerId]),
     [
       [2, 'w_2'],
       [6, 'w_3'],
@@ -689,8 +687,8 @@ test('the project list finds pull requests by branch, saved link, and report lin
   assert.deepEqual(links, [{ id: 'w_1', owner: 'o', name: 'r', branch: 'owlto/w_1', number: 5 }])
 })
 
-test('the project list signs out on a revoked token and names missing access per project', async () => {
-  const signedOut = overviewFor({
+test('agent pull requests sign out on a revoked token and skip projects GitHub cannot answer', async () => {
+  const signedOut = readerFor({
     workers: [],
     remotes: { p_1: 'git@github.com:o/r.git' },
     token: null,
@@ -698,7 +696,7 @@ test('the project list signs out on a revoked token and names missing access per
   })
   assert.deepEqual(await signedOut.reader.read(), { kind: 'signed-out' })
 
-  const revoked = overviewFor({
+  const revoked = readerFor({
     workers: [projectWorker('w_1')],
     remotes: { p_1: 'git@github.com:o/r.git' },
     http: fakeHttp({ graphql: [[{}, { status: 401 }]] }).http
@@ -706,79 +704,19 @@ test('the project list signs out on a revoked token and names missing access per
   assert.deepEqual(await revoked.reader.read(), { kind: 'signed-out' })
   assert.equal(revoked.invalidations(), 1)
 
-  const hidden = overviewFor({
+  const hidden = readerFor({
     workers: [projectWorker('w_1')],
     remotes: { p_1: 'git@github.com:o/r.git' },
     method: 'token',
     http: fakeHttp({ graphql: [[{ data: { repository: null }, errors: [{ type: 'NOT_FOUND' }] }]] })
       .http
   })
-  const overview = await hidden.reader.read()
-  assert.deepEqual(overview.projects[0].status, { kind: 'no-access', owner: 'o', name: 'r' })
+  assert.deepEqual(await hidden.reader.read(), { kind: 'ready', pullRequests: [] })
 
-  const limited = overviewFor({
+  const limited = readerFor({
     workers: [projectWorker('w_1')],
     remotes: { p_1: 'git@github.com:o/r.git' },
     http: fakeHttp({ graphql: [[{}, { status: 429 }]] }).http
   })
-  assert.deepEqual((await limited.reader.read()).projects[0].status, {
-    kind: 'failed',
-    reason: 'rate-limited'
-  })
-})
-
-test('the list filters by merge state, checks, and project, and sorts by what needs attention', () => {
-  const row = (number, overrides) => ({
-    number,
-    projectId: 'p_1',
-    state: 'open',
-    review: null,
-    conflicted: false,
-    checksState: 'success',
-    createdAt: `2026-11-0${number}T00:00:00Z`,
-    updatedAt: `2026-11-0${number}T00:00:00Z`,
-    ...overrides
-  })
-  const rows = [
-    row(1, { state: 'merged' }),
-    row(2, { checksState: 'pending' }),
-    row(3, { checksState: 'failure' }),
-    row(4, { review: 'required' }),
-    row(5, { state: 'draft', checksState: null }),
-    row(6, { projectId: 'p_2', review: 'changes-requested' })
-  ]
-  const all = { state: 'all', checks: 'all', projectId: null }
-  assert.deepEqual(
-    listPullRequests(rows, all, 'attention').map((r) => r.number),
-    [3, 6, 2, 4, 5, 1]
-  )
-  assert.deepEqual(
-    listPullRequests(rows, all, 'oldest').map((r) => r.number),
-    [1, 2, 3, 4, 5, 6]
-  )
-  assert.deepEqual(
-    listPullRequests(rows, { ...all, state: 'open', projectId: 'p_1' }, 'updated').map(
-      (r) => r.number
-    ),
-    [4, 3, 2]
-  )
-  assert.deepEqual(
-    listPullRequests(rows, { ...all, checks: 'none' }, 'updated').map((r) => r.number),
-    [5]
-  )
-  // Counts for one filter keep the others applied.
-  assert.deepEqual(countPullRequests(rows, { ...all, checks: 'success' }, 'state'), {
-    all: 3,
-    open: 2,
-    draft: 0,
-    merged: 1,
-    closed: 0
-  })
-  assert.deepEqual(countPullRequests(rows, { ...all, state: 'open' }, 'checks'), {
-    all: 4,
-    failure: 1,
-    pending: 1,
-    success: 2,
-    none: 0
-  })
+  assert.deepEqual(await limited.reader.read(), { kind: 'ready', pullRequests: [] })
 })

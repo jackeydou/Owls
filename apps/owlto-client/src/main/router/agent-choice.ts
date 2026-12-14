@@ -1,10 +1,8 @@
 import {
   type AgentConfigs,
   type AgentProvider,
-  allowedAgents,
-  chosenModels,
+  type AgentTiers,
   type Permission,
-  type ProjectAgents,
   pickedAgents
 } from '../../shared/agents.js'
 import type { AgentModel, Effort } from '../../shared/app.js'
@@ -20,15 +18,18 @@ export type AgentChoice = {
 
 export type AgentChoiceRequest = {
   provider?: AgentProvider
-  model?: string
+  /** The 1-based row of the model tiers the Router chose. */
+  tier?: number
   permission?: Permission
+  /** The agents the user picked with `@`; the worker must run on one of them. */
+  picked?: readonly AgentProvider[]
   /** Model and effort a sender already chose, as another device's command carries them. */
   selection?: { model: string | null; effort: Effort | null }
 }
 
 export type AgentChoiceContext = {
-  /** The agent and model order of the project, or of the Workspace for tasks in no project. */
-  project: ProjectAgents
+  /** The model tiers the task follows: its project's own, or the app's, never empty. */
+  tiers: AgentTiers
   agents: AgentConfigs
   ready(provider: AgentProvider): boolean
   /** The models the agent offers now; empty while unknown. */
@@ -36,50 +37,76 @@ export type AgentChoiceContext = {
 }
 
 /**
- * Picks the agent and model for a new worker. The agent is the one asked for, or the
- * project's first connected agent; the model is the one asked for, or the project's first
- * listed model the agent still offers, or the agent's own setting.
+ * Picks the agent, model, and effort for a new worker from the model tiers: the row the
+ * Router asked for, else the first connected row (of the asked or `@`-picked agents). A
+ * permission asked for may only lower the agent's own: the agent's setting is the most a
+ * worker on it gets.
  */
 export function chooseAgent(request: AgentChoiceRequest, context: AgentChoiceContext): AgentChoice {
-  const { project } = context
-  const allowed = allowedAgents(project)
-  if (request.provider && !allowed.includes(request.provider))
+  const rows = context.tiers.map((tier, i) => ({ ...tier, number: i + 1 }))
+  const picked = request.picked ?? []
+  if (request.provider && picked.length && !picked.includes(request.provider))
+    throw new RouterToolError(
+      'invalid_request',
+      `The user picked ${picked.join(', ')} for this task. Dispatch it with provider ${picked
+        .map((p) => `"${p}"`)
+        .join(' or ')}.`
+    )
+  const wanted = request.provider ? [request.provider] : picked
+  const candidates = wanted.length ? rows.filter((r) => wanted.includes(r.provider)) : rows
+  const numbers = (list: typeof rows) => list.map((r) => `${r.number} (${r.provider})`).join(', ')
+  if (!candidates.length)
     throw new RouterToolError(
       'provider_unavailable',
-      `This project does not use ${request.provider}. Use one of: ${allowed.join(', ')}.`
+      `This project's model tiers do not use ${wanted.join(' or ')}. Use one of tiers ${numbers(rows)}.`
     )
-  const provider = request.provider ?? allowed.find((p) => context.ready(p))
-  if (!provider)
-    throw new RouterToolError(
-      'provider_unavailable',
-      `No coding agent for this project is connected (${allowed.join(', ')}).`
-    )
+  const row =
+    request.tier === undefined
+      ? candidates.find((r) => context.ready(r.provider))
+      : candidates.find((r) => r.number === request.tier)
+  if (!row)
+    throw request.tier === undefined
+      ? new RouterToolError(
+          'provider_unavailable',
+          `No coding agent in this project's model tiers is connected (${[
+            ...new Set(candidates.map((r) => r.provider))
+          ].join(', ')}).`
+        )
+      : new RouterToolError(
+          'invalid_request',
+          `Tier ${request.tier} is not one you can use here. Use one of tiers ${numbers(candidates)}.`
+        )
+  const provider = row.provider
   if (!context.ready(provider))
-    throw new RouterToolError('provider_unavailable', `${provider} is not connected.`)
+    throw new RouterToolError(
+      'provider_unavailable',
+      `${provider} (tier ${row.number}) is not connected. Pick another tier.`
+    )
   const config = context.agents[provider]
+  if (
+    request.permission &&
+    PERMISSION_RANK[request.permission] > PERMISSION_RANK[config.permission]
+  )
+    throw new RouterToolError(
+      'permission_not_allowed',
+      `${provider} workers may have at most ${config.permission}.`
+    )
   const permission = request.permission ?? config.permission
   if (request.selection) return { provider, permission, ...request.selection }
   const offered = context.models(provider)
-  const offers = (id: string) => !offered.length || offered.some((m) => m.id === id)
-  const listed = chosenModels(project, provider)
-  if (request.model) {
-    const allowedModel = listed.length ? listed.includes(request.model) : offers(request.model)
-    if (!allowedModel || !offers(request.model))
-      throw new RouterToolError(
-        'invalid_request',
-        `${provider} cannot use model ${request.model} here.${
-          listed.length ? ` Use one of: ${listed.join(', ')}.` : ''
-        }`
-      )
-  }
-  const model = request.model ?? listed.find(offers) ?? config.model
-  // The agent's effort setting carries over only to a model that supports it.
-  const efforts = offered.find((m) => m.id === model)?.efforts
-  const effort =
-    model === config.model || (config.effort && efforts?.includes(config.effort))
-      ? config.effort
-      : null
+  // A row's model the agent no longer offers falls back to the agent's own default.
+  const model =
+    row.model && offered.length && !offered.some((m) => m.id === row.model) ? null : row.model
+  const efforts = (model ? offered.find((m) => m.id === model) : offered.find((m) => m.isDefault))
+    ?.efforts
+  const effort = row.effort && (!efforts || efforts.includes(row.effort)) ? row.effort : null
   return { provider, permission, model, effort }
+}
+
+const PERMISSION_RANK: Record<Permission, number> = {
+  'read-only': 0,
+  'workspace-write': 1,
+  'full-access': 2
 }
 
 /**
@@ -102,24 +129,4 @@ export function batchAgents(
     if (agents.length && (!picked || event.seq > picked.seq)) picked = { seq: event.seq, agents }
   }
   return picked?.agents ?? []
-}
-
-/**
- * Holds a dispatch to the agents the user picked: it fills in the first one for a missing
- * provider and refuses any other, so no worker for that message runs on an agent the user
- * did not choose.
- */
-export function withPickedAgents<T extends { provider?: AgentProvider }>(
-  input: T,
-  picked: readonly AgentProvider[]
-): T {
-  if (!picked.length) return input
-  if (input.provider && !picked.includes(input.provider))
-    throw new RouterToolError(
-      'invalid_request',
-      `The user picked ${picked.join(', ')} for this task. Dispatch it with provider ${picked
-        .map((p) => `"${p}"`)
-        .join(' or ')}.`
-    )
-  return { ...input, provider: input.provider ?? picked[0] }
 }

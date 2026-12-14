@@ -5,7 +5,9 @@ Mac's Router. The Mac keeps all data and runs every worker; the phone only relay
 messages and shows state. Nothing about threads is stored on the phone. Notes are the
 exception that is not the Mac's: the Notes tab reads and writes the Markdown files in
 Owlto's iCloud container, the same ones the Mac uses when iCloud sync is on
-(`docs/NOTES_ICLOUD.md`).
+(`docs/NOTES_ICLOUD.md`). Like Notes on the Mac, the tab is opt-in: it shows only while
+Settings → Features → Notes is on (`NotesTab` in `UI/Dock.swift`, kept on the phone, off by
+default).
 
 ## Layout
 
@@ -53,7 +55,8 @@ Owlto's iCloud container, the same ones the Mac uses when iCloud sync is on
   from the same SVG path data as `apps/owlto-client/resources/owl-avatars`.
 - Navigation: `RootView` is a `TabView` with the system tab bar hidden. Each tab's first
   page carries its own header (`PageHeader`, or the device summary and filter on Threads) and the
-  dock (`Dock.swift`, added with `.dock()`), so a pushed page covers the dock with its
+  dock (`Dock.swift`, added with `.dock()`; icons only, each with its name as the
+  accessibility label), so a pushed page covers the dock with its
   own bottom bar; do not show or hide the dock from page lifecycle events. Every page
   inside the tab view needs `.withoutSystemTabBar()`; `owltoDestinations()` adds it.
   Settings (`SettingsView.swift`: devices, style, theme) is a sheet opened by

@@ -88,7 +88,7 @@ export class AcpAgentService {
   private connecting: Promise<AcpAgentConnection> | null = null
   private profiles: TurnProfiles | null = null
   private recordUsage: WorkerUsageRecorder = () => {}
-  private notesFolder: string | null = null
+  private notesFolder: () => string | null = () => null
   private closed = false
   private connection: AcpAgentConnection = {
     status: 'disconnected',
@@ -128,8 +128,8 @@ export class AcpAgentService {
   setUsageRecorder(recorder: WorkerUsageRecorder): void {
     this.recordUsage = recorder
   }
-  /** The user's notes folder, which sessions may read without asking. */
-  setNotesFolder(folder: string): void {
+  /** The user's notes folder, which sessions may read without asking; null while Notes are off. */
+  setNotesFolder(folder: () => string | null): void {
     this.notesFolder = folder
   }
   owns(sessionId: string): boolean {
@@ -495,7 +495,8 @@ export class AcpAgentService {
         const optionId = chooseOption(input.options, decision)
         return optionId ? { outcome: { outcome: 'selected', optionId } } : cancelled
       }
-      const readable = this.notesFolder ? [this.notesFolder] : []
+      const notes = this.notesFolder()
+      const readable = notes ? [notes] : []
       const writable = this.profiles?.profile(session.id)?.writable ?? []
       const policy = approvalPolicy(session.permission, state, session.cwd, readable, writable)
       if (policy !== 'ask') return Promise.resolve(select(policy))

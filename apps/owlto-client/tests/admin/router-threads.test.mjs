@@ -469,7 +469,7 @@ test('a new thread reads memory once in its first batch and can search it', asyn
   await waitFor(() => current().status === 'idle' && current().items.length >= 3, 'first batch')
   assert.match(
     seen[0],
-    /<owlto-batch id="b_[0-9a-f]+" events="1">\nCoding agents connected: codex, claude-code\nProjects:\n- demo · p1 · default\nMemory \(saved by Owlto/
+    /<owlto-batch id="b_[0-9a-f]+" events="1">\nCoding agents connected: codex, claude-code\nModel tiers[^\n]*\nProjects:\n- demo · p1 · default\nMemory \(saved by Owlto/
   )
   assert.match(seen[0], /Prefers short replies \(p1\)/)
   assert.match(seen[0], /user_message · user/)

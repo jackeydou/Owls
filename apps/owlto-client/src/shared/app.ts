@@ -2,11 +2,10 @@ import { z } from 'zod'
 import {
   type AgentProvider,
   agentConfigsSchema,
+  agentTiersSchema,
   defaultAgentConfigs,
-  defaultProjectAgents,
   effortSchema,
   permissionSchema,
-  projectAgentsSchema,
   providerSchema
 } from './agents.js'
 import type { FeatureFlagKey, FeatureFlagValue } from './analytics.js'
@@ -32,9 +31,10 @@ import {
   type NotesStorageSwitch
 } from './cards.js'
 import { deviceIconSchema } from './device-icons.js'
+import { handoffItemSchema } from './devices.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from './feedback.js'
 import type { FilePreviewResult, FileTarget, OpenFileIn } from './file-preview.js'
-import type { GitHubAccount, PullRequestOverview, WorkerGitHubStatus } from './github.js'
+import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
 import {
   defaultMemorySettings,
   type MemoryCategoryAction,
@@ -88,6 +88,7 @@ import {
   type SimulatorAPI,
   simulatorSettingsSchema
 } from './simulator.js'
+import { defaultThreadTitleSettings, threadTitleSettingsSchema } from './thread-titles.js'
 import { type UpdateSnapshot, updateChannelSchema } from './updates.js'
 import type { UsageOverview } from './usage.js'
 import type { UsageStats, UsageStatsRequest } from './usage-stats.js'
@@ -198,7 +199,8 @@ export const itemSchema = z.object({
     'notice',
     'worker',
     'forward',
-    'peer'
+    'peer',
+    'handoff'
   ]),
   status: z.enum(['running', 'completed', 'failed', 'interrupted']),
   text: z.string(),
@@ -210,6 +212,8 @@ export const itemSchema = z.object({
   forward: forwardOriginSchema.optional(),
   /** On a `peer` item: the other Mac and what it sent or was sent (cross-device collaboration). */
   peer: peerItemSchema.optional(),
+  /** On a `handoff` item: the Mac the Router suggests sending a message to. `text` holds why. */
+  handoff: handoffItemSchema.optional(),
   /** On a `user` item: the cards the message carried, as they were named when sent. */
   cards: z.array(cardRefSchema).optional(),
   /** On a `user` item: the automation whose scheduled run it is. */
@@ -332,20 +336,32 @@ export const layoutSettingsSchema = z.object({
   threadDevices: z.array(deviceIdSchema).max(100).nullable().catch(null).default(null)
 })
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
+/** Features the user turns on or off in Settings → Features. */
+export const featureSettingsSchema = z.object({
+  /** Shows the Memory page in Settings. Memory itself works either way. */
+  memoryPage: z.boolean().catch(false),
+  /** Notes: the Notes page and tab, saving to notes, and the agents' note tools and folder. */
+  notes: z.boolean().catch(false),
+  /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
+  miniapps: z.boolean().catch(true)
+})
+export type FeatureSettings = z.infer<typeof featureSettingsSchema>
+export const defaultFeatureSettings: FeatureSettings = {
+  memoryPage: false,
+  notes: false,
+  miniapps: true
+}
 /** Features still being tried out; each is off until the user turns it on. */
 export const experimentsSettingsSchema = z.object({
   /** A thread bar button that starts Dreaming on that thread right away. */
   manualDreaming: z.boolean().catch(false),
   /** Routers on paired Macs message each other and read each other's projects. */
-  crossDevice: z.boolean().catch(false),
-  /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
-  miniapps: z.boolean().catch(false).default(false)
+  crossDevice: z.boolean().catch(false)
 })
 export type ExperimentsSettings = z.infer<typeof experimentsSettingsSchema>
 export const defaultExperimentsSettings: ExperimentsSettings = {
   manualDreaming: false,
-  crossDevice: false,
-  miniapps: false
+  crossDevice: false
 }
 export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
@@ -362,12 +378,23 @@ export const defaultLayoutSettings: LayoutSettings = {
  */
 export const skinSchema = z.enum(['standard', 'doodle'])
 export type Skin = z.infer<typeof skinSchema>
-/**
- * Where the user stands with first-run onboarding: not seen yet, skipped (the thread page
- * offers it again), or done. It becomes `done` once anything it asks for is configured.
- */
+export const guideSchema = z
+  .object({
+    step: z.enum(['agents', 'projects', 'tiers', 'more']),
+    hidden: z.boolean(),
+    reviewed: z.boolean()
+  })
+  .strict()
+export const defaultGuide: z.infer<typeof guideSchema> = {
+  step: 'agents',
+  hidden: false,
+  reviewed: false
+}
 export const onboardingStateSchema = z.enum(['pending', 'skipped', 'done'])
 export type OnboardingState = z.infer<typeof onboardingStateSchema>
+/** The key that sends a message: `enter`, or `mod-enter` (Command-Enter); the other one starts a new line. */
+export const sendKeySchema = z.enum(['enter', 'mod-enter'])
+export type SendKey = z.infer<typeof sendKeySchema>
 /** Where notes live; see `settingsSchema.notesLocation`. */
 export const notesLocationSchema = z.enum(['local', 'icloud'])
 export type NotesLocation = z.infer<typeof notesLocationSchema>
@@ -379,6 +406,8 @@ export const settingsSchema = z.object({
   /** Added later, so older rows get `standard`. */
   skin: skinSchema.catch('standard').default('standard'),
   language: z.enum(['en', 'zh-CN']),
+  /** Added later, so older rows send with Enter. */
+  sendKey: sendKeySchema.catch('enter').default('enter'),
   /** Rows saved before the doodle owls name a logo that no longer exists; they get the default. */
   appLogo: appLogoSchema.catch(defaultAppLogo),
   sidebarCollapsed: z.boolean(),
@@ -392,14 +421,18 @@ export const settingsSchema = z.object({
   memory: memorySettingsSchema.default(defaultMemorySettings),
   /** Added with mini apps, so older rows get the defaults. */
   miniapps: miniappSettingsSchema.default(defaultMiniappSettings),
+  /** How new threads get their titles; added later, so older rows get the defaults. */
+  titles: threadTitleSettingsSchema
+    .catch(defaultThreadTitleSettings)
+    .default(defaultThreadTitleSettings),
   /** Pane widths and the Projects sidebar; also added after the first release. */
   layout: layoutSettingsSchema.default(defaultLayoutSettings),
   /** Experimental features; added later, so older rows have them all off. */
   experiments: experimentsSettingsSchema.default(defaultExperimentsSettings),
+  /** Feature switches; added later, so older rows get the defaults. */
+  features: featureSettingsSchema.default(defaultFeatureSettings),
   /** Null means the default channel, stable, whichever build is installed. */
   updateChannel: updateChannelSchema.nullable().default(null),
-  /** Shows the Pull requests page in the sidebar; added later, so older rows show it. */
-  pullRequestsVisible: z.boolean().default(true),
   /**
    * Sends GitHub events on an agent's pull request (failing CI, requested changes,
    * new comments) to the worker that opened it; added later, so older rows have it on.
@@ -432,10 +465,10 @@ export const settingsSchema = z.object({
    */
   appsPath: z.string().nullable().catch(null).default(null),
   /**
-   * Which coding agents and models tasks in the Workspace use, in the user's order, like a
-   * project's `settings.agents`. Added later, so older rows leave both to the defaults.
+   * The model tiers for the Workspace and every project that does not set its own. Empty
+   * means one row per agent on its defaults; older rows start that way.
    */
-  workspaceAgents: projectAgentsSchema.catch(defaultProjectAgents).default(defaultProjectAgents),
+  agentTiers: agentTiersSchema.catch([]).default([]),
   /**
    * Agents the user connected. Only these connect at startup: Owlto never connects
    * an agent the user did not pick. Saved only through connecting and disconnecting;
@@ -446,7 +479,9 @@ export const settingsSchema = z.object({
   openInApp: openInAppIdSchema.nullable().catch(null).default(null),
   /** The user's name and avatar; added later, and saved only through `saveProfile`. */
   profile: profileSchema.catch(defaultProfile),
-  /** Added later; older rows start `pending`, and a configured app retires it at once. */
+  /** Only new databases opt in. Missing on upgrades, even when onboarding is pending. */
+  initialRouterPending: z.boolean().default(false),
+  guide: guideSchema.catch(defaultGuide).default(defaultGuide),
   onboarding: onboardingStateSchema.catch('pending').default('pending'),
   /**
    * Lets paired devices drive this device's Router (Remote Router); added later, so
@@ -508,6 +543,9 @@ export const projectSchema = z.object({
 })
 export const settingsUpdateSchema = settingsSchema
   .omit({
+    initialRouterPending: true,
+    guide: true,
+    onboarding: true,
     executablePath: true,
     claudeExecutablePath: true,
     cursorExecutablePath: true,
@@ -523,7 +561,10 @@ export const settingsUpdateSchema = settingsSchema
     browserDownloadsPath: true,
     notesLocation: true
   })
+  .partial({ router: true })
   .strict()
+  // Guide navigation never writes a stale copy of model tiers or other preferences.
+  .or(z.object({ guide: guideSchema, onboarding: onboardingStateSchema }).strict())
 export const modelSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -624,6 +665,7 @@ export type AcpAgentConnection = {
 /** Any worker provider's connection; each provider keeps its own account shape. */
 export type AgentConnection = CodexConnection | ClaudeConnection | AcpAgentConnection
 export type AppSnapshot = {
+  openGuide?: boolean
   sessions: Session[]
   projects: Project[]
   settings: AppSettings
@@ -636,6 +678,7 @@ export type AppSnapshot = {
   github: GitHubAccount
 }
 export type AppEvent =
+  | { type: 'initial-router'; engine: AgentProvider }
   | { type: 'connection'; connection: CodexConnection }
   | { type: 'claude-connection'; connection: ClaudeConnection }
   | { type: 'cursor-connection'; connection: AcpAgentConnection }
@@ -658,6 +701,14 @@ export type OpenWorkerTarget = {
   workerId: string | null
   routerId: string | null
 }
+/** A folder Settings shows that the user may open in the file manager. */
+export const folderTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('workspace') }),
+  z.object({ kind: z.literal('apps') }),
+  z.object({ kind: z.literal('project'), projectId: z.string().min(1).max(200) })
+])
+export type FolderTarget = z.infer<typeof folderTargetSchema>
+
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: Failure }
 export const respondSchema = z.object({
   sessionId: z.string().uuid(),
@@ -700,6 +751,10 @@ export interface OwltoAPI {
   /** Replaces the avatar with the connected GitHub account's avatar. */
   applyGitHubAvatar(): Promise<Reply<AppSettings>>
   pickProject(): Promise<Reply<Project | null>>
+  /** The user's home folder, so paths can be shown as `~/…`. */
+  homeFolder(): Promise<Reply<string>>
+  /** Opens a folder Settings shows in the file manager. */
+  revealFolder(target: FolderTarget): Promise<Reply<void>>
   /** The folder new projects go into unless the user picks another. */
   projectsFolder(): Promise<Reply<string>>
   /** Opens the system folder picker for where a new project goes; null when canceled. */
@@ -776,8 +831,6 @@ export interface OwltoAPI {
   gitHubSignOut(): Promise<Reply<void>>
   watchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
   unwatchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
-  /** Every pull request agents opened, per project, read from GitHub now. */
-  pullRequests(): Promise<Reply<PullRequestOverview>>
   /** The app and system facts feedback can attach, for the dialog's preview. */
   feedbackDiagnostics(): Promise<Reply<FeedbackDiagnostics>>
   /** Files feedback as a GitHub issue, as the user or through their browser. */
@@ -834,6 +887,8 @@ export interface CardsAPI {
   /** Where notes live, and whether iCloud can hold them. */
   storage(): Promise<Reply<NotesStorage>>
   /** Moves notes into iCloud, or copies them back to this Mac; saves `notesLocation`. */
+  /** Opens the notes folder in the file manager. */
+  revealStorage(): Promise<Reply<void>>
   setStorage(location: NotesLocation): Promise<Reply<NotesStorageSwitch>>
   onChanged(listener: () => void): () => void
 }

@@ -1,29 +1,26 @@
 ---
-title: Connect Claude Code, Codex, and Cursor to Owlto
+title: Connect Claude Code, Codex, Cursor, and Antigravity to Owlto
 navTitle: Connect coding agents
-description: Which agents can run the Router and the workers, how to install and connect each one, how to set up the built-in Router engine, and how to choose worker permissions.
+description: Which agents can run the Router and the workers, how to install and connect each one, how to pick each thread's Router, and how model tiers and permissions work.
 group: start
 order: 2
-updated: 2026-11-16
+updated: 2026-12-11
 related: router-and-workers, quickstart, troubleshooting
 footer: true
 ---
 
-Owlto doesn't ship its own coding agent. Workers run in the agents you already use, with your own accounts. The Router can run in one of those agents or in Owlto's built-in engine.
+Owlto doesn't ship its own coding agent. The Router and the workers run in the agents you already use, with your own accounts.
 
 ## What each agent can do
 
 | | Run workers | Run the Router |
 | --- | --- | --- |
-| Claude Code | Yes | Yes, with your Claude Code account |
-| Codex | Yes | Yes, with your Codex account |
-| Cursor | Yes | No |
-| Owlto (built in) | No | Yes, with a model API key or a local endpoint you provide |
+| Claude Code | Yes | Yes |
+| Codex | Yes | Yes |
+| Cursor | Yes | Yes |
+| Antigravity | Yes | Yes |
 
-You need at least one connected agent for workers, plus one way to run the Router:
-
-- **Claude Code or Codex**: one agent can run both the Router and the workers.
-- **Only Cursor**: Cursor runs the workers, and the Router runs on the built-in engine. Cursor can't run the Router.
+One connected agent is enough: it can run both the Router and the workers.
 
 ## Install an agent
 
@@ -54,45 +51,50 @@ curl https://cursor.com/install -fsS | bash
 cursor-agent login
 ```
 
+**Antigravity**
+
+Install the Antigravity CLI from [Google's Antigravity docs](https://antigravity.google/docs/cli/reference/), then run `agy` and sign in with your Google account.
+
 These commands come from each vendor's own install instructions, which can change. If one fails, use the **Installation guide** link on the agent's tab in Owlto.
 
 ## Connect an agent in Owlto
 
 1. Open **Settings** with `⌘,` and choose **Agents**.
-2. Pick the agent's tab: **Claude Code**, **Codex**, or **Cursor**.
+2. Find the agent under **Coding agents**.
 3. Click **Connect**.
 
-When it works, the tab shows the account you're signed in with. Owlto also reconnects your agents each time it starts, unless you clicked **Disconnect**.
+When it works, the row shows the account you're signed in with. Owlto also reconnects your agents each time it starts, unless you clicked **Disconnect**.
 
-To switch accounts, sign in with the other account in Terminal (`claude` for Claude Code, `cursor-agent login` for Cursor), then click **Reconnect**.
+To switch accounts, sign in with the other account in Terminal (`claude` for Claude Code, `cursor-agent login` for Cursor, `agy` for Antigravity), then click **Reconnect**.
 
 ### How Owlto finds an agent
 
 Owlto looks for each agent's command in your `PATH`, then in common install folders such as `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`. For Codex it also checks the copy inside the Codex and ChatGPT apps. Owlto reads the `PATH` it was launched with; it doesn't read your shell profile.
 
-If the agent lives somewhere else, click **Choose file** next to **Location** and pick the executable: `claude`, `codex`, or `cursor-agent`.
+If the agent lives somewhere else, expand its row, click **Choose file** next to **Location**, and pick the executable: `claude`, `codex`, `cursor-agent`, or `agy`.
 
 ## Choose who runs the Router
 
-Open **Settings → Router & Workers → Router** and pick a **Router engine**:
+Each thread picks its own Router. In a new thread, the bar under the message box shows the agent and model the Router will run on; click either to change it. Once you send the first message, the thread keeps that agent and model, and a new thread starts with your last pick.
 
-- **Claude Code** or **Codex**: the Router uses that agent and your account with it. The agent must be connected (and, for Codex, signed in).
-- **Owlto (built in)**: the Router uses a model you configure. Choose a **Model provider** (Anthropic, OpenAI, Google, DeepSeek, OpenRouter, or a custom OpenAI-compatible endpoint), a **Model**, and an **API key**. The key is optional for local endpoints.
+If the picked agent isn't connected, a notice above the message box says so, for example **Connect Claude Code for the Router**.
 
-The first-run guide asks the same question (**Who runs the Router?**). If you skipped it, a notice above the message box tells you what's missing, for example **Choose a model for the Router** or **Connect Claude Code for the Router**.
+The Router itself never edits files. Whichever agent runs it, it plans, dispatches workers, and reports. To change what it's told, use **Edit instructions** under **Router** in **Settings → Agents**. See [Router and workers](/docs/router-and-workers/).
 
-The Router itself never edits files. Whichever engine runs it, it plans, dispatches workers, and reports. See [Router and workers](/docs/router-and-workers/).
+## Set model tiers
 
-## Set worker models and permissions
+**Model tiers** in **Settings → Agents** is an ordered list of agent, model, and reasoning effort, from **Hard** at the top to **Easy** at the bottom. The Router picks a tier for each task by how hard it is: the hardest tasks go to the top tiers, simpler ones further down. An agent can appear in more than one tier, for example a strong model on top and a fast one near the bottom. Drag rows to reorder them, and use **Add** for another tier.
 
-Open **Settings → Router & Workers → Workers** to set, for each agent, the default model, effort, and permission. Permissions decide what a worker may do before it has to ask you:
+A project can keep its own tiers: open the project's settings, choose **Coding agents**, and turn on **Set for this project**. To point one message at one agent, type `@` and pick it.
+
+## Set permissions
+
+Each agent's permission, in its row under **Coding agents**, decides what its workers may do before they have to ask you:
 
 | Permission | What the worker can do |
 | --- | --- |
-| Read only | Read and search. Edits are not allowed. |
-| Workspace access | Edit files in its task folder. Anything beyond that asks you first. This is the default. |
-| Full access | Act on its own where the agent allows it. Exact behavior depends on the agent; Owlto shows a short description under each choice. |
+| Read only | Reads files only. Makes no changes. |
+| Approve for me | Edits project files. Safe steps beyond that are approved for you; it asks about the rest. |
+| Full access | Works beyond the project. Still asks when needed. |
 
-**Highest worker permission**, under **All workers** on the same tab, caps the permission the Router may ask for. A worker that uses its agent's own permission keeps it, so an agent set to Full access gets Full access. The default cap is Workspace access.
-
-To choose which agents a project uses, open the project's settings and go to **Coding agents**. Checked agents take tasks, top first. With none checked, any connected agent can. See [Run tasks across projects in parallel](/docs/parallel-tasks/).
+The permission is the most a worker on that agent gets: the Router can ask for less, never for more.

@@ -61,10 +61,16 @@ function setup(t, { http = true } = {}) {
 function recorder() {
   const items = new Map()
   const usage = []
+  const titles = []
   return {
     items,
     usage,
-    sink: { item: (item) => items.set(item.id, item), usage: (u) => usage.push(u) }
+    titles,
+    sink: {
+      item: (item) => items.set(item.id, item),
+      usage: (u) => usage.push(u),
+      title: (title) => titles.push(title)
+    }
   }
 }
 
@@ -118,6 +124,7 @@ test('Cursor runs a Router batch through the loopback Router tools', async (t) =
     'thoughts stay out of the thread; Router tools show their own name'
   )
   assert.equal(items[1].detail, '{"status":"running"}')
+  assert.deepEqual(first.titles, ['Route the batch'], 'the session title goes to the sink')
   assert.ok(items.every((i) => i.turnId === 'b1'))
   assert.deepEqual(first.usage, [
     {

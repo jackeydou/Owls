@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { defaultAgentConfigs, defaultProjectAgents } from '../../../shared/agents'
+import { defaultAgentConfigs } from '../../../shared/agents'
 import type {
   AcpAgentConnection,
   AgentConnection,
@@ -10,6 +10,7 @@ import type {
   ClaudeConnection,
   CodexConnection,
   Failure,
+  FolderTarget,
   NotesView,
   Project,
   Reply,
@@ -22,6 +23,8 @@ import type {
 import {
   defaultAppLogo,
   defaultExperimentsSettings,
+  defaultFeatureSettings,
+  defaultGuide,
   defaultLayoutSettings,
   paneWidthBounds
 } from '../../../shared/app'
@@ -38,6 +41,7 @@ import type {
 } from '../../../shared/projects'
 import { defaultRouterSettings } from '../../../shared/router'
 import { defaultSimulatorSettings } from '../../../shared/simulator'
+import { defaultThreadTitleSettings } from '../../../shared/thread-titles'
 import { WORKSPACE_ID } from '../../../shared/workspace'
 import { useCardsStore } from '../cards/store'
 import { backend } from '../remote/backend'
@@ -82,33 +86,27 @@ function unwrap<T>(reply: Reply<T>): T {
 export type SettingsTab =
   /** The user's profile, appearance, and updates, on one page. */
   | 'general'
-  /** Every coding agent on one page; `settingsAgent` says which agent's tab is open. */
+  /** The coding agents and the Router on one page; `settingsAgent` says which card is open. */
   | 'agents'
-  /** The Router and the defaults it gives new workers. */
-  | 'router'
   | 'memory'
   /** Token usage recorded on this device. */
   | 'usage'
   /** Threads the user archived out of the sidebar. */
   | 'archives'
   /**
-   * Tools workers use while building apps (Owlto's browser, the iOS Simulator, App Store
+   * Tools for building apps (GitHub, Owlto's browser, the iOS Simulator, App Store
    * Connect), one tab each; `settingsDevToolsTab` says which tab is open.
    */
   | 'devTools'
-  /** Switches for experimental features. */
-  | 'experiments'
-  | 'github'
+  /** Switches that turn features on or off. */
+  | 'features'
   /** One project's settings; `settingsProject` says which project and page. */
   | 'project'
   /** The workspace folder and its top-level folders. */
   | 'workspace'
-  /** The coding agents and models tasks in the workspace use. */
-  | 'workspaceAgents'
   /** Remote Router: paired devices and remote access. */
   | 'devices'
-export type RouterSettingsTab = 'router' | 'workers'
-export type DevToolsSettingsTab = 'browser' | 'simulator' | 'appStore'
+export type DevToolsSettingsTab = 'github' | 'browser' | 'simulator' | 'appStore'
 export const projectSettingsPages = [
   'general',
   'agents',
@@ -123,19 +121,23 @@ type State = {
   error: Failure | null
   /**
    * `chat` and `map` are the same space at two distances; `cards` is the user's
-   * knowledge library and boards; `projects` lists the Workspace and the projects; `pulls`
-   * lists agents' pull requests; `automations` lists scheduled tasks; `settings` replaces the
-   * whole window.
+   * knowledge library and boards; `projects` lists the Workspace and the projects;
+   * `automations` lists scheduled tasks; `settings` replaces the whole window.
    */
-  view: 'chat' | 'map' | 'cards' | 'projects' | 'pulls' | 'automations' | 'settings'
+  view: State['lastView'] | 'settings'
+  guideReturn: 'chat' | 'map' | 'cards' | 'projects' | 'automations'
+  showGuide(): void
+  leaveGuide(done?: boolean): Promise<void>
+  updateGuide(
+    change: Partial<AppSettings['guide']>,
+    result?: AppSettings['onboarding']
+  ): Promise<boolean>
   /** Where Settings returns to. */
-  lastView: 'chat' | 'map' | 'cards' | 'projects' | 'pulls' | 'automations'
+  lastView: State['guideReturn'] | 'guide'
   /** Survives leaving Settings, so reopening lands where the user was. */
   settingsTab: SettingsTab
-  /** The agent tab open on the Agents page; survives leaving Settings like `settingsTab`. */
-  settingsAgent: AgentProvider
-  /** The tab open on the Router & Workers page. */
-  settingsRouterTab: RouterSettingsTab
+  /** The agent card open on the Agents page, if any; survives leaving Settings like `settingsTab`. */
+  settingsAgent: AgentProvider | null
   /** The tab open on the Developer Tools page. */
   settingsDevToolsTab: DevToolsSettingsTab
   /** The project and page shown while `settingsTab` is `project`. */
@@ -160,8 +162,6 @@ type State = {
   showSettings(tab?: SettingsTab): void
   /** Opens Settings on one agent's tab of the Agents page. */
   showAgentSettings(provider: AgentProvider): void
-  /** Opens Settings on one tab of the Router & Workers page. */
-  showRouterSettings(tab: RouterSettingsTab): void
   /** Opens Settings on one tab of the Developer Tools page. */
   showDevToolsSettings(tab: DevToolsSettingsTab): void
   /** Opens Settings on one project's page, its general page by default. */
@@ -181,7 +181,6 @@ type State = {
   showCards(): void
   /** Lists the Workspace and every project as cards. */
   showProjects(): void
-  showPullRequests(): void
   /** Lists the scheduled automations. */
   showAutomations(): void
   focusProject(projectId: string | null): void
@@ -193,6 +192,10 @@ type State = {
   /** Opens the folder picker for where a new project goes; null when canceled. */
   chooseProjectsFolder(): Promise<string | null>
   /** Where workers run tasks that belong to no project; null when it could not be read. */
+  /** The user's home folder, for showing paths as `~/…`. */
+  homeFolder(): Promise<string | null>
+  /** Opens a folder Settings shows in the file manager; failures become the error toast. */
+  revealFolder(target: FolderTarget): Promise<void>
   workspaceFolder(): Promise<string | null>
   /** Picks and saves another workspace folder; resolves to whether one was saved. */
   selectWorkspaceFolder(): Promise<boolean>
@@ -294,9 +297,9 @@ export const useAppStore = create<State>((set, get) => {
       projects: [...state.projects.filter((p) => p.id !== project.id), project].sort((a, b) =>
         a.name.localeCompare(b.name)
       ),
-      routerProjectId: project.id,
-      threadId: null,
-      view: 'chat',
+      ...(state.view === 'guide'
+        ? {}
+        : { routerProjectId: project.id, threadId: null, view: 'chat' as const }),
       error: null
     }))
   }
@@ -313,10 +316,10 @@ export const useAppStore = create<State>((set, get) => {
     error: null,
     view: 'chat',
     lastView: 'chat',
+    guideReturn: 'projects',
     settingsTab: 'general',
-    settingsAgent: 'claude-code',
-    settingsRouterTab: 'router',
-    settingsDevToolsTab: 'browser',
+    settingsAgent: null,
+    settingsDevToolsTab: 'github',
     settingsProject: null,
     threadId: null,
     github: { status: 'signed-out', failure: null },
@@ -329,6 +332,7 @@ export const useAppStore = create<State>((set, get) => {
       theme: 'system',
       skin: 'standard',
       language: 'en',
+      sendKey: 'enter',
       appLogo: defaultAppLogo,
       sidebarCollapsed: false,
       claudeExecutablePath: null,
@@ -337,20 +341,23 @@ export const useAppStore = create<State>((set, get) => {
       router: defaultRouterSettings,
       memory: defaultMemorySettings,
       miniapps: defaultMiniappSettings,
+      titles: defaultThreadTitleSettings,
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,
+      features: defaultFeatureSettings,
       updateChannel: null,
-      pullRequestsVisible: true,
       pullRequestFollowUps: true,
       requestNotifications: true,
       usageData: true,
       workspacePath: null,
       appsPath: null,
       workspaceDismissed: [],
-      workspaceAgents: defaultProjectAgents,
+      agentTiers: [],
       connectedAgents: [],
       openInApp: null,
       profile: defaultProfile,
+      initialRouterPending: false,
+      guide: defaultGuide,
       onboarding: 'pending',
       remoteAccess: false,
       remoteRelay: false,
@@ -417,6 +424,9 @@ export const useAppStore = create<State>((set, get) => {
       const own = 'settings' in snapshot ? (snapshot as AppSnapshot) : null
       set((state) => ({
         loaded: true,
+        ...(own?.openGuide && !state.loaded && state.view === 'chat' && !latest
+          ? { view: 'guide' as const }
+          : {}),
         projects: snapshot.projects,
         settings: own ? own.settings : state.settings,
         // Waits for the first load: a repeated one must not leave a new thread's draft.
@@ -478,6 +488,16 @@ export const useAppStore = create<State>((set, get) => {
         set({ github: event.account })
         return
       }
+      if (event.type === 'initial-router') {
+        set(({ settings }) => ({
+          settings: {
+            ...settings,
+            initialRouterPending: false,
+            router: { ...settings.router, engine: event.engine, model: null }
+          }
+        }))
+        return
+      }
       if (event.type === 'profile') {
         set((state) => ({ settings: { ...state.settings, profile: event.profile } }))
         return
@@ -528,6 +548,35 @@ export const useAppStore = create<State>((set, get) => {
     gitHubSignOut: async () => {
       await action(() => window.owlto.gitHubSignOut())
     },
+    showGuide: () => {
+      onThisMac()
+      const { view, lastView } = get()
+      const previous = view === 'settings' ? lastView : view
+      set({
+        view: 'guide',
+        guideReturn: previous === 'guide' ? get().guideReturn : previous,
+        error: null
+      })
+    },
+    leaveGuide: async (done = false) => {
+      const { guideReturn, settings, updateGuide } = get()
+      // Commit completion before returning so a previously skipped shortcut never flashes.
+      if (settings.onboarding !== 'done' && (done || settings.onboarding === 'pending')) {
+        if (!(await updateGuide({}, done ? 'done' : 'skipped'))) return
+      }
+      if (get().view === 'guide') set({ view: guideReturn })
+    },
+    updateGuide: async (change, result) => {
+      const { guide, onboarding } = get().settings
+      const saved = await action(() =>
+        window.owlto.saveSettings({
+          guide: { ...guide, ...change },
+          onboarding: result ?? onboarding
+        })
+      )
+      if (saved) set({ settings: saved })
+      return Boolean(saved)
+    },
     showSettings: (tab) => {
       onThisMac()
       set((state) => ({
@@ -547,16 +596,6 @@ export const useAppStore = create<State>((set, get) => {
         error: null
       }))
     },
-    showRouterSettings: (tab) => {
-      onThisMac()
-      set((state) => ({
-        view: 'settings',
-        lastView: state.view === 'settings' ? state.lastView : state.view,
-        settingsTab: 'router',
-        settingsRouterTab: tab,
-        error: null
-      }))
-    },
     showDevToolsSettings: (tab) => {
       onThisMac()
       set((state) => ({
@@ -569,6 +608,17 @@ export const useAppStore = create<State>((set, get) => {
     },
     showProjectSettings: (projectId, page = 'general') => {
       onThisMac()
+      // The Apps project's settings live under Features → Mini apps.
+      const apps = get().projects.some((p) => p.id === projectId && p.fixed === 'apps')
+      if (apps) {
+        set((state) => ({
+          view: 'settings',
+          lastView: state.view === 'settings' ? state.lastView : state.view,
+          settingsTab: 'features',
+          error: null
+        }))
+        return
+      }
       set((state) => ({
         view: 'settings',
         lastView: state.view === 'settings' ? state.lastView : state.view,
@@ -619,10 +669,6 @@ export const useAppStore = create<State>((set, get) => {
     showProjects: () => {
       set({ view: 'projects', error: null })
     },
-    showPullRequests: () => {
-      onThisMac()
-      set({ view: 'pulls', error: null })
-    },
     showAutomations: () => {
       onThisMac()
       set({ view: 'automations', error: null })
@@ -638,6 +684,10 @@ export const useAppStore = create<State>((set, get) => {
     projectsFolder: async () => (await action(() => window.owlto.projectsFolder())) ?? null,
     chooseProjectsFolder: async () =>
       (await action(() => window.owlto.chooseProjectsFolder())) ?? null,
+    homeFolder: async () => (await action(() => window.owlto.homeFolder())) ?? null,
+    revealFolder: async (target) => {
+      await action(() => window.owlto.revealFolder(target))
+    },
     workspaceFolder: async () => (await action(() => window.owlto.workspaceFolder())) ?? null,
     selectWorkspaceFolder: async () => {
       const settings = await action(() => window.owlto.selectWorkspaceFolder())
@@ -789,24 +839,26 @@ export const useAppStore = create<State>((set, get) => {
           theme: settings.theme,
           skin: settings.skin,
           language: settings.language,
+          sendKey: settings.sendKey,
           appLogo: settings.appLogo,
           sidebarCollapsed: settings.sidebarCollapsed,
-          router: settings.router,
+          // An unrelated save in flight during the first connection must not restore the factory default.
+          ...(settings.router === get().settings.router ? {} : { router: settings.router }),
           memory: settings.memory,
           miniapps: settings.miniapps,
+          titles: settings.titles,
           layout: settings.layout,
           experiments: settings.experiments,
+          features: settings.features,
           updateChannel: settings.updateChannel,
-          pullRequestsVisible: settings.pullRequestsVisible,
           pullRequestFollowUps: settings.pullRequestFollowUps,
           requestNotifications: settings.requestNotifications,
           usageData: settings.usageData,
           openInApp: settings.openInApp,
-          onboarding: settings.onboarding,
           browser: settings.browser,
           simulator: settings.simulator,
           deviceIcons: settings.deviceIcons,
-          workspaceAgents: settings.workspaceAgents
+          agentTiers: settings.agentTiers
         })
       )
       if (saved) set({ settings: saved })

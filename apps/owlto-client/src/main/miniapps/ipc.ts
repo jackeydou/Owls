@@ -1,22 +1,31 @@
 import { randomUUID } from 'node:crypto'
-import { BrowserWindow, ipcMain, type WebContents } from 'electron'
+import { readFile, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import { z } from 'zod'
 import type { Reply } from '../../shared/app.js'
 import {
   MINIAPP_ACCESS_CHANNEL,
   MINIAPP_ASK_CHANNEL,
+  MINIAPP_SHARE_EXTENSION,
   MINIAPP_STREAM_CHANNEL,
   type MiniappAccessNeeded,
+  type MiniappAppearance,
   type MiniappAsk,
   type MiniappCapability,
   type MiniappDetail,
+  type MiniappShareExport,
+  type MiniappShareImport,
+  type MiniappShareOpen,
   type MiniappStreamText,
   miniappAnswerSchema,
   miniappAppSettingsUpdateSchema,
   miniappCallSchema,
+  miniappGrantSchema,
   miniappIdSchema,
   miniappMacAccessSchema,
-  miniappRevokeSchema
+  miniappShareTokenSchema,
+  miniappSkillTargetSchema
 } from '../../shared/miniapps.js'
 import { toFailure } from '../app/errors.js'
 import type { MiniappWindows } from './app-windows.js'
@@ -25,7 +34,11 @@ import { miniappDetail, saveMiniappSettings } from './details.js'
 import type { MiniappHotkeys } from './hotkeys.js'
 import type { MiniappOpener } from './open.js'
 import type { MiniappPanels } from './panels.js'
+import { removeMiniapp } from './remove.js'
 import type { MiniappService } from './service.js'
+import { SHARE_FILE_LIMIT } from './share.js'
+import type { MiniappSharing } from './sharing.js'
+import type { MiniappSkillInstaller } from './skill.js'
 import type { MiniappStore } from './store.js'
 import { MiniappAccessError, type MiniappSystem } from './system.js'
 
@@ -47,7 +60,11 @@ export function registerMiniappsIpc(
   },
   opener: MiniappOpener,
   hotkeys: MiniappHotkeys,
-  system: MiniappSystem
+  system: MiniappSystem,
+  /** Owlto's theme and language, for app windows and panels to show their app in. */
+  appearance: () => MiniappAppearance,
+  skill: MiniappSkillInstaller,
+  sharing: MiniappSharing
 ): void {
   const handle = <T>(
     channel: string,
@@ -162,12 +179,38 @@ export function registerMiniappsIpc(
     if (hotkeyChanged) hotkeys.sync(store.hotkeys())
     return detail(appId)
   })
-  handle('miniapps-revoke', (input, sender): MiniappDetail => {
+  handle('miniapps-set-grant', (input, sender): MiniappDetail => {
     fromMain(sender)
-    const { appId, capability } = miniappRevokeSchema.parse(input)
-    store.revoke(appId, capability)
+    const { appId, capability, allowed } = miniappGrantSchema.parse(input)
+    if (allowed) {
+      // Only what the manifest declares can be allowed, as when the app asks for it itself.
+      if (!(detail(appId).manifest?.permissions.includes(capability) ?? false))
+        throw new Error(`This app does not declare the "${capability}" permission.`)
+      store.grant(appId, capability)
+    } else store.revoke(appId, capability)
     bridge.forgetDecline(appId, capability)
     return detail(appId)
+  })
+  // Only the user deletes an app, from its settings in the main window, after confirming there.
+  handle('miniapps-remove', async (input, sender) => {
+    fromMain(sender)
+    await removeMiniapp(
+      {
+        miniapps,
+        store,
+        close: (appId) => {
+          windows.apps.close(appId)
+          windows.panels.close(appId)
+        },
+        forget: (appId) => {
+          bridge.forgetApp(appId)
+          system.forget(appId)
+        },
+        syncHotkeys: (entries) => hotkeys.sync(entries)
+      },
+      miniappIdSchema.parse(input)
+    )
+    return miniapps.list()
   })
   // From the settings dialog, or an app's window after a system call needed the access.
   handle('miniapps-open-system-settings', (input) =>
@@ -178,6 +221,63 @@ export function registerMiniappsIpc(
     const waiting = asks.get(askId)
     if (waiting?.sender === sender) waiting.resolve(allow)
   })
+  // Only the user, from the main window's Mini apps tab, writes into agents' skills folders.
+  handle('miniapps-skill-targets', (_input, sender) => {
+    fromMain(sender)
+    return skill.targets()
+  })
+  handle('miniapps-skill-install', (input, sender) => {
+    fromMain(sender)
+    return skill.install(miniappSkillTargetSchema.parse(input))
+  })
+  handle('miniapps-skill-remove', (input, sender) => {
+    fromMain(sender)
+    return skill.remove(miniappSkillTargetSchema.parse(input))
+  })
+  // Sharing: only the user, from the main window, saves an app's source or installs one.
+  const shareFilters = [{ name: 'Owlto app', extensions: [MINIAPP_SHARE_EXTENSION] }]
+  let shareFolder: string | null = null
+  const parentOf = (sender: WebContents) => BrowserWindow.fromWebContents(sender)
+  handle('miniapps-share-export', async (input, sender): Promise<MiniappShareExport> => {
+    fromMain(sender)
+    const packed = await sharing.pack(miniappIdSchema.parse(input))
+    if (packed.kind !== 'ready') return packed
+    const options = {
+      defaultPath: join(shareFolder ?? app.getPath('downloads'), packed.fileName),
+      filters: shareFilters
+    }
+    const parent = parentOf(sender)
+    const result = parent
+      ? await dialog.showSaveDialog(parent, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return { kind: 'canceled' }
+    await writeFile(result.filePath, packed.text, 'utf8')
+    shareFolder = dirname(result.filePath)
+    return { kind: 'saved', fileName: basename(result.filePath) }
+  })
+  handle('miniapps-share-open', async (_input, sender): Promise<MiniappShareOpen> => {
+    fromMain(sender)
+    const options = {
+      defaultPath: shareFolder ?? app.getPath('downloads'),
+      properties: ['openFile' as const],
+      filters: shareFilters
+    }
+    const parent = parentOf(sender)
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options)
+    const path = result.filePaths[0]
+    if (result.canceled || !path) return { kind: 'canceled' }
+    shareFolder = dirname(path)
+    // Checked before reading, so a huge file is never loaded.
+    if ((await stat(path)).size > SHARE_FILE_LIMIT) return { kind: 'invalid', problem: 'tooLarge' }
+    return sharing.open(await readFile(path, 'utf8'))
+  })
+  handle('miniapps-share-import', (input, sender): Promise<MiniappShareImport> => {
+    fromMain(sender)
+    return sharing.install(miniappShareTokenSchema.parse(input))
+  })
+  handle('miniapps-appearance', () => appearance())
   handle('miniapps-hide-panel', (_input, sender) => {
     const appId = windows.panels.appOf(sender)
     if (appId) windows.panels.hide(appId)

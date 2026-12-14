@@ -1,12 +1,15 @@
 # Note directives
 
-A note can hold a block that Owlto draws instead of text. The first one is `::html`:
-an HTML page that runs inside the note, kept in its own file so the note stays short.
+A note can hold a block that Owlto draws instead of text. `::html` is an HTML page that runs
+inside the note, kept in its own file so the note stays short. `::app` is a card for an Owlto
+mini app that opens the app's window.
 
 ```markdown
 Q3 pricing at a glance:
 
 ::html{src="pricing.html" height=360 title="Q3 pricing"}
+
+::app{id="english-grammar"}
 ```
 
 ## Syntax
@@ -17,7 +20,8 @@ Q3 pricing at a glance:
   other text, stays text.
 - Attributes: `key="value"`, `key='value'`, or `key=value`, separated by spaces. Anything
   else on the line leaves it as text.
-- Known names: `html`. An unknown name stays text, so other tools' directives are untouched.
+- Known names: `app`, `html`. An unknown name stays text, so other tools' directives are
+  untouched.
 - The parser lives in `src/shared/note-directives.ts`; the iOS app mirrors it in
   `MarkdownParser.swift` (`NoteDirective`), with the same cases in both test suites.
 
@@ -28,6 +32,19 @@ Q3 pricing at a glance:
 | `src` | The page, relative to the note's files folder: `pricing.html`, `charts/q3.html`. No `..`, leading `/`, scheme, or hidden segment. |
 | `height` | The frame's height in CSS pixels until the page reports its own (80–2000, default 320). |
 | `title` | The label above the frame; `src` otherwise. |
+
+### `::app`
+
+| Attribute | Meaning |
+| --- | --- |
+| `id` | The mini app: its folder name in the Apps folder, lowercase words joined by hyphens, at most 64 characters. |
+| `title` | The name to show where the app is not found, such as on iOS; the app's own name otherwise. |
+
+The card never runs the app inside the note or message. It shows the app's name and an Open
+button that builds the app and opens its window, or its floating panel when the manifest
+declares one, as the Mini apps list does. A missing app, a bad `id`, or the mini apps
+experiment being off shows as a line on the card instead of the button. It needs no files
+folder, so it is also the one directive messages draw (`MESSAGE_DIRECTIVE_NAMES`).
 
 ## Files
 
@@ -50,13 +67,17 @@ Q3 pricing at a glance:
   with its block while the caret is elsewhere, as tables do; the pencil button, or moving
   the caret onto the line, shows its Markdown.
 - Board tiles (`CardBody`): `remarkNoteDirectives` turns the line into a code block of a
-  private language that a Streamdown custom renderer draws, as a compact stand-in.
-- Messages are not notes: a directive line in a Router or worker reply stays text.
+  private language that a Streamdown custom renderer draws, as a compact stand-in. An `::app`
+  card there has no Open button, since clicking the tile opens the note.
+- Messages (`ConversationItem`): `remarkMessageDirectives` draws only `::app` lines, as cards
+  with an Open button. Other directive lines in a Router or worker reply stay text, since a
+  message has no files folder.
 - iOS: a note shows the page in a WKWebView (`Owlto/UI/NoteHTMLView.swift`), with a reload
   button; see "iOS" under Isolation. The phone reads the files from the same iCloud folder as
   the note (`Notes/assets/<noteId>/`), downloading a file iCloud holds only in the cloud before
   serving it, so pages show only once the Mac's notes sync through iCloud. Messages keep a
-  stand-in card naming the page.
+  stand-in card naming the page. An `::app` line shows as a card naming the app, saying it
+  opens in Owlto on the Mac.
 
 ## Isolation
 
@@ -145,8 +166,8 @@ Planned, in no fixed order. Each one updates this doc when it lands.
 - **iOS name resolution.** The phone's rule list cannot see where a name resolves, so a
   public name pointing at a private address gets through there. Closing it needs a proxy
   or a resolver check WebKit does not offer to apps.
-- **Directives in messages.** Router and worker replies keep directive lines as text; a
-  message has no files folder of its own yet.
+- **Directives in messages.** Router and worker replies draw `::app` only; other directives
+  stay text, since a message has no files folder of its own yet.
 - **Click to run.** Pages run as soon as the note opens. A setting could hold synced or
   agent-written pages until the user clicks.
 

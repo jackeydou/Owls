@@ -14,6 +14,13 @@ final class AppNav {
   var creatingThread = false
 }
 
+/// Whether the Notes tab shows, set in Settings and kept on this phone. Off by default, like
+/// Notes on the Mac (Settings → Features); not read from a Mac, since the phone's notes come
+/// from iCloud and its Macs may disagree.
+enum NotesTab {
+  static let storageKey = "notesTab"
+}
+
 extension View {
   /// The dock at the bottom of a tab's first page. It belongs to that page, not to the window,
   /// so a page pushed over it (a thread, a worker, a note) covers it with its own bottom bar,
@@ -69,74 +76,63 @@ private struct SideDockHost: ViewModifier {
   }
 }
 
-/// The three places and one round button for a new thread or note, in place of the system tab
-/// bar: a floating bar at the bottom of each tab's first page, or, with `vertical`, a column
-/// for the system's bar at the side, which also carries Settings.
+/// The places and one round button for a new thread or note, in place of the system tab bar: a
+/// floating bar at the bottom of each tab's first page, or, with `vertical`, a column for the
+/// system's bar at the side, which also carries Settings. The places are icons only; Notes is
+/// one of them only while it is switched on in Settings.
 struct Dock: View {
   var vertical = false
   @Environment(AppNav.self) private var nav
   @Environment(RemoteHub.self) private var hub
+  @AppStorage(NotesTab.storageKey) private var notesTab = false
 
   var body: some View {
     if vertical {
       VStack(spacing: 10) {
         SettingsButton(always: true)
         newButton
-        VStack(spacing: 4) {
-          item(.threads, title: "Threads", systemImage: "bubble.left", named: false)
-          item(.inbox, title: "Needs You", systemImage: "tray", badge: hub.attention.count, named: false)
-          item(.notes, title: "Notes", systemImage: "doc.text", named: false)
-        }
-        .padding(4)
-        .owlCard(Theme.card, radius: 26, stroke: Theme.border.opacity(0.6))
+        VStack(spacing: 4) { items }
+          .padding(4)
+          .owlCard(Theme.card, radius: 26, stroke: Theme.border.opacity(0.6))
       }
       .padding(.bottom, 8)
     } else {
-      // Under a narrow column the tab in front drops its name rather than cutting it short.
-      ViewThatFits(in: .horizontal) {
-        bar(names: true)
-        bar(names: false)
+      HStack(spacing: 10) {
+        HStack(spacing: 4) { items }
+          .padding(.horizontal, 8)
+          .frame(height: 60)
+          .owlCard(Theme.card, radius: 30, stroke: Theme.border.opacity(0.6))
+        Spacer(minLength: 0)
+        newButton
       }
+      .frame(maxWidth: 460)
+      .padding(.horizontal, 16)
+      .padding(.bottom, 8)
     }
-  }
-
-  private func bar(names: Bool) -> some View {
-    HStack(spacing: 10) {
-      HStack(spacing: 4) {
-        item(.threads, title: "Threads", systemImage: "bubble.left", named: names)
-        item(.inbox, title: "Needs You", systemImage: "tray", badge: hub.attention.count, named: names)
-        item(.notes, title: "Notes", systemImage: "doc.text", named: names)
-      }
-      .padding(.horizontal, 8)
-      .frame(height: 60)
-      .owlCard(Theme.card, radius: 30, stroke: Theme.border.opacity(0.6))
-      newButton
-    }
-    .frame(maxWidth: 460)
-    .padding(.horizontal, 16)
-    .padding(.bottom, 8)
   }
 
   @ViewBuilder
-  private func item(_ tab: RootView.Tab, title: LocalizedStringKey, systemImage: String, badge: Int = 0, named: Bool) -> some View {
+  private var items: some View {
+    item(.threads, title: "Threads", systemImage: "bubble.left")
+    item(.inbox, title: "Needs You", systemImage: "tray", badge: hub.attention.count)
+    if notesTab { item(.notes, title: "Notes", systemImage: "doc.text") }
+  }
+
+  private func item(_ tab: RootView.Tab, title: LocalizedStringKey, systemImage: String, badge: Int = 0) -> some View {
     let selected = nav.tab == tab
-    Button {
+    return Button {
       nav.tab = tab
     } label: {
-      HStack(spacing: 7) {
-        Image(systemName: systemImage).font(.system(size: 17, weight: .semibold))
-        if selected && named { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize() }
-        if selected && named && badge > 0 { count(badge) }
-      }
-      .foregroundStyle(selected ? Theme.foreground : Theme.secondary)
-      .frame(maxWidth: selected && !vertical ? .infinity : nil)
-      .frame(minWidth: vertical ? 44 : 64, minHeight: 44)
-      .background(selected ? Theme.raised : .clear, in: Capsule())
-      .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
-      .overlay(alignment: .topTrailing) {
-        if (!selected || !named) && badge > 0 { count(badge).offset(x: vertical ? 3 : -8, y: vertical ? -1 : 4) }
-      }
-      .contentShape(Capsule())
+      Image(systemName: systemImage)
+        .font(.system(size: 17, weight: .semibold))
+        .foregroundStyle(selected ? Theme.foreground : Theme.secondary)
+        .frame(minWidth: vertical ? 44 : 64, minHeight: 44)
+        .background(selected ? Theme.raised : .clear, in: Capsule())
+        .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
+        .overlay(alignment: .topTrailing) {
+          if badge > 0 { count(badge).offset(x: vertical ? 3 : -8, y: vertical ? -1 : 4) }
+        }
+        .contentShape(Capsule())
     }
     .buttonStyle(PressStyle())
     .accessibilityLabel(Text(title))

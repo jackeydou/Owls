@@ -1,0 +1,1 @@
+- Settings: choose Enter or Command-Enter to send messages in General.

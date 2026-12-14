@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Router, SessionItem } from '../../../shared/app'
 import { CARD_BODY_LIMIT } from '../../../shared/cards'
+import { useAppStore } from '../app/store'
 import { titleFrom } from '../cards/CardActions'
 import { useCardsStore } from '../cards/store'
 import { useViewingRemote } from '../remote/viewing'
@@ -85,6 +86,7 @@ function SelectionToolbar({
   const remote = useViewingRemote()
   const startForward = useRouterStore((s) => s.startForward)
   const startCapture = useCardsStore((s) => s.startCapture)
+  const notesOn = useAppStore((s) => s.settings.features.notes)
   const [copied, setCopied] = useState(false)
   const { refs, floatingStyles, isPositioned, middlewareData } = useFloating({
     placement: 'top',
@@ -143,21 +145,23 @@ function SelectionToolbar({
               done()
             }}
           />
-          <IconButton
-            size="sm"
-            label={t('router.saveSelection')}
-            tooltip={t('router.saveSelection')}
-            icon={<CardPlusIcon size={15} />}
-            onClick={() => {
-              startCapture({
-                source,
-                title: titleFrom(text),
-                preview: text,
-                projectId: router.projectId
-              })
-              done()
-            }}
-          />
+          {notesOn ? (
+            <IconButton
+              size="sm"
+              label={t('router.saveSelection')}
+              tooltip={t('router.saveSelection')}
+              icon={<CardPlusIcon size={15} />}
+              onClick={() => {
+                startCapture({
+                  source,
+                  title: titleFrom(text),
+                  preview: text,
+                  projectId: router.projectId
+                })
+                done()
+              }}
+            />
+          ) : null}
         </>
       )}
     </div>,

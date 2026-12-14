@@ -1,0 +1,1 @@
+- Settings: folder and file paths show as one compact line with ~ for home, Show in Finder on click, and Change / Use default inside it.

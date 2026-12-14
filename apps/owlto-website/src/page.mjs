@@ -55,7 +55,10 @@ function head({ t, locale, version }) {
     image: `${SITE_URL}/assets/og.png`,
     screenshot: `${SITE_URL}/assets/og.png`,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    featureList: Object.values(t.features.items).map((item) => item.title),
+    featureList: [
+      ...Object.values(t.highlights.items).map((item) => item.label),
+      ...Object.values(t.features.items).map((item) => item.title)
+    ],
     sameAs: [REPO_URL],
     publisher: { '@id': `${SITE_URL}/#org` }
   }
@@ -411,6 +414,40 @@ function mapArt() {
 <g class="map-hub"><circle cx="160" cy="100" r="24"/><circle cx="151" cy="97" r="7.5" fill="#fff"/><circle cx="169" cy="97" r="7.5" fill="#fff"/><circle cx="152" cy="98" r="2.8" fill="#151515" stroke="none"/><circle cx="168" cy="98" r="2.8" fill="#151515" stroke="none"/><path d="M157 104 q3 -2 6 0 q-1 5 -3 6 q-2 -1 -3 -6z" fill="#FFB000" stroke-width="1.5"/></g></svg>`
 }
 
+// Real app screenshots, one per theme and locale, swapped by the site theme.
+const SHOT_SIZE = { width: 1600, height: 950 }
+
+function highlights({ t, locale }) {
+  const p = locale.prefix
+  const h = t.highlights
+  const rows = Object.entries(h.items)
+    .map(([id, item]) => {
+      const beta =
+        item.beta === false || id === 'team' ? '' : `<span class="beta">${esc(h.beta)}</span>`
+      const shot = (theme) =>
+        `<img class="shot-${theme}" src="${p}assets/shots/${id}-${theme}-${locale.code}.webp" width="${SHOT_SIZE.width}" height="${SHOT_SIZE.height}" alt="${theme === 'light' ? esc(item.alt) : ''}" loading="lazy" decoding="async">`
+      return `<li class="highlight highlight-${id} reveal">
+      <div class="highlight-copy">
+        <p class="highlight-label">${esc(item.label)}${beta}</p>
+        <h3>${esc(item.title)}</h3>
+        <p>${esc(item.text)}</p>
+        <ul class="chips">${item.chips.map((chip) => `<li>${esc(chip)}</li>`).join('')}</ul>
+      </div>
+      <figure class="shot">${shot('light')}${shot('dark')}</figure>
+    </li>`
+    })
+    .join('\n    ')
+  return `<section class="section highlights-section" id="new">
+  <div class="section-head reveal">
+    <p class="kicker">${esc(h.kicker)}</p>
+    <h2>${esc(h.title)}</h2>
+  </div>
+  <ol class="highlights">
+    ${rows}
+  </ol>
+</section>`
+}
+
 function features({ t, locale }) {
   const p = locale.prefix
   const f = t.features.items
@@ -419,7 +456,7 @@ function features({ t, locale }) {
       <h3>${esc(item.title)}</h3>
       <p>${esc(item.text)}</p>
     </li>`
-  const lanes = ['claude-code', 'codex', 'cursor']
+  const lanes = ['claude-code', 'codex', 'cursor', 'antigravity']
     .map(
       (id, index) =>
         `<div class="lane" style="--i:${index}"><img src="${p}assets/owls/working/${id}.svg" width="34" height="34" alt="" loading="lazy"><i><b></b></i></div>`
@@ -446,21 +483,31 @@ function features({ t, locale }) {
       `<div class="diff"><code class="del">- color: #fff;</code><code class="add">+ color: var(--surface);</code><code class="add">+ color-scheme: light dark;</code></div>`
     )}
     ${card(
-      'prs',
-      f.prs,
-      `<div class="prs">${f.prs.rows.map(([name, state], index) => `<div class="pr pr-${index}"><i></i><b>${esc(name)}</b><span>${esc(state)}</span></div>`).join('')}</div>`
+      'browser',
+      f.browser,
+      `<div class="mini-browser"><div class="mini-url"><i></i><i></i><i></i><span>${esc(f.browser.url)}</span></div><div class="mini-page"><b></b><b></b><span class="handoff">${esc(f.browser.handoff)}</span></div></div>`
     )}
     ${card(
-      'notes',
-      f.notes,
-      `<div class="notes">${f.notes.tags.map((tag, index) => `<span class="note note-${index}">#${esc(tag)}</span>`).join('')}</div>`
+      'simulator',
+      f.simulator,
+      `<div class="mini-phone"><div class="phone"><i class="phone-island"></i><b></b><b></b><b></b><span class="tap"></span></div></div>`
     )}
-    ${card('open', f.openIn, `<div class="marquee"><div>${apps}${apps}</div></div>`)}
+    ${card(
+      'appstore',
+      f.appStore,
+      `<ol class="ship">${f.appStore.steps.map((step, index) => `<li style="--i:${index}"><i></i><span>${esc(step)}</span></li>`).join('')}</ol>`
+    )}
+    ${card(
+      'automations',
+      f.automations,
+      `<div class="schedule">${f.automations.rows.map(([when, what], index) => `<div class="sched sched-${index}"><b>${esc(when)}</b><span>${esc(what)}</span></div>`).join('')}</div>`
+    )}
     ${card(
       'usage',
       f.usage,
       `<div class="usage">${[72, 46, 88].map((value, index) => `<i style="--v:${value}%;--i:${index}"><b></b></i>`).join('')}</div>`
     )}
+    ${card('open', f.openIn, `<div class="marquee"><div>${apps}${apps}</div></div>`)}
   </ul>
   <ul class="more reveal">
     ${t.features.more.map((item) => `<li>${ICONS.check}<span>${esc(item)}</span></li>`).join('\n    ')}
@@ -620,6 +667,7 @@ ${nav({ ...context, home: '' })}
 ${hero(context)}
 ${chaos(context)}
 ${demo(context)}
+${highlights(context)}
 ${features(context)}
 ${start(context)}
 ${trust(context)}

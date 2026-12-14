@@ -299,6 +299,26 @@ export const FileIcon = createIcon(
     <path d="M9 2 L9 4.75 C9 5.302 9.448 5.75 10 5.75 L12.75 5.75" />
   </g>
 )
+export const FileExportIcon = createIcon(
+  'FileExport',
+  'outline',
+  <g>
+    <path d="M7.5 14 L5.25 14 C4.145 14 3.25 13.105 3.25 12 L3.25 4 C3.25 2.895 4.145 2 5.25 2 L9 2 L12.75 5.75 L12.75 6.75" />
+    <path d="M9 2 L9 4.75 C9 5.302 9.448 5.75 10 5.75 L12.75 5.75" />
+    <path d="M10.25 14.375 L10.25 13.125 A2.25 2.25 0 0 1 12.5 10.875 L14.5 10.875" />
+    <path d="M13 9.375 L14.5 10.875 L12.75 12.625" />
+  </g>
+)
+export const FileImportIcon = createIcon(
+  'FileImport',
+  'outline',
+  <g>
+    <path d="M4.25 8.5 L4.25 4 C4.25 2.895 5.145 2 6.25 2 L10 2 L13.75 5.75 L13.75 12 C13.75 13.105 12.855 14 11.75 14 L6.25 14 C5.145 14 4.25 13.105 4.25 12 L4.25 11.5" />
+    <path d="M10 2 L10 4.75 C10 5.302 10.448 5.75 11 5.75 L13.75 5.75" />
+    <line x1="1.75" y1="10" x2="9.25" y2="10" />
+    <path d="M7 7.75 L9.25 10 L7 12.25" />
+  </g>
+)
 export const FileCodeIcon = createIcon(
   'FileCode',
   'outline',
@@ -316,6 +336,14 @@ export const FlaskIcon = createIcon(
     <path d="M6.25 2 L6.25 6.264 C6.25 6.419 6.214 6.572 6.144 6.711 L3.474 12.053 C3.141 12.718 3.625 13.5 4.368 13.5 L11.632 13.5 C12.375 13.5 12.859 12.718 12.526 12.053 L9.856 6.711 C9.786 6.572 9.75 6.419 9.75 6.264 L9.75 2" />
     <line x1="5" y1="2" x2="11" y2="2" />
     <line x1="4.375" y1="10.25" x2="11.625" y2="10.25" />
+  </g>
+)
+export const ToggleIcon = createIcon(
+  'Toggle',
+  'outline',
+  <g>
+    <rect x="1.75" y="4.25" width="12.5" height="7.5" rx="3.75" />
+    <circle cx="10.5" cy="8" r="1.75" />
   </g>
 )
 export const FolderIcon = createIcon(
@@ -339,6 +367,14 @@ export const FolderOpenTiltIcon = createIcon(
   <g>
     <path d="M1.609 13.188 L2.129 5.121 C2.197 4.069 3.071 3.25 4.125 3.25 L5.33 3.25 C5.914 3.25 6.469 3.505 6.849 3.948 L7.151 4.302 C7.531 4.745 8.086 5 8.67 5 L11.25 5 C11.802 5 12.25 5.448 12.25 6 L12.25 7" />
     <path d="M5.183 7 L12.785 7 C13.489 7 13.973 7.709 13.716 8.364 L12.249 12.114 C12.099 12.498 11.729 12.75 11.317 12.75 L3.715 12.75 C3.011 12.75 2.527 12.041 2.784 11.386 L4.251 7.636 C4.401 7.252 4.771 7 5.183 7 Z" />
+  </g>
+)
+export const FolderPenIcon = createIcon(
+  'FolderPen',
+  'outline',
+  <g>
+    <path d="M7 12.75 L4.25 12.75 C3.145 12.75 2.25 11.855 2.25 10.75 L2.25 5.25 C2.25 4.145 3.145 3.25 4.25 3.25 L5.33 3.25 C5.914 3.25 6.469 3.505 6.849 3.948 L7.151 4.302 C7.531 4.745 8.086 5 8.67 5 L12.875 5 C13.358 5 13.75 5.392 13.75 5.875 L13.75 6.75" />
+    <path d="M12.674 8.924 L13.576 9.826 C13.81 10.06 13.81 10.44 13.576 10.674 L10.676 13.574 C10.563 13.687 10.411 13.75 10.251 13.75 L8.75 13.75 L8.75 12.249 C8.75 12.089 8.813 11.937 8.926 11.824 L11.826 8.924 C12.06 8.69 12.44 8.69 12.674 8.924 Z" />
   </g>
 )
 export const FolderPlusIcon = createIcon(
@@ -426,6 +462,15 @@ export const InfoIcon = createIcon(
     <circle cx="8" cy="8" r="6" />
     <line x1="8" y1="7.25" x2="8" y2="11" />
     <circle cx="8" cy="4.85" r="0.825" fill="currentColor" stroke="none" />
+  </g>
+)
+export const CircleHelpIcon = createIcon(
+  'CircleHelp',
+  'outline',
+  <g>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M6.3 6.4a1.75 1.75 0 1 1 2.45 1.6c-.45.2-.75.62-.75 1.1v.15" />
+    <circle cx="8" cy="11.15" r="0.825" fill="currentColor" stroke="none" />
   </g>
 )
 export const KeyIcon = createIcon(

@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync
 } from 'node:fs'
@@ -11,6 +12,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
 import {
   MINIAPP_SCHEME,
+  type MiniappAppearance,
   type MiniappBuild,
   type MiniappManifest,
   type MiniappSummary,
@@ -26,7 +28,13 @@ import {
   serveSandboxedFile
 } from '../app/sandboxed-files.js'
 import type { MiniappWindowSize } from './app-windows.js'
-import { buildMiniapp, esbuildBinary, miniappResource, miniappRuntimeDir } from './builder.js'
+import {
+  buildMiniapp,
+  esbuildBinary,
+  miniappResource,
+  miniappRuntimeDir,
+  withMiniappAppearance
+} from './builder.js'
 
 /** `owlto.app.json` as read: checked, or why it does not parse. */
 export type ManifestRead = { ok: true; manifest: MiniappManifest } | { ok: false; problem: string }
@@ -60,7 +68,9 @@ export class MiniappService {
     /** Told whenever the list of apps or their build state may have changed. */
     private readonly changed: () => void = () => {},
     /** The hosts the user approved for an app; only declared ones reach its page. */
-    private readonly approvedHosts: (appId: string) => string[] = () => []
+    private readonly approvedHosts: (appId: string) => string[] = () => [],
+    /** Owlto's theme and language, marked on each app page it serves; null leaves pages as built. */
+    private readonly appearance: () => MiniappAppearance | null = () => null
   ) {}
 
   private home(): string {
@@ -96,6 +106,23 @@ export class MiniappService {
     if (!build.ok)
       return `The last build of "${id.data}" failed. Fix the errors app_build reported and build again until it passes.`
     return null
+  }
+
+  /**
+   * Deletes the app's folder from the Apps folder: its source, its build output under
+   * `.owlto`, and anything else in it. Waits for a build in progress first, so the build cannot
+   * write the folder back. Throws when there is no such app. The data Owlto keeps for the app
+   * elsewhere is `MiniappStore.forget`'s.
+   */
+  async remove(appId: string): Promise<void> {
+    const id = miniappIdSchema.parse(appId)
+    const folder = this.dir(id)
+    if (!existsSync(folder) || !statSync(folder).isDirectory())
+      throw new Error(`There is no mini app "${id}" in the Apps folder.`)
+    await this.builds.get(id)?.catch(() => {})
+    rmSync(folder, { recursive: true, force: true })
+    this.lastBuilds.delete(id)
+    this.changed()
   }
 
   /** The app's latest build this session, or null before one ran. */
@@ -159,6 +186,10 @@ export class MiniappService {
       type: read.type,
       method: request.method,
       limit: MAX_FILE_BYTES,
+      page: (html) => {
+        const appearance = this.appearance()
+        return appearance ? withMiniappAppearance(html, appearance) : html
+      },
       csp: sandboxedCsp({ hosts: this.allowedHosts(read.host) })
     })
   }
@@ -186,6 +217,16 @@ export class MiniappService {
 
   private dir(appId: string): string {
     return join(this.home(), appId)
+  }
+
+  /** The Apps folder, where every app has its own folder. */
+  appsFolder(): string {
+    return this.home()
+  }
+
+  /** The app's folder, whether or not it exists. */
+  folder(appId: string): string {
+    return this.dir(miniappIdSchema.parse(appId))
   }
 
   /**

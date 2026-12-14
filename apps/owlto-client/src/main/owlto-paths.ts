@@ -102,6 +102,11 @@ export function browserHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'browser')
 }
 
+/** Site icons for web links in messages, cached per host. */
+export function faviconsHome(dataRoot = getDataRoot()): string {
+  return join(dataRoot, 'favicons')
+}
+
 /** The iOS Simulator panel's files: the screenshots workers take of their device. */
 export function simulatorHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'simulator')
@@ -115,6 +120,11 @@ export function memoryDreamingHome(dataRoot = getDataRoot()): string {
 /** The empty working directory mini app AI requests run in; they read no project either. */
 export function miniappAiHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'miniapp-ai')
+}
+
+/** The empty working directory thread titles are written in; they read no project. */
+export function threadTitlesHome(dataRoot = getDataRoot()): string {
+  return join(dataRoot, 'thread-titles')
 }
 
 function bootstrapPath(): string {

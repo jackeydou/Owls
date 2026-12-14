@@ -205,7 +205,7 @@ test('invalid tool arguments, including a permission the Router may not choose, 
   service.close()
 })
 
-test("the permission cap does not lower the permission set in an agent's settings", async () => {
+test("workers get the permission set in the agent's settings", async () => {
   const { service, router, current, created, settings } = harness([
     () =>
       fauxAssistantMessage([fauxToolCall('dispatch_task', { goal: 'Refactor' })], {
@@ -215,7 +215,6 @@ test("the permission cap does not lower the permission set in an agent's setting
   ])
   settings.agents.codex.permission = 'full-access'
   settings.agents['claude-code'].permission = 'full-access'
-  assert.equal(settings.router.maxPermission, 'workspace-write')
   service.send({ routerId: router.id, commandId: crypto.randomUUID(), text: 'Refactor it' })
   await waitFor(() => current().status === 'idle' && created.length === 1, 'dispatch')
   assert.equal(created[0].permission, 'full-access')
@@ -372,8 +371,7 @@ test('the engine factory refuses to run without a stored key', async () => {
       settings: {
         engine: 'claude-code',
         model: null,
-        owlto: owltoModel,
-        maxPermission: 'read-only'
+        owlto: owltoModel
       }
     })
   assert.equal(on('owlto', null).code, 'router_model_unconfigured')

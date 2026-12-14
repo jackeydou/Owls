@@ -1,17 +1,24 @@
-import { AppStoreIcon, GlobeIcon, SmartphoneIcon } from '@renderer/components/ui/icons'
+import {
+  AppStoreIcon,
+  GitPullRequestIcon,
+  GlobeIcon,
+  SmartphoneIcon
+} from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import { AppStoreAccountSettings } from '../app-store/SettingsAppStore'
 import { BrowserSettings, SimulatorSettings } from './SettingsBrowser'
+import { GitHubSettings } from './SettingsGitHub'
 import { SettingsTabs } from './SettingsTabs'
 import { type DevToolsSettingsTab, useAppStore } from './store'
 
 const DEV_TOOL_PANES: Record<DevToolsSettingsTab, () => React.JSX.Element> = {
+  github: GitHubSettings,
   browser: BrowserSettings,
   simulator: SimulatorSettings,
   appStore: AppStoreAccountSettings
 }
 
-/** Owlto's browser, the iOS Simulator, and App Store Connect, one tab each. */
+/** GitHub, Owlto's browser, the iOS Simulator, and App Store Connect, one tab each. */
 export function DevToolsSettingsPane() {
   const { t } = useTranslation()
   const current = useAppStore((s) => s.settingsDevToolsTab)
@@ -24,6 +31,7 @@ export function DevToolsSettingsPane() {
       <SettingsTabs<DevToolsSettingsTab>
         label={t('devTools.title')}
         tabs={[
+          { id: 'github', label: t('github.title'), icon: <GitPullRequestIcon size={15} /> },
           { id: 'browser', label: t('browserSettings.title'), icon: <GlobeIcon size={15} /> },
           {
             id: 'simulator',
