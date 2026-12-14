@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import type { Router } from '../../../shared/app'
 import { useAppStore } from '../app/store'
 import { useDreamingStore, useDreamLocked } from '../memory/dreaming'
-import { SetupCard, useSetupCardVisible } from '../onboarding/SetupCard'
 import { useViewingRemote } from '../remote/viewing'
 import { threadTitle, useThreadTitle } from './activity'
 import { useDraftAttachments } from './DraftAttachments'
@@ -56,7 +55,6 @@ export function RouterChat() {
   const locked = useDreamLocked(router?.id)
   // Agents connect as the app starts, so a working setup must not flash a setup notice.
   const starting = useStartingAgent(setup)
-  const setupCard = useSetupCardVisible()
   const [renaming, setRenaming] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: closes the field when the thread changes.
   useEffect(() => setRenaming(false), [threadId])
@@ -95,9 +93,7 @@ export function RouterChat() {
           editor={
             // A thread the user sent to Dreaming takes no input until the run ends.
             <div className="router-editor-lock" inert={locked}>
-              {setupCard ? (
-                <SetupCard />
-              ) : starting ? (
+              {starting ? (
                 <RouterStarting agent={starting} />
               ) : setup ? (
                 <RouterSetupNotice need={setup} />

@@ -76,26 +76,34 @@ function AgentDetails({ provider, tools }: { provider: AgentProvider; tools: boo
  * Every coding agent, connected or not: its account and the most access its workers get.
  * A row opens to the account, location, and tools.
  */
-function CodingAgents() {
+export function CodingAgents({ guide = false }: { guide?: boolean }) {
   const { t } = useTranslation()
   const ready = useReadyAgents()
   const expanded = useAppStore((s) => s.settingsAgent)
-  const [open, setOpen] = useState<AgentProvider | null>(expanded)
+  const [open, setOpen] = useState<AgentProvider | null>(guide ? null : expanded)
   return (
     <>
-      <h3 className="owlto-settings-heading">{t('agentsPage.coding')}</h3>
-      <div className="owlto-agent-list-header owlto-agent-columns connections">
-        <span />
-        <span>{t('permission')}</span>
-        <span />
-      </div>
+      {guide ? null : (
+        <>
+          <h3 className="owlto-settings-heading">{t('agentsPage.coding')}</h3>
+          <div className="owlto-agent-list-header owlto-agent-columns connections">
+            <span />
+            <span>{t('permission')}</span>
+            <span />
+          </div>
+        </>
+      )}
       <ul className="owlto-agent-list" aria-label={t('agentsPage.coding')}>
         {providerSchema.options.map((provider) => (
           <li key={provider}>
             <div className="owlto-agent-columns connections">
               <AgentName provider={provider} />
               {ready.includes(provider) ? (
-                <AgentPermissionSelect provider={provider} />
+                guide ? (
+                  <span className="text-[var(--owl-run)]">{t('guide.connected')}</span>
+                ) : (
+                  <AgentPermissionSelect provider={provider} />
+                )
               ) : (
                 <span className="owlto-agent-connect">
                   <AgentConnectButton provider={provider} />
@@ -120,7 +128,7 @@ function CodingAgents() {
 }
 
 /** The app's model tiers, which the Workspace and projects without their own use. */
-function ModelTiers() {
+export function ModelTiers() {
   const saved = useAppStore((s) => s.settings.agentTiers)
   const saveSettings = useAppStore((s) => s.saveSettings)
   const ready = useReadyAgents()

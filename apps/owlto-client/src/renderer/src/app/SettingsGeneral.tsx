@@ -1,3 +1,4 @@
+import { Button } from '@renderer/components/ui/button'
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
@@ -113,6 +114,10 @@ function RequestNotificationsRow() {
 
 /** The user's profile, how the app looks, and its updates, one after another. */
 export function GeneralSettingsPane() {
+  const skipped = useAppStore((s) => s.settings.onboarding === 'skipped')
+  const hidden = useAppStore((s) => s.settings.guide.hidden)
+  const update = useAppStore((s) => s.updateGuide)
+  const show = useAppStore((s) => s.showGuide)
   const { t } = useTranslation()
   return (
     // Fills the page, so the Updates device id sits at the very bottom.
@@ -122,6 +127,20 @@ export function GeneralSettingsPane() {
       <ProfileSettings />
       <h3 className="owlto-settings-heading">{t('appearance')}</h3>
       <AppearanceSettings />
+      <SettingRow label={t('guide.title')}>
+        <Button size="sm" variant="outline" onClick={show}>
+          {t('guide.open')}
+        </Button>
+      </SettingRow>
+      {skipped ? (
+        <SettingRow label={t('guide.visible')} htmlFor="show-guide">
+          <Switch
+            id="show-guide"
+            checked={!hidden}
+            onCheckedChange={(visible) => void update({ hidden: !visible })}
+          />
+        </SettingRow>
+      ) : null}
       <h3 className="owlto-settings-heading">{t('messages.title')}</h3>
       <SendKeyRow />
       <h3 className="owlto-settings-heading">{t('notifications.title')}</h3>

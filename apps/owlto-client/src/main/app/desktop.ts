@@ -152,6 +152,7 @@ import {
 } from './sandboxed-files.js'
 import { guardNoteNetwork } from './sandboxed-network.js'
 import { adoptLoginShellPath } from './shell-path.js'
+import { withInitialRouter } from './startup-guide.js'
 import { OwltoStore } from './store.js'
 import { safeText } from './values.js'
 import { WINDOW_STATE_FILENAME } from './window-state.js'
@@ -392,7 +393,12 @@ void app
     const shellPath = adoptLoginShellPath()
     const root = getDataRoot()
     mkdirSync(root, { recursive: true })
-    const store = new OwltoStore(join(root, 'owlto.db'), migrationsFolder())
+    const database = join(root, 'owlto.db')
+    // Older releases left onboarding pending even on Macs with years of history.
+    const firstRun = !existsSync(database)
+    const store = new OwltoStore(database, migrationsFolder())
+    if (firstRun) store.saveSettings({ ...store.settings(), initialRouterPending: true })
+    const emitAgent = withInitialRouter(store, emit)
     const analyticsConfig = analyticsBuildConfig()
     if (analyticsConfig) {
       const identityPath = analyticsIdentityPath(root)
@@ -409,11 +415,11 @@ void app
         }
       })
     }
-    const claude = new ClaudeService(store, emit, { query, createSdkMcpServer })
-    const cursor = new AcpAgentService(store, emit, cursorAgent)
-    const antigravity = new AcpAgentService(store, emit, antigravityAgent)
+    const claude = new ClaudeService(store, emitAgent, { query, createSdkMcpServer })
+    const cursor = new AcpAgentService(store, emitAgent, cursorAgent)
+    const antigravity = new AcpAgentService(store, emitAgent, antigravityAgent)
     service = new OwltoHost(
-      new CodexService(store, emit),
+      new CodexService(store, emitAgent),
       claude,
       cursor,
       antigravity,
@@ -911,7 +917,8 @@ void app
         )
           applyAppMenu(saved, menu)
       },
-      analytics
+      analytics,
+      firstRun
     )
     registerRemoteIpc(handle, remote, peers)
     registerNotesStorageIpc(handle, notesStorage)

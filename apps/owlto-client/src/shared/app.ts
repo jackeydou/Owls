@@ -374,10 +374,18 @@ export const defaultLayoutSettings: LayoutSettings = {
  */
 export const skinSchema = z.enum(['standard', 'doodle'])
 export type Skin = z.infer<typeof skinSchema>
-/**
- * Where the user stands with first-run onboarding: not seen yet, skipped (the thread page
- * offers it again), or done. It becomes `done` once anything it asks for is configured.
- */
+export const guideSchema = z
+  .object({
+    step: z.enum(['agents', 'projects', 'tiers', 'more']),
+    hidden: z.boolean(),
+    reviewed: z.boolean()
+  })
+  .strict()
+export const defaultGuide: z.infer<typeof guideSchema> = {
+  step: 'agents',
+  hidden: false,
+  reviewed: false
+}
 export const onboardingStateSchema = z.enum(['pending', 'skipped', 'done'])
 export type OnboardingState = z.infer<typeof onboardingStateSchema>
 /** The key that sends a message: `enter`, or `mod-enter` (Command-Enter); the other one starts a new line. */
@@ -467,7 +475,9 @@ export const settingsSchema = z.object({
   openInApp: openInAppIdSchema.nullable().catch(null).default(null),
   /** The user's name and avatar; added later, and saved only through `saveProfile`. */
   profile: profileSchema.catch(defaultProfile),
-  /** Added later; older rows start `pending`, and a configured app retires it at once. */
+  /** Only new databases opt in. Missing on upgrades, even when onboarding is pending. */
+  initialRouterPending: z.boolean().default(false),
+  guide: guideSchema.catch(defaultGuide).default(defaultGuide),
   onboarding: onboardingStateSchema.catch('pending').default('pending'),
   /**
    * Lets paired devices drive this device's Router (Remote Router); added later, so
@@ -529,6 +539,9 @@ export const projectSchema = z.object({
 })
 export const settingsUpdateSchema = settingsSchema
   .omit({
+    initialRouterPending: true,
+    guide: true,
+    onboarding: true,
     executablePath: true,
     claudeExecutablePath: true,
     cursorExecutablePath: true,
@@ -544,7 +557,10 @@ export const settingsUpdateSchema = settingsSchema
     browserDownloadsPath: true,
     notesLocation: true
   })
+  .partial({ router: true })
   .strict()
+  // Guide navigation never writes a stale copy of model tiers or other preferences.
+  .or(z.object({ guide: guideSchema, onboarding: onboardingStateSchema }).strict())
 export const modelSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -645,6 +661,7 @@ export type AcpAgentConnection = {
 /** Any worker provider's connection; each provider keeps its own account shape. */
 export type AgentConnection = CodexConnection | ClaudeConnection | AcpAgentConnection
 export type AppSnapshot = {
+  openGuide?: boolean
   sessions: Session[]
   projects: Project[]
   settings: AppSettings
@@ -657,6 +674,7 @@ export type AppSnapshot = {
   github: GitHubAccount
 }
 export type AppEvent =
+  | { type: 'initial-router'; engine: AgentProvider }
   | { type: 'connection'; connection: CodexConnection }
   | { type: 'claude-connection'; connection: ClaudeConnection }
   | { type: 'cursor-connection'; connection: AcpAgentConnection }

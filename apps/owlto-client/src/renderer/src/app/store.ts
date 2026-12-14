@@ -24,6 +24,7 @@ import {
   defaultAppLogo,
   defaultExperimentsSettings,
   defaultFeatureSettings,
+  defaultGuide,
   defaultLayoutSettings,
   paneWidthBounds
 } from '../../../shared/app'
@@ -123,9 +124,16 @@ type State = {
    * knowledge library and boards; `projects` lists the Workspace and the projects;
    * `automations` lists scheduled tasks; `settings` replaces the whole window.
    */
-  view: 'chat' | 'map' | 'cards' | 'projects' | 'automations' | 'settings'
+  view: State['lastView'] | 'settings'
+  guideReturn: 'chat' | 'map' | 'cards' | 'projects' | 'automations'
+  showGuide(): void
+  leaveGuide(done?: boolean): Promise<void>
+  updateGuide(
+    change: Partial<AppSettings['guide']>,
+    result?: AppSettings['onboarding']
+  ): Promise<boolean>
   /** Where Settings returns to. */
-  lastView: 'chat' | 'map' | 'cards' | 'projects' | 'automations'
+  lastView: State['guideReturn'] | 'guide'
   /** Survives leaving Settings, so reopening lands where the user was. */
   settingsTab: SettingsTab
   /** The agent card open on the Agents page, if any; survives leaving Settings like `settingsTab`. */
@@ -289,9 +297,9 @@ export const useAppStore = create<State>((set, get) => {
       projects: [...state.projects.filter((p) => p.id !== project.id), project].sort((a, b) =>
         a.name.localeCompare(b.name)
       ),
-      routerProjectId: project.id,
-      threadId: null,
-      view: 'chat',
+      ...(state.view === 'guide'
+        ? {}
+        : { routerProjectId: project.id, threadId: null, view: 'chat' as const }),
       error: null
     }))
   }
@@ -308,6 +316,7 @@ export const useAppStore = create<State>((set, get) => {
     error: null,
     view: 'chat',
     lastView: 'chat',
+    guideReturn: 'projects',
     settingsTab: 'general',
     settingsAgent: null,
     settingsDevToolsTab: 'github',
@@ -347,6 +356,8 @@ export const useAppStore = create<State>((set, get) => {
       connectedAgents: [],
       openInApp: null,
       profile: defaultProfile,
+      initialRouterPending: false,
+      guide: defaultGuide,
       onboarding: 'pending',
       remoteAccess: false,
       remoteRelay: false,
@@ -413,6 +424,9 @@ export const useAppStore = create<State>((set, get) => {
       const own = 'settings' in snapshot ? (snapshot as AppSnapshot) : null
       set((state) => ({
         loaded: true,
+        ...(own?.openGuide && !state.loaded && state.view === 'chat' && !latest
+          ? { view: 'guide' as const }
+          : {}),
         projects: snapshot.projects,
         settings: own ? own.settings : state.settings,
         // Waits for the first load: a repeated one must not leave a new thread's draft.
@@ -474,6 +488,16 @@ export const useAppStore = create<State>((set, get) => {
         set({ github: event.account })
         return
       }
+      if (event.type === 'initial-router') {
+        set(({ settings }) => ({
+          settings: {
+            ...settings,
+            initialRouterPending: false,
+            router: { ...settings.router, engine: event.engine, model: null }
+          }
+        }))
+        return
+      }
       if (event.type === 'profile') {
         set((state) => ({ settings: { ...state.settings, profile: event.profile } }))
         return
@@ -523,6 +547,35 @@ export const useAppStore = create<State>((set, get) => {
     },
     gitHubSignOut: async () => {
       await action(() => window.owlto.gitHubSignOut())
+    },
+    showGuide: () => {
+      onThisMac()
+      const { view, lastView } = get()
+      const previous = view === 'settings' ? lastView : view
+      set({
+        view: 'guide',
+        guideReturn: previous === 'guide' ? get().guideReturn : previous,
+        error: null
+      })
+    },
+    leaveGuide: async (done = false) => {
+      const { guideReturn, settings, updateGuide } = get()
+      // Commit completion before returning so a previously skipped shortcut never flashes.
+      if (settings.onboarding !== 'done' && (done || settings.onboarding === 'pending')) {
+        if (!(await updateGuide({}, done ? 'done' : 'skipped'))) return
+      }
+      if (get().view === 'guide') set({ view: guideReturn })
+    },
+    updateGuide: async (change, result) => {
+      const { guide, onboarding } = get().settings
+      const saved = await action(() =>
+        window.owlto.saveSettings({
+          guide: { ...guide, ...change },
+          onboarding: result ?? onboarding
+        })
+      )
+      if (saved) set({ settings: saved })
+      return Boolean(saved)
     },
     showSettings: (tab) => {
       onThisMac()
@@ -789,7 +842,8 @@ export const useAppStore = create<State>((set, get) => {
           sendKey: settings.sendKey,
           appLogo: settings.appLogo,
           sidebarCollapsed: settings.sidebarCollapsed,
-          router: settings.router,
+          // An unrelated save in flight during the first connection must not restore the factory default.
+          ...(settings.router === get().settings.router ? {} : { router: settings.router }),
           memory: settings.memory,
           miniapps: settings.miniapps,
           titles: settings.titles,
@@ -801,7 +855,6 @@ export const useAppStore = create<State>((set, get) => {
           requestNotifications: settings.requestNotifications,
           usageData: settings.usageData,
           openInApp: settings.openInApp,
-          onboarding: settings.onboarding,
           browser: settings.browser,
           simulator: settings.simulator,
           deviceIcons: settings.deviceIcons,

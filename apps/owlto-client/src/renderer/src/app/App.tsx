@@ -4,9 +4,6 @@ import i18next from 'i18next'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isRemoteEvent } from '../../../shared/remote'
-import { ONBOARDING_ENABLED } from '../onboarding/enabled'
-import { Onboarding } from '../onboarding/Onboarding'
-import { OnboardingHost } from '../onboarding/state'
 import { onViewedReconnect } from '../remote/viewed-reconnect'
 import { viewingDevice } from '../remote/viewing'
 import { OpenWorkerFromNotification } from '../router/OpenWorkerFromNotification'
@@ -68,8 +65,6 @@ export default function App() {
         </main>
       )}
       {loaded ? <MenuCommands /> : null}
-      {loaded && ONBOARDING_ENABLED ? <OnboardingHost /> : null}
-      {loaded && ONBOARDING_ENABLED ? <Onboarding /> : null}
       <OpenWorkerFromNotification />
       {loaded ? <UpdateNotice /> : null}
       {error ? (

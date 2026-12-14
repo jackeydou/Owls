@@ -1,7 +1,8 @@
 export {
   layoutSettingsSchema,
   migrateConnectedAgents,
-  settingsSchema
+  settingsSchema,
+  settingsUpdateSchema
 } from '../../shared/app.js'
 export { nextAutomationRun, scheduleFromInput } from '../../shared/automations.js'
 export { browserSettingsSchema, siteHost, siteRuleFor } from '../../shared/browser-panel.js'
@@ -229,6 +230,7 @@ export {
 export { SANDBOXED_SCHEMES, sandboxedCsp, sandboxedNavigationAllowed } from './sandboxed-files.js'
 export { guardNoteNetwork, privateAddress, publicWebRequestAllowed } from './sandboxed-network.js'
 export { mergePaths, parseShellPath, readLoginShellPath } from './shell-path.js'
+export { startupGuide, withInitialRouter } from './startup-guide.js'
 export { OwltoStore } from './store.js'
 export { safeText } from './values.js'
 export { readWindowState, restorableBounds, writeWindowState } from './window-state.js'
