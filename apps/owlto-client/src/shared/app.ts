@@ -31,6 +31,7 @@ import {
   type NotesStorageSwitch
 } from './cards.js'
 import { deviceIconSchema } from './device-icons.js'
+import { handoffItemSchema } from './devices.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from './feedback.js'
 import type { FilePreviewResult, FileTarget, OpenFileIn } from './file-preview.js'
 import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
@@ -198,7 +199,8 @@ export const itemSchema = z.object({
     'notice',
     'worker',
     'forward',
-    'peer'
+    'peer',
+    'handoff'
   ]),
   status: z.enum(['running', 'completed', 'failed', 'interrupted']),
   text: z.string(),
@@ -210,6 +212,8 @@ export const itemSchema = z.object({
   forward: forwardOriginSchema.optional(),
   /** On a `peer` item: the other Mac and what it sent or was sent (cross-device collaboration). */
   peer: peerItemSchema.optional(),
+  /** On a `handoff` item: the Mac the Router suggests sending a message to. `text` holds why. */
+  handoff: handoffItemSchema.optional(),
   /** On a `user` item: the cards the message carried, as they were named when sent. */
   cards: z.array(cardRefSchema).optional(),
   /** On a `user` item: the automation whose scheduled run it is. */

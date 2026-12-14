@@ -19,7 +19,7 @@ const REPORT_TEXT_LIMIT = 2000
 /** Card text per card in a batch; recall returns all of it. */
 const CARD_TEXT_LIMIT = 6000
 
-const escapeBatch = (text: string) => text.replaceAll('</owlto-batch>', '<\\/owlto-batch>')
+export const escapeBatch = (text: string) => text.replaceAll('</owlto-batch>', '<\\/owlto-batch>')
 const clock = (iso: string) => iso.slice(11, 19)
 const short = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit)}… (truncated)` : text

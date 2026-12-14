@@ -1,0 +1,85 @@
+import { ActionButton } from '@renderer/components/ui/action-button'
+import { LaptopIcon } from '@renderer/components/ui/icons'
+import { useTranslation } from 'react-i18next'
+import { pickedAgents } from '../../../shared/agents'
+import type { SessionItem } from '../../../shared/app'
+import { UIError } from '../app/failures'
+import { useAppStore } from '../app/store'
+import { backendFor } from '../remote/backend'
+import { useRemoteStore } from '../remote/store'
+import { viewingDevice } from '../remote/viewing'
+
+/**
+ * The Router found that a message belongs on another of the user's Macs: says why, with a
+ * button that sends the message there as a new thread and opens it.
+ */
+export function HandoffMessage({
+  item,
+  source
+}: {
+  item: SessionItem
+  /** The user message to send; undefined while the thread's items are still loading. */
+  source: SessionItem | undefined
+}) {
+  const { t } = useTranslation()
+  const handoff = item.handoff
+  // The device as this window knows it: this Mac (owner null), a Mac it drives, or neither.
+  const status = useRemoteStore((s) => {
+    const overview = s.overview
+    if (!overview || !handoff) return 'unknown'
+    if (handoff.deviceId === overview.deviceId) return 'local'
+    const device = overview.devices.find((d) => d.deviceId === handoff.deviceId)
+    return device ? (device.status === 'online' ? 'online' : 'offline') : 'unknown'
+  })
+  const target =
+    status === 'unknown' || !handoff
+      ? undefined
+      : { owner: status === 'local' ? null : handoff.deviceId, online: status !== 'offline' }
+  if (!handoff) return null
+  const send = async () => {
+    if (!target || !source) return 'quiet' as const
+    const api = backendFor(target.owner)
+    const created = await api.createThread({ projectId: null })
+    if (!created.ok) throw new UIError(created.error)
+    const sent = await api.sendRouter({
+      routerId: created.value.id,
+      commandId: crypto.randomUUID(),
+      text: source.text,
+      agents: pickedAgents(source)
+    })
+    if (!sent.ok) throw new UIError(sent.error)
+    const { viewDevice, showThread } = useAppStore.getState()
+    if (viewingDevice() !== target.owner) await viewDevice(target.owner)
+    showThread(created.value.id)
+    return 'done' as const
+  }
+  const ready = Boolean(target?.online && source?.text.trim())
+  return (
+    <blockquote className="router-forwarded router-peer">
+      <span className="router-peer-head">
+        <LaptopIcon size={14} aria-hidden />
+        {t('handoff.title', { name: handoff.name })}
+        {target && !target.online ? (
+          <span className="router-peer-status">· {t('handoff.offline')}</span>
+        ) : null}
+      </span>
+      <p>{item.text}</p>
+      {source?.attachments?.length ? <p>{t('handoff.attachments')}</p> : null}
+      {target ? (
+        <div className="router-peer-actions">
+          <ActionButton
+            size="sm"
+            variant="default"
+            disabled={!ready}
+            doneLabel={t('handoff.sent')}
+            onAction={send}
+          >
+            {t('handoff.send', { name: handoff.name })}
+          </ActionButton>
+        </div>
+      ) : (
+        <p>{t('handoff.unknown', { name: handoff.name })}</p>
+      )}
+    </blockquote>
+  )
+}
