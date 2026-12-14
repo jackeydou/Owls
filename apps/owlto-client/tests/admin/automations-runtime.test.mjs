@@ -384,6 +384,12 @@ test('workers get the browser tools when their agent allows it, read-only includ
   await waitFor(() => fake.sent.length === 1, 'the writing worker turn')
   const tool = router.profile(writer.sessionId).tools.find((t) => t.name === 'browser')
   assert.ok(tool, 'a workspace-write worker gets the browser tool')
+  assert.match(
+    tool.description,
+    /When you have finished with a page, close it with `await page\.close\(\)`/
+  )
+  assert.match(tool.description, /a page the user is holding cannot be closed/)
+  assert.match(tool.description, /close after 30 minutes without a browser call/)
   const result = await tool.call({ code: 'return 1' })
   assert.deepEqual(result, { ok: true, text: 'Result: done' })
   assert.deepEqual(calls, [

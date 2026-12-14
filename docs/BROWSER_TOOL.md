@@ -34,7 +34,13 @@ Input: `code`, the body of an async function, and optional `timeoutMs`
   tab between calls and across turns until it is closed or goes idle. Use
   `await page.close()` to close it in Owlto when you finish with it. If Browser
   is showing when its last page closes, it stays open with its empty state and
-  the New tab button. The button opens a page when the user clicks it.
+  the New tab button. The button opens a page when the user clicks it. When
+  the user closes the last page from its tab, focus moves to New tab. The
+  tool description and the shared Worker instructions both tell workers to
+  close the pages they have finished with this way. They also tell workers to
+  leave pages the user holds or asked to keep. Owlto cannot close a held page
+  for a worker. If the user takes over a page while a script is closing it,
+  the gate refuses the close. Playwright then waits until the call times out.
 - `context`: a `BrowserContext` holding only this worker's tabs. All tabs share
   one persistent session (`<dataRoot>/browser/session`), so sign-ins persist and
   are shared by all workers.
@@ -96,7 +102,13 @@ one worker's scripts in order. While the user holds a worker's tab, a call
 waits for the hand-back up to its timeout. After 30 minutes without a browser
 tool call, Owlto closes the worker's tabs that the user isn't holding and drops
 that worker's connection. A page the user is holding stays open. If the worker
-is removed, the held page becomes the user's own tab. A
+is removed, the held page becomes the user's own tab. The host keeps one
+queue per worker. If the worker's connection drops, the next queued script
+opens a new connection. A worker revoked by idle cleanup gets a new endpoint,
+and the host closes the old connection before using it. A tab keeps its
+debugger across connections, so the gate disables `Runtime` before a new
+connection attaches to a tab an earlier one used. Playwright's
+`Runtime.enable` then reports the page's execution contexts again. A
 script that outlives its timeout fails the call; if the host stops answering
 15 s past that, the main process kills it, and the next call starts a new host.
 

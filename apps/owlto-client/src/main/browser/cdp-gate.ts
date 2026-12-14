@@ -80,6 +80,8 @@ export class CdpGate {
   /** Endpoint tokens, each naming the worker key it was issued for. */
   private readonly tokens = new Map<string, string>()
   private readonly clients = new Set<Client>()
+  /** Tabs an earlier connection attached to; their debugger still has its domains enabled. */
+  private readonly attachedBefore = new Set<string>()
   private nextSession = 1
 
   constructor(private readonly backend: GateBackend) {}
@@ -153,6 +155,7 @@ export class CdpGate {
   }
 
   tabRemoved(tabId: string): void {
+    this.attachedBefore.delete(tabId)
     for (const client of this.clients) {
       const session = client.sessions.get(tabId)
       if (!session) continue
@@ -168,6 +171,7 @@ export class CdpGate {
     for (const client of this.clients) client.socket.terminate()
     this.clients.clear()
     this.tokens.clear()
+    this.attachedBefore.clear()
     this.wss.close()
     this.server?.close()
     this.server = null
@@ -320,6 +324,11 @@ export class CdpGate {
       const reply = (await tab.send('Target.getTargetInfo', undefined)) as {
         targetInfo: TargetInfo
       }
+      // A tab keeps one debugger across connections. Runtime stays enabled after an earlier
+      // client leaves, and enabling it again would not replay the page's execution contexts.
+      if (this.attachedBefore.has(tab.id) && !this.attachedElsewhere(client, tab.id))
+        await tab.send('Runtime.disable', undefined).catch(() => {})
+      this.attachedBefore.add(tab.id)
       const session: TabSession = {
         tab,
         sessionId: `owlto-${this.nextSession++}`,
@@ -339,6 +348,11 @@ export class CdpGate {
     })().finally(() => client.attaching.delete(tab.id))
     client.attaching.set(tab.id, attaching)
     return attaching
+  }
+
+  private attachedElsewhere(client: Client, tabId: string): boolean {
+    for (const other of this.clients) if (other !== client && other.sessions.has(tabId)) return true
+    return false
   }
 
   private byTarget(client: Client, targetId: unknown): TabSession | undefined {

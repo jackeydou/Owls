@@ -58,6 +58,8 @@ const CURSOR = fixture('cursor/mock-cursor-agent.cjs')
 const CLAUDE = fixture('claude/mock-claude.cjs')
 const workerCleanup =
   /Before your final report, stop any temporary services and related background processes you started for this task/
+const pageCleanup =
+  /close the ones you have finished with by running `await page\.close\(\)` in the browser tool; leave open pages the user took over/
 
 async function until(check, label, ms = 10_000) {
   const deadline = Date.now() + ms
@@ -259,6 +261,14 @@ test('a Codex worker reports through its dynamic tool instead of its final messa
   const answer = items.find((i) => i.kind === 'assistant').text
   assert.match(answer, /tool result: \{"success":true/, 'Codex got the tool result back')
   assert.match(answer, /Report received/)
+  const session = codex.snapshot().sessions.find((s) => s.id === worker.sessionId)
+  const started = readFileSync(join(session.cwd, '.mock-codex-log.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  assert.equal(started.length, 1)
+  assert.match(started[0].developerInstructions, workerCleanup)
+  assert.match(started[0].developerInstructions, pageCleanup)
 })
 
 test('a Cursor worker reports through the local HTTP MCP server', async (t) => {
@@ -282,6 +292,7 @@ test('a Cursor worker reports through the local HTTP MCP server', async (t) => {
   const prompt = log.find((e) => e.frame?.method === 'session/prompt').frame.params.prompt[0].text
   assert.match(prompt, /Owlto report tool/)
   assert.match(prompt, workerCleanup)
+  assert.match(prompt, pageCleanup)
   assert.doesNotMatch(prompt, /JSON Schema/, 'the schema prompt is only for agents without MCP')
   const { mcp } = log.find((e) => e.mcp)
   assert.equal(mcp.name, 'owlto')
@@ -342,6 +353,7 @@ test('a Cursor worker without HTTP MCP support gets cleanup instructions on both
   assert.equal(prompts.length, 2)
   for (const prompt of prompts) {
     assert.match(prompt, workerCleanup)
+    assert.match(prompt, pageCleanup)
     assert.match(prompt, /JSON Schema/)
   }
 })
@@ -363,6 +375,7 @@ test('a Claude Code worker reports through its in-process MCP server', async (t)
   assert.equal(options.outputFormat, undefined, 'the tool replaces the output schema')
   assert.match(options.systemPrompt.append, /Owlto report tool/)
   assert.match(options.systemPrompt.append, workerCleanup)
+  assert.match(options.systemPrompt.append, pageCleanup)
   const result = sdk.calls.find((c) => c.tools)
   assert.deepEqual(result.tools, ['report'])
   assert.equal(result.bad.isError, true, 'a bad status is refused')

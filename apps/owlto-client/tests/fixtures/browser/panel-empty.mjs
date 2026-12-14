@@ -55,6 +55,15 @@ export default async function verifyBrowserEmptyState({ page, main }) {
   assert.equal(await pane.locator('.browser-viewport').count(), 0)
   assert.equal(await viewCount(), baseline)
 
+  // Closing the last page from its tab hands focus to New tab instead of dropping it.
+  await newTab.click()
+  await tabs.nth(0).waitFor()
+  await pane.getByRole('button', { name: /^(Close|关闭) / }).click()
+  await pane.locator('.browser-empty').waitFor()
+  await page.waitForFunction(() => document.activeElement?.matches('.browser-tab-new'))
+  assert.equal(await browser.getAttribute('aria-pressed'), 'true')
+  assert.equal(await viewCount(), baseline)
+
   await newTab.click()
   await tabs.nth(0).waitFor()
   await projects.click()
@@ -65,5 +74,5 @@ export default async function verifyBrowserEmptyState({ page, main }) {
   assert.equal(await pane.count(), 0)
   assert.equal(await viewCount(), baseline)
 
-  return 'PASS: remaining page, Browser empty state, and focus on another sidebar panel'
+  return 'PASS: remaining page, Browser empty state, New tab focus, and focus on another sidebar panel'
 }

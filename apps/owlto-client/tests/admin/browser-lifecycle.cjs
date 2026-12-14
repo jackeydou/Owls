@@ -18,11 +18,96 @@ async function until(predicate, message) {
   }
 }
 
+/** A dropped gate connection: the call it breaks fails once, and the queued call reconnects. */
+async function verifyReconnect(host, gate, run) {
+  const clients = () => [...gate.clients].filter((client) => client.key === 'c')
+  await run('c', "await page.goto('data:text/html,<title>Page C</title>'); return null")
+  assert.equal(clients().length, 1)
+  const broken = host.run(
+    'c',
+    'await new Promise((done) => setTimeout(done, 400)); return await page.title()',
+    5000,
+    'restricted'
+  )
+  const queued = host.run(
+    'c',
+    'return await page.evaluate(() => { window.runs = (window.runs ?? 0) + 1; return window.runs })',
+    5000,
+    'restricted'
+  )
+  await delay(150)
+  for (const client of clients()) client.socket.terminate()
+  assert.equal((await broken).ok, false, 'the call on the dropped connection fails')
+  const result = await queued
+  assert.equal(result.ok, true, result.text)
+  assert.equal(JSON.parse(result.text.slice('Result: '.length)), 1, 'the queued script ran once')
+  await until(() => clients().length === 1, 'the worker did not end with one connection')
+  assert.equal(await run('c', 'return await page.evaluate(() => window.runs)'), 1)
+}
+
+/** Pages the user holds stay theirs: closes, pop-ups, and idle cleanup leave them alone. */
+async function verifyUserControl({ window, tabs, host, run, snapshot }) {
+  const [held] = tabs.tabs('c')
+  const contents = window.contentView.children
+    .map((view) => view.webContents)
+    .find((candidate) => candidate?.getTitle() === 'Page C')
+  assert.ok(held && contents)
+
+  // Taking over mid-script: the gate refuses the close. Playwright waits for a close that
+  // never comes, so the call ends at its timeout, and the user's page stays open.
+  const close = host.run(
+    'c',
+    "await new Promise((done) => setTimeout(done, 400)); await page.close(); return 'closed'",
+    1500,
+    'restricted'
+  )
+  await delay(150)
+  tabs.takeOver(held.id)
+  const closed = await close
+  assert.equal(closed.ok, false, closed.text)
+  assert.ok(!contents.isDestroyed(), 'a held page stays open')
+  assert.deepEqual(
+    tabs.tabs('c').map((tab) => tab.id),
+    [held.id]
+  )
+
+  const before = snapshot().tabs.length
+  await contents.executeJavaScript("window.open('data:text/html,<title>Popup</title>')", true)
+  await until(() => snapshot().tabs.length === before + 1, 'the pop-up did not open')
+  assert.equal(snapshot().tabs.at(-1).owner.kind, 'user', 'a pop-up the user opened is theirs')
+  assert.equal(tabs.tabs('c').length, 1)
+
+  // No call is running, so only the user's hold keeps the page past the idle limit.
+  tabs.closeTabById(snapshot().tabs.at(-1).id)
+  await delay(300)
+  assert.ok(!contents.isDestroyed(), 'idle cleanup skipped the held page')
+  tabs.handBack(held.id)
+  assert.ok(!contents.isDestroyed(), 'handing back restarts the idle wait')
+  // Idle cleanup dropped the worker's connection; a new one picks the held page up again.
+  const resume = tabs.beginRun('c')
+  assert.equal(await run('c', 'return await page.evaluate(() => window.runs)'), 1)
+  resume()
+  await until(() => contents.isDestroyed(), 'the handed-back page was not reaped')
+
+  await run('c', "await page.goto('data:text/html,<title>Sign in</title>'); return null")
+  const [signIn] = tabs.tabs('c')
+  const handoff = host.handoff('c', 'Sign in', 5000)
+  await delay(300)
+  assert.deepEqual(
+    tabs.tabs('c').map((tab) => tab.id),
+    [signIn.id],
+    'a waiting hand-off keeps its page'
+  )
+  tabs.handBack(signIn.id)
+  assert.equal((await handoff).ok, true)
+  await until(() => tabs.tabs('c').length === 0, 'the page was not reaped after the hand-off')
+}
+
 async function verifyBrowser() {
   const window = new BrowserWindow({ show: false })
   const shellViews = [...window.contentView.children]
   let snapshot = { activeId: null, tabs: [] }
-  const owners = new Set(['a', 'b'])
+  const owners = new Set(['a', 'b', 'c'])
   const tabs = new BrowserManager({
     home: () => join(root, 'browser'),
     downloadsRoot: () => join(root, 'downloads'),
@@ -121,6 +206,9 @@ async function verifyBrowser() {
     assert.equal(await run('b', 'return context.pages().length'), 1)
     assert.notEqual(tabs.tabs('b')[0].id, other.id)
     resumeB()
+
+    await verifyReconnect(host, gate, run)
+    await verifyUserControl({ window, tabs, host, run, snapshot: () => snapshot })
   } finally {
     host.close()
     tabs.close()

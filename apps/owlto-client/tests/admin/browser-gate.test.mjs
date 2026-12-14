@@ -165,3 +165,38 @@ test('the gate refuses unknown tokens, web origins, and revoked workers', async 
     gate.close()
   }
 })
+
+test('a new connection resets Runtime on a tab an earlier one used', async () => {
+  const fake = fakeBackend()
+  const tab = fake.makeTab('worker-a')
+  const gate = new CdpGate(fake.backend)
+  const runtime = () => fake.sent.filter((s) => s.tab === tab.id && s.method === 'Runtime.disable')
+  try {
+    const first = await connect(await gate.endpoint('worker-a'))
+    await first.call('Target.setAutoAttach', { autoAttach: true, flatten: true })
+    assert.equal(runtime().length, 0, 'a first attach leaves the debugger as it is')
+    const closed = new Promise((resolve) => first.socket.once('close', resolve))
+    first.socket.close()
+    await closed
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    const second = await connect(await gate.endpoint('worker-a'))
+    await second.call('Target.setAutoAttach', { autoAttach: true, flatten: true })
+    assert.equal(runtime().length, 1, 'Playwright gets the page contexts again on Runtime.enable')
+    const attached = second.events.find((e) => e.method === 'Target.attachedToTarget')
+    const disable = fake.sent.indexOf(runtime()[0])
+    const info = fake.sent.findLastIndex(
+      (s) => s.tab === tab.id && s.method === 'Target.getTargetInfo'
+    )
+    assert.ok(attached && info < disable, 'the reset comes before the tab is announced')
+    second.socket.close()
+
+    gate.tabRemoved(tab.id)
+    const third = await connect(await gate.endpoint('worker-a'))
+    await third.call('Target.setAutoAttach', { autoAttach: true, flatten: true })
+    assert.equal(runtime().length, 1, 'a removed tab starts fresh')
+    third.socket.close()
+  } finally {
+    gate.close()
+  }
+})
