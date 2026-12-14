@@ -11,6 +11,28 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1300
+
+### Highlights
+
+- Stable release with everything since 2026.12.1200: a four-step setup guide you can pick up again from the title bar, the worker panel shows the model, effort and branch above its message box, and worker statuses stay current.
+
+### Changes
+
+- Setup: a four-step guide helps you connect coding agents, add projects, and rank worker models. On first setup, Owlto picks a connected Router agent for new threads; you can change it before sending your first message. If you skip setup, resume it from User guide in the title bar or hide the shortcut for good. (#337)
+
+- Workers: the worker panel shows the model, reasoning effort and branch the worker runs on in a line above its message box; the "not pushed" note is gone and the message box has no focus outline. (#335)
+
+- iOS: the Notes tab is now opt-in, turned on in Settings → Features → Notes (off by default, like on the Mac), and the bottom dock shows icons only. (#334)
+
+### Fixes
+
+- Workers: resolved workers now show as resolved everywhere, a late agent event no longer leaves a finished worker stuck on running, and statuses from other Macs catch up after a snapshot load or a reconnect. (#333)
+
+- Messages: raw HTML or SVG typed in a message now shows as the text you typed instead of vanishing into blank lines. (#336)
+
+- Worker artifacts: web links show one small site icon in place of the globe, on the same line as the link. (#338)
+
 ## 2026.12.1200
 
 ### Highlights
