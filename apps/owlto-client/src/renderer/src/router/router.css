@@ -1029,7 +1029,8 @@ html[data-theme="dark"] .router-automation-run a {
   font-size: var(--owl-text-sm);
   line-height: var(--owl-leading-normal);
 }
-.router-forwarded button {
+/* Only the source line; action buttons inside (peer asks, hand-offs) keep their own look. */
+.router-forwarded > button {
   display: inline-flex;
   align-items: center;
   gap: 6px;

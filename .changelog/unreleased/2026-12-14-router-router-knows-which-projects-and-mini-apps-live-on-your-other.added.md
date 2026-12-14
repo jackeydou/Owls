@@ -1,0 +1,1 @@
+- Router: knows which projects and mini apps live on your other Macs and no longer sends a worker for a project that is on another one; with Router collaboration on, it shows a Send to <Mac> button that moves the message there. (#340)

@@ -1,6 +1,7 @@
 import { hostname, networkInterfaces } from 'node:os'
 import type { AppEvent, Failure } from '../../shared/app.js'
 import type { Attachment } from '../../shared/attachments.js'
+import type { DeviceDirectory } from '../../shared/devices.js'
 import type { PeerLink } from '../../shared/peers.js'
 import {
   DEFAULT_RELAY_URL,
@@ -31,6 +32,7 @@ import {
   type KeyPair,
   pairSafetyCode
 } from './crypto.js'
+import type { DirectoryTransport } from './device-directory.js'
 import type { Me } from './handshake.js'
 import { KeepAwake, type KeepAwakePower } from './keep-awake.js'
 import type { PeerMethod } from './peer-methods.js'
@@ -39,6 +41,7 @@ import { newRelayToken, RelayListener, type RelayQueuedItem, type RelayRoute } f
 import { RelayAccount } from './relay-account.js'
 import { openFromClient, type PushMessage, sealPush } from './sealed.js'
 import {
+  DIRECTORY_METHOD,
   HostServer,
   type Listen,
   PAIR_BACK_METHOD,
@@ -93,6 +96,8 @@ export type RemoteServiceDeps = {
   connectionsChanged?: () => void
   /** Cross-device collaboration links, for the overview. */
   peerLinks?: () => PeerLink[]
+  /** This Mac's projects and mini apps by name, for the Macs that drive it. */
+  directory?: () => DeviceDirectory
   port?: number
   deviceName?: () => string
   addresses?: () => RemoteNetworkAddress[]
@@ -222,7 +227,8 @@ export class RemoteService {
       registerPush: (deviceId, push) => this.registerPush(deviceId, push),
       peer: (deviceId, method, params) => this.peer(deviceId, method, params),
       relayLogin: () => this.relayLogin(),
-      pairBack: (deviceId, invite) => this.pairBack(deviceId, invite)
+      pairBack: (deviceId, invite) => this.pairBack(deviceId, invite),
+      directory: deps.directory
     })
     this.links = new HostLinks({
       store: deps.store,
@@ -745,6 +751,15 @@ export class RemoteService {
           ? this.links.request(id, method, params)
           : this.server.request(id, method, params),
       deviceName: () => this.name()
+    }
+  }
+  /** The Macs this one drives, as the Router's list of the user's other Macs reaches them. */
+  directoryTransport(): DirectoryTransport {
+    return {
+      hosts: () =>
+        this.deps.store.peers('host').map((p) => ({ deviceId: p.deviceId, name: p.name })),
+      online: (id) => this.links.online(id),
+      directory: (id) => this.links.request(id, DIRECTORY_METHOD, null)
     }
   }
   /** This Mac's relay account login, while signed in. */

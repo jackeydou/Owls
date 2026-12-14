@@ -17,6 +17,7 @@ import {
   shell
 } from 'electron'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
+import { DEVICE_LIST_LIMIT, DEVICE_TEXT_LIMIT } from '../../shared/devices.js'
 import { FAVICON_SCHEME } from '../../shared/favicons.js'
 import { dreamingProvider } from '../../shared/memory.js'
 import {
@@ -100,6 +101,7 @@ import {
   workerWorktreesRoot,
   workspaceHome
 } from '../owlto-paths.js'
+import { DeviceDirectoryCache } from '../remote/device-directory.js'
 import { connectFrames } from '../remote/frames.js'
 import { remoteHostApi } from '../remote/host-api.js'
 import { registerRemoteIpc } from '../remote/ipc.js'
@@ -200,6 +202,7 @@ let appStoreWatcher: AppStoreWatcher | null = null
 let simulatorHost: SimulatorHostClient | null = null
 let remote: RemoteService | null = null
 let peers: PeerService | null = null
+let devices: DeviceDirectoryCache | null = null
 let remoteStarted = false
 
 /**
@@ -858,8 +861,27 @@ void app
         peers
           ? peers.handle(deviceId, method, params)
           : Promise.reject(new OwltoError('remote_unsupported')),
-      connectionsChanged: () => peers?.connectionsChanged(),
-      peerLinks: () => peers?.links() ?? []
+      connectionsChanged: () => {
+        peers?.connectionsChanged()
+        devices?.connectionsChanged()
+      },
+      peerLinks: () => peers?.links() ?? [],
+      directory: () => ({
+        projects: store
+          .projects()
+          .filter((project) => !project.fixed)
+          .slice(0, DEVICE_LIST_LIMIT)
+          .map((project) => ({
+            name: project.name.slice(0, DEVICE_TEXT_LIMIT),
+            description: (project.settings?.description ?? '').slice(0, DEVICE_TEXT_LIMIT)
+          })),
+        miniapps: appsHost.miniappsEnabled()
+          ? miniapps
+              .list()
+              .slice(0, DEVICE_LIST_LIMIT)
+              .map((app) => app.name.slice(0, DEVICE_TEXT_LIMIT))
+          : []
+      })
     })
     const remoteService = remote
     peers = new PeerService({
@@ -887,6 +909,17 @@ void app
       projectRemoteUrl: (project) => peerRouter.projectRemoteUrl(project)
     })
     peerRouter.attachPeers(peers)
+    const deviceList = new DeviceDirectoryCache({
+      transport: remoteService.directoryTransport(),
+      enabled: () => remoteStarted
+    })
+    devices = deviceList
+    peerRouter.attachDevices({
+      devices: () => deviceList.devices(),
+      refresh: () => deviceList.refresh(),
+      // Peers ride on Remote Router connections, like the collaboration experiment itself.
+      handoff: () => remoteStarted && store.settings().experiments.crossDevice
+    })
     const handle = registerIpc(
       service,
       () => window,

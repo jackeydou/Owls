@@ -57,6 +57,7 @@ import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
 import { batchAgents } from './agent-choice.js'
 import type { RouterCredentials } from './credentials.js'
+import { type RouterDevices, renderDevices, suggestDeviceTool } from './devices.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
 import type { EngineFactory } from './engines/factory.js'
 import { builtinRouterModels, catalog, OWLTO_PROVIDERS } from './engines/owlto-models.js'
@@ -186,6 +187,10 @@ export class RouterService implements TurnProfiles {
   private artifacts: TaskArtifacts | null = null
   /** Cross-device collaboration; no peer tools or context until attached and active. */
   private peers: RouterPeers | null = null
+  /** The user's other Macs and what lives on each; no list or hand-off until attached. */
+  private devices: RouterDevices | null = null
+  /** Threads whose next batch waits for the other Macs' lists to be read. */
+  private readonly readingDevices = new Set<string>()
   /** Writes new threads' titles; without it a thread keeps its first message's first line. */
   private titles: ThreadTitles | null = null
   /**
@@ -866,6 +871,12 @@ export class RouterService implements TurnProfiles {
     this.dropIdleEngines()
   }
 
+  /** Lists the user's other Macs in the Router's context, with `suggest_device` when allowed. */
+  attachDevices(devices: RouterDevices): void {
+    this.devices = devices
+    this.dropIdleEngines()
+  }
+
   /** Linked Macs or the experiment changed: idle engines pick up the tools on their next batch. */
   peersChanged(): void {
     this.dropIdleEngines()
@@ -1274,6 +1285,18 @@ export class RouterService implements TurnProfiles {
   private async pump(routerId: string): Promise<void> {
     const router = this.routers.get(routerId)
     if (!router || !this.local(router) || router.status === 'running' || this.closed) return
+    if (this.readingDevices.has(routerId)) return
+    if (this.devices && this.store.events(routerId, 'pending').length) {
+      // A Mac's list a minute old is read again first; events that arrive meanwhile join this batch.
+      this.readingDevices.add(routerId)
+      try {
+        await this.devices.refresh()
+      } finally {
+        this.readingDevices.delete(routerId)
+      }
+      const current = this.routers.get(routerId)
+      if (current !== router || current.status === 'running' || this.closed) return
+    }
     const events = this.store.events(routerId, 'pending')
     if (!events.length) return
     const engine = this.engine(router)
@@ -1454,6 +1477,7 @@ export class RouterService implements TurnProfiles {
     const memory = this.memory.enabled()
     const notes = this.activeNotes() !== null
     const peers = this.peers?.active() ?? null
+    const handoff = this.handoffReady()
     // The next-thread default does not touch a thread that already has its own agent.
     const { engine: _next, model: _nextModel, ...shared } = settings
     const key = JSON.stringify([
@@ -1462,7 +1486,8 @@ export class RouterService implements TurnProfiles {
       shared,
       memory,
       notes,
-      peers?.key ?? null
+      peers?.key ?? null,
+      handoff
     ])
     const cached = this.engines.get(router.id)
     if (cached?.key === key) return cached.engine
@@ -1506,7 +1531,8 @@ export class RouterService implements TurnProfiles {
                 toolFailure(() => this.editNote(input), 'The note could not be edited.')
             })
           : []),
-        ...(peers && this.peers ? this.peers.tools(router.id) : [])
+        ...(peers && this.peers ? this.peers.tools(router.id) : []),
+        ...(handoff ? [suggestDeviceTool((input) => this.suggestDevice(router.id, input))] : [])
       ].sort((a, b) => a.name.localeCompare(b.name)),
       history: this.store.messages(router.id),
       state: () => this.stateOf(router, true),
@@ -1698,10 +1724,52 @@ export class RouterService implements TurnProfiles {
    * lacks them. A context the engine trimmed also lost the memory block, so it
    * gets a line naming the categories it can still search.
    */
-  /** Adds the linked Macs line while cross-device collaboration is active. */
+  /**
+   * Adds the user's other Macs and, while cross-device collaboration is active, the linked
+   * Macs line.
+   */
   private withPeers(projects: string): string {
+    const devices = this.devices ? renderDevices(this.devices.devices(), this.handoffReady()) : null
     const peers = this.peers?.active()
-    return peers ? `${projects}\n${peers.summary}` : projects
+    return [projects, devices, peers?.summary].filter((part) => part).join('\n')
+  }
+  /** Whether the Router gets `suggest_device`: collaboration is on and another Mac is known. */
+  private handoffReady(): boolean {
+    return Boolean(this.devices?.handoff() && this.devices.devices().length > 0)
+  }
+  /** Puts a button in the thread that sends the user's latest message to another Mac. */
+  private suggestDevice(
+    routerId: string,
+    input: { device: string; reason: string }
+  ): { shown: true; device: string } | { shown: false; error: string } {
+    const router = this.routers.get(routerId)
+    if (!router || !this.local(router)) return { shown: false, error: 'This thread is gone.' }
+    const wanted = input.device.trim().toLowerCase()
+    const device = this.devices
+      ?.devices()
+      .find((d) => d.deviceId.toLowerCase() === wanted || d.name.trim().toLowerCase() === wanted)
+    if (!device)
+      return {
+        shown: false,
+        error: `No Mac named "${input.device}" in the user's other Macs list.`
+      }
+    const message = latestUserMessage(
+      this.log(router)
+        .after(-1)
+        .map((entry) => entry.item)
+    )
+    if (!message) return { shown: false, error: 'There is no user message in this thread to send.' }
+    this.put(router, {
+      id: crypto.randomUUID(),
+      kind: 'handoff',
+      status: 'completed',
+      text: input.reason,
+      detail: '',
+      turnId: null,
+      handoff: { deviceId: device.deviceId, name: device.name, itemId: message.id }
+    })
+    this.changed(router)
+    return { shown: true, device: device.name }
   }
   private connectedAgents(): AgentProvider[] {
     return providerSchema.options.filter((p) => this.host.providerReady(p))
@@ -1768,4 +1836,13 @@ export class RouterService implements TurnProfiles {
     this.dirty.clear()
     this.dirtyItems.clear()
   }
+}
+
+/** The user's own latest message in a thread: not an automation run, GitHub activity, or one sent to a worker. */
+function latestUserMessage(items: SessionItem[]): SessionItem | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]
+    if (item.kind === 'user' && !item.workerId && !item.automation && !item.github) return item
+  }
+  return null
 }

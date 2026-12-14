@@ -146,6 +146,7 @@ export { COPY_TIMEOUT_MS, MiniappSystem, selectedTextIn } from '../miniapps/syst
 export { miniappTools } from '../miniapps/tool.js'
 export { HostLinks, linkFailure } from '../remote/client.js'
 export { FrameCipher, generateKeyPair, newPairingCode } from '../remote/crypto.js'
+export { DeviceDirectoryCache } from '../remote/device-directory.js'
 export { connectFrames, SocketFrames } from '../remote/frames.js'
 export { HandshakeError, initiate, respond } from '../remote/handshake.js'
 export { remoteHostApi } from '../remote/host-api.js'
