@@ -9,7 +9,7 @@ const diagnostics = {
   appVersion: '2026.11.1400',
   os: 'macOS 15.1',
   arch: 'arm64',
-  electron: '39.0.0'
+  runtime: 'Electron 39.0.0'
 }
 const input = {
   title: '',

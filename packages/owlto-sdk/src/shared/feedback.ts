@@ -33,7 +33,8 @@ export type FeedbackDiagnostics = {
   /** For example `macOS 15.1`. */
   os: string
   arch: string
-  electron: string
+  /** The host runtime, such as `Electron 45.2.3` or `Node 22.23.5`. */
+  runtime: string
 }
 
 export type FeedbackResult =
@@ -61,7 +62,7 @@ export function diagnosticsLine(diagnostics: FeedbackDiagnostics): string {
     `Owlto ${diagnostics.appVersion}`,
     diagnostics.os,
     diagnostics.arch,
-    `Electron ${diagnostics.electron}`
+    diagnostics.runtime
   ].join(' · ')
 }
 
