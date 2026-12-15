@@ -66,9 +66,9 @@ owlto call <method> '<json>'         # any method the Web UI uses
 | `src/cipher.ts` | Secrets sealed with AES-256-GCM under `secret.key` (mode 0600) |
 | `web/` | The browser entry: WebSocket transport, server pickers, then the renderer |
 
-Not on the server yet: the in-app browser and iOS Simulator panels (Mac
-windows), mini apps (need the bundled esbuild), opening files in desktop apps,
-and in-app updates.
+Mac-only by design, not planned for the server: the in-app browser and iOS
+Simulator panels, and mini apps. Also absent: opening files in desktop apps and
+in-app updates.
 
 ## Checks
 
