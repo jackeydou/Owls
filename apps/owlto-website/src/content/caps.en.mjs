@@ -82,8 +82,8 @@ export default {
   fleet: {
     kicker: 'Every device',
     label: 'Every device',
-    title: 'A Router on every device, and they work together.',
-    text: 'Link your Mac, a Linux server, and your iPhone. Messages stay in sync everywhere, and when one Router has its hands full it can ask another for help.',
+    title: 'Your phone, your Mac, your server. One team.',
+    text: 'Say it once on your phone, and your Mac and server get moving. Messages stay in sync on every device, and when one machine is busy, it hands the job to another.',
     channel: 'Beta channel',
     phone: 'iPhone',
     mac: 'Mac',

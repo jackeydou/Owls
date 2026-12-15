@@ -82,8 +82,8 @@ export default {
   fleet: {
     kicker: '多设备',
     label: '多设备',
-    title: '每台设备一只 Router，它们会互相配合。',
-    text: '把 Mac、Linux 服务器和 iPhone 连在一起：消息实时同步，一台设备上的 Router 忙不过来，还能请另一台帮忙。',
+    title: '手机、电脑、服务器，一起替你干活。',
+    text: '在手机上说一句，电脑和服务器就动起来。消息在每台设备上实时同步，这台忙不过来，还会请另一台接手。',
     channel: '测试通道',
     phone: 'iPhone',
     mac: 'Mac',
