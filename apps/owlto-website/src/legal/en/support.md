@@ -23,7 +23,7 @@ You need:
 - A Mac running Owlto. The Mac must stay on, awake, and with Owlto open.
 - An iPhone or iPad with iOS 17 or later.
 
-The phone app is free and needs no account.
+The phone app needs no account.
 
 ## Pair your phone
 

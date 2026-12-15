@@ -7,7 +7,7 @@ order: 0
 updated: 2026-12-11
 ---
 
-Owlto 是一款免费开源的 macOS 应用，把你本机的编程智能体组织成一支团队。你把需求告诉**协调者（Router）**，它负责规划，并把每一部分交给一个 **Worker**：你 Mac 上的一个 Claude Code、Codex、Cursor 或 Antigravity 会话。每个改代码的 Worker 都在自己的 git 分支上工作，合并哪些由你决定。
+Owlto 是一款开源应用，有 macOS 桌面版和 Linux 服务器版，把你的编程智能体组织成一支团队。你把需求告诉**协调者（Router）**，它负责规划，并把每一部分交给一个 **Worker**：你 Mac 上的一个 Claude Code、Codex、Cursor 或 Antigravity 会话。每个改代码的 Worker 都在自己的 git 分支上工作，合并哪些由你决定。
 
 > **提示：** Owlto 中文界面把 Router 称为“协调者”。本文档沿用应用里的叫法，界面名称以中文界面为准。
 

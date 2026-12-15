@@ -26,6 +26,9 @@ export const ICONS = {
   moon: '<svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'
 }
 
+// Capability scenes in page order; ids are keys of `t.caps`.
+const CAP_IDS = ['tiers', 'board', 'memory', 'mini', 'devices']
+
 function head({ t, locale, version }) {
   const url = localeUrl(locale)
   const p = locale.prefix
@@ -50,15 +53,10 @@ function head({ t, locale, version }) {
     installUrl: DOWNLOAD_URL,
     releaseNotes: RELEASES_URL,
     license: 'https://www.gnu.org/licenses/agpl-3.0.html',
-    isAccessibleForFree: true,
     inLanguage: ['en', 'zh-Hans'],
     image: `${SITE_URL}/assets/og.png`,
     screenshot: `${SITE_URL}/assets/og.png`,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    featureList: [
-      ...Object.values(t.highlights.items).map((item) => item.label),
-      ...Object.values(t.features.items).map((item) => item.title)
-    ],
+    featureList: CAP_IDS.map((id) => t.caps[id].label),
     sameAs: [REPO_URL],
     publisher: { '@id': `${SITE_URL}/#org` }
   }
@@ -191,12 +189,12 @@ function hero({ t }) {
     ['cursor', 0.78, 300]
   ]
   const [lineA, lineB] = t.hero.title
-  // Hero copy is English on every locale, so mark it as such for fonts and screen readers.
-  return `<section class="hero" id="top" lang="en">
+  // The headline is English on every locale, so mark it as such for fonts and screen readers.
+  return `<section class="hero" id="top">
   <div class="sky" aria-hidden="true"><i class="moon"></i><i class="stars"></i><i class="stars stars-b"></i></div>
   <div class="hero-copy">
     <p class="kicker rise" style="--i:0">${esc(t.hero.kicker)}</p>
-    <h1 class="hero-title">
+    <h1 class="hero-title" lang="en">
       <span class="rise" style="--i:1">${esc(lineA)} <mark class="flip"><span class="flip-a">Owlto</span> <span class="flip-b">${esc(t.hero.auto)}</span></mark></span>
       <span class="rise" style="--i:2">${esc(lineB)}</span>
     </h1>
@@ -205,7 +203,7 @@ function hero({ t }) {
       <a class="btn btn-lg" href="${DOWNLOAD_URL}" rel="noopener">${ICONS.apple}<span>${esc(t.hero.cta)}</span></a>
       <a class="btn btn-lg btn-ghost" href="#how"><span>${esc(t.hero.secondary)}</span>${ICONS.arrow}</a>
     </div>
-    <p class="hero-note rise" style="--i:5">${esc(t.hero.ctaNote)}</p>
+    <p class="hero-note rise" style="--i:5">${esc(t.hero.ctaNote)} · <a href="#linux">${esc(t.hero.linux)}</a></p>
   </div>
   <div class="flock" data-hoots="${esc(json(t.hero.hoots))}">
     ${flock
@@ -387,131 +385,139 @@ function demo({ t, locale }) {
 </section>`
 }
 
-// Mini overview map: one hub, six project nodes. Decorative.
-function mapArt() {
-  const nodes = [
-    [40, 34, '#7C8CFF'],
-    [36, 100, '#E8785A'],
-    [48, 166, '#5FB3A1'],
-    [272, 30, '#FFB000'],
-    [284, 98, '#7C8CFF'],
-    [270, 168, '#E8785A']
-  ]
-  const links = nodes
-    .map(([x, y, color], index) => {
-      const fromX = x < 160 ? 138 : 182
-      const midX = (fromX + x) / 2
-      return `<path class="map-link" style="--i:${index}" pathLength="1" d="M${fromX} 100 C${midX} 100 ${midX} ${y} ${x < 160 ? x + 44 : x - 44} ${y}" stroke="${color}"/>`
-    })
-    .join('')
-  const cards = nodes
-    .map(
-      ([x, y, color], index) =>
-        `<g class="map-node" style="--i:${index}"><rect x="${x - 44}" y="${y - 15}" width="88" height="30" rx="8"/><circle cx="${x - 30}" cy="${y}" r="5" fill="${color}"/><path d="M${x - 18} ${y - 4}h42M${x - 18} ${y + 5}h26"/></g>`
-    )
-    .join('')
-  return `<svg class="map-art" viewBox="-12 6 344 188" aria-hidden="true">${links}${cards}
-<g class="map-hub"><circle cx="160" cy="100" r="24"/><circle cx="151" cy="97" r="7.5" fill="#fff"/><circle cx="169" cy="97" r="7.5" fill="#fff"/><circle cx="152" cy="98" r="2.8" fill="#151515" stroke="none"/><circle cx="168" cy="98" r="2.8" fill="#151515" stroke="none"/><path d="M157 104 q3 -2 6 0 q-1 5 -3 6 q-2 -1 -3 -6z" fill="#FFB000" stroke-width="1.5"/></g></svg>`
+// Step classes a capability scene starts with: its finished picture, which is
+// what shows without JavaScript and with reduced motion.
+const allSteps = (count) => Array.from({ length: count }, (_, index) => `s${index + 1}`).join(' ')
+
+function capTiers({ c, p }) {
+  const levels = [3, 2, 1]
+  const target = [0, 1, 3]
+  return `<div class="tiers">
+        <div class="tiers-tasks">
+          <p class="stage-cap"><img src="${p}assets/owls/router.svg" width="26" height="26" alt="" loading="lazy">${esc(c.inbox)}</p>
+          ${c.tasks.map((task, index) => `<div class="ttask ttask-${index + 1}"><b>${esc(task)}</b><span class="lv lv-${levels[index]}"><i></i><i></i><i></i></span></div>`).join('\n          ')}
+        </div>
+        <div class="tiers-axis"><span>${esc(c.hard)}</span><i></i><span>${esc(c.easy)}</span></div>
+        <ol class="tiers-ladder">
+          ${c.rungs
+            .map((rung, index) => {
+              const task = target.indexOf(index)
+              return `<li class="rung${task < 0 ? '' : ` rung-t${task + 1}`}"><span class="rung-n">${index + 1}</span><img src="${p}assets/owls/${rung.owl}.svg" width="30" height="30" alt="" loading="lazy"><div><b>${esc(rung.agent)}</b><span>${esc(rung.model)}</span></div>${task < 0 ? '' : `<em>${esc(c.tasks[task])}</em>`}</li>`
+            })
+            .join('\n          ')}
+        </ol>
+      </div>`
 }
 
-// Real app screenshots, one per theme and locale, swapped by the site theme.
-const SHOT_SIZE = { width: 1600, height: 950 }
+function capBoard({ c, p }) {
+  let n = 0
+  return `<div class="board">
+        <div class="board-cols">
+          ${c.columns
+            .map(
+              (
+                column,
+                slot
+              ) => `<div class="board-col"><p><i class="dot dot-${slot}"></i>${esc(column.project)}</p>
+            ${column.cards
+              .map(([owl, task]) => {
+                n += 1
+                return `<div class="bcard bcard-${n}"><img src="${p}assets/owls/working/${owl}.svg" width="28" height="28" alt="" loading="lazy"><b>${esc(task)}</b><span class="pill" data-working="${esc(c.working)}" data-waiting="${esc(c.waiting)}" data-done="${esc(c.done)}"></span></div>`
+              })
+              .join('\n            ')}
+          </div>`
+            )
+            .join('\n          ')}
+        </div>
+        <div class="board-ask"><span>${esc(c.ask)}</span><code>${esc(c.command)}</code><b>${ICONS.check}<span>${esc(c.approve)}</span></b></div>
+        <p class="board-sum">${ICONS.check}<span>${esc(c.summary)}</span></p>
+      </div>`
+}
 
-function highlights({ t, locale }) {
+function capMemory({ c, p }) {
+  return `<div class="mem">
+        <div class="mem-old"><p class="stage-cap">${esc(c.old)}</p>${c.lines.map((line) => `<p class="mline">${esc(line)}</p>`).join('')}</div>
+        <div class="mem-owl"><img src="${p}assets/owls/dreaming.svg" width="64" height="64" alt="" loading="lazy"><span>${esc(c.sorting)}</span></div>
+        <ul class="mem-chips">${c.chips.map((chip, index) => `<li style="--i:${index}">${esc(chip)}</li>`).join('')}</ul>
+        <div class="mem-new"><p class="stage-cap">${esc(c.fresh)}</p>
+          <p class="bub-user">${esc(c.ask)}</p>
+          <p class="bub-router"><img src="${p}assets/owls/router.svg" width="30" height="30" alt="" loading="lazy"><span>${c.reply.map((part, index) => (index % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('')}</span></p>
+        </div>
+      </div>`
+}
+
+function capMini({ c, p }) {
+  return `<div class="mini">
+        <div class="mini-chat">
+          <p class="bub-user">${esc(c.ask)}</p>
+          <div class="mini-build"><img src="${p}assets/owls/working/claude-code.svg" width="34" height="34" alt="" loading="lazy"><div><b>${esc(c.building)}</b><i><u></u></i></div></div>
+          <p class="bub-router"><img src="${p}assets/owls/router.svg" width="30" height="30" alt="" loading="lazy"><span>${esc(c.ready)}</span></p>
+          <div class="mini-keys"><kbd>⌥</kbd><kbd>Space</kbd></div>
+        </div>
+        <div class="mini-panel">
+          <div class="mini-url"><i></i><i></i><i></i><span>${esc(c.app)}</span></div>
+          <div class="mini-ring"><b>${esc(c.time)}</b><span>${esc(c.focus)}</span></div>
+          <div class="mini-btns">${c.buttons.map((label) => `<span>${esc(label)}</span>`).join('')}</div>
+        </div>
+      </div>`
+}
+
+function capDevices({ c, p }) {
+  return `<div class="devs">
+        <div class="dev dev-phone"><span class="dev-name">${esc(c.phone)}</span><i class="phone-island"></i>
+          <p class="bub-user">${esc(c.ask)}</p>
+          <p class="bub-router"><span>${esc(c.report)}</span></p>
+        </div>
+        <i class="wire wire-1"><b></b></i>
+        <div class="dev dev-server"><span class="dev-name">${esc(c.server)}</span>
+          <code>${esc(c.command)}</code>
+          <div class="dev-owls"><img src="${p}assets/owls/working/codex.svg" width="38" height="38" alt="" loading="lazy"><img src="${p}assets/owls/working/claude-code.svg" width="38" height="38" alt="" loading="lazy"></div>
+          <p class="dev-log" data-working="${esc(c.working)}" data-done="${esc(c.finished)}"></p>
+        </div>
+        <i class="wire wire-2"><b></b></i>
+        <div class="dev dev-mac"><span class="dev-name">${esc(c.mac)}</span>
+          <div class="mini-url"><i></i><i></i><i></i><span>Owlto</span></div>
+          <p class="dev-thread"><b>${esc(c.thread)}</b><span class="pill" data-working="${esc(c.stateWorking)}" data-done="${esc(c.stateDone)}"></span></p>
+        </div>
+      </div>`
+}
+
+// Scene id -> [number of steps, renderer], in page order.
+const CAP_SCENES = {
+  tiers: [6, capTiers],
+  board: [6, capBoard],
+  memory: [5, capMemory],
+  mini: [5, capMini],
+  devices: [6, capDevices]
+}
+
+// What Owlto itself adds, one looping scene per capability. app.js steps each
+// scene through s1..sN while it is on screen.
+function capabilities({ t, locale }) {
+  const c = t.caps
   const p = locale.prefix
-  const h = t.highlights
-  const rows = Object.entries(h.items)
-    .map(([id, item]) => {
-      const beta =
-        item.beta === false || id === 'team' ? '' : `<span class="beta">${esc(h.beta)}</span>`
-      const shot = (theme) =>
-        `<img class="shot-${theme}" src="${p}assets/shots/${id}-${theme}-${locale.code}.webp" width="${SHOT_SIZE.width}" height="${SHOT_SIZE.height}" alt="${theme === 'light' ? esc(item.alt) : ''}" loading="lazy" decoding="async">`
-      return `<li class="highlight highlight-${id} reveal">
+  const rows = CAP_IDS.map((id) => {
+    const [steps, render] = CAP_SCENES[id]
+    const item = c[id]
+    return `<li class="highlight cap cap-${id} reveal ${allSteps(steps)}" data-cap="${steps}">
       <div class="highlight-copy">
-        <p class="highlight-label">${esc(item.label)}${beta}</p>
+        <p class="highlight-label">${esc(item.label)}${item.beta ? `<span class="beta">${esc(c.beta)}</span>` : ''}</p>
         <h3>${esc(item.title)}</h3>
         <p>${esc(item.text)}</p>
-        <ul class="chips">${item.chips.map((chip) => `<li>${esc(chip)}</li>`).join('')}</ul>
       </div>
-      <figure class="shot">${shot('light')}${shot('dark')}</figure>
+      <div class="cap-stage" aria-hidden="true">
+      ${render({ c: item, p })}
+      </div>
     </li>`
-    })
-    .join('\n    ')
-  return `<section class="section highlights-section" id="new">
+  }).join('\n    ')
+  return `<section class="section caps-section" id="features">
   <div class="section-head reveal">
-    <p class="kicker">${esc(h.kicker)}</p>
-    <h2>${esc(h.title)}</h2>
+    <p class="kicker">${esc(c.kicker)}</p>
+    <h2>${esc(c.title)}</h2>
   </div>
   <ol class="highlights">
     ${rows}
   </ol>
-</section>`
-}
-
-function features({ t, locale }) {
-  const p = locale.prefix
-  const f = t.features.items
-  const card = (id, item, art) => `<li class="bento bento-${id} reveal" data-tilt>
-      <div class="bento-art" aria-hidden="true">${art}</div>
-      <h3>${esc(item.title)}</h3>
-      <p>${esc(item.text)}</p>
-    </li>`
-  const lanes = ['claude-code', 'codex', 'cursor', 'antigravity']
-    .map(
-      (id, index) =>
-        `<div class="lane" style="--i:${index}"><img src="${p}assets/owls/working/${id}.svg" width="34" height="34" alt="" loading="lazy"><i><b></b></i></div>`
-    )
-    .join('')
-  const apps = f.openIn.apps.map((app) => `<span>${esc(app)}</span>`).join('')
-  return `<section class="section features-section" id="features">
-  <div class="section-head reveal">
-    <p class="kicker">${esc(t.features.kicker)}</p>
-    <h2>${esc(t.features.title)}</h2>
-    <p>${esc(t.features.body)}</p>
-  </div>
-  <ul class="bento-grid">
-    ${card('parallel', f.parallel, `<div class="lanes">${lanes}</div>`)}
-    ${card('map', f.map, mapArt())}
-    ${card(
-      'approvals',
-      f.approvals,
-      `<div class="mini-approval"><span>${esc(f.approvals.sample)}</span><code>pnpm test</code><b>${ICONS.check}</b></div>`
-    )}
-    ${card(
-      'story',
-      f.story,
-      `<div class="diff"><code class="del">- color: #fff;</code><code class="add">+ color: var(--surface);</code><code class="add">+ color-scheme: light dark;</code></div>`
-    )}
-    ${card(
-      'browser',
-      f.browser,
-      `<div class="mini-browser"><div class="mini-url"><i></i><i></i><i></i><span>${esc(f.browser.url)}</span></div><div class="mini-page"><b></b><b></b><span class="handoff">${esc(f.browser.handoff)}</span></div></div>`
-    )}
-    ${card(
-      'simulator',
-      f.simulator,
-      `<div class="mini-phone"><div class="phone"><i class="phone-island"></i><b></b><b></b><b></b><span class="tap"></span></div></div>`
-    )}
-    ${card(
-      'appstore',
-      f.appStore,
-      `<ol class="ship">${f.appStore.steps.map((step, index) => `<li style="--i:${index}"><i></i><span>${esc(step)}</span></li>`).join('')}</ol>`
-    )}
-    ${card(
-      'automations',
-      f.automations,
-      `<div class="schedule">${f.automations.rows.map(([when, what], index) => `<div class="sched sched-${index}"><b>${esc(when)}</b><span>${esc(what)}</span></div>`).join('')}</div>`
-    )}
-    ${card(
-      'usage',
-      f.usage,
-      `<div class="usage">${[72, 46, 88].map((value, index) => `<i style="--v:${value}%;--i:${index}"><b></b></i>`).join('')}</div>`
-    )}
-    ${card('open', f.openIn, `<div class="marquee"><div>${apps}${apps}</div></div>`)}
-  </ul>
-  <ul class="more reveal">
-    ${t.features.more.map((item) => `<li>${ICONS.check}<span>${esc(item)}</span></li>`).join('\n    ')}
-  </ul>
 </section>`
 }
 
@@ -534,7 +540,10 @@ function start({ t }) {
   </div>
   <ol class="start-steps">
     <li class="reveal"><span class="step-n">1</span><div><h3>${esc(install.title)}</h3><p>${esc(install.text)}</p>
-      <a class="btn btn-sm" href="${DOWNLOAD_URL}" rel="noopener">${ICONS.apple}<span>${esc(install.action)}</span></a></div></li>
+      <a class="btn btn-sm" href="${DOWNLOAD_URL}" rel="noopener">${ICONS.apple}<span>${esc(install.action)}</span></a>
+      <div class="cmds" id="linux">
+        ${install.linuxCommands.map((command, index) => `<div class="cmd"><span class="cmd-name">${index === 0 ? esc(install.linux) : ''}</span><code>${esc(command)}</code><button class="cmd-copy" type="button" data-copy="${esc(command)}" data-copied="${esc(t.start.copied)}"><span>${esc(t.start.copy)}</span></button></div>`).join('\n        ')}
+      </div></div></li>
     <li class="reveal"><span class="step-n">2</span><div><h3>${esc(agents.title)}</h3><p>${esc(agents.text)}</p>
       <div class="cmds">
         ${commands}
@@ -560,22 +569,6 @@ function trust({ t }) {
       .join('\n    ')}
   </ul>
   <p class="caution reveal">${esc(t.trust.caution)}</p>
-  <div class="compare reveal" id="compare">
-    <h3>${esc(t.compare.title)}</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr>${t.compare.head.map((cell) => `<th scope="col">${esc(cell)}</th>`).join('')}</tr></thead>
-        <tbody>
-          ${t.compare.rows
-            .map(
-              ([label, before, after]) =>
-                `<tr><th scope="row">${esc(label)}</th><td>${esc(before)}</td><td>${esc(after)}</td></tr>`
-            )
-            .join('\n          ')}
-        </tbody>
-      </table>
-    </div>
-  </div>
 </section>`
 }
 
@@ -611,7 +604,7 @@ function closing({ t, locale }) {
       <a class="btn btn-lg" href="${DOWNLOAD_URL}" rel="noopener">${ICONS.apple}<span>${esc(t.cta.button)}</span></a>
       <a class="btn btn-lg btn-ghost" href="${REPO_URL}" rel="noopener">${ICONS.github}<span>${esc(t.cta.star)}</span></a>
     </div>
-    <p class="hero-note">${esc(t.hero.ctaNote)}</p>
+    <p class="hero-note">${esc(t.hero.ctaNote)} · <a href="#linux">${esc(t.cta.linux)}</a></p>
   </div>
 </section>`
 }
@@ -667,8 +660,7 @@ ${nav({ ...context, home: '' })}
 ${hero(context)}
 ${chaos(context)}
 ${demo(context)}
-${highlights(context)}
-${features(context)}
+${capabilities(context)}
 ${start(context)}
 ${trust(context)}
 ${faq(context)}

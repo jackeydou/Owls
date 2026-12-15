@@ -16,7 +16,7 @@ footer: true
 - 至少一个编程智能体：Claude Code、Codex、Cursor 或 Antigravity，需要你自行安装并登录。见[连接编程智能体](/docs/connect-agents/)。
 - `git`。改代码的 Worker 使用 git worktree，所以你的项目最好是至少有一次提交的 git 仓库。没有 git 的文件夹也能用，但 Worker 会共用同一个文件夹。见[项目、Workspace 与 worktree](/docs/projects-and-worktrees/)。
 
-Owlto 本身免费，并以 GNU AGPL-3.0 协议开源。各编程智能体使用你自己的账号和套餐，并遵循各自的条款。
+Owlto 本身以 GNU AGPL-3.0 协议开源。各编程智能体使用你自己的账号和套餐，并遵循各自的条款。
 
 ## 下载与安装
 
