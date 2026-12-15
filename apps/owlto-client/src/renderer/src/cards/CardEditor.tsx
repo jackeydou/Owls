@@ -1,3 +1,9 @@
+import {
+  CARD_BODY_LIMIT,
+  CARD_TITLE_LIMIT,
+  type Card,
+  type CardSave
+} from '@owlto/sdk/shared/cards'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   ArrowLeftIcon,
@@ -18,7 +24,6 @@ import {
 import { Select } from '@renderer/components/ui/select'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CARD_BODY_LIMIT, CARD_TITLE_LIMIT, type Card, type CardSave } from '../../../shared/cards'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from '../router/store'

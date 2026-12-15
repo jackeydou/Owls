@@ -1,4 +1,4 @@
-import type { AppSettings } from '../../../shared/app'
+import type { AppSettings } from '@owlto/sdk/shared/app'
 import type { useAppStore } from '../app/store'
 
 /** Closing a review of an already completed guide never turns it into a skip. */

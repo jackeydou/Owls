@@ -1,10 +1,10 @@
-import { BrowserWindow, nativeTheme, screen, type WebContents } from 'electron'
+import type { MiniappWindowSize } from '@owlto/sdk/core/miniapps/service.js'
 import {
   MINIAPP_PANEL_OPEN_CHANNEL,
   type MiniappPanelOpen,
   type MiniappSourceApp
-} from '../../shared/miniapps.js'
-import type { MiniappWindowSize } from './app-windows.js'
+} from '@owlto/sdk/shared/miniapps.js'
+import { BrowserWindow, nativeTheme, screen, type WebContents } from 'electron'
 import { loadMiniappSurface, miniappWebPreferences } from './surface.js'
 
 type PanelApp = { id: string; name: string; size: MiniappWindowSize }

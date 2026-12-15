@@ -1,7 +1,7 @@
+import type { MemoryProvider } from '@owlto/sdk/shared/memory'
+import { dreamingProvider, memoryProviderSchema } from '@owlto/sdk/shared/memory'
 import { Select } from '@renderer/components/ui/select'
 import { useTranslation } from 'react-i18next'
-import type { MemoryProvider } from '../../../shared/memory'
-import { dreamingProvider, memoryProviderSchema } from '../../../shared/memory'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
 

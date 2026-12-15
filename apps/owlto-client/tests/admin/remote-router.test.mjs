@@ -37,7 +37,10 @@ const {
   listAddresses
 } = require('../../out/main/app/runtime.js')
 
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 
 /** safeStorage stand-in: reversible, so tests can check the key is stored encrypted at all. */
 const cipher = {

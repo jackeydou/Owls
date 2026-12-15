@@ -1,5 +1,5 @@
+import type { Failure } from '@owlto/sdk/shared/app'
 import i18next from 'i18next'
-import type { Failure } from '../../../shared/app'
 
 export class UIError extends Error {
   constructor(readonly failure: Failure) {

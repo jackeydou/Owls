@@ -1,10 +1,10 @@
-import type { PeerLink } from '../../../shared/peers'
+import type { PeerLink } from '@owlto/sdk/shared/peers'
 import type {
   RemoteClient,
   RemoteDevice,
   RemoteOverview,
   RemoteRelayMac
-} from '../../../shared/remote'
+} from '@owlto/sdk/shared/remote'
 
 /** What the Devices page can tell a device is: only a phone registers for notifications. */
 export type DeviceKind = 'mac' | 'phone' | 'unknown'

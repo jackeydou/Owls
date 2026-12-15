@@ -1,16 +1,16 @@
+import type {
+  MemoryCategoryView,
+  MemoryStore,
+  MemoryView,
+  ProjectMemoryKind
+} from '@owlto/sdk/shared/memory'
+import { MEMORY_TEXT_LIMIT, projectMemoryKindSchema } from '@owlto/sdk/shared/memory'
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { PencilIcon, PinIcon, PinOffIcon, TrashIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type {
-  MemoryCategoryView,
-  MemoryStore,
-  MemoryView,
-  ProjectMemoryKind
-} from '../../../shared/memory'
-import { MEMORY_TEXT_LIMIT, projectMemoryKindSchema } from '../../../shared/memory'
 import { useAppStore } from '../app/store'
 import { DeleteMemoryDialog } from './MemoryDialogs'
 import { useMemoryStore } from './store'

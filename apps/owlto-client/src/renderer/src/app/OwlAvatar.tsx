@@ -1,3 +1,4 @@
+import type { AgentProvider } from '@owlto/sdk/shared/app'
 import antigravity from '../../../../resources/owl-avatars/antigravity.svg'
 import claudeCode from '../../../../resources/owl-avatars/claude-code.svg'
 import codex from '../../../../resources/owl-avatars/codex.svg'
@@ -10,7 +11,6 @@ import claudeCodeWorking from '../../../../resources/owl-avatars/working/claude-
 import codexWorking from '../../../../resources/owl-avatars/working/codex.svg'
 import cursorWorking from '../../../../resources/owl-avatars/working/cursor.svg'
 import routerWorking from '../../../../resources/owl-avatars/working/router.svg'
-import type { AgentProvider } from '../../../shared/app'
 
 /** Who is speaking: the Router itself, or the provider running a worker. */
 export type AgentSpeaker = AgentProvider | 'router'

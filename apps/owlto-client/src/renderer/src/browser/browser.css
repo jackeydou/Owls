@@ -264,3 +264,34 @@
   font-size: var(--owl-text-sm);
   text-align: center;
 }
+/* A streamed page (the server's Web UI): frames of the page, drawn at the panel's size. */
+.browser-stream-page {
+  position: absolute;
+  width: calc(100% - 2 * var(--stream-inset, 0px));
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: top left;
+  user-select: none;
+  visibility: hidden;
+  cursor: not-allowed;
+}
+.browser-stream-page[data-shown] {
+  visibility: visible;
+}
+.browser-stream-page[data-interactive] {
+  cursor: default;
+}
+.browser-stream-page:focus {
+  outline: none;
+}
+.browser-stream-waiting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}

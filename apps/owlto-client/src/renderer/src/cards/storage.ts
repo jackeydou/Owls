@@ -1,6 +1,6 @@
+import type { Failure, NotesLocation } from '@owlto/sdk/shared/app'
+import type { NotesStorage } from '@owlto/sdk/shared/cards'
 import { create } from 'zustand'
-import type { Failure, NotesLocation } from '../../../shared/app'
-import type { NotesStorage } from '../../../shared/cards'
 import { uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
 

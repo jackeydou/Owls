@@ -67,6 +67,6 @@ App Analytics, and customer reviews.
   `client.ts` HTTP and error mapping, `api.ts` builds and TestFlight, `api-versions.ts` versions and review submissions,
   `api-screenshots.ts`, `service.ts`, `watcher.ts` status
   polls, `electron.ts` notifications, `ipc.ts`, `store.ts`).
-- Shared types and IPC schemas: `apps/owlto-client/src/shared/app-store.ts`.
+- Shared types and IPC schemas: `packages/owlto-sdk/src/shared/app-store.ts`.
 - Renderer: `apps/owlto-client/src/renderer/src/app-store/`.
 - Tests: `apps/owlto-client/tests/admin/app-store.test.mjs`.

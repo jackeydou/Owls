@@ -22,7 +22,10 @@ import { openSqlite } from '../fixtures/sqlite.mjs'
 const require = createRequire(import.meta.url)
 const { CardService, CardStore, OwltoStore } = require('../../out/main/app/runtime.js')
 
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 const PROJECTS = [{ id: 'p1', name: 'Owlto', path: '/tmp/owlto' }]
 const NOW = new Date('2026-11-12T12:00:00.000Z')
 

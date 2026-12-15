@@ -1,3 +1,4 @@
+import type { Automation } from '@owlto/sdk/shared/automations'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
@@ -19,7 +20,6 @@ import {
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Automation } from '../../../shared/automations'
 import { useAppStore } from '../app/store'
 import { workerTitle } from '../router/activity'
 import { useRouterStore } from '../router/store'

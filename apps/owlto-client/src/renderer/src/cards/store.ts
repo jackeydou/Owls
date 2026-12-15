@@ -1,5 +1,4 @@
-import { create } from 'zustand'
-import type { Failure, Reply } from '../../../shared/app'
+import type { Failure, Reply } from '@owlto/sdk/shared/app'
 import type {
   Board,
   BoardPlacement,
@@ -8,7 +7,8 @@ import type {
   CardCapture,
   CardRef,
   CardSave
-} from '../../../shared/cards'
+} from '@owlto/sdk/shared/cards'
+import { create } from 'zustand'
 import { UIError, uiFailure } from '../app/failures'
 import {
   askDeleting,

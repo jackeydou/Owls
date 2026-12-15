@@ -1,7 +1,7 @@
+import { paneWidthBounds, type ResizablePane } from '@owlto/sdk/shared/app'
 import type { ResizeHandleProps } from '@renderer/components/ui/resize-handle'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { paneWidthBounds, type ResizablePane } from '../../../shared/app'
 import { paneWidthKey, useAppStore } from '../app/store'
 
 /**

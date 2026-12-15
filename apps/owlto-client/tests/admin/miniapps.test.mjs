@@ -37,7 +37,10 @@ const {
   workerReportSchema
 } = require('../../out/main/app/runtime.js')
 
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 
 function tempStore(t) {
   const root = mkdtempSync(join(tmpdir(), 'owlto-miniapps-'))

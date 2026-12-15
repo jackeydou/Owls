@@ -1,6 +1,6 @@
+import { type FileBase, looksLikeFilePath } from '@owlto/sdk/shared/file-preview'
 import { type ComponentProps, createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type FileBase, looksLikeFilePath } from '../../../shared/file-preview'
 import { useFilesStore } from './store'
 
 /**

@@ -1,5 +1,5 @@
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { createContext, type ReactNode, useContext } from 'react'
-import type { RouterWorker } from '../../../shared/router'
 import type { MarkdownExtension } from '../app/Conversation'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { isWorking, workerTitle, workerTone } from './activity'

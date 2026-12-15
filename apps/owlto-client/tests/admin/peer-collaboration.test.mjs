@@ -10,7 +10,10 @@ import { openSqlite } from '../fixtures/sqlite.mjs'
 const require = createRequire(import.meta.url)
 const { OwltoStore, PeerService, PeerStore } = require('../../out/main/app/runtime.js')
 
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 
 const NAMES = { A: 'MacBook', B: 'iMac' }
 

@@ -1,17 +1,17 @@
-import { Button } from '@renderer/components/ui/button'
-import { ArrowLeftIcon } from '@renderer/components/ui/icons'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { defaultDeviceIcon } from '../../../../shared/device-icons'
-import type { MapAsk } from '../../../../shared/map-asks'
+import { defaultDeviceIcon } from '@owlto/sdk/shared/device-icons'
+import type { MapAsk } from '@owlto/sdk/shared/map-asks'
 import {
   buildWorkerMap,
   type MapNode,
   type MapSide,
   projectKey
-} from '../../../../shared/worker-map'
-import { WORKSPACE_ID } from '../../../../shared/workspace'
+} from '@owlto/sdk/shared/worker-map'
+import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
+import { Button } from '@renderer/components/ui/button'
+import { ArrowLeftIcon } from '@renderer/components/ui/icons'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../app/store'
 import { deviceColorVar } from '../../remote/device-icon'
 import { useRemoteStore } from '../../remote/store'

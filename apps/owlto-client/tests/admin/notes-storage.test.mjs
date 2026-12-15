@@ -26,7 +26,10 @@ const {
   OwltoStore
 } = require('../../out/main/app/runtime.js')
 
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 const NOW = new Date('2026-11-24T12:00:00.000Z')
 
 /** A Mac with notes in `local`, and an iCloud container at `container` when `icloud` is on. */

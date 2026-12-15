@@ -7,8 +7,8 @@ import {
   StateField
 } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
+import { type NoteDirective, parseNoteDirective } from '@owlto/sdk/shared/note-directives'
 import { createRoot, type Root } from 'react-dom/client'
-import { type NoteDirective, parseNoteDirective } from '../../../../shared/note-directives'
 import { NoteDirectiveBlock } from '../note-directives/NoteDirectiveBlock'
 import { activeRanges, setFocused, touches } from './live-preview'
 

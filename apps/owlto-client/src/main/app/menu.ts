@@ -1,8 +1,8 @@
 import { is } from '@electron-toolkit/utils'
+import type { AppSettings } from '@owlto/sdk/shared/app.js'
+import type { MenuCommand } from '@owlto/sdk/shared/menu.js'
+import { UPDATE_FEED_REPOSITORY } from '@owlto/sdk/shared/updates.js'
 import { app, type BrowserWindow, Menu, type MenuItemConstructorOptions, shell } from 'electron'
-import type { AppSettings } from '../../shared/app.js'
-import type { MenuCommand } from '../../shared/menu.js'
-import { UPDATE_FEED_REPOSITORY } from '../../shared/updates.js'
 
 const REPOSITORY_URL = `https://github.com/${UPDATE_FEED_REPOSITORY}`
 

@@ -1,8 +1,8 @@
+import type { MiniappService } from '@owlto/sdk/core/miniapps/service.js'
+import type { MiniappOpen } from '@owlto/sdk/shared/miniapps.js'
 import { app } from 'electron'
-import type { MiniappOpen } from '../../shared/miniapps.js'
 import type { MiniappWindows } from './app-windows.js'
 import type { MiniappPanels } from './panels.js'
-import type { MiniappService } from './service.js'
 import type { MiniappSystem } from './system.js'
 
 /**

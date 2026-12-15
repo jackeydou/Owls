@@ -1,5 +1,5 @@
+import type { UsageAgent, UsageRange, UsageStats } from '@owlto/sdk/shared/usage-stats'
 import { create } from 'zustand'
-import type { UsageAgent, UsageRange, UsageStats } from '../../../shared/usage-stats'
 
 export type UsageGroupBy = 'agent' | 'model' | 'project' | 'role'
 

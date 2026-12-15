@@ -1,13 +1,13 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
-import { Switch } from '@renderer/components/ui/switch'
-import { useId } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   MINIAPP_SYSTEM_CAPABILITIES,
   type MiniappCapability,
   type MiniappDetail,
   type MiniappMacAccess
-} from '../../../shared/miniapps'
+} from '@owlto/sdk/shared/miniapps'
+import { ActionButton } from '@renderer/components/ui/action-button'
+import { Switch } from '@renderer/components/ui/switch'
+import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
 import { SettingsGroup, SettingsLine } from './MiniappSettingsRows'
 
 /** The macOS setting each system capability needs. */

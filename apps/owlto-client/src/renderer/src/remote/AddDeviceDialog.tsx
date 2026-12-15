@@ -1,3 +1,11 @@
+import type { Failure } from '@owlto/sdk/shared/app'
+import {
+  parseRemoteInvite,
+  type RemoteMacPair,
+  type RemoteOverview,
+  type RemotePaired,
+  remoteMacPairSchema
+} from '@owlto/sdk/shared/remote'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
@@ -10,14 +18,6 @@ import {
 } from '@renderer/components/ui/icons'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Failure } from '../../../shared/app'
-import {
-  parseRemoteInvite,
-  type RemoteMacPair,
-  type RemoteOverview,
-  type RemotePaired,
-  remoteMacPairSchema
-} from '../../../shared/remote'
 import { failureMessage } from '../app/failures'
 import { PairWizard } from './PairWizard'
 import { JustPaired, LanCode, SafetyCode } from './pairing'

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 
 const agents = await import(
-  `${new URL('../../src/shared/agents.ts', import.meta.url).href}?ts=${Date.now()}`
+  `${new URL('../../../../packages/owlto-sdk/src/shared/agents.ts', import.meta.url).href}?ts=${Date.now()}`
 )
 const choice = createRequire(import.meta.url)('../../out/main/app/runtime.js')
 

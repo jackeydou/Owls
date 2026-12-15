@@ -4,11 +4,16 @@
  * site the user is signed in to. Only main-frame requests of tabs a worker drives are checked;
  * the user's own browsing is never held up.
  */
-import type { OnBeforeRequestListenerDetails, Session } from 'electron'
-import { type BrowserAsk, type BrowserSettings, siteRuleFor } from '../../shared/browser-panel.js'
 
-/** "Always allow" is saved as a site rule before the ask settles, so here it reads as allow. */
-export type AskAnswer = 'allow' | 'block'
+import type { AskAnswer } from '@owlto/sdk/core/browser/types.js'
+import {
+  type BrowserAsk,
+  type BrowserSettings,
+  siteRuleFor
+} from '@owlto/sdk/shared/browser-panel.js'
+import type { OnBeforeRequestListenerDetails, Session } from 'electron'
+
+export type { AskAnswer }
 
 export type SitePolicyDeps = {
   settings: () => BrowserSettings

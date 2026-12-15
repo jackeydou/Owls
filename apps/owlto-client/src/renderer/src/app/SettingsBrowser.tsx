@@ -1,3 +1,9 @@
+import {
+  type BrowserSite,
+  type BrowserSiteRule,
+  browserSiteRuleSchema,
+  siteHost
+} from '@owlto/sdk/shared/browser-panel'
 import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { PlusIcon, TrashIcon } from '@renderer/components/ui/icons'
@@ -5,12 +11,6 @@ import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { type FormEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  type BrowserSite,
-  type BrowserSiteRule,
-  browserSiteRuleSchema,
-  siteHost
-} from '../../../shared/browser-panel'
 import { browserActions } from '../browser/store'
 import { PathChangeButton, PathField } from './PathField'
 import { SettingRow } from './SettingRow'

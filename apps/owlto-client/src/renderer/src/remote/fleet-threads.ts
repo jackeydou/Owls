@@ -1,6 +1,6 @@
-import type { AppEvent, AppSnapshot, Project, Router } from '../../../shared/app'
-import type { PeerAskSummary } from '../../../shared/peers'
-import type { RouterWorker } from '../../../shared/router'
+import type { AppEvent, AppSnapshot, Project, Router } from '@owlto/sdk/shared/app'
+import type { PeerAskSummary } from '@owlto/sdk/shared/peers'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 
 /**
  * Every device's threads at once, for the merged thread list and the map: this Mac's and

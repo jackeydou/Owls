@@ -1,6 +1,6 @@
+import type { RemoteRelayState } from '@owlto/sdk/shared/remote'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { useTranslation } from 'react-i18next'
-import type { RemoteRelayState } from '../../../shared/remote'
 import { useRemoteStore } from './store'
 
 /** Relay answers with their own explanation; anything else shows the generic line and its code. */

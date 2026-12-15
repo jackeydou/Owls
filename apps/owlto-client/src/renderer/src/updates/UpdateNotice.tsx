@@ -1,3 +1,4 @@
+import type { UpdateSnapshot } from '@owlto/sdk/shared/updates'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
@@ -16,7 +17,6 @@ import {
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
-import type { UpdateSnapshot } from '../../../shared/updates'
 import { markdownLinkComponents } from '../app/MarkdownLink'
 import { useUpdateNoticeStore } from './notice-store'
 import { installUpdate } from './update-actions'

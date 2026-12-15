@@ -1,10 +1,10 @@
+import type { Router } from '@owlto/sdk/shared/app'
+import type { CardRef } from '@owlto/sdk/shared/cards'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { ArrowUpIcon, LoaderIcon, StopIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import type { Router } from '../../../shared/app'
-import type { CardRef } from '../../../shared/cards'
-import type { RouterWorker } from '../../../shared/router'
 import { DraftCards, DraftInput, DraftTarget, MentionMenu, useRouterDraft } from './RouterDraft'
 import { useRouterStore } from './store'
 

@@ -47,7 +47,7 @@ const {
 } = require('../../out/main/app/runtime.js')
 
 const here = dirname(fileURLToPath(import.meta.url))
-const MIGRATIONS = resolve(here, '../../migrations')
+const MIGRATIONS = resolve(here, '../../../../packages/owlto-sdk/migrations')
 const fixture = (name) => {
   const path = resolve(here, '../fixtures', name)
   chmodSync(path, 0o755)

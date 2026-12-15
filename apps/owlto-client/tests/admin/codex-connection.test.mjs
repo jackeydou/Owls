@@ -28,7 +28,9 @@ const {
   cursorAgent
 } = require('../../out/main/app/runtime.js')
 const fixture = fileURLToPath(new URL('../fixtures/codex/mock-codex.cjs', import.meta.url))
-const migrations = fileURLToPath(new URL('../../migrations', import.meta.url))
+const migrations = fileURLToPath(
+  new URL('../../../../packages/owlto-sdk/migrations', import.meta.url)
+)
 
 async function until(check) {
   const deadline = Date.now() + 5000

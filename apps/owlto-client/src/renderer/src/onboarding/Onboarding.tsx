@@ -1,3 +1,5 @@
+import { effectiveTiers, providerSchema } from '@owlto/sdk/shared/agents'
+import { guideSchema } from '@owlto/sdk/shared/app'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import {
@@ -16,8 +18,6 @@ import {
 import { Select } from '@renderer/components/ui/select'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { effectiveTiers, providerSchema } from '../../../shared/agents'
-import { guideSchema } from '../../../shared/app'
 import { useDetectAgents } from '../app/agent-detection'
 import { SettingRow } from '../app/SettingRow'
 import { CodingAgents, ModelTiers, useReadyAgents } from '../app/SettingsAgents'

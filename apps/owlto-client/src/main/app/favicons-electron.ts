@@ -1,5 +1,5 @@
+import type { FaviconGet } from '@owlto/sdk/core/app/favicons.js'
 import { net } from 'electron'
-import type { FaviconGet } from './favicons.js'
 
 /**
  * `FaviconGet` over Chromium's network stack, so the system proxy applies. Redirects are

@@ -26,7 +26,7 @@ async function loadOwltoPathsForTest() {
   }
 }\n`
     )
-    .replace('../shared/startup-args.js', '../shared/startup-args.ts')
+    .replace('@owlto/sdk/shared/startup-args.js', '../shared/startup-args.ts')
     .replace(
       "import { isDebugPackage } from './build-flavor.js'\n",
       'const isDebugPackage = () => globalThis.__owltoPathsDebugPackage === true\n'
@@ -41,7 +41,10 @@ async function loadOwltoPathsForTest() {
   writeFileSync(join(mainDir, 'owlto-paths.ts'), source, 'utf8')
   writeFileSync(
     join(sharedDir, 'startup-args.ts'),
-    readFileSync(new URL('../../src/shared/startup-args.ts', import.meta.url), 'utf8'),
+    readFileSync(
+      new URL('../../../../packages/owlto-sdk/src/shared/startup-args.ts', import.meta.url),
+      'utf8'
+    ),
     'utf8'
   )
 

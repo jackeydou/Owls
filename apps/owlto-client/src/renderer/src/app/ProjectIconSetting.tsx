@@ -1,16 +1,16 @@
+import type { Project } from '@owlto/sdk/shared/app'
+import {
+  PROJECT_COLORS,
+  PROJECT_ICON_IMAGE_LIMIT,
+  type ProjectIcon as ProjectIconValue,
+  type ProjectSettings
+} from '@owlto/sdk/shared/projects'
 import { Button } from '@renderer/components/ui/button'
 import { SearchIcon, UploadIcon } from '@renderer/components/ui/icons'
 import { AnchoredPopover } from '@renderer/components/ui/popover'
 import { cn } from '@renderer/lib/utils'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Project } from '../../../shared/app'
-import {
-  PROJECT_COLORS,
-  PROJECT_ICON_IMAGE_LIMIT,
-  type ProjectIcon as ProjectIconValue,
-  type ProjectSettings
-} from '../../../shared/projects'
 import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
 import { ImageCropper } from './ImageCropper'

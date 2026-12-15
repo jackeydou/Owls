@@ -1,4 +1,4 @@
-import type { SendKey } from '../../../shared/app'
+import type { SendKey } from '@owlto/sdk/shared/app'
 
 /** Whether `event` is the send key the user picked; Shift or Option with it starts a new line. */
 export function isSendKeyEvent(sendKey: SendKey, event: KeyboardEvent): boolean {

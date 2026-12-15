@@ -15,9 +15,9 @@ agent definition differs.
 ## Entries and ownership
 
 - Agent definition (discovery, connection probe, launch arguments, modes,
-  thinking level): `apps/owlto-client/src/main/antigravity/agent.ts`.
+  thinking level): `packages/owlto-sdk/src/core/antigravity/agent.ts`.
 - Model list parsing, sign-in detection, and mode mapping:
-  `src/main/antigravity/normalize.ts`.
+  `packages/owlto-sdk/src/core/antigravity/normalize.ts`.
 - Shared ACP runtime: `src/main/acp/` (see [Cursor](CURSOR_RUNTIME.md#entries-and-ownership)).
 
 Paths after the first entry are relative to `apps/owlto-client/`.

@@ -1,4 +1,4 @@
-import { remoteRouterAvailable } from '../../../shared/updates'
+import { remoteRouterAvailable } from '@owlto/sdk/shared/updates'
 import { useAppStore } from '../app/store'
 
 /**

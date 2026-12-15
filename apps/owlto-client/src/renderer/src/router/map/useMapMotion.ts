@@ -1,5 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
-import type { WorkerStatus } from '../../../../shared/router'
+import type { WorkerStatus } from '@owlto/sdk/shared/router'
 import {
   type MapNode,
   type MapProject,
@@ -7,7 +6,8 @@ import {
   type WorkerMap,
   type WorkerSignal,
   workerSignals
-} from '../../../../shared/worker-map'
+} from '@owlto/sdk/shared/worker-map'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { EASE_OUT, prefersCalm } from '../motion'
 import { edgePath, edgeStart } from './MapEdges'
 

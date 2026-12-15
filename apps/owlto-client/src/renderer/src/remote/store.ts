@@ -1,13 +1,13 @@
-import { create } from 'zustand'
-import type { Failure, Reply } from '../../../shared/app'
-import type { PeerPermission } from '../../../shared/peers'
+import type { Failure, Reply } from '@owlto/sdk/shared/app'
+import type { PeerPermission } from '@owlto/sdk/shared/peers'
 import type {
   RemoteMacPair,
   RemoteOverview,
   RemotePaired,
   RemoteRelayMac,
   RemoteRelayProvider
-} from '../../../shared/remote'
+} from '@owlto/sdk/shared/remote'
+import { create } from 'zustand'
 import { UIError, uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { viewingDevice } from './viewing'

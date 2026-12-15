@@ -1,6 +1,6 @@
+import type { AgentDetection, AgentProvider } from '@owlto/sdk/shared/app'
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { AgentDetection, AgentProvider } from '../../../shared/app'
 import { agentConnection, useAppStore } from './store'
 
 /** Which agent CLIs are on this Mac. Null until the first look, or when it failed. */

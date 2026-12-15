@@ -1,5 +1,5 @@
+import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { flushSync } from 'react-dom'
-import { WORKSPACE_ID } from '../../../shared/workspace'
 
 /** The app's ease-out curve, shared with the map's CSS transitions. */
 export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'

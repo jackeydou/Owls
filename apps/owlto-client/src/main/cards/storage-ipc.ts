@@ -1,7 +1,7 @@
+import type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
+import type { NotesStorageService } from '@owlto/sdk/core/cards/storage.js'
+import { notesLocationSchema } from '@owlto/sdk/shared/app.js'
 import { shell } from 'electron'
-import { notesLocationSchema } from '../../shared/app.js'
-import type { IpcHandle } from '../app/ipc.js'
-import type { NotesStorageService } from './storage.js'
 
 /** Settings → Experiments: where notes live, and the switch that moves them. */
 export function registerNotesStorageIpc(handle: IpcHandle, storage: NotesStorageService): void {

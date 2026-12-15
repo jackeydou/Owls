@@ -22,7 +22,7 @@ project, so they never mix with the project's own HTML files.
   protocol responses, and thread deletion removes nothing through it. Nothing
   a report says about a folder is taken as a trust root.
 - The worker's instructions name the folder (`previewInstructions` in
-  `src/main/router/prompt.ts`) and ask for one subfolder per preview.
+  `packages/owlto-sdk/src/core/router/prompt.ts`) and ask for one subfolder per preview.
 - The agent may write there without asking: Codex gets it as a sandbox
   writable root, Claude Code as an additional directory, and Cursor and
   Antigravity accept edits inside it (`TurnProfile.writable`). For Cursor and
@@ -31,7 +31,7 @@ project, so they never mix with the project's own HTML files.
   the folder's own resolved path. Only entries that do not exist at all are
   skipped toward a parent; an entry that exists but cannot be resolved (a
   dangling or looping symlink, no permission) asks, and a path with `..`
-  always asks (`realPathInside` in `src/main/acp/normalize.ts`).
+  always asks (`realPathInside` in `packages/owlto-sdk/src/core/acp/normalize.ts`).
 
 ## Report Contract
 
@@ -60,7 +60,7 @@ project, so they never mix with the project's own HTML files.
   reads its previews whether the final report is full, empty, or the turn
   fails or stops.
 - Every accepted preview is merged into the worker's `previews` list, stored
-  with the worker record (`mergePreviews` in `src/main/router/workers.ts`):
+  with the worker record (`mergePreviews` in `packages/owlto-sdk/src/core/router/workers.ts`):
   one entry per file, a later entry for the same file (in the same report or
   a later one) replaces the earlier one and moves to the end, at most 100. A
   worker saved before the list existed starts from its last report's
@@ -74,7 +74,7 @@ project, so they never mix with the project's own HTML files.
 ## Viewing
 
 - Every read of a file a message or worker points at goes through one module,
-  `src/main/app/contained-file.ts`, against a trust anchor: a root path that
+  `packages/owlto-sdk/src/core/app/contained-file.ts`, against a trust anchor: a root path that
   is already resolved and checked, used as given and never resolved again (the
   host passes the artifacts root to the viewer as `resolved: true`, so the
   root being swapped for a symlink after the check cannot move the boundary).
@@ -147,7 +147,7 @@ project, so they never mix with the project's own HTML files.
 ## Isolation
 
 The serving, policy, and navigation helpers are shared with note pages
-(`src/main/app/sandboxed-files.ts`, see `docs/NOTE_DIRECTIVES.md`).
+(`packages/owlto-sdk/src/core/app/sandboxed-files.ts`, see `docs/NOTE_DIRECTIVES.md`).
 
 - `owlto-preview` is registered as a privileged `standard`, `secure`,
   `corsEnabled` scheme, and served by `protocol.handle` on the app's session

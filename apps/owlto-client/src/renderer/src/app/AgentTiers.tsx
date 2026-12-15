@@ -1,3 +1,10 @@
+import {
+  type AgentProvider,
+  type AgentTier,
+  type AgentTiers,
+  providerSchema,
+  TIER_LIMIT
+} from '@owlto/sdk/shared/agents'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { CircleHelpIcon, PlusIcon, XIcon } from '@renderer/components/ui/icons'
@@ -7,13 +14,6 @@ import { ModelPicker, type ModelPickerCopy } from '@renderer/components/ui/model
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  type AgentProvider,
-  type AgentTier,
-  type AgentTiers,
-  providerSchema,
-  TIER_LIMIT
-} from '../../../shared/agents'
 import { AgentIcon } from '../router/AgentIcon'
 import { EffortSelect, hasEffort, pickableModels, useAgentModels } from './AgentDefaults'
 import { useRankedCopy } from './ranked-copy'

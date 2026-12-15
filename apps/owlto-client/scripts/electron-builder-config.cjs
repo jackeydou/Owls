@@ -113,10 +113,10 @@ module.exports = {
   asarUnpack: ['resources/**', '**/*.node'],
   extraResources: [
     {
-      from: 'migrations',
+      from: '../../packages/owlto-sdk/migrations',
       to: 'migrations'
     },
-    // Mini apps are built with esbuild's CLI binary (src/main/miniapps/builder.ts): its npm
+    // Mini apps are built with esbuild's CLI binary (src/main/miniapps/resources.ts): its npm
     // API spawns the binary from inside app.asar, which the OS cannot execute.
     {
       from: esbuildBinary(),

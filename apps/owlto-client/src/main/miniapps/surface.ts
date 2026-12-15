@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
+import { sandboxedNavigationAllowed } from '@owlto/sdk/core/app/sandboxed-files.js'
 import type { BrowserWindow, WebPreferences } from 'electron'
-import { sandboxedNavigationAllowed } from '../app/sandboxed-files.js'
 
 /** Where a window shows a mini app: its own window, or a floating panel. */
 export type MiniappSurface = 'app' | 'panel'

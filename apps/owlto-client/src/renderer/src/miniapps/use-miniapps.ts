@@ -1,6 +1,6 @@
+import type { MiniappSummary } from '@owlto/sdk/shared/miniapps'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import type { MiniappSummary } from '../../../shared/miniapps'
 import { useAppStore } from '../app/store'
 
 /** The apps in the Apps folder, as cards that name an app read them. */

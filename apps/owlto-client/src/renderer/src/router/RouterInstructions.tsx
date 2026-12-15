@@ -1,3 +1,7 @@
+import {
+  ROUTER_INSTRUCTIONS,
+  ROUTER_INSTRUCTIONS_LIMIT
+} from '@owlto/sdk/shared/router-instructions'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
@@ -5,7 +9,6 @@ import { IconButton } from '@renderer/components/ui/icon-button'
 import { CheckIcon, RotateCcwIcon, XIcon } from '@renderer/components/ui/icons'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ROUTER_INSTRUCTIONS, ROUTER_INSTRUCTIONS_LIMIT } from '../../../shared/router-instructions'
 import { useAppStore } from '../app/store'
 
 /** Saves the Router's instructions; null goes back to the defaults. True once the save stuck. */

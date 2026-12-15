@@ -1,14 +1,14 @@
-import type { BrowserWindow } from 'electron'
-import { z } from 'zod'
-import type { MiniappCapability, MiniappPermission } from '../../shared/miniapps.js'
 import {
   MINIAPP_IMAGE_BYTES,
   MINIAPP_IMAGE_COUNT,
   MINIAPP_PROMPT_LIMIT,
   type MiniappAi,
   miniappImage
-} from './ai.js'
-import { MINIAPP_KEY_LIMIT, type MiniappStore } from './store.js'
+} from '@owlto/sdk/core/miniapps/ai.js'
+import { MINIAPP_KEY_LIMIT, type MiniappStore } from '@owlto/sdk/core/miniapps/store.js'
+import type { MiniappCapability, MiniappPermission } from '@owlto/sdk/shared/miniapps.js'
+import type { BrowserWindow } from 'electron'
+import { z } from 'zod'
 import { MINIAPP_TEXT_LIMIT, type MiniappSystem } from './system.js'
 
 /** Asks the user, in the app's own window, whether the app may use a capability. */

@@ -1,9 +1,3 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
-import { Button } from '@renderer/components/ui/button'
-import { ExternalLinkIcon, LoaderIcon } from '@renderer/components/ui/icons'
-import { Switch } from '@renderer/components/ui/switch'
-import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   GITHUB_APP_INSTALL_URL,
   GITHUB_TOKEN_URL,
@@ -11,7 +5,13 @@ import {
   type GitHubAuthMethod,
   type GitHubSignInFailure,
   gitHubTokenSchema
-} from '../../../shared/github'
+} from '@owlto/sdk/shared/github'
+import { ActionButton } from '@renderer/components/ui/action-button'
+import { Button } from '@renderer/components/ui/button'
+import { ExternalLinkIcon, LoaderIcon } from '@renderer/components/ui/icons'
+import { Switch } from '@renderer/components/ui/switch'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
 

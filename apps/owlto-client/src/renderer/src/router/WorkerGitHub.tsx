@@ -1,3 +1,9 @@
+import {
+  GITHUB_APP_INSTALL_URL,
+  type WorkerCheckState,
+  type WorkerPullRequest
+} from '@owlto/sdk/shared/github'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { Button } from '@renderer/components/ui/button'
 import {
   ChevronRightIcon,
@@ -10,12 +16,6 @@ import {
 } from '@renderer/components/ui/icons'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  GITHUB_APP_INSTALL_URL,
-  type WorkerCheckState,
-  type WorkerPullRequest
-} from '../../../shared/github'
-import type { RouterWorker } from '../../../shared/router'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from './store'
 

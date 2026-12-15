@@ -1,18 +1,18 @@
-import { create } from 'zustand'
-import type { AgentProvider, Failure, Reply, Router, ThreadItem } from '../../../shared/app'
-import type { Attachment } from '../../../shared/attachments'
-import type { OpenFileIn } from '../../../shared/file-preview'
-import type { WorkerGitHubStatus } from '../../../shared/github'
-import type { MentionChip } from '../../../shared/mentions'
-import type { OpenInApp, OpenWorkerIn } from '../../../shared/open-in'
+import type { AgentProvider, Failure, Reply, Router, ThreadItem } from '@owlto/sdk/shared/app'
+import type { Attachment } from '@owlto/sdk/shared/attachments'
+import type { OpenFileIn } from '@owlto/sdk/shared/file-preview'
+import type { WorkerGitHubStatus } from '@owlto/sdk/shared/github'
+import type { MentionChip } from '@owlto/sdk/shared/mentions'
+import type { OpenInApp, OpenWorkerIn } from '@owlto/sdk/shared/open-in'
 import type {
   ForwardMessage,
   OwltoProviderId,
   PendingMessageAction,
   RouterProviderInfo,
   RouterWorker
-} from '../../../shared/router'
-import { dayKey } from '../../../shared/worker-map'
+} from '@owlto/sdk/shared/router'
+import { dayKey } from '@owlto/sdk/shared/worker-map'
+import { create } from 'zustand'
 import { UIError, uiFailure } from '../app/failures'
 import { backend, backendFor } from '../remote/backend'
 

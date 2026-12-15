@@ -1,6 +1,6 @@
+import type { AppStoreWatcherDeps } from '@owlto/sdk/core/app-store/watcher.js'
+import type { AscChanged } from '@owlto/sdk/shared/app-store.js'
 import { app, BrowserWindow, Notification } from 'electron'
-import type { AscChanged } from '../../shared/app-store.js'
-import type { AppStoreWatcherDeps } from './watcher.js'
 
 /**
  * The Electron side of `AppStoreWatcher`: a native notification that opens the project's

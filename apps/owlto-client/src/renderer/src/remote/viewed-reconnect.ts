@@ -1,4 +1,4 @@
-import type { RemoteOverview } from '../../../shared/remote'
+import type { RemoteOverview } from '@owlto/sdk/shared/remote'
 
 /** Whether a paired device is online in an overview; null when it is not listed. */
 export function deviceOnline(overview: RemoteOverview, deviceId: string): boolean | null {

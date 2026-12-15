@@ -9,10 +9,10 @@ and `owlto.db`.
 
 ## Entries and ownership
 
-- Host routing: `apps/owlto-client/src/main/app/host.ts`.
-- Discovery: `src/main/claude/discovery.ts`.
-- Session orchestration: `src/main/claude/service.ts`.
-- Event, tool, and permission normalization: `src/main/claude/normalize.ts`.
+- Host routing: `packages/owlto-sdk/src/core/app/host.ts`.
+- Discovery: `packages/owlto-sdk/src/core/claude/discovery.ts`.
+- Session orchestration: `packages/owlto-sdk/src/core/claude/service.ts`.
+- Event, tool, and permission normalization: `packages/owlto-sdk/src/core/claude/normalize.ts`.
 
 Paths after the first entry are relative to `apps/owlto-client/`.
 

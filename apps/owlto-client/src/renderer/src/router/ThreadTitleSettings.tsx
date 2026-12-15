@@ -1,6 +1,6 @@
+import type { ThreadTitleSettings } from '@owlto/sdk/shared/thread-titles'
 import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
-import type { ThreadTitleSettings } from '../../../shared/thread-titles'
 import { AgentModelRows } from '../app/AgentModelRows'
 import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'

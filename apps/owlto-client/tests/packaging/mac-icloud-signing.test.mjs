@@ -40,7 +40,10 @@ test('a build without a provisioning profile signs as before', () => {
 
 test('the container in the Info.plist is the one the app asks iCloud for', () => {
   const runtime = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), '../../src/main/cards/icloud.ts'),
+    join(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../../../packages/owlto-sdk/src/core/cards/icloud.ts'
+    ),
     'utf8'
   )
   assert.ok(runtime.includes(`'${icloud.ICLOUD_CONTAINER}'`))

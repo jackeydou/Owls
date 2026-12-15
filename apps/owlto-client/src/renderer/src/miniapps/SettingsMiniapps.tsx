@@ -1,6 +1,6 @@
+import { MINIAPP_SKILL_NAME } from '@owlto/sdk/shared/miniapps'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MINIAPP_SKILL_NAME } from '../../../shared/miniapps'
 import { PathChangeButton, PathField, PathResetButton } from '../app/PathField'
 import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'

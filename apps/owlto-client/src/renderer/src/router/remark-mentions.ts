@@ -1,4 +1,4 @@
-import type { MentionChip } from '../../../shared/mentions'
+import type { MentionChip } from '@owlto/sdk/shared/mentions'
 
 /**
  * A chip leaves the Markdown tree as a link to `#owlto-mention:<index>`, its place in the

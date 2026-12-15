@@ -1,3 +1,5 @@
+import type { Failure } from '@owlto/sdk/shared/app'
+import type { AscBuildBeta, AscVersionState } from '@owlto/sdk/shared/app-store'
 import {
   AlertCircleIcon,
   ChevronDownIcon,
@@ -6,8 +8,6 @@ import {
 } from '@renderer/components/ui/icons'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Failure } from '../../../shared/app'
-import type { AscBuildBeta, AscVersionState } from '../../../shared/app-store'
 import { failureMessage } from '../app/failures'
 
 export type Tone = 'good' | 'warn' | 'bad' | 'muted' | 'busy'

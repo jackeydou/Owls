@@ -1,3 +1,5 @@
+import type { FilePreview } from '@owlto/sdk/shared/file-preview'
+import type { OpenInApp } from '@owlto/sdk/shared/open-in'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   AlertCircleIcon,
@@ -19,8 +21,6 @@ import {
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { FilePreview } from '../../../shared/file-preview'
-import type { OpenInApp } from '../../../shared/open-in'
 import { failureMessage } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from '../router/store'

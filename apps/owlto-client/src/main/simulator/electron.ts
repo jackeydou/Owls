@@ -1,8 +1,5 @@
 import { dirname, join } from 'node:path'
-import type { SimulatorSnapshot } from '../../shared/simulator.js'
-import { hostCalls } from './host-calls.js'
-import { SimulatorHostClient } from './host-client.js'
-import { SimulatorService, type SimulatorServiceDeps } from './service.js'
+import { SimulatorService, type SimulatorServiceDeps } from '@owlto/sdk/core/simulator/service.js'
 import {
   bootDevice,
   copyToDevice,
@@ -14,7 +11,10 @@ import {
   recentLogs,
   repairInput,
   shutdownDevice
-} from './simctl.js'
+} from '@owlto/sdk/core/simulator/simctl.js'
+import type { SimulatorSnapshot } from '@owlto/sdk/shared/simulator.js'
+import { hostCalls } from './host-calls.js'
+import { SimulatorHostClient } from './host-client.js'
 
 /**
  * Where serve-sim keeps its native addon and Duo helper. Its package exports only its

@@ -1,12 +1,14 @@
-import { create } from 'zustand'
-import { useShallow } from 'zustand/react/shallow'
-import type { Reply } from '../../../shared/app'
+import type { Reply } from '@owlto/sdk/shared/app'
 import type {
   BrowserAnswer,
   BrowserBounds,
+  BrowserInput,
   BrowserSnapshot,
-  BrowserTab
-} from '../../../shared/browser-panel'
+  BrowserTab,
+  BrowserWatch
+} from '@owlto/sdk/shared/browser-panel'
+import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { UIError, uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from '../router/store'
@@ -114,6 +116,15 @@ export const browserActions = {
   downloadsFolder: () => call(() => api().downloadsFolder()),
   pickDownloadsFolder: () => call(() => api().pickDownloadsFolder()),
   revealDownloadsFolder: () => ran(() => api().revealDownloadsFolder()),
+  /** Frames and input are sent often; a failure here has nothing to tell the user. */
+  watch: (watch: BrowserWatch) =>
+    void api()
+      .watch(watch)
+      .catch(() => {}),
+  input: (input: BrowserInput) =>
+    void api()
+      .input(input)
+      .catch(() => {}),
   /** Bounds are sent often while dragging; a failure here has nothing to tell the user. */
   setBounds: (bounds: BrowserBounds) =>
     void api()

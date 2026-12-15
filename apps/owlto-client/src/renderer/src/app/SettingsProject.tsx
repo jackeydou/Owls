@@ -1,3 +1,12 @@
+import type { Project } from '@owlto/sdk/shared/app'
+import {
+  DEFAULT_REMOTE,
+  PROJECT_INSTRUCTIONS_LIMIT,
+  type ProjectGitRefs,
+  type ProjectInstructions,
+  type ProjectSettings
+} from '@owlto/sdk/shared/projects'
+import { isWithin, normalizePath } from '@owlto/sdk/shared/workspace'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { ChevronDownIcon, ChevronRightIcon } from '@renderer/components/ui/icons'
@@ -5,15 +14,6 @@ import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Project } from '../../../shared/app'
-import {
-  DEFAULT_REMOTE,
-  PROJECT_INSTRUCTIONS_LIMIT,
-  type ProjectGitRefs,
-  type ProjectInstructions,
-  type ProjectSettings
-} from '../../../shared/projects'
-import { isWithin, normalizePath } from '../../../shared/workspace'
 import { ProjectAppStorePage } from '../app-store/SettingsAppStore'
 import { DraftText } from './DraftText'
 import { PathField } from './PathField'

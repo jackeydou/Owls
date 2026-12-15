@@ -1,5 +1,5 @@
+import type { SessionItem } from '@owlto/sdk/shared/app'
 import { useTranslation } from 'react-i18next'
-import type { SessionItem } from '../../../shared/app'
 import { UserAvatar } from '../app/UserAvatar'
 import { MessageAttachments } from './DraftAttachments'
 

@@ -1,5 +1,5 @@
+import { WORKSPACE_ID, workerHome } from '@owlto/sdk/shared/workspace'
 import { useMemo } from 'react'
-import { WORKSPACE_ID, workerHome } from '../../../shared/workspace'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { useViewingRemote } from '../remote/viewing'

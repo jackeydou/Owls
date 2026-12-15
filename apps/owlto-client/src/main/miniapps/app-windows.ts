@@ -1,7 +1,6 @@
+import type { MiniappWindowSize } from '@owlto/sdk/core/miniapps/service.js'
 import { BrowserWindow, type WebContents } from 'electron'
 import { loadMiniappSurface, miniappWebPreferences } from './surface.js'
-
-export type MiniappWindowSize = { width: number; height: number }
 
 /**
  * Each mini app's own window (spike): an ordinary window, one per app, opened from the

@@ -1,5 +1,5 @@
+import { isLocalHref } from '@owlto/sdk/shared/file-preview'
 import { defaultRemarkPlugins } from 'streamdown'
-import { isLocalHref } from '../../../shared/file-preview'
 
 /**
  * Local file links leave the Markdown tree as `#owlto-file:<path>`. Streamdown's link

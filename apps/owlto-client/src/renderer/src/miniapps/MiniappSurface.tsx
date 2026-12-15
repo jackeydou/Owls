@@ -1,9 +1,9 @@
+import type { MiniappAppearance, MiniappAsk, MiniappMacAccess } from '@owlto/sdk/shared/miniapps'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import i18next from 'i18next'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MiniappAppearance, MiniappAsk, MiniappMacAccess } from '../../../shared/miniapps'
 import { type MiniappEvents, MiniappFrame } from './MiniappFrame'
 import './miniapps.css'
 

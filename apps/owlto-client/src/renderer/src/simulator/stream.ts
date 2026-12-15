@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import type { SimulatorInputMessage, SimulatorStreamMessage } from '../../../shared/simulator'
+import type { SimulatorInputMessage, SimulatorStreamMessage } from '@owlto/sdk/shared/simulator'
 import {
   SIMULATOR_STREAM_MESSAGE,
   type SimulatorStreamEnvelope
-} from '../../../shared/simulator-stream'
+} from '@owlto/sdk/shared/simulator-stream'
+import { useEffect, useRef, useState } from 'react'
 
 /** `slow`: still connecting after `SLOW_MS`, so the panel can say what might be wrong. */
 export type StreamState = 'connecting' | 'slow' | 'live' | 'ended' | 'unsupported'

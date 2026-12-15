@@ -3,16 +3,17 @@
  * and what pages may ask for. Each worker's downloads land in a folder of its own, and the
  * worker's next browser call reports their paths.
  */
-import { existsSync, mkdirSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import {
+  type DownloadsReport,
+  uniqueDownloadPath,
+  workerDownloadsDir
+} from '@owlto/sdk/core/browser/types.js'
 import { app, type Session, session } from 'electron'
 
-export type DownloadsReport = {
-  /** Files that finished since the last report, as full paths. */
-  done: string[]
-  /** File names still downloading. */
-  pending: string[]
-}
+export type { DownloadsReport }
+export { workerDownloadsDir }
 
 export type BrowserProfileDeps = {
   /** Owlto's browser folder in the data root: its session lives here. */
@@ -21,11 +22,6 @@ export type BrowserProfileDeps = {
   downloadsRoot: () => string
   /** The worker that owns a page, or null for the user's own tabs. */
   ownerOf: (webContentsId: number) => string | null
-}
-
-/** The folder a worker's downloads go to, under the downloads root. */
-export function workerDownloadsDir(root: string, key: string): string {
-  return join(root, key.replace(/[^\w.-]/g, '_'))
 }
 
 export class BrowserProfile {
@@ -48,7 +44,7 @@ export class BrowserProfile {
       const root = this.deps.downloadsRoot()
       const dir = key ? workerDownloadsDir(root, key) : root
       mkdirSync(dir, { recursive: true })
-      const path = uniquePath(dir, item.getFilename())
+      const path = uniqueDownloadPath(dir, item.getFilename())
       item.setSavePath(path)
       if (!key) return
       const name = basename(path)
@@ -98,14 +94,4 @@ export class BrowserProfile {
     await target.clearCache()
     await target.clearAuthCache()
   }
-}
-
-/** `name` in `dir`, numbered like `report (2).pdf` when that name is taken. */
-function uniquePath(dir: string, name: string): string {
-  const safe = basename(name).replace(/^\.+/, '') || 'download'
-  const ext = extname(safe)
-  const stem = safe.slice(0, safe.length - ext.length)
-  let path = join(dir, safe)
-  for (let n = 2; existsSync(path); n++) path = join(dir, `${stem} (${n})${ext}`)
-  return path
 }

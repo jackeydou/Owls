@@ -1,4 +1,3 @@
-import { type RefObject, useEffect, useRef } from 'react'
 import {
   MINIAPP_CALL_MESSAGE,
   MINIAPP_ESCAPE_MESSAGE,
@@ -6,7 +5,8 @@ import {
   MINIAPP_PARTIAL_MESSAGE,
   MINIAPP_RESULT_MESSAGE,
   miniappUrl
-} from '../../../shared/miniapps'
+} from '@owlto/sdk/shared/miniapps'
+import { type RefObject, useEffect, useRef } from 'react'
 
 /** Sends an event into the frame, such as `open` when the Quick Window shows. */
 export type MiniappEvents = (name: string, data?: unknown) => void

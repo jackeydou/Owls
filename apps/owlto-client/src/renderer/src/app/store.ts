@@ -1,5 +1,4 @@
-import { create } from 'zustand'
-import { defaultAgentConfigs } from '../../../shared/agents'
+import { defaultAgentConfigs } from '@owlto/sdk/shared/agents'
 import type {
   AcpAgentConnection,
   AgentConnection,
@@ -19,7 +18,7 @@ import type {
   RightPanel,
   Router,
   Session
-} from '../../../shared/app'
+} from '@owlto/sdk/shared/app'
 import {
   defaultAppLogo,
   defaultExperimentsSettings,
@@ -27,22 +26,23 @@ import {
   defaultGuide,
   defaultLayoutSettings,
   paneWidthBounds
-} from '../../../shared/app'
-import { defaultBrowserSettings } from '../../../shared/browser-panel'
-import type { GitHubAccount } from '../../../shared/github'
-import { defaultMemorySettings } from '../../../shared/memory'
-import { defaultMiniappSettings } from '../../../shared/miniapps'
-import { defaultProfile, type ProfileUpdate } from '../../../shared/profile'
+} from '@owlto/sdk/shared/app'
+import { defaultBrowserSettings } from '@owlto/sdk/shared/browser-panel'
+import type { GitHubAccount } from '@owlto/sdk/shared/github'
+import { defaultMemorySettings } from '@owlto/sdk/shared/memory'
+import { defaultMiniappSettings } from '@owlto/sdk/shared/miniapps'
+import { defaultProfile, type ProfileUpdate } from '@owlto/sdk/shared/profile'
 import type {
   CloneProject,
   CreateProject,
   ProjectGitRefs,
   SaveProject
-} from '../../../shared/projects'
-import { defaultRouterSettings } from '../../../shared/router'
-import { defaultSimulatorSettings } from '../../../shared/simulator'
-import { defaultThreadTitleSettings } from '../../../shared/thread-titles'
-import { WORKSPACE_ID } from '../../../shared/workspace'
+} from '@owlto/sdk/shared/projects'
+import { defaultRouterSettings } from '@owlto/sdk/shared/router'
+import { defaultSimulatorSettings } from '@owlto/sdk/shared/simulator'
+import { defaultThreadTitleSettings } from '@owlto/sdk/shared/thread-titles'
+import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
+import { create } from 'zustand'
 import { useCardsStore } from '../cards/store'
 import { backend } from '../remote/backend'
 import { useViewingStore, viewingDevice } from '../remote/viewing'

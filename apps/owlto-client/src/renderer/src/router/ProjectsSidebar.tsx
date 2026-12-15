@@ -1,3 +1,7 @@
+import type { Project } from '@owlto/sdk/shared/app'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
+import { isInPlay, isResolvable } from '@owlto/sdk/shared/worker-map'
+import { promotableFolders, WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
@@ -11,10 +15,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Project } from '../../../shared/app'
-import type { RouterWorker } from '../../../shared/router'
-import { isInPlay, isResolvable } from '../../../shared/worker-map'
-import { promotableFolders, WORKSPACE_ID } from '../../../shared/workspace'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { DeviceGlyphIcon, useDeviceIcon } from '../remote/device-icon'

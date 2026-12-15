@@ -1,10 +1,10 @@
+import type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
+import type { SimulatorService } from '@owlto/sdk/core/simulator/service.js'
+import type { AppSettings } from '@owlto/sdk/shared/app.js'
+import { simulatorAnswerSchema, simulatorUdidSchema } from '@owlto/sdk/shared/simulator.js'
+import { SIMULATOR_STREAM_MESSAGE } from '@owlto/sdk/shared/simulator-stream.js'
 import { MessageChannelMain, type WebContents } from 'electron'
-import type { AppSettings } from '../../shared/app.js'
-import { simulatorAnswerSchema, simulatorUdidSchema } from '../../shared/simulator.js'
-import { SIMULATOR_STREAM_MESSAGE } from '../../shared/simulator-stream.js'
-import type { IpcHandle } from '../app/ipc.js'
 import type { SimulatorHostClient } from './host-client.js'
-import type { SimulatorService } from './service.js'
 
 /** The `simulator-*` channels behind `window.owlto.simulator`. */
 export function registerSimulatorIpc(

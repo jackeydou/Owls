@@ -1,5 +1,5 @@
+import type { SimulatorHostCalls } from '@owlto/sdk/core/simulator/service.js'
 import type { SimulatorHostClient } from './host-client.js'
-import type { SimulatorHostCalls } from './service.js'
 
 /** The service's view of the host: typed calls over the host client. */
 export function hostCalls(client: SimulatorHostClient): SimulatorHostCalls {

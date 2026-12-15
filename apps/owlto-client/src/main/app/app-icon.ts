@@ -3,8 +3,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { bundleIconFile } from '@owlto/sdk/core/app/open-in.js'
 import { nativeImage } from 'electron'
-import { bundleIconFile } from './open-in.js'
 
 const execFileAsync = promisify(execFile)
 

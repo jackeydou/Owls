@@ -37,7 +37,10 @@ const {
   transferNotes
 } = require('../../out/main/app/runtime.js')
 
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 const NOW = new Date('2026-12-03T12:00:00.000Z')
 const SOURCE = {
   kind: 'message',

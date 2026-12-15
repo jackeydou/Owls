@@ -4,11 +4,21 @@
  * exposed to it. See docs/RFC_OWLTO_IN_APP_BROWSER.md.
  */
 import { randomUUID } from 'node:crypto'
-import { type BrowserWindow, WebContentsView } from 'electron'
-import type { AgentProvider } from '../../shared/agents.js'
-import type { AppEvent } from '../../shared/app.js'
+import type { CdpGate, CdpParams, GateBackend, GateTab } from '@owlto/sdk/core/browser/cdp-gate.js'
+import {
+  type AskAnswer,
+  actionFor,
+  type BrowserNeed,
+  type BrowserOwnerInfo,
+  type DownloadsReport,
+  type HandoffResult,
+  type HandoffStatus,
+  normalizeUrl,
+  safeBrowserUrl,
+  sameAction
+} from '@owlto/sdk/core/browser/types.js'
+import type { AppEvent } from '@owlto/sdk/shared/app.js'
 import type {
-  BrowserAction,
   BrowserAsk,
   BrowserBounds,
   BrowserControl,
@@ -16,15 +26,16 @@ import type {
   BrowserSnapshot,
   BrowserTab,
   BrowserTabOwner
-} from '../../shared/browser-panel.js'
-import type { CdpGate, CdpParams, GateBackend, GateTab } from './cdp-gate.js'
-import { BrowserProfile, type DownloadsReport } from './profile.js'
-import { type AskAnswer, SitePolicy } from './site-policy.js'
+} from '@owlto/sdk/shared/browser-panel.js'
+import { type BrowserWindow, WebContentsView } from 'electron'
+import { BrowserProfile } from './profile.js'
+import { SitePolicy } from './site-policy.js'
+
+export { normalizeUrl }
 
 /** Where a tab sits when the panel does not show it: off the window, so it keeps painting. */
 const PARKED_X = -20_000
 const DEFAULT_SIZE = { width: 1280, height: 800 }
-const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'about:', 'data:', 'blob:'])
 /** An ask nobody answers counts as blocked after this long. */
 const ASK_TIMEOUT_MS = 5 * 60_000
 const WORKER_IDLE_MS = 30 * 60_000
@@ -44,13 +55,7 @@ type Tab = {
   handoff: PendingHandoff | null
 }
 
-export type HandoffStatus = 'done' | 'closed' | 'timeout'
-export type HandoffResult = { status: HandoffStatus; url: string } | { status: 'no-tab'; url: null }
-
-/** What a worker's tab waits on the user for, so Owlto can tell them when they look away. */
-export type BrowserNeed = { tabId: string; kind: 'handoff' | BrowserAsk['kind']; text: string }
-
-export type BrowserOwnerInfo = { provider: AgentProvider; title: string }
+export type { BrowserNeed, BrowserOwnerInfo, HandoffResult, HandoffStatus }
 
 type Waiter = { key: string; resolve: (ready: boolean) => void; timer: NodeJS.Timeout }
 type Activity = { calls: number; timer: NodeJS.Timeout | null }
@@ -417,7 +422,7 @@ export class BrowserManager implements GateBackend {
     contents.on('page-title-updated', changed)
     contents.setWindowOpenHandler(({ url }) => {
       // Pop-ups follow whoever is driving the page when they open.
-      if (safeUrl(url)) {
+      if (safeBrowserUrl(url)) {
         const opened = this.open(tab.control.kind === 'agent' ? tab.key : null)
         void opened.view.webContents.loadURL(url).catch(() => {})
         if (opened.key) this.gate?.tabAdded(this.gateTab(opened))
@@ -426,10 +431,10 @@ export class BrowserManager implements GateBackend {
       return { action: 'deny' }
     })
     contents.on('will-navigate', (event) => {
-      if (!safeUrl(event.url)) event.preventDefault()
+      if (!safeBrowserUrl(event.url)) event.preventDefault()
     })
     contents.on('will-redirect', (event) => {
-      if (!safeUrl(event.url)) event.preventDefault()
+      if (!safeBrowserUrl(event.url)) event.preventDefault()
     })
     // While a worker drives, the page ignores the user's keys and clicks; Take over hands
     // it to them. Input a script sends arrives while `injecting` is up, so it goes through.
@@ -625,42 +630,6 @@ export class BrowserManager implements GateBackend {
     }
     return target
   }
-}
-
-function safeUrl(url: string): boolean {
-  try {
-    return ALLOWED_PROTOCOLS.has(new URL(url).protocol)
-  } catch {
-    return false
-  }
-}
-
-/** What the user typed in the address field: a URL, a host, or words to search for. */
-export function normalizeUrl(input: string): string {
-  const text = input.trim()
-  if (/^(https?|about|data):/i.test(text)) return text
-  if (/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(text)) return `http://${text}`
-  if (/^[^\s/]+\.[^\s/]{2,}(\/.*)?$/.test(text)) return `https://${text}`
-  return `https://www.google.com/search?q=${encodeURIComponent(text)}`
-}
-
-function actionFor(method: string, params: CdpParams): BrowserAction | null {
-  if (method === 'Page.navigate' && typeof params?.url === 'string') {
-    try {
-      return { kind: 'open', host: new URL(params.url).host }
-    } catch {
-      return null
-    }
-  }
-  if (method === 'Input.dispatchMouseEvent' && params?.type === 'mousePressed')
-    return { kind: 'click' }
-  if (method === 'Input.insertText' || method === 'Input.dispatchKeyEvent') return { kind: 'type' }
-  return null
-}
-
-function sameAction(a: BrowserAction | null, b: BrowserAction): boolean {
-  if (!a || a.kind !== b.kind) return false
-  return a.kind !== 'open' || (b.kind === 'open' && a.host === b.host)
 }
 
 function roundBounds(bounds: NonNullable<BrowserBounds>) {

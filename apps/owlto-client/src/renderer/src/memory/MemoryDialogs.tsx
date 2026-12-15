@@ -1,10 +1,10 @@
+import type { MemoryCategoryView, MemoryView } from '@owlto/sdk/shared/memory'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { Select } from '@renderer/components/ui/select'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MemoryCategoryView, MemoryView } from '../../../shared/memory'
 import { useMemoryStore } from './store'
 
 export function DeleteMemoryDialog({

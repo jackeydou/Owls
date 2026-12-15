@@ -1,3 +1,5 @@
+import type { NotesView } from '@owlto/sdk/shared/app'
+import type { Card } from '@owlto/sdk/shared/cards'
 import {
   CheckIcon,
   ExternalLinkIcon,
@@ -13,8 +15,6 @@ import {
 } from '@renderer/components/ui/menu'
 import { type MouseEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { NotesView } from '../../../shared/app'
-import type { Card } from '../../../shared/cards'
 import { plainExcerpt } from './list-groups'
 import { useCardsStore } from './store'
 

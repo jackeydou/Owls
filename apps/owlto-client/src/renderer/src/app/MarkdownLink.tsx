@@ -1,10 +1,10 @@
+import { faviconHost, faviconUrl } from '@owlto/sdk/shared/favicons'
+import { isLocalHref } from '@owlto/sdk/shared/file-preview'
 import { Button } from '@renderer/components/ui/button'
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from '@renderer/components/ui/icons'
 import { AnchoredPopover, type PopoverPoint } from '@renderer/components/ui/popover'
 import { type ComponentProps, type MouseEvent, type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { faviconHost, faviconUrl } from '../../../shared/favicons'
-import { isLocalHref } from '../../../shared/file-preview'
 import { FileLink, InlineFileCode } from '../files/FileLink'
 import { fileHrefPath } from '../files/remark-file-links'
 

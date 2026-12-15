@@ -27,7 +27,7 @@ import {
   updateFeedEntrySchema,
   updateFeedFileName,
   updateFeedUrl
-} from '../src/shared/updates.ts'
+} from '../../../packages/owlto-sdk/src/shared/updates.ts'
 
 /** A release's files are assets of its own tag; every debug package's, of one fixed prerelease. */
 export function releaseAssetUrl(version, name) {

@@ -37,7 +37,7 @@ default).
   `shared/router.ts`. Decode only what the phone shows; unknown enum values map to
   an `unknown`/`other` case so a newer Mac still decodes.
 - `Owlto/Notes/` — notes in iCloud: `NoteFile.swift` reads and writes note files the way
-  `apps/owlto-client/src/main/cards/note-file.ts` does; `NotesStore.swift` watches the
+  `packages/owlto-sdk/src/core/cards/note-file.ts` does; `NotesStore.swift` watches the
   container's `Documents/Notes`. `NoteAssets.swift` reads a note's files in
   `Notes/assets/<noteId>/` for `::html` pages, which `UI/NoteHTMLView.swift` shows in a
   locked-down WKWebView (`docs/NOTE_DIRECTIVES.md`). `Owlto-Info.plist` (merged into the generated Info.plist)

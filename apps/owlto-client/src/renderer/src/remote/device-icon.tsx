@@ -1,9 +1,3 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
-import { Button } from '@renderer/components/ui/button'
-import { Dialog } from '@renderer/components/ui/dialog'
-import { cn } from '@renderer/lib/utils'
-import { type CSSProperties, type ReactNode, useId, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   DEVICE_COLORS,
   DEVICE_GLYPHS,
@@ -12,7 +6,13 @@ import {
   type DeviceIcon,
   type DeviceIconKind,
   defaultDeviceIcon
-} from '../../../shared/device-icons'
+} from '@owlto/sdk/shared/device-icons'
+import { ActionButton } from '@renderer/components/ui/action-button'
+import { Button } from '@renderer/components/ui/button'
+import { Dialog } from '@renderer/components/ui/dialog'
+import { cn } from '@renderer/lib/utils'
+import { type CSSProperties, type ReactNode, useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useRemoteStore } from './store'
 import './device-icon.css'

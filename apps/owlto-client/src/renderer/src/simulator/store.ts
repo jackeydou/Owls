@@ -1,6 +1,6 @@
+import type { Reply } from '@owlto/sdk/shared/app'
+import type { SimulatorAnswer, SimulatorSnapshot } from '@owlto/sdk/shared/simulator'
 import { create } from 'zustand'
-import type { Reply } from '../../../shared/app'
-import type { SimulatorAnswer, SimulatorSnapshot } from '../../../shared/simulator'
 import { UIError, uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from '../router/store'

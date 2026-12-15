@@ -1,5 +1,5 @@
+import { DEBUG_RELAY_URL, DEFAULT_RELAY_URL } from '@owlto/sdk/shared/remote.js'
 import { app } from 'electron'
-import { DEBUG_RELAY_URL, DEFAULT_RELAY_URL } from '../shared/remote.js'
 
 declare const __OWLTO_BUILD_MODE__: 'debug' | 'release'
 declare const __OWLTO_REMOTE_ROUTER__: boolean

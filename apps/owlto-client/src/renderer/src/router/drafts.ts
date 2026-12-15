@@ -1,7 +1,7 @@
+import type { Attachment } from '@owlto/sdk/shared/attachments'
+import type { CardRef } from '@owlto/sdk/shared/cards'
 import type { JSONContent } from '@tiptap/core'
 import { create } from 'zustand'
-import type { Attachment } from '../../../shared/attachments'
-import type { CardRef } from '../../../shared/cards'
 
 /**
  * Unsent drafts, kept per place the user writes: each thread, the new-thread line,

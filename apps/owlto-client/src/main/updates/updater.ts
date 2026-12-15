@@ -1,4 +1,3 @@
-import { app, autoUpdater, net } from 'electron'
 import {
   DEFAULT_UPDATE_CHANNEL,
   debugBuildNumber,
@@ -9,7 +8,8 @@ import {
   type UpdateState,
   updateFeedEntrySchema,
   updateFeedUrl
-} from '../../shared/updates.js'
+} from '@owlto/sdk/shared/updates.js'
+import { app, autoUpdater, net } from 'electron'
 import { isDebugPackage } from '../build-flavor.js'
 
 const FIRST_CHECK_DELAY_MS = 30_000

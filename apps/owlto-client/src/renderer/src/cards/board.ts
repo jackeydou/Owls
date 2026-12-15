@@ -1,4 +1,4 @@
-import type { BoardPlacement, Card } from '../../../shared/cards'
+import type { BoardPlacement, Card } from '@owlto/sdk/shared/cards'
 
 /** A card's width on a board, in board units. */
 export const BOARD_CARD_WIDTH = 280

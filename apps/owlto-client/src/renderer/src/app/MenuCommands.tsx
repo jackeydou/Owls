@@ -1,5 +1,5 @@
+import type { MenuCommand } from '@owlto/sdk/shared/menu'
 import { useEffect, useState } from 'react'
-import type { MenuCommand } from '../../../shared/menu'
 import { NewProjectDialog, type NewProjectSource } from '../router/AddProjectMenu'
 import { useUpdateNoticeStore } from '../updates/notice-store'
 import { useAppStore } from './store'

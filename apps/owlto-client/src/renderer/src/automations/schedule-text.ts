@@ -1,6 +1,6 @@
+import type { AutomationSchedule } from '@owlto/sdk/shared/automations'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AutomationSchedule } from '../../../shared/automations'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export const clockText = (hour: number, minute: number) => `${pad(hour)}:${pad(minute)}`

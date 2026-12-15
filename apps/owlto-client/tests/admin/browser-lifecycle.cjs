@@ -4,7 +4,12 @@ const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { app, BrowserWindow } = require('electron')
-const { BrowserHost, BrowserManager, CdpGate } = require('../../out/main/app/runtime.js')
+const {
+  BrowserHost,
+  BrowserManager,
+  CdpGate,
+  utilityBrowserHost
+} = require('../../out/main/app/runtime.js')
 
 const root = mkdtempSync(join(tmpdir(), 'owlto-browser-test-'))
 app.setPath('userData', root)
@@ -123,7 +128,7 @@ async function verifyBrowser() {
   tabs.attachGate(gate)
   tabs.attachWindow(window)
   const host = new BrowserHost({
-    entry: resolve(__dirname, '../../out/main/browser/host.js'),
+    fork: () => utilityBrowserHost(resolve(__dirname, '../../out/main/browser/host.js')),
     endpoint: (key) => gate.endpoint(key),
     waitForAgent: (key, timeout) => tabs.waitForAgent(key, timeout),
     beginRun: (key) => tabs.beginRun(key),

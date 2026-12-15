@@ -1,3 +1,4 @@
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
@@ -21,7 +22,6 @@ import { type OverflowAction, OverflowBar } from '@renderer/components/ui/overfl
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RouterWorker } from '../../../shared/router'
 import { useAppStore } from '../app/store'
 import { showBrowserTab, useWorkerTab } from '../browser/store'
 import { SaveCardAction, SaveCardMenuItem } from '../cards/CardActions'

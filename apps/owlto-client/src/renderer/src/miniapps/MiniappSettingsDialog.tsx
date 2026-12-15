@@ -1,3 +1,11 @@
+import { type AgentProvider, providerSchema } from '@owlto/sdk/shared/agents'
+import { dreamingProvider } from '@owlto/sdk/shared/memory'
+import type {
+  MiniappAiCall,
+  MiniappAppSettings,
+  MiniappCapability,
+  MiniappDetail
+} from '@owlto/sdk/shared/miniapps'
 import { agentConnection, isAgentReady, useAppStore } from '@renderer/app/store'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
@@ -9,14 +17,6 @@ import { ShortcutRecorder } from '@renderer/components/ui/shortcut-recorder'
 import { Switch } from '@renderer/components/ui/switch'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type AgentProvider, providerSchema } from '../../../shared/agents'
-import { dreamingProvider } from '../../../shared/memory'
-import type {
-  MiniappAiCall,
-  MiniappAppSettings,
-  MiniappCapability,
-  MiniappDetail
-} from '../../../shared/miniapps'
 import { PermissionsSection } from './MiniappPermissions'
 import { SettingsGroup, SettingsLine } from './MiniappSettingsRows'
 import './miniapp-settings.css'

@@ -55,6 +55,10 @@ jobs:
       - name: Typecheck
         run: pnpm --filter owlto-client typecheck
 
+      # The SDK has no Electron types, so this fails when Electron leaks into the core.
+      - name: Typecheck SDK
+        run: pnpm --filter @owlto/sdk typecheck
+
       - name: Build
         run: pnpm --dir apps/owlto-client exec electron-vite build
 
@@ -84,6 +88,16 @@ jobs:
 
       - name: Run relay tests
         run: pnpm --filter @owlto/relay test
+
+      - name: Typecheck server
+        run: pnpm --filter owlto-server typecheck
+
+      # Starts a real daemon on a temporary data root: CLI socket, sign-in link, WebSocket calls.
+      - name: Run server tests
+        run: pnpm --filter owlto-server test
+
+      - name: Build server Web UI
+        run: pnpm --filter owlto-server build:web
 
   # Decide whether this change needs the macOS job. macOS arm64 runners are
   # slower to get and the job adds little for most PRs, so PRs only run it

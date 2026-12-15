@@ -22,7 +22,10 @@ const {
   WorkerPool
 } = require('../../out/main/app/runtime.js')
 
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 const NOW = '2026-11-08T12:00:00.000Z'
 const DEVICE_ID = /^dv_[0-9a-f]{8}$/
 

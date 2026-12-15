@@ -28,6 +28,9 @@ function resolveRemoteRouter(buildMode: 'debug' | 'release'): boolean {
   return version.includes('-beta.')
 }
 
+/** The platform-free core is TypeScript source in the workspace; every bundle compiles it in. */
+const sdkAlias = { '@owlto/sdk': resolve('../../packages/owlto-sdk/src') }
+
 const DEFAULT_POSTHOG_HOST = 'https://us.i.posthog.com'
 
 /**
@@ -65,7 +68,8 @@ export default defineConfig(({ command, mode }) => {
         __OWLTO_POSTHOG_HOST__: JSON.stringify(posthog.host)
       },
       resolve: {
-        conditions: ['import', 'node']
+        conditions: ['import', 'node'],
+        alias: sdkAlias
       },
       build: {
         rollupOptions: {
@@ -75,7 +79,7 @@ export default defineConfig(({ command, mode }) => {
             'app/runtime': resolve('src/main/app/runtime.ts'),
             'app/ipc': resolve('src/main/app/ipc.ts'),
             // The browser host runs in its own utility process (see browser/runner.ts).
-            'browser/host': resolve('src/main/browser/host.ts'),
+            'browser/host': resolve('../../packages/owlto-sdk/src/core/browser/host.ts'),
             // So does the simulator host, which loads serve-sim's native addon (simulator/host-client.ts).
             'simulator/host': resolve('src/main/simulator/host.ts')
           }
@@ -92,6 +96,7 @@ export default defineConfig(({ command, mode }) => {
     },
     preload: {
       define,
+      resolve: { alias: sdkAlias },
       build: {
         rollupOptions: {
           input: {
@@ -104,7 +109,8 @@ export default defineConfig(({ command, mode }) => {
       define,
       resolve: {
         alias: {
-          '@renderer': resolve('src/renderer/src')
+          '@renderer': resolve('src/renderer/src'),
+          ...sdkAlias
         }
       },
       plugins: [
