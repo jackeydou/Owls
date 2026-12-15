@@ -3597,13 +3597,34 @@ details[open] p {
   transform: rotate(-2deg);
 }
 
-/* Devices: asked on the phone, mirrored on the Mac, handed to the server's
-   Router, and the answer travels back the same way. */
+/* Devices: four devices on one line. A request starts on the phone, the
+   MacBook's Router splits it between the Mac mini and the server, and the
+   answer travels back. The amber packet rides the line under the devices. */
 .fleet {
-  grid-template-columns: 190px minmax(40px, 1fr) minmax(0, 320px) minmax(40px, 1fr) minmax(0, 300px);
-  align-items: center;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
   min-height: 0;
-  padding: 56px 28px 30px;
+  padding: 30px 16px 22px;
+}
+
+.fd {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 10px;
+  min-height: 300px;
+  padding: 0 12px;
+}
+
+.fd > * {
+  min-width: 0;
+}
+
+.fd-name {
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
 }
 
 .dev {
@@ -3611,26 +3632,19 @@ details[open] p {
   display: grid;
   align-content: start;
   gap: 10px;
+  width: 100%;
   padding: 12px;
   background: var(--card);
   border: var(--border);
   border-radius: 14px;
-}
-
-.dev-name {
-  position: absolute;
-  left: 0;
-  top: -30px;
-  color: var(--muted);
   font-size: 0.8rem;
-  font-weight: 800;
 }
 
 .dev-phone {
+  max-width: 172px;
   min-height: 250px;
   padding-top: 32px;
   border-radius: 26px;
-  font-size: 0.82rem;
 }
 
 .dev-phone .phone-island {
@@ -3652,127 +3666,216 @@ details[open] p {
 }
 
 .dev-mac {
-  min-height: 250px;
+  width: calc(100% - 20px);
+  min-height: 210px;
   padding: 0 0 12px;
+  border-radius: 12px 12px 0 0;
 }
 
 .dev-mac .mini-url {
   border-bottom: 2px solid var(--line);
-  border-radius: 11px 11px 0 0;
+  border-radius: 9px 9px 0 0;
 }
 
 .dev-thread {
   display: grid;
-  gap: 12px;
-  padding: 4px 12px 0;
+  gap: 10px;
+  padding: 2px 10px 0;
 }
 
-.dev-server {
-  min-height: 250px;
-  background: #1c1f2b;
-  color: #e6e9f2;
-}
-
-.dev-server code {
-  color: var(--amber);
-  font-size: 0.8rem;
-}
-
-.fleet-asked {
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 2px dashed #e6e9f2;
-  border-radius: 10px;
-  font-size: 0.82rem;
-}
-
-.fleet-asked b {
-  color: var(--amber);
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-}
-
-.dev-owls {
-  display: flex;
+.dev-thread .bub-router {
+  align-items: flex-start;
   gap: 8px;
 }
 
-.dev-owls img {
+.book-base {
+  width: 100%;
+  height: 12px;
+  margin-top: -10px;
+  background: var(--card);
+  border: var(--border);
+  border-radius: 3px 3px 12px 12px;
+}
+
+.fleet-say {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 12px 7px 8px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 16px 16px 16px 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.fleet-say img {
+  flex: none;
   border-radius: 50%;
-  background: #fff9ec;
+  box-shadow: 0 0 0 2px var(--line);
+}
+
+.say-done {
+  display: none;
+  color: var(--green);
+}
+
+:root[data-theme="dark"] .say-done {
+  color: #7fdba0;
+}
+
+.s5 .say-run {
+  display: none;
+}
+
+.s5 .say-done {
+  display: inline;
+}
+
+.box-mini,
+.box-server {
+  position: relative;
+  border: var(--border);
+}
+
+.box-mini {
+  width: 140px;
+  max-width: 100%;
+  height: 52px;
+  background: #e3e5ea;
+  border-radius: 12px;
+}
+
+.box-mini i,
+.box-server i {
+  width: 7px;
+  height: 7px;
+  background: #9aa0ad;
+  border-radius: 50%;
+}
+
+.box-mini i {
+  position: absolute;
+  right: 12px;
+  bottom: 9px;
+}
+
+.box-server {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  max-width: 220px;
+  height: 64px;
+  padding: 0 12px;
+  background: #1c1f2b;
+  border-radius: 8px;
+}
+
+.box-server code {
+  margin-right: auto;
+  color: var(--amber);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.s3 .box-mini i,
+.s4 .box-server i {
+  background: var(--green);
 }
 
 .fleet .bub-user,
 .fleet .bub-router,
-.fleet-asked,
-.dev-owls {
+.fleet-say {
   opacity: 0;
   transform: translateY(10px);
 }
 
-.wire {
-  position: relative;
-  height: 0;
-  border-top: 3px dashed var(--line);
-}
-
-.wire span {
-  position: absolute;
-  left: 50%;
-  top: -30px;
-  translate: -50% 0;
-  color: var(--muted);
-  font-size: 0.74rem;
-  font-weight: 800;
-  white-space: nowrap;
-  opacity: 0;
-}
-
-.wire b {
-  position: absolute;
-  left: 0;
-  top: -10px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  background: var(--amber);
-  border: 2px solid var(--line);
-  border-radius: 50%;
-  opacity: 0;
-}
-
 .s1 .dev-phone .bub-user,
 .s2 .dev-mac .bub-user,
-.s3 .fleet-relay,
-.s4 .fleet-asked,
-.s4 .fleet-accept,
-.s4 .dev-owls,
+.s2 .fleet-plan,
+.s3 .fd-mini .fleet-say,
+.s4 .fd-server .fleet-say,
 .s5 .dev-mac .fleet-report,
 .s6 .dev-phone .fleet-report {
   opacity: 1;
   transform: none;
 }
 
-.s2 .wire-1 b,
-.s3 .wire-2 b {
-  left: 100%;
-  opacity: 1;
+.bus {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 62px;
+  height: 0;
+  border-top: 3px dashed var(--line);
 }
 
-.s3 .wire-1 b,
-.s4 .wire-2 b {
+.bus i,
+.bus b {
+  position: absolute;
+  top: -1.5px;
+  translate: -50% -50%;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.bus i {
+  width: 12px;
+  height: 12px;
+  background: var(--card);
+}
+
+.bus i:nth-child(1) {
+  left: 12.5%;
+}
+
+.bus i:nth-child(2) {
+  left: 37.5%;
+}
+
+.bus i:nth-child(3) {
+  left: 62.5%;
+}
+
+.bus i:nth-child(4) {
+  left: 87.5%;
+}
+
+.bus b {
+  left: 12.5%;
+  width: 20px;
+  height: 20px;
+  background: var(--amber);
   opacity: 0;
 }
 
-.s5 .wire-2 b,
-.s6 .wire-1 b {
-  left: 0;
+.s1 .bus b {
   opacity: 1;
 }
 
-.s2 .wire-1 span {
-  opacity: 1;
+.s2 .bus b {
+  left: 37.5%;
+}
+
+.s3 .bus b {
+  left: 62.5%;
+}
+
+.s4 .bus b {
+  left: 87.5%;
+}
+
+.s5 .bus b {
+  left: 37.5%;
+}
+
+.s6 .bus b {
+  left: 12.5%;
 }
 
 .fleet-cards {
@@ -3868,23 +3971,31 @@ details[open] p {
 
 @media (max-width: 1000px) {
   .fleet {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 44px;
-    padding: 48px 18px 22px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 26px;
+    padding: 22px 8px 18px;
   }
 
-  .fleet .wire {
+  .bus {
     display: none;
   }
 
-  .dev-phone,
-  .dev-mac,
-  .dev-server {
+  .fd {
     min-height: 0;
+    padding: 0 8px;
   }
 
-  .dev-phone {
-    width: 210px;
+  .fd-name {
+    margin-top: 4px;
+  }
+
+  .dev-phone,
+  .dev-mac {
+    min-height: 190px;
+  }
+
+  .box-server i + i {
+    display: none;
   }
 
   .fleet-cards {

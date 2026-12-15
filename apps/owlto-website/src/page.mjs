@@ -500,14 +500,19 @@ function capabilities({ t, locale }) {
 </section>`
 }
 
-// Devices: one wide scene of a request crossing three devices (asked on the
-// phone, mirrored on the Mac, handed to the server's Router, answered back),
-// then one card per way of using more than one device.
+// Devices: one wide scene of four devices passing one request around (asked
+// on the phone, split up by the MacBook's Router, run by the Mac mini and the
+// server, answered back), then one card per way of using more than one device.
 function fleet({ t, locale }) {
   const c = t.caps.fleet
   const p = locale.prefix
   const router = (size) =>
     `<img src="${p}assets/owls/router.svg" width="${size}" height="${size}" alt="" loading="lazy">`
+  const [phone, book, mini, server] = c.names.map(
+    (name) => `<span class="fd-name">${esc(name)}</span>`
+  )
+  const say = (run, done) =>
+    `<p class="fleet-say">${router(26)}<span class="say-run">${esc(run)}</span><span class="say-done">${esc(done)}</span></p>`
   return `<section class="section fleet-section" id="devices">
   <div class="section-head reveal">
     <p class="kicker">${esc(c.kicker)}</p>
@@ -515,26 +520,36 @@ function fleet({ t, locale }) {
     <p>${esc(c.text)}</p>
   </div>
   <div class="cap cap-stage fleet reveal ${allSteps(6)}" data-cap="6" aria-hidden="true">
-    <div class="dev dev-phone"><span class="dev-name">${esc(c.phone)}</span><i class="phone-island"></i>
-      <p class="bub-user">${esc(c.ask)}</p>
-      <p class="bub-router fleet-report"><span>${esc(c.report)}</span></p>
-    </div>
-    <i class="wire wire-1"><b></b><span>${esc(c.synced)}</span></i>
-    <div class="dev dev-mac"><span class="dev-name">${esc(c.mac)}</span>
-      <div class="mini-url"><i></i><i></i><i></i><span>Owlto</span></div>
-      <div class="dev-thread">
+    <div class="fd fd-phone">
+      <div class="dev dev-phone"><i class="phone-island"></i>
         <p class="bub-user">${esc(c.ask)}</p>
-        <p class="bub-router fleet-relay">${router(30)}<span>${esc(c.relay)}</span></p>
-        <p class="bub-router fleet-report">${router(30)}<span>${esc(c.report)}</span></p>
+        <p class="bub-router fleet-report"><span>${esc(c.report)}</span></p>
       </div>
+      ${phone}
     </div>
-    <i class="wire wire-2"><b></b></i>
-    <div class="dev dev-server"><span class="dev-name">${esc(c.server)}</span>
-      <code>$ owlto serve</code>
-      <div class="fleet-asked"><b>${esc(c.asked)}</b><span>${esc(c.ask)}</span></div>
-      <p class="bub-router fleet-accept">${router(30)}<span>${esc(c.accept)}</span></p>
-      <div class="dev-owls"><img src="${p}assets/owls/working/codex.svg" width="38" height="38" alt="" loading="lazy"><img src="${p}assets/owls/working/claude-code.svg" width="38" height="38" alt="" loading="lazy"></div>
+    <div class="fd fd-book">
+      <div class="dev dev-mac">
+        <div class="mini-url"><i></i><i></i><i></i><span>Owlto</span></div>
+        <div class="dev-thread">
+          <p class="bub-user">${esc(c.ask)}</p>
+          <p class="bub-router fleet-plan">${router(26)}<span>${esc(c.plan)}</span></p>
+          <p class="bub-router fleet-report">${router(26)}<span>${esc(c.report)}</span></p>
+        </div>
+      </div>
+      <i class="book-base"></i>
+      ${book}
     </div>
+    <div class="fd fd-mini">
+      ${say(c.miniRun, c.miniDone)}
+      <div class="box-mini"><i></i></div>
+      ${mini}
+    </div>
+    <div class="fd fd-server">
+      ${say(c.serverRun, c.serverDone)}
+      <div class="box-server"><code>$ owlto serve</code><i></i><i></i><i></i></div>
+      ${server}
+    </div>
+    <div class="bus"><i></i><i></i><i></i><i></i><b></b></div>
   </div>
   <ul class="fleet-cards">
     ${c.cards
