@@ -1,0 +1,184 @@
+name: Release server
+
+# Owlto for Linux servers (apps/owlto-server): one tarball per architecture, with its
+# production node_modules, so a server needs only Node.js 22.16+ to run it.
+# After Release macOS publishes a release, this builds the same commit and attaches the
+# tarballs to that GitHub Release. A manual run keeps them on the run unless `publish` is on.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Attach the tarballs to the GitHub Release of apps/owlto-client/package.json's version (it must exist)"
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ['Release macOS']
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-server-${{ github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Which commit to build, and whether a release takes the tarballs. After Release macOS, only
+  # a published release made from that exact commit does: debug builds and validation runs
+  # publish none, so they get nothing.
+  target:
+    name: Find the release
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.find.outputs.sha }}
+      version: ${{ steps.find.outputs.version }}
+      publish: ${{ steps.find.outputs.publish }}
+
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Match the release
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER: ${{ github.event_name }}
+          PUBLISH: ${{ inputs.publish }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          version="$(node -p "require('./apps/owlto-client/package.json').version")"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          release="$(gh release view "$version" -R "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"' 2>/dev/null || true)"
+          if [[ "$TRIGGER" == workflow_run ]]; then
+            if [[ "$release" == "false $sha" ]]; then
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "No release $version from $sha (a debug build or a validation run); nothing to attach." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [[ "$PUBLISH" == true ]]; then
+            if [[ "$release" != false\ * ]]; then
+              echo "::error::No published GitHub Release $version. Run Release macOS for it first."
+              exit 1
+            fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build (linux-${{ matrix.arch }})
+    needs: target
+    if: ${{ github.event_name != 'workflow_run' || needs.target.outputs.publish == 'true' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Install scripts stay off: they rebuild the client's Electron addon and download
+      # Electron, and the server needs neither.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck
+        run: pnpm --filter owlto-server typecheck
+
+      - name: Build daemon and Web UI
+        run: pnpm --filter owlto-server build
+
+      - name: Pack
+        run: pnpm --filter owlto-server package
+
+      # Unpack where no workspace is around it, start it, and check the CLI and Web UI answer.
+      - name: Smoke test the tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          tarball="apps/owlto-server/release/owlto-server-${{ needs.target.outputs.version }}-linux-${{ matrix.arch }}.tar.gz"
+          unpacked="$RUNNER_TEMP/unpacked"
+          mkdir -p "$unpacked"
+          tar -xzf "$tarball" -C "$unpacked"
+          owlto=("$unpacked/owlto-server/bin/owlto.mjs" --data-root "$RUNNER_TEMP/owlto-data")
+          "${owlto[@]}" serve --listen 127.0.0.1:7820 > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            "${owlto[@]}" status > /dev/null 2>&1 && break
+            sleep 1
+          done
+          "${owlto[@]}" status
+          "${owlto[@]}" web link > /dev/null
+          code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7820/)"
+          [[ "$code" == 401 ]] || { echo "::error::Web UI answered $code, expected 401 before sign-in"; cat "$RUNNER_TEMP/serve.log"; exit 1; }
+          "${owlto[@]}" stop
+
+      - name: Keep the tarball on the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: owlto-server-linux-${{ matrix.arch }}
+          path: apps/owlto-server/release/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Attach to the GitHub Release
+    needs: [target, build]
+    if: ${{ needs.target.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download tarballs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: owlto-server-linux-*
+          path: release
+          merge-multiple: true
+
+      - name: Create checksums
+        working-directory: release
+        run: sha256sum *.tar.gz > SHA256SUMS-server.txt && cat SHA256SUMS-server.txt
+
+      - name: Upload tarballs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.target.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets=(release/*.tar.gz release/SHA256SUMS-server.txt)
+          # Stable releases also carry fixed names, so
+          # releases/latest/download/owlto-server-linux-<arch>.tar.gz always works.
+          if [[ "$VERSION" != *-* ]]; then
+            for arch in x64 arm64; do
+              cp "release/owlto-server-$VERSION-linux-$arch.tar.gz" "release/owlto-server-linux-$arch.tar.gz"
+              assets+=("release/owlto-server-linux-$arch.tar.gz")
+            done
+          fi
+          gh release upload "$VERSION" "${assets[@]}" -R "$GITHUB_REPOSITORY" --clobber
+          echo "Attached ${#assets[@]} files to $VERSION" >> "$GITHUB_STEP_SUMMARY"

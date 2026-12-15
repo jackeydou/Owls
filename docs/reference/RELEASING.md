@@ -136,12 +136,26 @@ notarizes and staples the app, verifies the bundle, and creates the GitHub Relea
 Versions containing `-beta.N` create prereleases. The exact checked-out commit is
 recorded in the job summary and published release notes.
 
+### Linux server tarballs
+
+`.github/workflows/release-server.yml` runs after every successful Release macOS
+run. When that run published a release from the same commit, it builds
+`apps/owlto-server` on x64 and arm64 runners, smoke-tests each unpacked tarball,
+and attaches `owlto-server-<version>-linux-<arch>.tar.gz` plus
+`SHA256SUMS-server.txt` to the release. Stable releases also get
+`owlto-server-linux-<arch>.tar.gz`, so `releases/latest/download/` links keep
+working. Debug builds and validation runs publish no release, so they get no
+tarballs. To attach tarballs to an existing release by hand, run Release server
+on the release commit with **publish** checked.
+
 ### Manual GitHub Actions runs
 
 Open **Actions**, select a workflow, and click **Run workflow**. Choose the branch
 whose workflow and application code you want to run:
 
 - **Unit tests**: select the branch to test.
+- **Release server**: builds the Linux tarballs of the selected branch and keeps them
+  on the run; check **publish** to attach them to that version's existing release.
 - **Release macOS**: select the branch to build. No tag input is required; the
   build reads the app version and release files from that branch. Uncheck
   **Publish the verified artifacts to GitHub Releases** for validation only.

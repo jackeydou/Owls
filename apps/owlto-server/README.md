@@ -10,13 +10,24 @@ Needs Node 22.16 or newer (Owlto's store uses Node's built-in `node:sqlite`, so
 there is no native module to build) and the coding agent CLIs you want to use
 (`claude`, `codex`, …) on the server's `PATH`.
 
+From a release (each GitHub Release carries `owlto-server-<version>-linux-x64.tar.gz`
+and `-linux-arm64.tar.gz`; stable ones also under fixed names):
+
+```sh
+curl -L https://github.com/jackeydou/Owls/releases/latest/download/owlto-server-linux-x64.tar.gz | tar -xz
+owlto-server/bin/owlto.mjs serve
+```
+
+From source:
+
 ```sh
 pnpm install
 pnpm --filter owlto-server build     # dist/owlto.mjs + dist/web
 apps/owlto-server/bin/owlto.mjs serve
+pnpm --filter owlto-server package   # release/owlto-server-<version>-linux-<arch>.tar.gz
 ```
 
-Put `apps/owlto-server/bin` on your `PATH` to type `owlto`. `owlto serve` keeps running in the foreground; run it under systemd or tmux.
+Put the `bin` folder on your `PATH` to type `owlto`. `owlto serve` keeps running in the foreground; run it under systemd or tmux.
 Everything else talks to it through `owlto.sock` in the data root
 (`~/.owlto` unless you pass `--data-root`).
 
