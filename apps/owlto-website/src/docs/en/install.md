@@ -16,7 +16,7 @@ footer: true
 - At least one coding agent: Claude Code, Codex, Cursor, or Antigravity. You install and sign in to it yourself. See [Connect coding agents](/docs/connect-agents/).
 - `git`. Workers that edit code use git worktrees, so your projects should be git repositories with at least one commit. Owlto still works in folders without git, but workers then share one folder. See [Projects, Workspace, and worktrees](/docs/projects-and-worktrees/).
 
-Owlto itself is free and open source under the GNU AGPL-3.0 license. The coding agents use your own accounts and plans and follow their own terms.
+Owlto itself is open source under the GNU AGPL-3.0 license. The coding agents use your own accounts and plans and follow their own terms.
 
 ## Download and install
 

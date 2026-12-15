@@ -112,6 +112,44 @@ function initOwls() {
   }
 }
 
+// Capability scenes: while a scene is on screen, add s1..sN to it one step at
+// a time, hold the finished picture, then start over. Off screen and with
+// reduced motion it keeps the finished picture it was rendered with.
+function initCaps() {
+  if (!('IntersectionObserver' in window)) return
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const STEP_MS = 1250
+  const HOLD_MS = 2600
+  for (const scene of $$('[data-cap]')) {
+    const steps = Number(scene.dataset.cap)
+    const names = Array.from({ length: steps }, (_, index) => `s${index + 1}`)
+    let timer = 0
+    const clear = () => {
+      scene.classList.add('cap-reset')
+      scene.classList.remove(...names)
+      void scene.offsetWidth
+      scene.classList.remove('cap-reset')
+    }
+    const play = (step) => {
+      if (step === 0) clear()
+      else scene.classList.add(names[step - 1])
+      const last = step === steps
+      timer = setTimeout(
+        () => play(last ? 0 : step + 1),
+        last ? HOLD_MS : step === 0 ? 500 : STEP_MS
+      )
+    }
+    new IntersectionObserver(
+      ([entry]) => {
+        clearTimeout(timer)
+        if (entry.isIntersecting) play(0)
+        else scene.classList.add(...names)
+      },
+      { threshold: 0.35 }
+    ).observe(scene)
+  }
+}
+
 function initReveal() {
   const targets = $$('.reveal')
   if (!('IntersectionObserver' in window)) {
@@ -362,26 +400,6 @@ function initCopy() {
   }
 }
 
-function initTilt() {
-  if (reducedMotion || !matchMedia('(hover: hover)').matches) return
-  for (const card of $$('[data-tilt]')) {
-    const move = framed((event) => {
-      const box = card.getBoundingClientRect()
-      const x = (event.clientX - box.left) / box.width - 0.5
-      const y = (event.clientY - box.top) / box.height - 0.5
-      card.style.setProperty('--ry', `${(x * 7).toFixed(2)}deg`)
-      card.style.setProperty('--rx', `${(-y * 7).toFixed(2)}deg`)
-    })
-    card.addEventListener('pointermove', move)
-    card.addEventListener('pointerleave', () => {
-      requestAnimationFrame(() => {
-        card.style.setProperty('--rx', '0deg')
-        card.style.setProperty('--ry', '0deg')
-      })
-    })
-  }
-}
-
 // Docs: the page list starts open so it works without scripting; on narrow
 // screens fold it away so the article comes first.
 function initDocsMenu() {
@@ -394,7 +412,7 @@ initDocsMenu()
 initScrollChrome()
 initOwls()
 initReveal()
+initCaps()
 initChaos()
 initDemo()
 initCopy()
-initTilt()

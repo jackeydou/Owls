@@ -7,7 +7,7 @@ order: 0
 updated: 2026-12-11
 ---
 
-Owlto is a free, open-source macOS app that runs your local coding agents as one team. You describe the work to the **Router**. It plans the work and hands each part to a **worker**: a Claude Code, Codex, Cursor, or Antigravity session on your Mac. Each worker that edits code works on its own git branch, and you decide what to merge.
+Owlto is an open-source app, with a macOS desktop app and a Linux server, that runs your coding agents as one team. You describe the work to the **Router**. It plans the work and hands each part to a **worker**: a Claude Code, Codex, Cursor, or Antigravity session on your Mac. Each worker that edits code works on its own git branch, and you decide what to merge.
 
 ## Start here
 

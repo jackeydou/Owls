@@ -52,6 +52,12 @@ function copyBrandAssets() {
       cpSync(path.join(resources, 'owl-avatars', `${dir}${name}.svg`), target)
     }
   }
+  for (const name of ['dreaming', 'user']) {
+    cpSync(
+      path.join(resources, 'owl-avatars', `${name}.svg`),
+      path.join(dist, 'assets/owls', `${name}.svg`)
+    )
+  }
   mkdirSync(path.join(dist, 'assets/logos'), { recursive: true })
   for (const name of ['trio-white', 'trio-night', 'duo-cream', 'lean-white']) {
     cpSync(
@@ -115,7 +121,7 @@ function llms(t, docs) {
 ${t.faq.items[0].a}
 
 - Platform: macOS 13 Ventura or later, Apple silicon (M1 or later)
-- Price: free, open source (AGPL-3.0)
+- License: open source (AGPL-3.0)
 - Works with: Claude Code, Codex, Cursor, Antigravity (installed and signed in by the user). All four run workers, and each thread picks which one runs its Router. Model tiers decide which agent, model, and effort the Router uses for easy and hard tasks.
 - Languages: English, Simplified Chinese
 
@@ -139,13 +145,9 @@ ${docLinks}
 }
 
 function llmsFull(t, locale, docs) {
-  const highlights = Object.values(t.highlights.items)
-    .map((item) => `- **${item.label}.** ${item.title} ${item.text}`)
+  const caps = ['tiers', 'board', 'memory', 'mini', 'devices']
+    .map((id) => `- **${t.caps[id].label}.** ${t.caps[id].title} ${t.caps[id].text}`)
     .join('\n')
-  const features = Object.values(t.features.items)
-    .map((item) => `- **${item.title}.** ${item.text}`)
-    .join('\n')
-  const more = t.features.more.map((item) => `- ${item}`).join('\n')
   const how = t.demo.steps
     .map((step, index) => `${index + 1}. **${step.title}.** ${step.text}`)
     .join('\n')
@@ -153,9 +155,6 @@ function llmsFull(t, locale, docs) {
     .map((step, index) => `${index + 1}. **${step.title}.** ${step.text}`)
     .join('\n')
   const agents = t.start.agents.map((agent) => `- ${agent.name}: \`${agent.command}\``).join('\n')
-  const compare = t.compare.rows
-    .map(([label, before, after]) => `| ${label} | ${before} | ${after} |`)
-    .join('\n')
   const faq = t.faq.items.map((item) => `### ${item.q}\n\n${item.a}`).join('\n\n')
   return `# Owlto
 
@@ -175,15 +174,9 @@ ${t.chaos.body}
 
 ${how}
 
-## ${t.highlights.kicker}
+## ${t.caps.title}
 
-${highlights}
-
-## ${t.features.kicker}
-
-${features}
-
-${more}
+${caps}
 
 ## ${t.start.kicker}
 
@@ -200,12 +193,6 @@ ${agents}
 ${t.trust.items.map((item) => `- **${item.title}.** ${item.text}`).join('\n')}
 
 ${t.trust.caution}
-
-## ${t.compare.title}
-
-| | ${t.compare.head[1]} | ${t.compare.head[2]} |
-| --- | --- | --- |
-${compare}
 
 ## ${t.faq.kicker}
 

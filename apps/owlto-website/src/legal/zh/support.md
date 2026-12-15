@@ -23,7 +23,7 @@ Owlto iPhone 与 iPad 版是你 Mac 上 Router 的遥控器。你可以在手机
 - 一台运行 Owlto 的 Mac。Mac 需要保持开机、不休眠，并且 Owlto 处于打开状态。
 - 一台运行 iOS 17 或更高版本的 iPhone 或 iPad。
 
-手机应用免费，且不需要账号。
+手机应用不需要账号。
 
 ## 配对手机
 

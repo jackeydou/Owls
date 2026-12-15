@@ -1,18 +1,19 @@
 // Simplified Chinese copy. Mirrors en.mjs key for key.
+import caps from './caps.zh.mjs'
 import en from './en.mjs'
 
 export default {
   meta: {
-    title: 'Owlto：你的 Auto 智能体团队，在 Mac 上调度 Claude Code、Codex、Cursor、Antigravity',
+    title: 'Owlto：你的 Auto 智能体团队，调度 Claude Code、Codex、Cursor、Antigravity',
     description:
-      'Owlto（读作 Auto）是一款免费开源的 macOS 应用，把 Claude Code、Codex、Cursor 和 Antigravity 组成一支团队。你只需和一只 Router 猫头鹰对话，它按模型梯队规划、派发并汇总结果。还内置笔记和小应用。',
+      'Owlto（读作 Auto）是一款开源应用，有 macOS 桌面版和 Linux 服务器版，把 Claude Code、Codex、Cursor 和 Antigravity 组成一支团队。你只需和一只 Router 猫头鹰对话，它按模型梯队规划、派发并汇总结果。还内置笔记和小应用。',
     ogAlt: 'Owlto：你的 Owlto（Auto）智能体团队',
     keywords:
-      'Owlto, AI 编程智能体, 多智能体协作, 多 Agent 编排, Claude Code, Codex, Cursor, Antigravity, macOS 应用, 并行编程, Agent 调度, 模型梯队, 小应用'
+      'Owlto, AI 编程智能体, 多智能体协作, 多 Agent 编排, Claude Code, Codex, Cursor, Antigravity, macOS 应用, Linux 服务器, 并行编程, Agent 调度, 模型梯队, 小应用'
   },
   nav: {
     skip: '跳到正文',
-    how: '工作方式',
+    how: '怎么干活',
     features: '功能',
     start: '快速开始',
     faq: '常见问题',
@@ -24,29 +25,46 @@ export default {
     language: '语言',
     menu: '菜单'
   },
-  // The hero stays in English on every locale; only the rest is translated.
-  hero: en.hero,
+  // The headline keeps the English Owlto / Auto wordplay; the rest is translated.
+  hero: {
+    ...en.hero,
+    kicker: '开源 · macOS 和 Linux',
+    sub: '需求只说一遍。Owlto 拆好任务，分给你的编程智能体，做完再来告诉你。',
+    cta: '下载 macOS 版',
+    ctaNote: 'macOS 13 及以上，Apple 芯片',
+    linux: 'Linux 服务器版',
+    secondary: '看它怎么干活',
+    hoots: ['咕！', '收到。', '叫我？', '在发版了…', 'LGTM'],
+    owlLabels: {
+      user: '戴墨镜的你',
+      router: 'Router 猫头鹰',
+      'claude-code': 'Claude Code 猫头鹰',
+      codex: 'Codex 猫头鹰',
+      cursor: 'Cursor 猫头鹰'
+    },
+    hint: '它们在盯着你的鼠标，点一只试试。'
+  },
   chaos: {
-    kicker: '问题在哪',
-    title: ['四个服务，', '九个任务，', '三个智能体，', '只有一个你。'],
-    body: '真正的需求从来不只在一个仓库里：API 要改，Web 要跟，移动端要同步，文档也过时了。每一块都在不同的智能体、不同的终端里，等着你去处理。Owlto 把这一切收进一段对话里。',
+    kicker: '是不是很眼熟',
+    title: ['智能体', '越开越多，', '最忙的', '反而是你。'],
+    body: '一个窗口在等你批准，一个卡在别人还没做完的接口上，还有一个，你已经想不起来让它干什么了。本来是它们帮你干活，结果变成你在给它们当调度。Owlto 把这份差事接过去。',
     alerts: [
-      '等待批准',
-      '被 api-server 阻塞',
-      '这是哪个标签页？',
-      '需要输入',
+      '等你批准',
+      '被 api-server 卡住',
+      '这是哪个窗口？',
+      '等你回话',
       '合并冲突',
-      '用量已达上限'
+      '用量到上限了'
     ],
-    after: '一个对话框，杂事交给 Router。',
+    after: '一个对话，剩下的交给 Router。',
     you: '把团队邀请功能做完：API、Web、移动端和文档。',
-    router: '收到：4 个项目里的 6 个任务，6 只猫头鹰已经开工，做完向你汇报。'
+    router: '收到。拆成 6 个任务，分给 6 只猫头鹰，做完我来汇报。'
   },
   demo: {
-    kicker: '工作方式',
-    title: '说一次，Router 调度整支团队。',
-    body: '选一个横跨多个服务的需求，看 Router 如何规划、分配到不同项目和智能体、停下来等你批准、把一只猫头鹰的成果交给下一只，再把结果汇总给你。',
-    note: 'Owlto 对话界面的模拟演示。',
+    kicker: '看它怎么干活',
+    title: '你说一句，整支团队就动起来。',
+    body: '挑一个下面的需求试试。Router 会先拆任务，再分给各个智能体，需要你点头时停下来问你，最后把结果讲给你听。',
+    note: '这是演示动画，不是真实运行。',
     try: '试一个需求',
     placeholder: '让 Router 规划、派发或跟进…',
     send: '发送',
@@ -60,20 +78,20 @@ export default {
     replay: '重新播放',
     steps: [
       {
-        title: '用大白话提需求',
-        text: '按 ⌘N 新建对话，描述你想要什么；输入 @ 可以选择项目，或直接找某个 worker。'
+        title: '像跟同事说话一样提需求',
+        text: '不用写提示词模板，想要什么直接说。'
       },
       {
-        title: 'Router 规划并派发',
-        text: '它把任务按项目拆开，把每一部分按难度交给合适的 worker：Claude Code、Codex、Cursor 或 Antigravity。'
+        title: 'Router 拆好，分给合适的人',
+        text: '哪一块该谁做、用多强的模型，它来安排。'
       },
       {
-        title: '多个 worker 并行工作',
-        text: '每个改代码的 worker 都有自己的 git worktree 和分支，可以跨服务同时工作，互不覆盖。合并哪些由你决定。'
+        title: '大家同时开工，互不打架',
+        text: '几个智能体可以同时改同一个项目，各改各的，不会互相覆盖。'
       },
       {
-        title: '你只收到一个清楚的答复',
-        text: '需要批准的操作会停在输入框上方。任务完成后，Router 汇总都改了什么。'
+        title: '你只看一份结果',
+        text: '要你拿主意的事会来问你。其余的，做完给你一份总结。'
       }
     ],
     scenarios: [
@@ -268,111 +286,11 @@ export default {
     queued: '排队中',
     owlsWorking: '只猫头鹰在工作'
   },
-  highlights: {
-    kicker: '新功能',
-    title: '不只是调度。',
-    beta: 'Beta',
-    items: {
-      team: {
-        label: '模型梯队',
-        title: '难活给强模型，杂活给快模型。',
-        text: '把 agent、模型和推理强度排成梯队，Router 按任务难度派给合适的一档；每个对话还能自己选由哪个 agent 当 Router。',
-        chips: ['模型梯队', '每个对话自选 Router', 'Claude Code · Codex · Cursor · Antigravity'],
-        alt: 'Owlto 设置中的模型梯队：按顺序排列的 agent、模型和推理强度。'
-      },
-      notes: {
-        label: '笔记',
-        title: 'Agent 帮你记，你随手改。',
-        text: '笔记就是普通的 Markdown 文件，所见即所得地编辑。Router 和 worker 会自己存、自己读，一条笔记里还能放一个 HTML 页面。',
-        chips: ['实时 Markdown', '笔记里的 HTML 页面', 'iCloud 同步'],
-        alt: 'Owlto 笔记在 Router 对话旁打开，包含 Markdown 和嵌入的 HTML 页面。'
-      },
-      apps: {
-        label: '小应用',
-        title: '想要个小工具？说一句就有。',
-        text: '告诉 Router 你要什么，worker 帮你做成一个小应用，在独立窗口里打开，或用全局快捷键呼出浮窗。',
-        chips: ['worker 帮你写', '全局快捷键', '也能装进你自己的 agent'],
-        alt: '由 worker 做好的 Owlto 小应用，在浮窗中打开。'
-      }
-    }
-  },
-  features: {
-    kicker: '功能',
-    title: '一群猫头鹰需要的，都在这里。',
-    body: '为同时使用多个编程智能体的人而做：读一份汇报，胜过盯六个终端。',
-    items: {
-      parallel: {
-        title: '多个 worker 同时开工',
-        text: '每个改代码的 worker 都有自己的 git worktree 和分支，可以同时修改代码，互不覆盖。每个分支由你审阅和合并。'
-      },
-      map: {
-        title: '全局地图',
-        text: '所有项目和猫头鹰都在一张图上，谁在工作、谁在等待、谁已完成一目了然。按 ⌘J 在对话和地图之间切换。'
-      },
-      approvals: {
-        title: '批准权在你手里',
-        text: '当猫头鹰要做需要你确认的操作时，请求会停在输入框上方等你。',
-        sample: 'Codex 想要运行'
-      },
-      story: {
-        title: '每个 worker 的来龙去脉',
-        text: '打开任意 worker，先看它的汇报，再看完整过程：改动文件列表，以及每处改动的并排对比。'
-      },
-      browser: {
-        title: '内置浏览器',
-        text: 'worker 在 Owlto 浏览器面板里上网，你随时能看；遇到登录或验证码，它会把标签页交给你。',
-        url: 'github.com/login',
-        handoff: '轮到你了'
-      },
-      simulator: {
-        title: 'iOS 模拟器面板',
-        text: '实时看着模拟器，worker 在里面安装、启动并操作你的 App。'
-      },
-      appStore: {
-        title: '发布到 App Store',
-        text: '构建、TestFlight、审核和上架，都在项目旁边的面板里完成。',
-        steps: ['构建', 'TestFlight', '审核', '上架']
-      },
-      automations: {
-        title: '自动化',
-        text: '给 Router 排定时任务；PR 有新评论或检查失败时，交回创建它的那个 worker 跟进。',
-        rows: [
-          ['每天 9:00', '整理新 issue'],
-          ['每周一', '升级依赖']
-        ]
-      },
-      usage: {
-        title: '用量一目了然',
-        text: '查看每个智能体的套餐还剩多少，以及每日用量和预估花费。'
-      },
-      openIn: {
-        title: '在常用应用中打开',
-        text: '从某个 worker 直接跳到你熟悉的工具里。',
-        apps: [
-          'VS Code',
-          'Cursor',
-          'Zed',
-          'Xcode',
-          'JetBrains IDE',
-          'Finder',
-          'Terminal',
-          'Ghostty'
-        ]
-      }
-    },
-    more: [
-      '输入 @ 选择项目、worker、agent 或笔记',
-      '引用任意回复到下一条消息',
-      'worker 需要你时发送通知',
-      '自动更新：稳定版或测试版',
-      '涂鸦风格，浅色与深色主题',
-      '支持英文和简体中文'
-    ]
-  },
+  caps,
   start: {
     kicker: '快速开始',
-    title: '三步就能用起来。',
-    body: '需要一台搭载 Apple 芯片（M1 及以上）、运行 macOS 13 Ventura 及以上的 Mac。',
+    title: '几分钟就能用上。',
+    body: '桌面版需要 Apple 芯片的 Mac 和 macOS 13 及以上；服务器版需要 Linux（x64 或 arm64）和 Node 22.16 及以上。',
     copy: '复制',
     copied: '已复制',
     more: '想看完整流程？',
@@ -381,16 +299,21 @@ export default {
     steps: [
       {
         title: '安装 Owlto',
-        text: '下载最新的 .dmg，打开后把 Owlto 拖进“应用程序”文件夹。',
-        action: '下载 macOS 版'
+        text: '桌面版：下载最新的 .dmg，打开后把 Owlto 拖进“应用程序”文件夹。服务器版：在 Linux 上解压后直接运行，用命令行或网页界面操作。',
+        action: '下载 macOS 版',
+        linux: 'Linux 服务器版',
+        linuxCommands: [
+          'curl -L https://github.com/jackeydou/Owls/releases/latest/download/owlto-server-linux-x64.tar.gz | tar -xz',
+          'owlto-server/bin/owlto.mjs serve'
+        ]
       },
       {
         title: '至少安装一个编程智能体',
-        text: 'worker 运行在你已经在用的智能体里：Claude Code、Codex、Cursor 或 Antigravity。安装一个或多个，并在终端里登录一次。它们都能担任 Router。'
+        text: 'Owlto 靠你已经在用的智能体干活：Claude Code、Codex、Cursor 或 Antigravity。在运行 Owlto 的那台机器上装一个或多个，并在终端里登录一次。'
       },
       {
         title: '连接并开始对话',
-        text: '打开设置（⌘,）→ Agents，选择智能体并点击“连接”。按 ⌘N，在输入框下方选好由谁当 Router，然后把需求告诉它。'
+        text: '打开设置（⌘,）→ Agents，点“连接”；服务器上运行 owlto agents connect。然后按 ⌘N，把需求告诉 Router。'
       }
     ],
     agents: [
@@ -409,12 +332,12 @@ export default {
     ]
   },
   trust: {
-    kicker: '隐私优先',
-    title: '你的 Mac，你的智能体，你的账号。',
+    kicker: '放心用',
+    title: '代码和账号，都留在你自己手里。',
     items: [
       {
-        title: '运行在你的 Mac 上',
-        text: 'Owlto 是一款桌面应用，使用的是你自己安装并登录的智能体。'
+        title: '运行在你自己的机器上',
+        text: 'Owlto 跑在你的电脑或你自己的服务器上，使用的是你自己安装并登录的智能体。'
       },
       {
         title: '从不复制你的登录信息',
@@ -427,25 +350,13 @@ export default {
     ],
     caution: '只打开你信任的项目。编程智能体可能会遵循项目内保存的指令和设置。'
   },
-  compare: {
-    title: 'Owlto 与“来回切终端”的区别',
-    head: ['', '多个独立终端', '使用 Owlto'],
-    rows: [
-      ['在哪里提需求', '每个智能体一个窗口', '只和 Router 在一处对话'],
-      ['拆分大任务', '自己规划，来回复制提示词', 'Router 负责规划和派发'],
-      ['并行修改', '多个智能体可能在同一份代码里冲突', '每个 worker 有自己的 worktree 和分支'],
-      ['批准操作', '散落在各个窗口', '统一排在输入框上方'],
-      ['查看进度', '逐个终端翻看', '一张项目与猫头鹰的地图'],
-      ['最终结果', '逐份阅读对话记录', '一份汇总，附带文件和 diff']
-    ]
-  },
   faq: {
     kicker: '常见问题',
     title: '你可能想问的。',
     items: [
       {
         q: 'Owlto 是什么？',
-        a: 'Owlto 是一款免费开源的 macOS 桌面应用，面向使用 AI 编程智能体的人。你不必再在多个终端窗口之间来回切换，只需和一只 Router 猫头鹰对话：它规划任务，把每一部分交给 worker（Claude Code、Codex、Cursor 或 Antigravity），盯着进度，最后给你一个清楚的答复。'
+        a: 'Owlto 是一款开源应用，面向使用 AI 编程智能体的人，有 macOS 桌面版和 Linux 服务器版。你不必再在多个终端窗口之间来回切换，只需和一只 Router 猫头鹰对话：它规划任务，把每一部分交给 worker（Claude Code、Codex、Cursor 或 Antigravity），盯着进度，最后给你一个清楚的答复。'
       },
       {
         q: 'Owlto 怎么读？',
@@ -456,12 +367,12 @@ export default {
         a: 'Owlto 支持 Claude Code、Codex、Cursor 和 Antigravity。你需要自行安装并登录，然后在“设置 → Agents”中连接。四者都可以运行 worker，每个对话也可以自己选由谁当 Router。在“设置 → Agents”的模型梯队里，你告诉 Router 简单和困难的任务分别用哪个 agent、模型和推理强度。'
       },
       {
-        q: 'Owlto 免费吗？',
-        a: '免费。Owlto 可免费下载，并以 GNU AGPL-3.0 协议开源。各编程智能体需要单独安装，使用你自己的账号和套餐，并遵循各自的条款。'
+        q: 'Owlto 是开源的吗？',
+        a: '是。Owlto 以 GNU AGPL-3.0 协议开源。各编程智能体需要单独安装，使用你自己的账号和套餐，并遵循各自的条款。'
       },
       {
         q: '运行 Owlto 需要什么？',
-        a: '一台搭载 Apple 芯片（M1 及以上）、运行 macOS 13 Ventura 及以上的 Mac，并且至少安装并登录了 Claude Code、Codex、Cursor、Antigravity 中的一个。'
+        a: '桌面版需要 Apple 芯片（M1 及以上）、macOS 13 Ventura 及以上；服务器版需要 Linux（x64 或 arm64）和 Node 22.16 及以上。两者都要至少安装并登录了 Claude Code、Codex、Cursor、Antigravity 中的一个。'
       },
       {
         q: '多个智能体怎样同时改同一个项目？',
@@ -469,7 +380,7 @@ export default {
       },
       {
         q: 'Owlto 会看到我的密码或 API 令牌吗？',
-        a: 'Owlto 运行在你的 Mac 上，使用你自己安装并登录的智能体。它不会复制这些智能体的密码或登录令牌，只读取账号状态，用来显示你当前登录的身份。如果你连接 GitHub 或 App Store Connect，这些密钥会通过 macOS 钥匙串加密保存在你的 Mac 上。'
+        a: 'Owlto 运行在你自己的机器上，使用你自己安装并登录的智能体。它不会复制这些智能体的密码或登录令牌，只读取账号状态，用来显示你当前登录的身份。如果你连接 GitHub 或 App Store Connect，这些密钥会加密保存在本机。'
       },
       {
         q: 'Router 是什么？',
@@ -480,19 +391,20 @@ export default {
         a: '可以。在输入框里输入 @，即可为对话选择项目，或直接找某个 worker。你也可以点击任意 worker 查看它正在做什么。'
       },
       {
-        q: 'Owlto 支持 Windows 或 Linux 吗？',
-        a: '目前不支持。Owlto 是面向 Apple 芯片 Mac 的 macOS 应用。'
+        q: 'Owlto 支持 Linux 或 Windows 吗？',
+        a: '支持 Linux。服务器版在 Linux（x64 和 arm64）上无界面运行，用命令行或网页界面操作，网页界面通过 SSH 隧道或 Tailscale 访问。iOS 模拟器面板和小应用只在 macOS 桌面版里有。目前不支持 Windows。'
       },
       {
         q: '怎么安装 Owlto？',
-        a: '从本站下载最新的 .dmg，打开后把 Owlto 拖进“应用程序”文件夹。之后 Owlto 会在后台检查更新，可选择稳定版或测试版通道。'
+        a: 'macOS：从本站下载最新的 .dmg，打开后把 Owlto 拖进“应用程序”文件夹，之后 Owlto 会在后台检查更新。Linux：从 GitHub Releases 下载 owlto-server 的压缩包，解压后运行 owlto serve。'
       }
     ]
   },
   cta: {
-    title: '给你的智能体配一只 Router。',
-    body: '下载 Owlto，连接你已经在用的智能体，把终端窗口还给自己。',
+    title: '把调度的活儿交出去吧。',
+    body: '装上 Owlto，接上你已经在用的智能体，然后去做只有你能做的事。',
     button: '下载 macOS 版',
+    linux: 'Linux 服务器版',
     star: '在 GitHub 上点个 Star'
   },
   docs: {
@@ -520,7 +432,7 @@ export default {
     label: '更新日志',
     title: 'Owlto 更新日志',
     description:
-      'Owlto 每个版本的新功能、改动和修复。Owlto 是一款在 Mac 上把 Claude Code、Codex 和 Cursor 组成团队的免费开源应用。',
+      'Owlto 每个版本的新功能、改动和修复。Owlto 是一款把 Claude Code、Codex、Cursor 和 Antigravity 组成团队的开源应用。',
     lead: 'Owlto 每个版本带来了什么，最新的在最上面。Owlto 会自动更新，重启后就能用上。',
     menu: '全部版本',
     versions: '版本',
@@ -540,7 +452,7 @@ export default {
     source: '在 GitHub 上查看此页'
   },
   footer: {
-    tagline: '你的 Owlto（Auto）智能体团队：Mac 上的猫头鹰编程团队。',
+    tagline: '你的 Owlto（Auto）智能体团队：一支猫头鹰编程团队，在 Mac 和 Linux 上。',
     product: '产品',
     project: '项目',
     docs: '文档',
@@ -552,7 +464,8 @@ export default {
     issues: '反馈问题',
     contributing: '参与贡献',
     license: 'AGPL-3.0 协议',
-    legal: 'Claude Code、Codex 和 Cursor 需单独安装，并遵循各自的条款。其名称归各自所有者所有。',
+    legal:
+      'Claude Code、Codex、Cursor 和 Antigravity 需单独安装，并遵循各自的条款。其名称归各自所有者所有。',
     madeBy: '由 Owlto 贡献者制作。'
   }
 }
