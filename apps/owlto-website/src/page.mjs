@@ -27,7 +27,7 @@ export const ICONS = {
 }
 
 // Capability scenes in page order; ids are keys of `t.caps`.
-const CAP_IDS = ['tiers', 'board', 'memory', 'mini', 'devices']
+const CAP_IDS = ['tiers', 'board', 'memory', 'mini']
 
 function head({ t, locale, version }) {
   const url = localeUrl(locale)
@@ -56,7 +56,7 @@ function head({ t, locale, version }) {
     inLanguage: ['en', 'zh-Hans'],
     image: `${SITE_URL}/assets/og.png`,
     screenshot: `${SITE_URL}/assets/og.png`,
-    featureList: CAP_IDS.map((id) => t.caps[id].label),
+    featureList: [...CAP_IDS.map((id) => t.caps[id].label), t.caps.fleet.label],
     sameAs: [REPO_URL],
     publisher: { '@id': `${SITE_URL}/#org` }
   }
@@ -462,33 +462,12 @@ function capMini({ c, p }) {
       </div>`
 }
 
-function capDevices({ c, p }) {
-  return `<div class="devs">
-        <div class="dev dev-phone"><span class="dev-name">${esc(c.phone)}</span><i class="phone-island"></i>
-          <p class="bub-user">${esc(c.ask)}</p>
-          <p class="bub-router"><span>${esc(c.report)}</span></p>
-        </div>
-        <i class="wire wire-1"><b></b></i>
-        <div class="dev dev-server"><span class="dev-name">${esc(c.server)}</span>
-          <code>${esc(c.command)}</code>
-          <div class="dev-owls"><img src="${p}assets/owls/working/codex.svg" width="38" height="38" alt="" loading="lazy"><img src="${p}assets/owls/working/claude-code.svg" width="38" height="38" alt="" loading="lazy"></div>
-          <p class="dev-log" data-working="${esc(c.working)}" data-done="${esc(c.finished)}"></p>
-        </div>
-        <i class="wire wire-2"><b></b></i>
-        <div class="dev dev-mac"><span class="dev-name">${esc(c.mac)}</span>
-          <div class="mini-url"><i></i><i></i><i></i><span>Owlto</span></div>
-          <p class="dev-thread"><b>${esc(c.thread)}</b><span class="pill" data-working="${esc(c.stateWorking)}" data-done="${esc(c.stateDone)}"></span></p>
-        </div>
-      </div>`
-}
-
 // Scene id -> [number of steps, renderer], in page order.
 const CAP_SCENES = {
   tiers: [6, capTiers],
   board: [6, capBoard],
   memory: [5, capMemory],
-  mini: [5, capMini],
-  devices: [6, capDevices]
+  mini: [5, capMini]
 }
 
 // What Owlto itself adds, one looping scene per capability. app.js steps each
@@ -518,6 +497,53 @@ function capabilities({ t, locale }) {
   <ol class="highlights">
     ${rows}
   </ol>
+</section>`
+}
+
+// Devices: one wide scene of a request crossing three devices (asked on the
+// phone, mirrored on the Mac, handed to the server's Router, answered back),
+// then one card per way of using more than one device.
+function fleet({ t, locale }) {
+  const c = t.caps.fleet
+  const p = locale.prefix
+  const router = (size) =>
+    `<img src="${p}assets/owls/router.svg" width="${size}" height="${size}" alt="" loading="lazy">`
+  return `<section class="section fleet-section" id="devices">
+  <div class="section-head reveal">
+    <p class="kicker">${esc(c.kicker)}</p>
+    <h2>${esc(c.title)}</h2>
+    <p>${esc(c.text)}</p>
+  </div>
+  <div class="cap cap-stage fleet reveal ${allSteps(6)}" data-cap="6" aria-hidden="true">
+    <div class="dev dev-phone"><span class="dev-name">${esc(c.phone)}</span><i class="phone-island"></i>
+      <p class="bub-user">${esc(c.ask)}</p>
+      <p class="bub-router fleet-report"><span>${esc(c.report)}</span></p>
+    </div>
+    <i class="wire wire-1"><b></b><span>${esc(c.synced)}</span></i>
+    <div class="dev dev-mac"><span class="dev-name">${esc(c.mac)}</span>
+      <div class="mini-url"><i></i><i></i><i></i><span>Owlto</span></div>
+      <div class="dev-thread">
+        <p class="bub-user">${esc(c.ask)}</p>
+        <p class="bub-router fleet-relay">${router(30)}<span>${esc(c.relay)}</span></p>
+        <p class="bub-router fleet-report">${router(30)}<span>${esc(c.report)}</span></p>
+      </div>
+    </div>
+    <i class="wire wire-2"><b></b></i>
+    <div class="dev dev-server"><span class="dev-name">${esc(c.server)}</span>
+      <code>$ owlto serve</code>
+      <div class="fleet-asked"><b>${esc(c.asked)}</b><span>${esc(c.ask)}</span></div>
+      <p class="bub-router fleet-accept">${router(30)}<span>${esc(c.accept)}</span></p>
+      <div class="dev-owls"><img src="${p}assets/owls/working/codex.svg" width="38" height="38" alt="" loading="lazy"><img src="${p}assets/owls/working/claude-code.svg" width="38" height="38" alt="" loading="lazy"></div>
+    </div>
+  </div>
+  <ul class="fleet-cards">
+    ${c.cards
+      .map(
+        (card, index) =>
+          `<li class="reveal" style="--i:${index}"><h3>${esc(card.title)}${card.channel ? `<span class="beta">${esc(c.channel)}</span>` : ''}</h3><p>${esc(card.text)}</p></li>`
+      )
+      .join('\n    ')}
+  </ul>
 </section>`
 }
 
@@ -661,6 +687,7 @@ ${hero(context)}
 ${chaos(context)}
 ${demo(context)}
 ${capabilities(context)}
+${fleet(context)}
 ${start(context)}
 ${trust(context)}
 ${faq(context)}

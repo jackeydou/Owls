@@ -145,7 +145,7 @@ ${docLinks}
 }
 
 function llmsFull(t, locale, docs) {
-  const caps = ['tiers', 'board', 'memory', 'mini', 'devices']
+  const caps = ['tiers', 'board', 'memory', 'mini']
     .map((id) => `- **${t.caps[id].label}.** ${t.caps[id].title} ${t.caps[id].text}`)
     .join('\n')
   const how = t.demo.steps
@@ -177,6 +177,12 @@ ${how}
 ## ${t.caps.title}
 
 ${caps}
+
+## ${t.caps.fleet.title}
+
+${t.caps.fleet.text}
+
+${t.caps.fleet.cards.map((card) => `- **${card.title}${card.channel ? ` (${t.caps.fleet.channel})` : ''}.** ${card.text}`).join('\n')}
 
 ## ${t.start.kicker}
 
