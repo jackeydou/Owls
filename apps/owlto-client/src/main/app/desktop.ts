@@ -14,6 +14,8 @@ import { safeText } from '@owlto/sdk/core/app/values.js'
 import { WINDOW_STATE_FILENAME } from '@owlto/sdk/core/app/window-state.js'
 import { AppStoreWatcher } from '@owlto/sdk/core/app-store/watcher.js'
 import { CdpGate } from '@owlto/sdk/core/browser/cdp-gate.js'
+import { registerBrowserIpc } from '@owlto/sdk/core/browser/ipc.js'
+import { BrowserHost } from '@owlto/sdk/core/browser/runner.js'
 import {
   MINIAPP_AI_INSTRUCTIONS,
   MINIAPP_AI_PROMPT_VERSION,
@@ -48,9 +50,8 @@ import {
   shell
 } from 'electron'
 import { electronAppStoreNotices } from '../app-store/electron.js'
-import { registerBrowserIpc } from '../browser/ipc.js'
 import { BrowserManager } from '../browser/manager.js'
-import { BrowserHost } from '../browser/runner.js'
+import { utilityBrowserHost } from '../browser/utility-host.js'
 import { DEBUG_APP_NAME, isDebugPackage, RELAY_URL, REMOTE_ROUTER_BUILT } from '../build-flavor.js'
 import { registerNotesStorageIpc } from '../cards/storage-ipc.js'
 import { configureDevAppInstanceProfile } from '../dev-app-instance.js'
@@ -354,7 +355,7 @@ void app
     browserGate = gate
     owlto.observe((event) => tabs.observe(event))
     browser = new BrowserHost({
-      entry: join(__dirname, 'browser/host.js'),
+      fork: () => utilityBrowserHost(join(__dirname, 'browser/host.js')),
       endpoint: (key) => gate.endpoint(key),
       waitForAgent: (key, timeoutMs) => tabs.waitForAgent(key, timeoutMs),
       beginRun: (key) => tabs.beginRun(key),
@@ -482,8 +483,9 @@ void app
       checkForUpdates: () => void updater?.check()
     }
     const handle = electronIpcHandle(() => window, owlto.analytics)
+    const ui = electronUi(() => window)
     owlto.registerRpc(handle, {
-      ui: electronUi(() => window),
+      ui,
       updates: updater,
       analytics: owlto.analytics,
       settingsSaved: (saved, previous) => {
@@ -514,7 +516,8 @@ void app
     registerBrowserIpc(handle, tabs, {
       settings: () => host.snapshot().settings,
       save: (next) => host.saveSettings(next),
-      downloadsRoot: browserDownloads
+      downloadsRoot: browserDownloads,
+      ui
     })
     appStoreWatcher = new AppStoreWatcher({
       watched: () => owlto.appStore.watchedProjects(),

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { createOwltoCore } from '@owlto/sdk/core/app/compose.js'
 import { adoptLoginShellPath } from '@owlto/sdk/core/app/shell-path.js'
 import type { UpdateSnapshot } from '@owlto/sdk/shared/updates.js'
+import { startServerBrowser } from './browser/setup.js'
 import { readConfig } from './config.js'
 import {
   type ControlConnection,
@@ -71,11 +72,31 @@ export async function serve(options: ServeOptions): Promise<void> {
     settingsSaved: () => {}
   })
   registerServerMethods(table.handle, core.host)
+  const config = readConfig(dataRoot)
+  const browser = startServerBrowser({
+    dataRoot,
+    hostEntry: join(distFolder, 'browser-host.mjs'),
+    store: core.store,
+    host: core.host,
+    router: core.router,
+    observe: (observer) => core.observe(observer),
+    send,
+    // Frames are for the Web UI's panel only, not the CLI's `watch`.
+    frame: (frame) => web?.broadcast('owlto:browser-frame', frame),
+    executable: () => config.browser.executable
+  })
+  browser.register(table.handle, table.ui())
   table.handle('server-methods', () => table.names())
 
-  const addresses = await resolveListen(options.listen ?? readConfig(dataRoot).listen)
+  const addresses = await resolveListen(options.listen ?? config.listen)
   const auth = new WebAuth(dataRoot)
-  web = new WebServer({ table, auth, webRoot: join(distFolder, 'web') })
+  web = new WebServer({
+    table,
+    auth,
+    webRoot: join(distFolder, 'web'),
+    // With no tab left to show them, frames stop.
+    empty: () => void browser.tabs.watch(null)
+  })
   await web.listen(addresses)
   const urls = addresses.map(addressUrl)
 
@@ -85,7 +106,9 @@ export async function serve(options: ServeOptions): Promise<void> {
     stopping = true
     control.close()
     web?.close()
+    const browserClosed = browser.close()
     core.close()
+    await browserClosed
     await core.flushAnalytics()
     process.exit(0)
   }

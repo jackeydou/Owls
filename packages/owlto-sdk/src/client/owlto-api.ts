@@ -1,6 +1,6 @@
 import type { AppEvent, OpenWorkerTarget, OwltoAPI } from '../shared/app.js'
 import type { AscChanged } from '../shared/app-store.js'
-import type { BrowserSnapshot } from '../shared/browser-panel.js'
+import type { BrowserFrame, BrowserSnapshot, BrowserSurface } from '../shared/browser-panel.js'
 import type { MenuCommand } from '../shared/menu.js'
 import type {
   MiniappAccessNeeded,
@@ -22,8 +22,13 @@ export interface OwltoTransport {
   on<T = void>(channel: string, listener: (payload: T) => void): () => void
 }
 
+export type OwltoApiOptions = {
+  /** How the Browser panel shows pages: over the window, or as streamed frames. */
+  browserSurface: BrowserSurface
+}
+
 /** Builds `window.owlto` over any transport. */
-export function createOwltoApi(t: OwltoTransport): OwltoAPI {
+export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): OwltoAPI {
   return {
     snapshot: () => t.invoke('owlto:snapshot'),
     connect: () => t.invoke('owlto:connect'),
@@ -169,6 +174,10 @@ export function createOwltoApi(t: OwltoTransport): OwltoAPI {
       onChanged: (listener) => t.on<RemoteOverview>('owlto:remote-changed', listener)
     },
     browser: {
+      surface: options.browserSurface,
+      watch: (watch) => t.invoke('owlto:browser-watch', watch),
+      input: (input) => t.invoke('owlto:browser-input', input),
+      onFrame: (listener) => t.on<BrowserFrame>('owlto:browser-frame', listener),
       snapshot: () => t.invoke('owlto:browser-snapshot'),
       activate: (tabId) => t.invoke('owlto:browser-activate', tabId),
       close: (tabId) => t.invoke('owlto:browser-close', tabId),

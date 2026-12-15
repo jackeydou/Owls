@@ -18,6 +18,7 @@ import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 're
 import { useTranslation } from 'react-i18next'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { WorkingDots } from '../app/WorkingDots'
+import { StreamViewport } from './StreamViewport'
 import { browserActions, tabNeed, useBrowserStore } from './store'
 import './browser.css'
 
@@ -399,7 +400,7 @@ export function BrowserPane() {
   const tab = tabs.find((x) => x.id === activeId) ?? null
   // Without a page to show, the view must not stay over the panel.
   useEffect(() => {
-    if (!tab) browserActions.setBounds(null)
+    if (!tab && window.owlto.browser.surface === 'native') browserActions.setBounds(null)
   }, [tab])
   return (
     <section className="router-right-pane browser-pane" aria-label={t('router.panel.browser')}>
@@ -408,7 +409,11 @@ export function BrowserPane() {
         <>
           <BrowserToolbar tab={tab} />
           <BrowserStatus tab={tab} />
-          <Viewport tab={tab} />
+          {window.owlto.browser.surface === 'stream' ? (
+            <StreamViewport tab={tab} inset={tab.control.kind === 'user' ? 0 : RING_WIDTH} />
+          ) : (
+            <Viewport tab={tab} />
+          )}
         </>
       ) : (
         <div className="browser-empty">

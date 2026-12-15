@@ -124,8 +124,74 @@ export const browserAnswerSchema = z.object({
 })
 export type BrowserAnswer = z.infer<typeof browserAnswerSchema>
 
+/**
+ * Where the page shows: `native` lays the tab's own view over the panel (the Mac app);
+ * `stream` draws frames the host sends and sends the user's input back (the server's Web UI).
+ */
+export type BrowserSurface = 'native' | 'stream'
+
+/** The tab a streamed panel shows and its size in CSS pixels; null stops the frames. */
+export const browserWatchSchema = z
+  .object({
+    tabId: browserTabIdSchema,
+    width: z.number().int().min(100).max(4_000),
+    height: z.number().int().min(100).max(4_000)
+  })
+  .nullable()
+export type BrowserWatch = z.infer<typeof browserWatchSchema>
+
+const modifiersSchema = z.number().int().min(0).max(15)
+/** The user's input on a streamed page, in page CSS pixels; refused while a worker drives. */
+export const browserInputSchema = z.object({
+  tabId: browserTabIdSchema,
+  event: z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('mouse'),
+      type: z.enum(['mousePressed', 'mouseReleased', 'mouseMoved', 'mouseWheel']),
+      x: z.number().finite().min(0).max(10_000),
+      y: z.number().finite().min(0).max(10_000),
+      button: z.enum(['none', 'left', 'middle', 'right']),
+      clickCount: z.number().int().min(0).max(3),
+      deltaX: z.number().finite().min(-10_000).max(10_000),
+      deltaY: z.number().finite().min(-10_000).max(10_000),
+      modifiers: modifiersSchema
+    }),
+    z.object({
+      kind: z.literal('key'),
+      type: z.enum(['keyDown', 'keyUp']),
+      key: z.string().max(32),
+      code: z.string().max(32),
+      /** What the key types, for printable keys; empty otherwise. */
+      text: z.string().max(4),
+      keyCode: z.number().int().min(0).max(255),
+      modifiers: modifiersSchema
+    }),
+    /** Pasted or composed text. */
+    z.object({ kind: z.literal('text'), text: z.string().min(1).max(10_000) })
+  ])
+})
+export type BrowserInput = z.infer<typeof browserInputSchema>
+
+/** One streamed frame: a JPEG of the page and the size it was taken at. */
+export type BrowserFrame = {
+  tabId: string
+  /** Base64 JPEG. */
+  data: string
+  /** The page's size in CSS pixels, for mapping the user's clicks. */
+  width: number
+  height: number
+}
+
 /** `window.owlto.browser`. */
 export interface BrowserAPI {
+  /** How this host shows pages; see `BrowserSurface`. */
+  readonly surface: BrowserSurface
+  /** Stream only: start or stop frames of a tab. */
+  watch(watch: BrowserWatch): Promise<Reply<void>>
+  /** Stream only: the user's mouse and keys on a tab they hold. */
+  input(input: BrowserInput): Promise<Reply<void>>
+  /** Stream only: frames of the watched tab. */
+  onFrame(listener: (frame: BrowserFrame) => void): () => void
   snapshot(): Promise<Reply<BrowserSnapshot>>
   activate(tabId: string): Promise<Reply<void>>
   close(tabId: string): Promise<Reply<void>>

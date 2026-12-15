@@ -54,6 +54,23 @@ owlto threads | read <id> | send <id> "…" | watch
 owlto call <method> '<json>'         # any method the Web UI uses
 ```
 
+## Browser
+
+Workers get the same `browser` tool as on the Mac, backed by headless Chromium.
+Its profile lives in `~/.owlto/browser/profile`, so sign-ins survive restarts.
+Owlto uses the first Chromium it finds: `browser.executable` in `server.json`,
+then `chromium`, `chromium-browser` or `google-chrome` on `PATH`, then
+Playwright's download in `~/.cache/ms-playwright`.
+
+```sh
+owlto browser                        # which Chromium Owlto uses
+owlto browser install --with-deps    # download one through Playwright
+```
+
+The Web UI's Browser panel streams the page (CDP screencast) at the panel's
+size. Take over, click and type there to sign in or finish a hand-off; Chromium
+talks to Owlto over a pipe, never a debugging port.
+
 ## How it fits together
 
 | File | Role |
@@ -64,15 +81,16 @@ owlto call <method> '<json>'         # any method the Web UI uses
 | `src/web-server.ts`, `src/web-auth.ts` | Static files, sign-in links, session cookies, WebSockets |
 | `src/control.ts`, `src/cli.ts` | The Unix socket and the commands on top of it |
 | `src/cipher.ts` | Secrets sealed with AES-256-GCM under `secret.key` (mode 0600) |
+| `src/browser/` | Headless Chromium over `--remote-debugging-pipe`, behind the SDK's CDP gate |
 | `web/` | The browser entry: WebSocket transport, server pickers, then the renderer |
 
-Mac-only by design, not planned for the server: the in-app browser and iOS
-Simulator panels, and mini apps. Also absent: opening files in desktop apps and
+Mac-only by design, not planned for the server: the iOS Simulator panel and
+mini apps. Also absent: opening files in desktop apps and
 in-app updates.
 
 ## Checks
 
 ```sh
 pnpm --filter owlto-server typecheck
-pnpm --filter owlto-server test       # builds, then starts a real daemon
+pnpm --filter owlto-server test       # builds, starts a real daemon and Chromium
 ```

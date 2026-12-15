@@ -46,6 +46,12 @@ await build({
   entryPoints: [join(root, 'src/owlto.ts')],
   outfile: join(dist, 'owlto.mjs')
 })
+// Worker browser scripts run in their own process (see core/browser/runner.ts).
+await build({
+  ...options,
+  entryPoints: [join(sdk, 'src/core/browser/host.ts')],
+  outfile: join(dist, 'browser-host.mjs')
+})
 await build({
   ...options,
   entryPoints: [join(root, 'src/testing.ts')],

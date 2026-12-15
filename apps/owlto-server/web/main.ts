@@ -4,7 +4,7 @@ import { connectWebTransport, type WebTransport } from './transport.js'
 
 let transport: WebTransport | null = null
 transport = connectWebTransport(webHostUi(() => transport as WebTransport))
-window.owlto = createOwltoApi(transport)
+window.owlto = createOwltoApi(transport, { browserSurface: 'stream' })
 window.owltoPlatform = 'linux'
 document.documentElement.dataset.host = 'web'
 

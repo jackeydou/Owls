@@ -9,11 +9,18 @@ export const DEFAULT_PORT = 7820
  * `tailscale:port` for this machine's Tailscale addresses, looked up at start.
  */
 const configSchema = z.object({
-  listen: z.array(z.string().min(1).max(200)).min(1).max(8)
+  listen: z.array(z.string().min(1).max(200)).min(1).max(8),
+  /** The Chromium for Owlto's browser; found on PATH or in Playwright's cache when left out. */
+  browser: z
+    .object({ executable: z.string().min(1).max(4096).nullable().default(null) })
+    .default({ executable: null })
 })
 export type ServerConfig = z.infer<typeof configSchema>
 
-export const defaultConfig: ServerConfig = { listen: [`127.0.0.1:${DEFAULT_PORT}`] }
+export const defaultConfig: ServerConfig = {
+  listen: [`127.0.0.1:${DEFAULT_PORT}`],
+  browser: { executable: null }
+}
 
 export function readConfig(dataRoot: string): ServerConfig {
   const path = serverConfigPath(dataRoot)

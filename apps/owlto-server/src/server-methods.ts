@@ -5,7 +5,6 @@ import type { DirectoryListing } from '@owlto/sdk/client/wire.js'
 import { OwltoError } from '@owlto/sdk/core/app/errors.js'
 import type { OwltoHost } from '@owlto/sdk/core/app/host.js'
 import type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
-import type { BrowserSnapshot } from '@owlto/sdk/shared/browser-panel.js'
 import type { SimulatorSnapshot } from '@owlto/sdk/shared/simulator.js'
 import { z } from 'zod'
 
@@ -72,8 +71,7 @@ export function registerServerMethods(handle: IpcHandle, host: OwltoHost): void 
   })
   // Opening a worker in a desktop editor needs a desktop.
   handle('open-in-apps', () => [])
-  // The in-app browser and the iOS Simulator panel are Mac windows; the panels show empty.
-  handle('browser-snapshot', (): BrowserSnapshot => ({ tabs: [], activeId: null }))
+  // The iOS Simulator needs Xcode, so the server's panel shows empty.
   handle(
     'simulator-snapshot',
     (): SimulatorSnapshot => ({

@@ -1,27 +1,60 @@
 import { mkdirSync } from 'node:fs'
-import type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
-import type { AppSettings } from '@owlto/sdk/shared/app.js'
+import type { AppSettings } from '../../shared/app.js'
 import {
+  type BrowserAsk,
+  type BrowserBounds,
+  type BrowserInput,
+  type BrowserSnapshot,
+  type BrowserTab,
+  type BrowserWatch,
   browserAnswerSchema,
   browserBoundsSchema,
   browserHistorySchema,
+  browserInputSchema,
   browserNavigateSchema,
-  browserTabIdSchema
-} from '@owlto/sdk/shared/browser-panel.js'
-import { dialog, shell } from 'electron'
-import type { BrowserManager } from './manager.js'
+  browserTabIdSchema,
+  browserWatchSchema
+} from '../../shared/browser-panel.js'
+import { OwltoError } from '../app/errors.js'
+import type { HostUi, IpcHandle } from '../app/rpc.js'
+import type { AskAnswer } from './types.js'
+
+/**
+ * The browser behind the Browser panel: WebContentsViews laid over the window on the Mac,
+ * headless Chromium streamed to the page on the server.
+ */
+export interface BrowserPanel {
+  snapshot(): BrowserSnapshot
+  activate(tabId: string): void
+  closeTabById(tabId: string): void
+  newUserTab(): BrowserTab | Promise<BrowserTab>
+  navigate(tabId: string, input: string): void
+  history(tabId: string, action: 'back' | 'forward' | 'reload'): void
+  takeOver(tabId: string): void
+  handBack(tabId: string): void
+  /** Where the page goes in the window; only a native panel uses it. */
+  setBounds(bounds: BrowserBounds): void
+  pendingAsk(tabId: string, askId: string): BrowserAsk | null
+  answer(tabId: string, askId: string, answer: AskAnswer): void
+  clearSignIns(): Promise<void>
+  /** A streamed panel: which tab to send frames of, at what size; null stops them. */
+  watch?(watch: BrowserWatch): void | Promise<void>
+  /** A streamed panel: the user's mouse and keys, for a tab they hold. */
+  input?(input: BrowserInput): Promise<void>
+}
 
 export type BrowserIpcDeps = {
   settings: () => AppSettings
   save: (settings: AppSettings) => AppSettings
   /** The downloads folder in use: the saved choice, or Owlto's default. */
   downloadsRoot: () => string
+  ui: HostUi
 }
 
 /** The `browser-*` channels behind `window.owlto.browser`. */
 export function registerBrowserIpc(
   handle: IpcHandle,
-  browser: BrowserManager,
+  browser: BrowserPanel,
   deps: BrowserIpcDeps
 ): void {
   handle('browser-snapshot', () => browser.snapshot())
@@ -59,19 +92,22 @@ export function registerBrowserIpc(
   handle('browser-clear-sign-ins', () => browser.clearSignIns())
   handle('browser-downloads-folder', () => deps.downloadsRoot())
   handle('browser-pick-downloads', async () => {
-    const result = await dialog.showOpenDialog({
-      defaultPath: deps.downloadsRoot(),
-      properties: ['openDirectory', 'createDirectory']
-    })
-    const path = result.filePaths[0]
-    if (result.canceled || !path) return null
+    const path = await deps.ui.pickFolder(deps.downloadsRoot())
+    if (!path) return null
     deps.save({ ...deps.settings(), browserDownloadsPath: path })
     return path
   })
   handle('browser-reveal-downloads', async () => {
     const root = deps.downloadsRoot()
     mkdirSync(root, { recursive: true })
-    const failure = await shell.openPath(root)
-    if (failure) throw new Error(failure)
+    await deps.ui.openPath(root)
+  })
+  handle('browser-watch', (input) => {
+    if (!browser.watch) throw new OwltoError('request_unavailable', 'This browser is not streamed.')
+    return browser.watch(browserWatchSchema.parse(input))
+  })
+  handle('browser-input', (input) => {
+    if (!browser.input) throw new OwltoError('request_unavailable', 'This browser is not streamed.')
+    return browser.input(browserInputSchema.parse(input))
   })
 }

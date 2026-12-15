@@ -5,15 +5,18 @@ import {
 } from '@owlto/sdk/shared/simulator-stream.js'
 import { contextBridge, ipcRenderer } from 'electron'
 
-const api = createOwltoApi({
-  invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
-  on: (channel, listener) => {
-    const handler = (_: Electron.IpcRendererEvent, payload: Parameters<typeof listener>[0]) =>
-      listener(payload)
-    ipcRenderer.on(channel, handler)
-    return () => ipcRenderer.removeListener(channel, handler)
-  }
-})
+const api = createOwltoApi(
+  {
+    invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
+    on: (channel, listener) => {
+      const handler = (_: Electron.IpcRendererEvent, payload: Parameters<typeof listener>[0]) =>
+        listener(payload)
+      ipcRenderer.on(channel, handler)
+      return () => ipcRenderer.removeListener(channel, handler)
+    }
+  },
+  { browserSurface: 'native' }
+)
 // A stream port cannot cross the context bridge, so it goes to the page as a window message.
 ipcRenderer.on(SIMULATOR_STREAM_MESSAGE, (event, udid: string) => {
   const envelope: SimulatorStreamEnvelope = { type: SIMULATOR_STREAM_MESSAGE, udid }

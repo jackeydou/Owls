@@ -1,5 +1,6 @@
 /**
- * The browser host: an Electron utility process that runs worker scripts with Playwright
+ * The browser host: a separate process (an Electron utility process on the Mac, a Node
+ * child process on the server) that runs worker scripts with Playwright
  * against Owlto's own browser tabs, reached through the main process's CDP gate. It lives
  * outside the main process so a script that hangs or crashes only takes this process down.
  */
@@ -125,11 +126,36 @@ function enqueue(request: BrowserHostRequest): void {
   void next.then((reply) => {
     current.pending -= 1
     release(current)
-    process.parentPort.postMessage(reply)
+    port.post(reply)
   })
 }
 
-process.parentPort.on('message', (event) => {
-  const request = event.data as BrowserHostRequest
+type ElectronParentPort = {
+  postMessage(message: unknown): void
+  on(event: 'message', listener: (event: { data: unknown }) => void): void
+}
+
+/** The link to the parent: Electron's `parentPort`, or Node's IPC channel. */
+function parentLink(): {
+  post: (reply: BrowserHostReply) => void
+  listen: (listener: (request: BrowserHostRequest) => void) => void
+} {
+  // Electron's utility process adds `process.parentPort`; its shape, without Electron's types.
+  const electron = (process as unknown as { parentPort?: ElectronParentPort }).parentPort
+  if (electron)
+    return {
+      post: (reply) => electron.postMessage(reply),
+      listen: (listener) =>
+        electron.on('message', (event) => listener(event.data as BrowserHostRequest))
+    }
+  return {
+    post: (reply) => process.send?.(reply),
+    listen: (listener) =>
+      process.on('message', (message) => listener(message as BrowserHostRequest))
+  }
+}
+
+const port = parentLink()
+port.listen((request) => {
   if (request.type === 'run') enqueue(request)
 })

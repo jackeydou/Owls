@@ -1,7 +1,10 @@
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
 import type { AppSnapshot, Project, Router, ThreadItem } from '@owlto/sdk/shared/app.js'
 import type { RemoteOverview } from '@owlto/sdk/shared/remote.js'
+import { findChromium } from './browser/find-chromium.js'
 import { readConfig, writeConfig } from './config.js'
 import type { ServerStatus } from './control.js'
 import { ControlClient } from './control-client.js'
@@ -29,6 +32,8 @@ Agents and accounts
   github login                      Sign in to GitHub (device code)
   relay login                       Sign in to the Owlto relay (device code)
   relay on|off                      Turn the relay connection on or off
+  browser                           Show which Chromium Owlto's browser uses
+  browser install [--with-deps]     Download Chromium through Playwright
   pair                              Show a pairing code for the iPhone or a Mac
 
 Work
@@ -153,6 +158,16 @@ async function command(args: Args): Promise<void> {
       for (const entry of readConfig(dataRoot).listen) console.log(entry)
       return
     }
+  }
+  if (name === 'browser') {
+    if (sub === 'install') {
+      await installChromium(more.includes('--with-deps'))
+      return
+    }
+    if (sub !== undefined) throw new Error('Usage: owlto browser [install [--with-deps]]')
+    const path = findChromium(readConfig(dataRoot).browser.executable)
+    console.log(path ?? 'No Chromium found. Run `owlto browser install`.')
+    return
   }
   await withClient(dataRoot, async (client) => {
     const call = <T>(method: string, input?: unknown) => client.call<T>(method, input)
@@ -344,6 +359,24 @@ function send(
     text,
     attachments: [],
     cardIds: []
+  })
+}
+
+/** Playwright's own installer, for the playwright-core version the browser host uses. */
+function installChromium(withDeps: boolean): Promise<void> {
+  const cli = join(
+    dirname(createRequire(import.meta.url).resolve('playwright-core/package.json')),
+    'cli.js'
+  )
+  const args = [cli, 'install', ...(withDeps ? ['--with-deps'] : []), 'chromium']
+  return new Promise((resolveInstall, reject) => {
+    const child = spawn(process.execPath, args, { stdio: 'inherit' })
+    child.on('error', reject)
+    child.on('exit', (code) =>
+      code === 0
+        ? resolveInstall()
+        : reject(new Error(`The Chromium install failed (exit ${code}).`))
+    )
   })
 }
 

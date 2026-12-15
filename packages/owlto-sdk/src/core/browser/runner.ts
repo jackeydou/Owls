@@ -1,34 +1,36 @@
 import { randomUUID } from 'node:crypto'
-import type {
-  BrowserHostReply,
-  BrowserHostRequest,
-  BrowserRunMode
-} from '@owlto/sdk/core/browser/protocol.js'
-import type { WorkerBrowser } from '@owlto/sdk/core/browser/tool.js'
-import type { ReportToolResult } from '@owlto/sdk/core/router/report.js'
-import { type UtilityProcess, utilityProcess } from 'electron'
-import type { HandoffResult } from './manager.js'
-import type { DownloadsReport } from './profile.js'
+import type { ReportToolResult } from '../router/report.js'
+import type { BrowserHostReply, BrowserHostRequest, BrowserRunMode } from './protocol.js'
+import type { WorkerBrowser } from './tool.js'
+import type { DownloadsReport, HandoffResult } from './types.js'
 
 /** Extra time the host gets past a script's own timeout before it counts as hung. */
 const HANG_GRACE_MS = 15_000
 
 type Pending = { resolve: (result: ReportToolResult) => void; timer: NodeJS.Timeout }
 
+/** The process `host.ts` runs in: an Electron utility process, or a Node child process. */
+export interface BrowserHostProcess {
+  postMessage(request: BrowserHostRequest): void
+  onMessage(listener: (reply: BrowserHostReply) => void): void
+  onExit(listener: () => void): void
+  kill(): void
+}
+
 /**
- * Starts the browser host utility process on first use and forwards worker
+ * Starts the browser host process on first use and forwards worker
  * scripts to it. A host that stops answering is killed and starts again on the
  * next run, so one stuck script cannot block other workers for long.
  */
 export class BrowserHost implements WorkerBrowser {
-  private child: UtilityProcess | null = null
+  private child: BrowserHostProcess | null = null
   private readonly pending = new Map<string, Pending>()
   private closed = false
 
   constructor(
     private readonly paths: {
-      /** The built `browser/host.js` entry. */
-      entry: string
+      /** Starts the process that runs `host.ts`. */
+      fork: () => BrowserHostProcess
       /** The CDP gate endpoint for one worker. */
       endpoint: (key: string) => Promise<string>
       /** Resolves false if the user still holds the worker's tab after `timeoutMs`. */
@@ -115,20 +117,17 @@ export class BrowserHost implements WorkerBrowser {
     this.stop('Owlto is quitting.')
   }
 
-  private start(): UtilityProcess {
+  private start(): BrowserHostProcess {
     if (this.child) return this.child
-    const child = utilityProcess.fork(this.paths.entry, [], {
-      serviceName: 'Owlto Browser',
-      stdio: 'ignore'
-    })
-    child.on('message', (reply: BrowserHostReply) => {
+    const child = this.paths.fork()
+    child.onMessage((reply) => {
       const entry = this.pending.get(reply.id)
       if (!entry) return
       this.pending.delete(reply.id)
       clearTimeout(entry.timer)
       entry.resolve({ ok: reply.ok, text: reply.text })
     })
-    child.on('exit', () => {
+    child.onExit(() => {
       if (this.child !== child) return
       this.child = null
       this.settleAll('The browser host exited. Run the script again.')

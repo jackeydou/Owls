@@ -114,6 +114,8 @@ export type WebServerDeps = {
   auth: WebAuth
   /** The built Web UI (`dist/web`). */
   webRoot: string
+  /** The last tab closed. */
+  empty: () => void
 }
 
 /** The Web UI: static files, the sign-in link, and one WebSocket per tab. */
@@ -135,7 +137,10 @@ export class WebServer {
         this.sockets.handleUpgrade(request, socket, head, (ws) => {
           const client = new WebClient(ws, this.deps.table)
           this.clients.add(client)
-          ws.on('close', () => this.clients.delete(client))
+          ws.on('close', () => {
+            this.clients.delete(client)
+            if (this.clients.size === 0) this.deps.empty()
+          })
         })
       })
       await new Promise<void>((resolve, reject) => {
