@@ -28,6 +28,9 @@ import { logChange } from '../sync/sync-log.js'
 import { OwltoError } from './errors.js'
 import { commandsTable, projectsTable, sessionsTable, settingsTable } from './schema.js'
 
+/** The SQLite client the store and drizzle run on: better-sqlite3's API. */
+export type SqliteClient = Database.Database
+
 export class OwltoStore {
   private readonly sqlite: Database.Database
   /** Shared with the Router store so both write through one connection. */

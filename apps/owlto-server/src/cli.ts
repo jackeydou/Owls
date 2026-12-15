@@ -1,0 +1,357 @@
+import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { AppSnapshot, Project, Router, ThreadItem } from '@owlto/sdk/shared/app.js'
+import type { RemoteOverview } from '@owlto/sdk/shared/remote.js'
+import { readConfig, writeConfig } from './config.js'
+import type { ServerStatus } from './control.js'
+import { ControlClient } from './control-client.js'
+import { serve } from './daemon.js'
+import { resolveListen } from './listen.js'
+import { controlSocketPath, defaultDataRoot } from './paths.js'
+import { SERVER_VERSION } from './version.js'
+
+const HELP = `Owlto ${SERVER_VERSION}: run Owlto on a server, and drive it from the terminal.
+
+Usage: owlto [--data-root <path>] <command>
+
+Server
+  serve [--listen <host:port>]...   Run the server (core, Web UI, this CLI's socket)
+  status                            Show whether the server runs and where
+  stop                              Stop the server
+  listen [<host:port>|tailscale:<port>]...
+                                    Show or set where the Web UI listens (server.json)
+  web link                          Print a one-time sign-in link for the Web UI
+  web sign-out                      Sign every browser out
+
+Agents and accounts
+  agents                            List coding agents and their state
+  agents connect <codex|claude|cursor|antigravity>
+  github login                      Sign in to GitHub (device code)
+  relay login                       Sign in to the Owlto relay (device code)
+  relay on|off                      Turn the relay connection on or off
+  pair                              Show a pairing code for the iPhone or a Mac
+
+Work
+  projects                          List projects
+  projects add <path>               Add a folder on this server as a project
+  threads                           List threads
+  new [--project <id>] <message>    Start a thread with a message
+  send <thread-id> <message>        Send a message to a thread
+  read <thread-id>                  Print a thread
+  watch                             Print app events as they happen
+
+Anything else
+  methods                           List every method the server answers
+  call <method> [<json input>]      Call one method and print its JSON reply
+`
+
+type Args = { dataRoot: string; rest: string[]; listen: string[] }
+
+function parseArgs(argv: string[]): Args {
+  let dataRoot = defaultDataRoot()
+  const listen: string[] = []
+  const rest: string[] = []
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--data-root') {
+      const value = argv[++i]
+      if (!value) throw new Error('--data-root needs a path.')
+      dataRoot = resolve(value)
+    } else if (arg === '--listen') {
+      const value = argv[++i]
+      if (!value) throw new Error('--listen needs host:port.')
+      listen.push(value)
+    } else rest.push(arg)
+  }
+  return { dataRoot, rest, listen }
+}
+
+function takeOption(rest: string[], name: string): string | null {
+  const index = rest.indexOf(name)
+  if (index < 0) return null
+  const value = rest[index + 1]
+  if (!value) throw new Error(`${name} needs a value.`)
+  rest.splice(index, 2)
+  return value
+}
+
+const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
+
+function agentLines(snapshot: AppSnapshot): string[] {
+  const rows: Array<[string, { status: string; version: string | null; error: unknown }]> = [
+    ['codex', snapshot.connection],
+    ['claude', snapshot.claude],
+    ['cursor', snapshot.cursor],
+    ['antigravity', snapshot.antigravity]
+  ]
+  return rows.map(
+    ([name, agent]) =>
+      `${name.padEnd(12)} ${agent.status.padEnd(12)} ${agent.version ?? ''}${agent.error ? `  (${JSON.stringify(agent.error)})` : ''}`
+  )
+}
+
+function threadLine(router: Router): string {
+  return `${router.id}  ${router.status.padEnd(9)} ${router.title ?? '(untitled)'}`
+}
+
+function itemText(entry: ThreadItem): string | null {
+  const { item } = entry
+  if (item.kind === 'user') return `> ${item.text}`
+  if (item.kind === 'assistant') return item.text
+  if (item.kind === 'worker') return `[worker] ${item.text}`
+  if (item.kind === 'notice') return `(${item.text})`
+  return null
+}
+
+/** Waits until `done` says the event finished the flow, or the person presses Ctrl-C. */
+function waitFor(client: ControlClient, done: (channel: string, payload: unknown) => boolean) {
+  return new Promise<void>((resolveWait) => {
+    const off = client.onEvent((channel, payload) => {
+      if (!done(channel, payload)) return
+      off()
+      resolveWait()
+    })
+  })
+}
+
+async function withClient<T>(
+  dataRoot: string,
+  run: (client: ControlClient) => Promise<T>
+): Promise<T> {
+  const client = await ControlClient.open(controlSocketPath(dataRoot))
+  try {
+    return await run(client)
+  } finally {
+    client.close()
+  }
+}
+
+async function command(args: Args): Promise<void> {
+  const { dataRoot, rest } = args
+  const [name, sub, ...more] = rest
+  switch (name) {
+    case undefined:
+    case 'help':
+    case '--help':
+    case '-h':
+      console.log(HELP)
+      return
+    case '--version':
+    case 'version':
+      console.log(SERVER_VERSION)
+      return
+    case 'serve':
+      await serve({ dataRoot, listen: args.listen.length ? args.listen : null })
+      return
+    case 'listen': {
+      const entries = rest.slice(1)
+      if (entries.length) {
+        await resolveListen(entries)
+        writeConfig(dataRoot, { ...readConfig(dataRoot), listen: entries })
+        console.log('Saved. Restart the server to listen there.')
+      }
+      for (const entry of readConfig(dataRoot).listen) console.log(entry)
+      return
+    }
+  }
+  await withClient(dataRoot, async (client) => {
+    const call = <T>(method: string, input?: unknown) => client.call<T>(method, input)
+    switch (name) {
+      case 'status': {
+        const reply = await client.request({ op: 'status' })
+        if (!reply.ok) throw new Error(reply.error.message)
+        const status = reply.value as ServerStatus
+        console.log(`Owlto ${status.version}, pid ${status.pid}`)
+        console.log(`Data root: ${status.dataRoot}`)
+        for (const url of status.urls) console.log(`Web UI: ${url}`)
+        console.log(`Web UI tabs open: ${status.webClients}`)
+        return
+      }
+      case 'stop':
+        await client.request({ op: 'stop' })
+        console.log('Stopping.')
+        return
+      case 'web': {
+        if (sub === 'link') {
+          const reply = await client.request({ op: 'web-link' })
+          if (!reply.ok) throw new Error(reply.error.message)
+          for (const link of reply.value as string[]) console.log(link)
+          console.log('Each link works once, for ten minutes.')
+          return
+        }
+        if (sub === 'sign-out') {
+          const reply = await client.request({ op: 'web-sign-out' })
+          console.log(
+            reply.ok ? `Signed out ${reply.value} browser session(s).` : reply.error.message
+          )
+          return
+        }
+        throw new Error('Usage: owlto web link | owlto web sign-out')
+      }
+      case 'agents': {
+        if (sub === 'connect') {
+          const agent = more[0]
+          const methods: Record<string, string> = {
+            codex: 'connect',
+            claude: 'connect-claude',
+            cursor: 'connect-cursor',
+            antigravity: 'connect-antigravity'
+          }
+          const method = agent ? methods[agent] : undefined
+          if (!method)
+            throw new Error('Usage: owlto agents connect <codex|claude|cursor|antigravity>')
+          await call(method)
+        }
+        for (const line of agentLines(await call<AppSnapshot>('snapshot'))) console.log(line)
+        return
+      }
+      case 'github': {
+        if (sub !== 'login') throw new Error('Usage: owlto github login')
+        await client.request({ op: 'watch' })
+        const account = await call<AppSnapshot['github']>('github-sign-in')
+        if (account.status === 'pending') {
+          console.log(`Open ${account.verificationUri} and enter ${account.userCode}`)
+          await waitFor(
+            client,
+            (channel, payload) =>
+              channel === 'owlto:event' &&
+              (payload as { type?: string }).type === 'github-account' &&
+              (payload as { account: { status: string } }).account.status !== 'pending'
+          )
+        }
+        const snapshot = await call<AppSnapshot>('snapshot')
+        console.log(
+          snapshot.github.status === 'signed-in'
+            ? `Signed in to GitHub as ${snapshot.github.login}.`
+            : 'GitHub sign-in did not finish.'
+        )
+        return
+      }
+      case 'relay': {
+        if (sub === 'on' || sub === 'off') {
+          await call('remote-set-access', true)
+          const overview = await call<RemoteOverview>('remote-set-relay', sub === 'on')
+          console.log(
+            `Relay: ${overview.relay.state}${overview.relay.error ? ` (${overview.relay.error})` : ''}`
+          )
+          return
+        }
+        if (sub !== 'login') throw new Error('Usage: owlto relay login | on | off')
+        await client.request({ op: 'watch' })
+        const overview = await call<RemoteOverview>('remote-relay-sign-in', 'github')
+        const account = overview.relay.account
+        if (account.status === 'pending') {
+          console.log(`Open ${account.verificationUri} and enter ${account.userCode}`)
+          await waitFor(
+            client,
+            (channel, payload) =>
+              channel === 'owlto:remote-changed' &&
+              (payload as RemoteOverview).relay.account.status !== 'pending'
+          )
+        }
+        const after = await call<RemoteOverview>('remote-overview')
+        console.log(
+          after.relay.account.status === 'signed-in'
+            ? `Signed in to the relay as ${after.relay.account.login}.`
+            : 'Relay sign-in did not finish.'
+        )
+        return
+      }
+      case 'pair': {
+        await call('remote-set-access', true)
+        const overview = await call<RemoteOverview>('remote-start-pairing')
+        const pairing = overview.pairing
+        if (!pairing) throw new Error('Pairing did not start.')
+        console.log(`Pairing code: ${pairing.code} (until ${pairing.expiresAt})`)
+        if (pairing.relayCode) console.log(`From another network, type: ${pairing.relayCode}`)
+        if (pairing.invite) console.log(`Invite: ${pairing.invite}`)
+        return
+      }
+      case 'projects': {
+        if (sub === 'add') {
+          if (!more[0]) throw new Error('Usage: owlto projects add <path>')
+          const project = await call<Project>('server-add-project', { path: resolve(more[0]) })
+          console.log(`Added ${project.name} (${project.id})`)
+          return
+        }
+        const snapshot = await call<AppSnapshot>('snapshot')
+        for (const project of snapshot.projects)
+          console.log(`${project.id}  ${project.name}  ${project.path}`)
+        return
+      }
+      case 'threads': {
+        const snapshot = await call<AppSnapshot>('snapshot')
+        for (const router of snapshot.routers) console.log(threadLine(router))
+        return
+      }
+      case 'new': {
+        const words = rest.slice(1)
+        const projectId = takeOption(words, '--project')
+        const text = words.join(' ').trim()
+        if (!text) throw new Error('Usage: owlto new [--project <id>] <message>')
+        const router = await call<Router>('router-create', { projectId })
+        await send(call, router.id, text)
+        console.log(router.id)
+        return
+      }
+      case 'send': {
+        const text = more.join(' ').trim()
+        if (!sub || !text) throw new Error('Usage: owlto send <thread-id> <message>')
+        await send(call, sub, text)
+        return
+      }
+      case 'read': {
+        if (!sub) throw new Error('Usage: owlto read <thread-id>')
+        const items = await call<ThreadItem[]>('router-items', { routerId: sub, after: 0 })
+        for (const item of items) {
+          const text = itemText(item)
+          if (text) console.log(`${text}\n`)
+        }
+        return
+      }
+      case 'watch': {
+        await client.request({ op: 'watch' })
+        client.onEvent((channel, payload) => console.log(JSON.stringify({ channel, payload })))
+        await new Promise(() => {})
+        return
+      }
+      case 'methods': {
+        const reply = await client.request({ op: 'call', method: 'server-methods' })
+        if (!reply.ok) throw new Error(reply.error.message)
+        for (const method of reply.value as string[]) console.log(method)
+        return
+      }
+      case 'call': {
+        if (!sub) throw new Error('Usage: owlto call <method> [<json input>]')
+        const input = more.length ? JSON.parse(more.join(' ')) : undefined
+        print(await client.request({ op: 'call', method: sub, input }))
+        return
+      }
+      default:
+        throw new Error(`Unknown command "${name}". Run \`owlto help\`.`)
+    }
+  })
+}
+
+function send(
+  call: <T>(method: string, input?: unknown) => Promise<T>,
+  routerId: string,
+  text: string
+) {
+  return call('router-send', {
+    routerId,
+    commandId: randomUUID(),
+    text,
+    attachments: [],
+    cardIds: []
+  })
+}
+
+export async function main(argv: string[]): Promise<void> {
+  try {
+    await command(parseArgs(argv))
+  } catch (error) {
+    console.error(`owlto: ${(error as Error).message}`)
+    process.exitCode = 1
+  }
+}

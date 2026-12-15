@@ -74,7 +74,7 @@ import { OwltoHost } from './host.js'
 import { UserProfile } from './profile.js'
 import { type CoreRpcDeps, type IpcHandle, registerCoreRpc } from './rpc.js'
 import { withInitialRouter } from './startup-guide.js'
-import { OwltoStore } from './store.js'
+import { OwltoStore, type SqliteClient } from './store.js'
 import { realWorkspace } from './workspace-folders.js'
 
 /** Where a host keeps each kind of file; the Electron app and the server lay them out differently. */
@@ -98,6 +98,8 @@ export type CoreHomes = {
 export type CorePlatform = {
   dataRoot: string
   migrationsFolder: string
+  /** Opens `owlto.db`; better-sqlite3 when left out. The server uses Node's own SQLite. */
+  openDatabase?: (path: string) => SqliteClient
   homes: CoreHomes
   cipher: SecretCipher
   appVersion: string
@@ -183,7 +185,10 @@ export function createOwltoCore(platform: CorePlatform) {
   const database = join(platform.dataRoot, 'owlto.db')
   // Older releases left onboarding pending even on Macs with years of history.
   const firstRun = !existsSync(database)
-  const store = new OwltoStore(database, platform.migrationsFolder)
+  const store = new OwltoStore(
+    platform.openDatabase ? platform.openDatabase(database) : database,
+    platform.migrationsFolder
+  )
   if (firstRun) store.saveSettings({ ...store.settings(), initialRouterPending: true })
   const emitAgent = withInitialRouter(store, emit)
   const analyticsConfig = analyticsBuildConfig()

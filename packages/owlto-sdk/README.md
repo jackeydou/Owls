@@ -1,7 +1,9 @@
 # @owlto/sdk
 
 Owlto's platform-free core. Every Owlto host builds on it: the Electron app
-(`apps/owlto-client`) today, and a headless Linux server next.
+(`apps/owlto-client`) and the headless Linux server (`apps/owlto-server`). Both
+start it with `createOwltoCore(platform)` (`src/core/app/compose.ts`) and
+register the same method table (`registerRpc`).
 
 ## What is here
 
@@ -14,6 +16,7 @@ Owlto's platform-free core. Every Owlto host builds on it: the Electron app
 | `src/core/remote/` | Remote Router: pairing, direct and relay transports, peers |
 | `src/core/{memory,cards,automations,github,usage,sync,analytics,app-store}/` | The other services |
 | `src/core/miniapps/`, `src/core/browser/`, `src/core/simulator/` | The platform-free halves of those features; windows, processes and native bindings stay in the host |
+| `src/client/` | `createOwltoApi(transport)`, the renderer's `window.owlto` over any transport, and the Web UI's wire format |
 | `migrations/` | Drizzle migrations for `owlto.db` (`pnpm --filter @owlto/sdk db:generate`) |
 
 ## Rules

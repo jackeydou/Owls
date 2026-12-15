@@ -261,6 +261,8 @@ Release MR flow:
   workers, agent connections, memory, notes, remote devices, the host) and its
   `README.md`. Code there must never import `electron`; `pnpm --filter
   @owlto/sdk typecheck` enforces that.
+- Linux server (headless daemon, CLI, Web UI over WebSocket):
+  `apps/owlto-server` and its `README.md`.
 - Electron main process (windows, IPC, menus, native integrations):
   `apps/owlto-client/src/main/`.
 - Preload bridge and renderer API types: `apps/owlto-client/src/preload/`.
