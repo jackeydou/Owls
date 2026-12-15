@@ -90,7 +90,7 @@ export type HeadlessBrowserDeps = {
 }
 
 /** Chromium's flags for a server: no first-run UI, no updates, no throttling of unseen tabs. */
-export function chromiumArgs(profile: string): string[] {
+export function chromiumArgs(profile: string, sandbox: boolean): string[] {
   const args = [
     '--headless=new',
     `--user-data-dir=${profile}`,
@@ -107,12 +107,23 @@ export function chromiumArgs(profile: string): string[] {
     `--window-size=${DEFAULT_SIZE.width},${DEFAULT_SIZE.height}`,
     'about:blank'
   ]
-  // Chromium's own sandbox cannot run as root; containers often run everything as root.
-  if (process.getuid?.() === 0) args.unshift('--no-sandbox')
+  if (!sandbox) args.unshift('--no-sandbox')
   return args
 }
 
+async function browserVersion(
+  pipe: CdpPipe
+): Promise<{ product: string; userAgent: string } | Error> {
+  try {
+    return (await pipe.send('Browser.getVersion')) as { product: string; userAgent: string }
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error))
+  }
+}
+
 export class HeadlessBrowser implements GateBackend, BrowserPanel {
+  /** Chromium's own sandbox cannot run as root; containers often run everything as root. */
+  private sandbox = process.getuid?.() !== 0
   private pipe: CdpPipe | null = null
   private starting: Promise<CdpPipe> | null = null
   private readonly byId = new Map<string, Tab>()
@@ -168,12 +179,18 @@ export class HeadlessBrowser implements GateBackend, BrowserPanel {
     const profile = join(this.deps.home, 'profile')
     mkdirSync(profile, { recursive: true })
     mkdirSync(join(this.deps.home, 'downloads-staging'), { recursive: true })
-    const pipe = CdpPipe.launch(executable, chromiumArgs(profile))
-    pipe.onEvent((event) => this.event(event))
-    const version = (await pipe.send('Browser.getVersion')) as {
-      product: string
-      userAgent: string
+    let pipe = CdpPipe.launch(executable, chromiumArgs(profile, this.sandbox))
+    let version = await browserVersion(pipe)
+    if (version instanceof Error && this.sandbox && /no usable sandbox/i.test(version.message)) {
+      // Some hosts forbid the user namespaces Chromium's sandbox needs (Ubuntu 23.10+ AppArmor,
+      // many containers). Playwright launches without it by default; do the same there.
+      console.warn(`[owlto] Chromium's sandbox is unavailable on this host; running without it.`)
+      this.sandbox = false
+      pipe = CdpPipe.launch(executable, chromiumArgs(profile, false))
+      version = await browserVersion(pipe)
     }
+    if (version instanceof Error) throw version
+    pipe.onEvent((event) => this.event(event))
     // Sites treat "HeadlessChrome" as a bot; the gate must not report it either.
     this.userAgent = version.userAgent.replace('HeadlessChrome', 'Chrome')
     this.product = version.product.replace('HeadlessChrome', 'Chrome')

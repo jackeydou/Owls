@@ -8,6 +8,16 @@ type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => vo
 
 export class CdpError extends Error {}
 
+/** The line of Chromium's stderr that says why it stopped: its FATAL line, else the last one. */
+export function exitReason(stderr: string): string {
+  const lines = stderr
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const fatal = lines.find((line) => line.includes(':FATAL:') || /no usable sandbox/i.test(line))
+  return (fatal ?? lines.at(-1) ?? '').slice(0, 500)
+}
+
 /**
  * Chromium's DevTools protocol over `--remote-debugging-pipe`: fd 3 into the browser, fd 4
  * out, one NUL-terminated JSON message each. A pipe opens no port, so no other process on
@@ -35,7 +45,7 @@ export class CdpPipe {
     input.on('error', () => {})
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', (chunk: string) => {
-      this.stderr = (this.stderr + chunk).slice(-2_000)
+      this.stderr = (this.stderr + chunk).slice(-20_000)
     })
     this.exited = new Promise((resolve) => {
       let done = false
@@ -43,7 +53,7 @@ export class CdpPipe {
         if (done) return
         done = true
         this.closed = true
-        const why = this.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 500)
+        const why = exitReason(this.stderr)
         const error = new CdpError(why ? `The browser exited: ${why}` : 'The browser exited.')
         for (const entry of this.pending.values()) entry.reject(error)
         this.pending.clear()
