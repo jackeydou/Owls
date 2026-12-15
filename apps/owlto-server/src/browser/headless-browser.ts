@@ -697,24 +697,37 @@ export class HeadlessBrowser implements GateBackend, BrowserPanel {
       () => null
     )) as { windowId: number } | null
     if (!found) return
-    const setBounds = (w: number, h: number) =>
-      this.send('Browser.setWindowBounds', {
+    const viewport = async (): Promise<[number, number] | null> => {
+      const reply = (await this.send(
+        'Runtime.evaluate',
+        { expression: '[innerWidth, innerHeight]', returnByValue: true },
+        tab.own
+      ).catch(() => null)) as { result?: { value?: unknown } } | null
+      const value = reply?.result?.value
+      return Array.isArray(value) && value.length === 2
+        ? [Number(value[0]), Number(value[1])]
+        : null
+    }
+    // Headless windows still keep room for a toolbar, so the page is smaller than the window,
+    // and the new size reaches the page a moment after the call. Grow the window by what the
+    // page lacks until they match.
+    let window = { width, height }
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await this.send('Browser.setWindowBounds', {
         windowId: found.windowId,
-        bounds: { width: w, height: h, windowState: 'normal' }
+        bounds: { ...window, windowState: 'normal' }
       }).catch(() => {})
-    await setBounds(width, height)
-    // Headless windows still count room for a toolbar, so the page comes out shorter than
-    // the window. Grow the window by what the page lost.
-    const inner = (await this.send(
-      'Runtime.evaluate',
-      { expression: '[innerWidth, innerHeight]', returnByValue: true },
-      tab.own
-    ).catch(() => null)) as { result?: { value?: unknown } } | null
-    const value = inner?.result?.value
-    if (!Array.isArray(value) || value.length !== 2) return
-    const [innerWidth, innerHeight] = value.map(Number)
-    if (innerWidth === width && innerHeight === height) return
-    await setBounds(width + (width - innerWidth), height + (height - innerHeight))
+      let inner: [number, number] | null = null
+      for (let wait = 0; wait < 10; wait++) {
+        await new Promise((done) => setTimeout(done, 30))
+        const next = await viewport()
+        if (!next) return
+        if (inner && next[0] === inner[0] && next[1] === inner[1]) break
+        inner = next
+      }
+      if (!inner || (inner[0] === width && inner[1] === height)) return
+      window = { width: window.width + width - inner[0], height: window.height + height - inner[1] }
+    }
   }
 
   private byTarget(targetId: string): Tab | null {

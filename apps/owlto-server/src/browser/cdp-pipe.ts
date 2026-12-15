@@ -19,6 +19,8 @@ export class CdpPipe {
   private readonly pending = new Map<number, Pending>()
   private readonly listeners = new Set<(event: CdpEvent) => void>()
   private closed = false
+  /** Chromium's last stderr lines, to say why it would not start or stopped. */
+  private stderr = ''
   readonly exited: Promise<void>
 
   private constructor(
@@ -28,19 +30,37 @@ export class CdpPipe {
   ) {
     output.setEncoding('utf8')
     output.on('data', (chunk: string) => this.receive(chunk))
+    // A browser that dies resets its pipes; the exit below reports it, so these must not throw.
+    output.on('error', () => {})
+    input.on('error', () => {})
+    child.stderr?.setEncoding('utf8')
+    child.stderr?.on('data', (chunk: string) => {
+      this.stderr = (this.stderr + chunk).slice(-2_000)
+    })
     this.exited = new Promise((resolve) => {
-      child.once('exit', () => {
+      let done = false
+      const exit = () => {
+        if (done) return
+        done = true
         this.closed = true
-        for (const entry of this.pending.values()) entry.reject(new CdpError('The browser exited.'))
+        const why = this.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 500)
+        const error = new CdpError(why ? `The browser exited: ${why}` : 'The browser exited.')
+        for (const entry of this.pending.values()) entry.reject(error)
         this.pending.clear()
         resolve()
+      }
+      child.once('exit', exit)
+      // A missing or unrunnable binary emits 'error' and may never emit 'exit'.
+      child.once('error', (error) => {
+        this.stderr += `\n${error.message}`
+        exit()
       })
     })
   }
 
   static launch(executable: string, args: string[]): CdpPipe {
     const child = spawn(executable, [...args, '--remote-debugging-pipe'], {
-      stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe']
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']
     })
     const input = child.stdio[3] as Writable
     const output = child.stdio[4] as Readable

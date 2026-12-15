@@ -109,7 +109,10 @@ test('workers drive headless Chromium, the user takes over, and sign-ins survive
     await first.tabs.watch({ tabId: tab.id, width: 400, height: 500 })
     const deadline = Date.now() + 10_000
     while (!first.frames.some((f) => f.width === 400 && f.height === 500)) {
-      assert.ok(Date.now() < deadline, 'no frame at the watched size')
+      assert.ok(
+        Date.now() < deadline,
+        `no frame at the watched size: ${JSON.stringify(first.frames.slice(-3).map((f) => [f.width, f.height]))}`
+      )
       await new Promise((done) => setTimeout(done, 100))
     }
     await first.tabs.watch(null)
