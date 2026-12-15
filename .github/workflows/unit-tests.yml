@@ -55,10 +55,6 @@ jobs:
       - name: Typecheck
         run: pnpm --filter owlto-client typecheck
 
-      # The SDK has no Electron types, so this fails when Electron leaks into the core.
-      - name: Typecheck SDK
-        run: pnpm --filter @owlto/sdk typecheck
-
       - name: Build
         run: pnpm --dir apps/owlto-client exec electron-vite build
 
@@ -89,10 +85,37 @@ jobs:
       - name: Run relay tests
         run: pnpm --filter @owlto/relay test
 
+  # Owlto for Linux servers: the daemon, CLI and Web UI in apps/owlto-server.
+  server:
+    name: Owlto server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # The SDK has no Electron types, so this fails when Electron leaks into the core.
+      - name: Typecheck SDK
+        run: pnpm --filter @owlto/sdk typecheck
+
       - name: Typecheck server
         run: pnpm --filter owlto-server typecheck
 
-      # Starts a real daemon on a temporary data root: CLI socket, sign-in link, WebSocket calls.
+      # Starts a real daemon on a temporary data root (CLI socket, sign-in link, WebSocket
+      # calls) and drives the runner's Chromium through Owlto's browser.
       - name: Run server tests
         run: pnpm --filter owlto-server test
 

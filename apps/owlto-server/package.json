@@ -14,6 +14,7 @@
     "build": "pnpm run build:daemon && pnpm run build:web",
     "build:daemon": "node scripts/build.mjs",
     "build:web": "vite build --config web/vite.config.ts",
+    "package": "node scripts/package.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json",
     "test": "pnpm run build:daemon && node --test tests/*.test.mjs",
     "start": "node bin/owlto.mjs serve"
