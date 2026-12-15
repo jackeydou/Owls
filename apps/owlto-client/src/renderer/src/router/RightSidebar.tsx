@@ -1,3 +1,5 @@
+import type { RightPanel } from '@owlto/sdk/shared/app'
+import type { Card } from '@owlto/sdk/shared/cards'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   CardsIcon,
@@ -13,8 +15,6 @@ import {
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RightPanel } from '../../../shared/app'
-import type { Card } from '../../../shared/cards'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { AppStorePane, AppStoreTabIcon, useAppStoreTabVisible } from '../app-store/AppStorePane'

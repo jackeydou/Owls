@@ -1,3 +1,8 @@
+import {
+  MINIAPP_SYSTEM_CAPABILITIES,
+  type MiniappCapability,
+  type MiniappSharePreview
+} from '@owlto/sdk/shared/miniapps'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
@@ -6,11 +11,6 @@ import { IconButton } from '@renderer/components/ui/icon-button'
 import { XIcon } from '@renderer/components/ui/icons'
 import { type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  MINIAPP_SYSTEM_CAPABILITIES,
-  type MiniappCapability,
-  type MiniappSharePreview
-} from '../../../shared/miniapps'
 import { SettingsGroup, SettingsLine } from './MiniappSettingsRows'
 import './miniapp-settings.css'
 

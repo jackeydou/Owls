@@ -1,10 +1,10 @@
-import { type BrowserWindow, screen } from 'electron'
 import {
   readWindowState,
   restorableBounds,
   type WindowRect,
   writeWindowState
-} from './window-state.js'
+} from '@owlto/sdk/core/app/window-state.js'
+import { type BrowserWindow, screen } from 'electron'
 
 /** Waits for a resize or move to settle before writing the file. */
 const SAVE_DELAY_MS = 500

@@ -1,3 +1,4 @@
+import type { MapNode, MapTerritory } from '@owlto/sdk/shared/worker-map'
 import { PencilIcon, SettingsIcon } from '@renderer/components/ui/icons'
 import {
   Menu,
@@ -9,7 +10,6 @@ import {
 import { type CSSProperties, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import type { MapNode, MapTerritory } from '../../../../shared/worker-map'
 import { useAppStore } from '../../app/store'
 import {
   DeviceGlyphIcon,

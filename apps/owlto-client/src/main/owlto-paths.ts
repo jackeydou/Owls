@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path'
+import { parseDataRootArg } from '@owlto/sdk/shared/startup-args.js'
 import { app } from 'electron'
-import { parseDataRootArg } from '../shared/startup-args.js'
 import { isDebugPackage } from './build-flavor.js'
 
 const BOOTSTRAP_FILENAME = 'owlto-bootstrap.json'

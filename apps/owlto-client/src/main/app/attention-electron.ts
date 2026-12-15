@@ -1,6 +1,6 @@
+import type { AttentionDeps, AttentionNotice, NoticeHandle } from '@owlto/sdk/core/app/attention.js'
+import type { OpenWorkerTarget } from '@owlto/sdk/shared/app.js'
 import { app, BrowserWindow, Notification } from 'electron'
-import type { OpenWorkerTarget } from '../../shared/app.js'
-import type { AttentionDeps, AttentionNotice, NoticeHandle } from './attention.js'
 
 /**
  * The Electron side of `WorkerAttention`: native notifications, the dock badge,

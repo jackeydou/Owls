@@ -1,12 +1,12 @@
-import { createContext, useContext } from 'react'
-import type { CustomRenderer, CustomRendererProps } from 'streamdown'
 import {
   directiveAppId,
   MESSAGE_DIRECTIVE_NAMES,
   NOTE_DIRECTIVE_NAMES,
   type NoteDirectiveName,
   parseNoteDirective
-} from '../../../../shared/note-directives'
+} from '@owlto/sdk/shared/note-directives'
+import { createContext, useContext } from 'react'
+import type { CustomRenderer, CustomRendererProps } from 'streamdown'
 import { MiniappCard } from '../../miniapps/MiniappCard'
 import { NoteDirectiveBlock } from './NoteDirectiveBlock'
 

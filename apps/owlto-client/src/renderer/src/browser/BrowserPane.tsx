@@ -1,3 +1,4 @@
+import type { BrowserAction, BrowserAsk, BrowserTab } from '@owlto/sdk/shared/browser-panel'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
@@ -15,7 +16,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { BrowserAction, BrowserAsk, BrowserTab } from '../../../shared/browser-panel'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { WorkingDots } from '../app/WorkingDots'
 import { browserActions, tabNeed, useBrowserStore } from './store'

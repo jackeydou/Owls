@@ -1,9 +1,9 @@
+import type { AgentRequest, Router, Session, SessionItem } from '@owlto/sdk/shared/app'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
+import { isInPlay, workerState, workerTone } from '@owlto/sdk/shared/worker-map'
 import { useTranslation } from 'react-i18next'
-import type { AgentRequest, Router, Session, SessionItem } from '../../../shared/app'
-import type { RouterWorker } from '../../../shared/router'
-import { isInPlay, workerState, workerTone } from '../../../shared/worker-map'
 
-export type { WorkerState, WorkerTone } from '../../../shared/worker-map'
+export type { WorkerState, WorkerTone } from '@owlto/sdk/shared/worker-map'
 export { workerState, workerTone }
 export const workerTitle = (worker: RouterWorker): string =>
   worker.title ?? worker.goal.split('\n')[0]

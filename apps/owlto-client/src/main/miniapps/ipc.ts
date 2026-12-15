@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
-import { z } from 'zod'
-import type { Reply } from '../../shared/app.js'
+import { toFailure } from '@owlto/sdk/core/app/errors.js'
+import { removeMiniapp } from '@owlto/sdk/core/miniapps/remove.js'
+import type { MiniappService } from '@owlto/sdk/core/miniapps/service.js'
+import { SHARE_FILE_LIMIT } from '@owlto/sdk/core/miniapps/share.js'
+import type { MiniappSharing } from '@owlto/sdk/core/miniapps/sharing.js'
+import type { MiniappSkillInstaller } from '@owlto/sdk/core/miniapps/skill.js'
+import type { MiniappStore } from '@owlto/sdk/core/miniapps/store.js'
+import type { Reply } from '@owlto/sdk/shared/app.js'
 import {
   MINIAPP_ACCESS_CHANNEL,
   MINIAPP_ASK_CHANNEL,
@@ -26,20 +31,15 @@ import {
   miniappMacAccessSchema,
   miniappShareTokenSchema,
   miniappSkillTargetSchema
-} from '../../shared/miniapps.js'
-import { toFailure } from '../app/errors.js'
+} from '@owlto/sdk/shared/miniapps.js'
+import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
+import { z } from 'zod'
 import type { MiniappWindows } from './app-windows.js'
 import type { MiniappBridge } from './bridge.js'
 import { miniappDetail, saveMiniappSettings } from './details.js'
 import type { MiniappHotkeys } from './hotkeys.js'
 import type { MiniappOpener } from './open.js'
 import type { MiniappPanels } from './panels.js'
-import { removeMiniapp } from './remove.js'
-import type { MiniappService } from './service.js'
-import { SHARE_FILE_LIMIT } from './share.js'
-import type { MiniappSharing } from './sharing.js'
-import type { MiniappSkillInstaller } from './skill.js'
-import type { MiniappStore } from './store.js'
 import { MiniappAccessError, type MiniappSystem } from './system.js'
 
 /**

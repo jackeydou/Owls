@@ -4,9 +4,9 @@
  * exposed to it. See docs/RFC_OWLTO_IN_APP_BROWSER.md.
  */
 import { randomUUID } from 'node:crypto'
-import { type BrowserWindow, WebContentsView } from 'electron'
-import type { AgentProvider } from '../../shared/agents.js'
-import type { AppEvent } from '../../shared/app.js'
+import type { CdpGate, CdpParams, GateBackend, GateTab } from '@owlto/sdk/core/browser/cdp-gate.js'
+import type { AgentProvider } from '@owlto/sdk/shared/agents.js'
+import type { AppEvent } from '@owlto/sdk/shared/app.js'
 import type {
   BrowserAction,
   BrowserAsk,
@@ -16,8 +16,8 @@ import type {
   BrowserSnapshot,
   BrowserTab,
   BrowserTabOwner
-} from '../../shared/browser-panel.js'
-import type { CdpGate, CdpParams, GateBackend, GateTab } from './cdp-gate.js'
+} from '@owlto/sdk/shared/browser-panel.js'
+import { type BrowserWindow, WebContentsView } from 'electron'
 import { BrowserProfile, type DownloadsReport } from './profile.js'
 import { type AskAnswer, SitePolicy } from './site-policy.js'
 

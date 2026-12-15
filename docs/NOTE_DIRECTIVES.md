@@ -22,7 +22,7 @@ Q3 pricing at a glance:
   else on the line leaves it as text.
 - Known names: `app`, `html`. An unknown name stays text, so other tools' directives are
   untouched.
-- The parser lives in `src/shared/note-directives.ts`; the iOS app mirrors it in
+- The parser lives in `packages/owlto-sdk/src/shared/note-directives.ts`; the iOS app mirrors it in
   `MarkdownParser.swift` (`NoteDirective`), with the same cases in both test suites.
 
 ### `::html`
@@ -52,7 +52,7 @@ folder, so it is also the one directive messages draw (`MESSAGE_DIRECTIVE_NAMES`
   The folder is keyed by the note's id (its frontmatter `id`), so renaming a note, which
   renames its file, keeps the link.
 - Agents write them with the `files` argument of `save_note` and `edit_note`
-  (`src/main/cards/tools.ts`): up to 20 text files a call (`.html`, `.htm`, `.css`, `.js`,
+  (`packages/owlto-sdk/src/core/cards/tools.ts`): up to 20 text files a call (`.html`, `.htm`, `.css`, `.js`,
   `.mjs`, `.json`, `.svg`, `.txt`), 1 M characters each, 4 M in all. A file of the same
   path is replaced. Bad paths or types are refused before the note is saved.
 - Deleting a note moves its files folder to the Trash with it.
@@ -83,7 +83,7 @@ folder, so it is also the one directive messages draw (`MESSAGE_DIRECTIVE_NAMES`
 
 The page is untrusted: agents write it, and synced notes come from other devices. It
 runs like a task preview (see `docs/TASK_PREVIEWS.md`), through the shared helpers in
-`src/main/app/sandboxed-files.ts`:
+`packages/owlto-sdk/src/core/app/sandboxed-files.ts`:
 
 - `owlto-note-asset://<noteId>/<path>` is a privileged `standard`, `secure`, `corsEnabled`
   scheme served by `CardService.serveAsset`. It answers GET/HEAD only, for a live note,

@@ -1,4 +1,4 @@
-import type { OwltoAPI } from '../shared/app.js'
+import type { OwltoAPI } from '@owlto/sdk/shared/app.js'
 
 declare global {
   interface Window {

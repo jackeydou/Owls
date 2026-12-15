@@ -1,3 +1,11 @@
+import {
+  AUTOMATION_INSTRUCTIONS_LIMIT,
+  AUTOMATION_NAME_LIMIT,
+  type AutomationFrequency,
+  type AutomationSchedule,
+  automationFrequencies
+} from '@owlto/sdk/shared/automations'
+import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
@@ -5,14 +13,6 @@ import { AutomationIcon, XIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  AUTOMATION_INSTRUCTIONS_LIMIT,
-  AUTOMATION_NAME_LIMIT,
-  type AutomationFrequency,
-  type AutomationSchedule,
-  automationFrequencies
-} from '../../../shared/automations'
-import { WORKSPACE_ID } from '../../../shared/workspace'
 import { failureMessage, uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { clockText, useWeekdayNames } from './schedule-text'

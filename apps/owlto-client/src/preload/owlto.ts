@@ -1,22 +1,22 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import type { AppEvent, OpenWorkerTarget, OwltoAPI } from '../shared/app.js'
-import type { AscChanged } from '../shared/app-store.js'
-import type { BrowserSnapshot } from '../shared/browser-panel.js'
-import type { MenuCommand } from '../shared/menu.js'
+import type { AppEvent, OpenWorkerTarget, OwltoAPI } from '@owlto/sdk/shared/app.js'
+import type { AscChanged } from '@owlto/sdk/shared/app-store.js'
+import type { BrowserSnapshot } from '@owlto/sdk/shared/browser-panel.js'
+import type { MenuCommand } from '@owlto/sdk/shared/menu.js'
 import type {
   MiniappAccessNeeded,
   MiniappAppearance,
   MiniappAsk,
   MiniappPanelOpen,
   MiniappStreamText
-} from '../shared/miniapps.js'
-import type { RemoteEventEnvelope, RemoteOverview } from '../shared/remote.js'
-import type { SimulatorSnapshot } from '../shared/simulator.js'
+} from '@owlto/sdk/shared/miniapps.js'
+import type { RemoteEventEnvelope, RemoteOverview } from '@owlto/sdk/shared/remote.js'
+import type { SimulatorSnapshot } from '@owlto/sdk/shared/simulator.js'
 import {
   SIMULATOR_STREAM_MESSAGE,
   type SimulatorStreamEnvelope
-} from '../shared/simulator-stream.js'
-import type { UpdateSnapshot } from '../shared/updates.js'
+} from '@owlto/sdk/shared/simulator-stream.js'
+import type { UpdateSnapshot } from '@owlto/sdk/shared/updates.js'
+import { contextBridge, ipcRenderer } from 'electron'
 
 const api: OwltoAPI = {
   snapshot: () => ipcRenderer.invoke('owlto:snapshot'),

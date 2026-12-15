@@ -1,7 +1,7 @@
+import type { AgentProvider } from '@owlto/sdk/shared/agents'
+import type { Effort } from '@owlto/sdk/shared/app'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useTranslation } from 'react-i18next'
-import type { AgentProvider } from '../../../shared/agents'
-import type { Effort } from '../../../shared/app'
 import { hasEffort, pickableModels, useAgentModels } from '../app/AgentDefaults'
 
 /**

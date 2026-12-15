@@ -1,5 +1,5 @@
+import type { OpenWorkerTarget } from '@owlto/sdk/shared/app'
 import { useEffect, useState } from 'react'
-import type { OpenWorkerTarget } from '../../../shared/app'
 import { useAppStore } from '../app/store'
 import { viewingDevice } from '../remote/viewing'
 import { useRouterStore } from './store'

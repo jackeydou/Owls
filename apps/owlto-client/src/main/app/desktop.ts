@@ -3,6 +3,110 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk/core'
 import { is } from '@electron-toolkit/utils'
+import { AcpAgentService } from '@owlto/sdk/core/acp/service.js'
+import { analyticsBuildConfig } from '@owlto/sdk/core/analytics/build-config.js'
+import { loadIdentity, saveIdentity } from '@owlto/sdk/core/analytics/identity.js'
+import { posthogSink } from '@owlto/sdk/core/analytics/posthog.js'
+import { Analytics } from '@owlto/sdk/core/analytics/service.js'
+import { antigravityAgent } from '@owlto/sdk/core/antigravity/agent.js'
+import { WorkerAttention } from '@owlto/sdk/core/app/attention.js'
+import { OwltoError, toFailure } from '@owlto/sdk/core/app/errors.js'
+import { FaviconService } from '@owlto/sdk/core/app/favicons.js'
+import { OwltoHost } from '@owlto/sdk/core/app/host.js'
+import { UserProfile } from '@owlto/sdk/core/app/profile.js'
+import {
+  SANDBOXED_SCHEMES,
+  sandboxedNavigationAllowed,
+  sandboxedNotFound
+} from '@owlto/sdk/core/app/sandboxed-files.js'
+import { adoptLoginShellPath } from '@owlto/sdk/core/app/shell-path.js'
+import { withInitialRouter } from '@owlto/sdk/core/app/startup-guide.js'
+import { OwltoStore } from '@owlto/sdk/core/app/store.js'
+import { safeText } from '@owlto/sdk/core/app/values.js'
+import { WINDOW_STATE_FILENAME } from '@owlto/sdk/core/app/window-state.js'
+import { realWorkspace } from '@owlto/sdk/core/app/workspace-folders.js'
+import { registerAppStoreIpc } from '@owlto/sdk/core/app-store/ipc.js'
+import { AppStoreService } from '@owlto/sdk/core/app-store/service.js'
+import { AscAccountStore } from '@owlto/sdk/core/app-store/store.js'
+import { AppStoreWatcher } from '@owlto/sdk/core/app-store/watcher.js'
+import { AgentPullRequests } from '@owlto/sdk/core/automations/agent-pull-requests.js'
+import { PullRequestWatcher } from '@owlto/sdk/core/automations/pull-request-events.js'
+import { AutomationService } from '@owlto/sdk/core/automations/service.js'
+import { AutomationStore } from '@owlto/sdk/core/automations/store.js'
+import { CdpGate } from '@owlto/sdk/core/browser/cdp-gate.js'
+import { createICloudAccess } from '@owlto/sdk/core/cards/icloud.js'
+import { CardService } from '@owlto/sdk/core/cards/service.js'
+import { NotesStorageService } from '@owlto/sdk/core/cards/storage.js'
+import { CardStore } from '@owlto/sdk/core/cards/store.js'
+import { ClaudeService } from '@owlto/sdk/core/claude/service.js'
+import { CodexService } from '@owlto/sdk/core/codex/service.js'
+import { cursorAgent } from '@owlto/sdk/core/cursor/agent.js'
+import { GitHubAuth } from '@owlto/sdk/core/github/auth.js'
+import { fetchGitHubAvatar } from '@owlto/sdk/core/github/avatar.js'
+import { FeedbackSender } from '@owlto/sdk/core/github/feedback.js'
+import { DreamingRunner } from '@owlto/sdk/core/memory/dreaming.js'
+import { MemoryService } from '@owlto/sdk/core/memory/service.js'
+import { MemoryStore } from '@owlto/sdk/core/memory/store.js'
+import { MemorySweeper } from '@owlto/sdk/core/memory/sweep.js'
+import { DreamingTriggers } from '@owlto/sdk/core/memory/triggers.js'
+import {
+  MINIAPP_AI_INSTRUCTIONS,
+  MINIAPP_AI_PROMPT_VERSION,
+  MiniappAi
+} from '@owlto/sdk/core/miniapps/ai.js'
+import { MiniappService } from '@owlto/sdk/core/miniapps/service.js'
+import { MiniappSharing } from '@owlto/sdk/core/miniapps/sharing.js'
+import { MiniappSkillInstaller } from '@owlto/sdk/core/miniapps/skill.js'
+import { MiniappStore } from '@owlto/sdk/core/miniapps/store.js'
+import { DeviceDirectoryCache } from '@owlto/sdk/core/remote/device-directory.js'
+import { connectFrames } from '@owlto/sdk/core/remote/frames.js'
+import { remoteHostApi } from '@owlto/sdk/core/remote/host-api.js'
+import { registerRemoteIpc } from '@owlto/sdk/core/remote/ipc.js'
+import { PeerService } from '@owlto/sdk/core/remote/peer-service.js'
+import { PeerStore } from '@owlto/sdk/core/remote/peer-store.js'
+import { dialRelay, dropRelayItem, lookupRendezvous } from '@owlto/sdk/core/remote/relay.js'
+import { tcpListen } from '@owlto/sdk/core/remote/server.js'
+import { RemoteService } from '@owlto/sdk/core/remote/service.js'
+import { RemoteStore } from '@owlto/sdk/core/remote/store.js'
+import { RouterCredentials, type SecretCipher } from '@owlto/sdk/core/router/credentials.js'
+import { CodexRouterServer } from '@owlto/sdk/core/router/engines/codex.js'
+import {
+  defaultEngineFactory,
+  dreamingEngineFactory,
+  type EngineDeps,
+  ephemeralEngineFactory
+} from '@owlto/sdk/core/router/engines/factory.js'
+import { RouterService } from '@owlto/sdk/core/router/service.js'
+import { RouterStore } from '@owlto/sdk/core/router/store.js'
+import { PREVIEW_SCHEME, TaskArtifacts } from '@owlto/sdk/core/router/task-artifacts.js'
+import {
+  THREAD_TITLE_INSTRUCTIONS,
+  THREAD_TITLE_PROMPT_VERSION,
+  ThreadTitler
+} from '@owlto/sdk/core/router/thread-titles.js'
+import { RouterToolServer } from '@owlto/sdk/core/router/tool-server.js'
+import { WorkerGitHub } from '@owlto/sdk/core/router/worker-github.js'
+import { activeWorker } from '@owlto/sdk/core/router/workers.js'
+import { GitWorkspaces } from '@owlto/sdk/core/router/worktrees.js'
+import type { SimulatorService } from '@owlto/sdk/core/simulator/service.js'
+import { UsageLedger } from '@owlto/sdk/core/usage/ledger.js'
+import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '@owlto/sdk/shared/app.js'
+import { DEVICE_LIST_LIMIT, DEVICE_TEXT_LIMIT } from '@owlto/sdk/shared/devices.js'
+import { FAVICON_SCHEME } from '@owlto/sdk/shared/favicons.js'
+import { dreamingProvider } from '@owlto/sdk/shared/memory.js'
+import {
+  MINIAPP_APPEARANCE_CHANNEL,
+  MINIAPP_SCHEME,
+  miniappAppearance
+} from '@owlto/sdk/shared/miniapps.js'
+import { NOTE_ASSET_SCHEME } from '@owlto/sdk/shared/note-directives.js'
+import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '@owlto/sdk/shared/remote.js'
+import {
+  remoteRouterAvailable,
+  type UpdateChannel,
+  type UpdateSnapshot
+} from '@owlto/sdk/shared/updates.js'
+import type { UsageEntry } from '@owlto/sdk/shared/usage-stats.js'
 import {
   app,
   BrowserWindow,
@@ -16,72 +120,20 @@ import {
   session,
   shell
 } from 'electron'
-import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
-import { DEVICE_LIST_LIMIT, DEVICE_TEXT_LIMIT } from '../../shared/devices.js'
-import { FAVICON_SCHEME } from '../../shared/favicons.js'
-import { dreamingProvider } from '../../shared/memory.js'
-import {
-  MINIAPP_APPEARANCE_CHANNEL,
-  MINIAPP_SCHEME,
-  miniappAppearance
-} from '../../shared/miniapps.js'
-import { NOTE_ASSET_SCHEME } from '../../shared/note-directives.js'
-import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
-import {
-  remoteRouterAvailable,
-  type UpdateChannel,
-  type UpdateSnapshot
-} from '../../shared/updates.js'
-import type { UsageEntry } from '../../shared/usage-stats.js'
-import { AcpAgentService } from '../acp/service.js'
-import { analyticsBuildConfig } from '../analytics/build-config.js'
-import { loadIdentity, saveIdentity } from '../analytics/identity.js'
-import { posthogSink } from '../analytics/posthog.js'
-import { Analytics } from '../analytics/service.js'
-import { antigravityAgent } from '../antigravity/agent.js'
 import { electronAppStoreNotices } from '../app-store/electron.js'
-import { registerAppStoreIpc } from '../app-store/ipc.js'
-import { AppStoreService } from '../app-store/service.js'
-import { AscAccountStore } from '../app-store/store.js'
-import { AppStoreWatcher } from '../app-store/watcher.js'
-import { AgentPullRequests } from '../automations/agent-pull-requests.js'
-import { PullRequestWatcher } from '../automations/pull-request-events.js'
-import { AutomationService } from '../automations/service.js'
-import { AutomationStore } from '../automations/store.js'
-import { CdpGate } from '../browser/cdp-gate.js'
 import { registerBrowserIpc } from '../browser/ipc.js'
 import { BrowserManager } from '../browser/manager.js'
 import { BrowserHost } from '../browser/runner.js'
 import { DEBUG_APP_NAME, isDebugPackage, RELAY_URL, REMOTE_ROUTER_BUILT } from '../build-flavor.js'
-import { createICloudAccess } from '../cards/icloud.js'
-import { CardService } from '../cards/service.js'
-import { NotesStorageService } from '../cards/storage.js'
 import { registerNotesStorageIpc } from '../cards/storage-ipc.js'
-import { CardStore } from '../cards/store.js'
-import { ClaudeService } from '../claude/service.js'
-import { CodexService } from '../codex/service.js'
-import { cursorAgent } from '../cursor/agent.js'
 import { configureDevAppInstanceProfile } from '../dev-app-instance.js'
-import { GitHubAuth } from '../github/auth.js'
-import { fetchGitHubAvatar } from '../github/avatar.js'
-import { FeedbackSender } from '../github/feedback.js'
-import { DreamingRunner } from '../memory/dreaming.js'
-import { MemoryService } from '../memory/service.js'
-import { MemoryStore } from '../memory/store.js'
-import { MemorySweeper } from '../memory/sweep.js'
-import { DreamingTriggers } from '../memory/triggers.js'
-import { MINIAPP_AI_INSTRUCTIONS, MINIAPP_AI_PROMPT_VERSION, MiniappAi } from '../miniapps/ai.js'
 import { MiniappWindows } from '../miniapps/app-windows.js'
 import { MiniappBridge } from '../miniapps/bridge.js'
-import { esbuildBinary, miniappResource } from '../miniapps/builder.js'
 import { MiniappHotkeys } from '../miniapps/hotkeys.js'
 import { registerMiniappsIpc } from '../miniapps/ipc.js'
 import { miniappOpener } from '../miniapps/open.js'
 import { MiniappPanels } from '../miniapps/panels.js'
-import { MiniappService } from '../miniapps/service.js'
-import { MiniappSharing } from '../miniapps/sharing.js'
-import { MiniappSkillInstaller } from '../miniapps/skill.js'
-import { MiniappStore } from '../miniapps/store.js'
+import { electronMiniappResources, esbuildBinary, miniappResource } from '../miniapps/resources.js'
 import { MiniappSystem } from '../miniapps/system.js'
 import {
   analyticsIdentityPath,
@@ -101,65 +153,17 @@ import {
   workerWorktreesRoot,
   workspaceHome
 } from '../owlto-paths.js'
-import { DeviceDirectoryCache } from '../remote/device-directory.js'
-import { connectFrames } from '../remote/frames.js'
-import { remoteHostApi } from '../remote/host-api.js'
-import { registerRemoteIpc } from '../remote/ipc.js'
-import { PeerService } from '../remote/peer-service.js'
-import { PeerStore } from '../remote/peer-store.js'
-import { dialRelay, dropRelayItem, lookupRendezvous } from '../remote/relay.js'
-import { tcpListen } from '../remote/server.js'
-import { RemoteService } from '../remote/service.js'
-import { RemoteStore } from '../remote/store.js'
-import { RouterCredentials, type SecretCipher } from '../router/credentials.js'
-import { CodexRouterServer } from '../router/engines/codex.js'
-import {
-  defaultEngineFactory,
-  dreamingEngineFactory,
-  type EngineDeps,
-  ephemeralEngineFactory
-} from '../router/engines/factory.js'
-import { RouterService } from '../router/service.js'
-import { RouterStore } from '../router/store.js'
-import { PREVIEW_SCHEME, TaskArtifacts } from '../router/task-artifacts.js'
-import {
-  THREAD_TITLE_INSTRUCTIONS,
-  THREAD_TITLE_PROMPT_VERSION,
-  ThreadTitler
-} from '../router/thread-titles.js'
-import { RouterToolServer } from '../router/tool-server.js'
-import { WorkerGitHub } from '../router/worker-github.js'
-import { activeWorker } from '../router/workers.js'
-import { GitWorkspaces } from '../router/worktrees.js'
 import { createSimulator } from '../simulator/electron.js'
 import type { SimulatorHostClient } from '../simulator/host-client.js'
 import { registerSimulatorIpc } from '../simulator/ipc.js'
-import type { SimulatorService } from '../simulator/service.js'
 import { AppUpdater } from '../updates/updater.js'
-import { UsageLedger } from '../usage/ledger.js'
 import { applyAppLogo } from './app-logo.js'
-import { WorkerAttention } from './attention.js'
 import { electronAttention } from './attention-electron.js'
-import { OwltoError, toFailure } from './errors.js'
-import { FaviconService } from './favicons.js'
 import { electronFaviconGet } from './favicons-electron.js'
-import { OwltoHost } from './host.js'
 import { registerIpc } from './ipc.js'
 import { applyAppMenu, type MenuDeps } from './menu.js'
-import { UserProfile } from './profile.js'
-import {
-  SANDBOXED_SCHEMES,
-  sandboxedNavigationAllowed,
-  sandboxedNotFound
-} from './sandboxed-files.js'
 import { guardNoteNetwork } from './sandboxed-network.js'
-import { adoptLoginShellPath } from './shell-path.js'
-import { withInitialRouter } from './startup-guide.js'
-import { OwltoStore } from './store.js'
-import { safeText } from './values.js'
-import { WINDOW_STATE_FILENAME } from './window-state.js'
 import { initialWindowState, rememberWindowState } from './window-state-electron.js'
-import { realWorkspace } from './workspace-folders.js'
 
 /** How feedback names the operating system; `process.getSystemVersion()` adds the version. */
 const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
@@ -243,8 +247,8 @@ let miniappHotkeys: MiniappHotkeys | null = null
 function migrationsFolder(): string {
   const candidates = [
     join(process.resourcesPath, 'migrations'),
-    join(app.getAppPath(), 'migrations'),
-    join(__dirname, '../../migrations')
+    join(app.getAppPath(), '../../packages/owlto-sdk/migrations'),
+    join(__dirname, '../../../../packages/owlto-sdk/migrations')
   ]
   const path = candidates.find((p) => existsSync(join(p, 'meta/_journal.json')))
   if (!path) throw new Error('The Codex database migrations are missing from this installation.')
@@ -693,7 +697,8 @@ void app
         if (window && !window.isDestroyed()) window.webContents.send('owlto:miniapps-changed')
       },
       (appId) => miniappStore.settings(appId).hosts,
-      currentMiniappAppearance
+      currentMiniappAppearance,
+      electronMiniappResources
     )
     protocol.handle(MINIAPP_SCHEME, (request) =>
       appsHost.miniappsEnabled() ? miniapps.serve(request) : sandboxedNotFound()

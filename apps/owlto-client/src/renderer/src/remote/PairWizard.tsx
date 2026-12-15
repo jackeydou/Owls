@@ -1,3 +1,4 @@
+import type { RemoteOverview } from '@owlto/sdk/shared/remote'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import {
@@ -9,7 +10,6 @@ import {
 } from '@renderer/components/ui/icons'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RemoteOverview } from '../../../shared/remote'
 import { PhoneShowcase } from './PhoneShowcase'
 import { JustPaired, PhonePairingCode, QrCode, QrPlaceholder } from './pairing'
 

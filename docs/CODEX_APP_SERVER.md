@@ -12,11 +12,11 @@ migration proposal does not apply to this implementation.
 ## Entries and ownership
 
 - Main: `apps/owlto-client/src/main/app/desktop.ts`.
-- Native client: `src/main/codex/client.ts`.
-- Session orchestration: `src/main/codex/service.ts`.
-- Persistence: `src/main/app/store.ts` and `schema.ts`.
-- Protocol validation and normalization: `src/main/codex/protocol.ts`.
-- Shared UI/IPC contracts: `src/shared/app.ts`.
+- Native client: `packages/owlto-sdk/src/core/codex/client.ts`.
+- Session orchestration: `packages/owlto-sdk/src/core/codex/service.ts`.
+- Persistence: `packages/owlto-sdk/src/core/app/store.ts` and `schema.ts`.
+- Protocol validation and normalization: `packages/owlto-sdk/src/core/codex/protocol.ts`.
+- Shared UI/IPC contracts: `packages/owlto-sdk/src/shared/app.ts`.
 - Preload: `src/preload/owlto.ts`.
 - Renderer: `src/renderer/src/app/`.
 

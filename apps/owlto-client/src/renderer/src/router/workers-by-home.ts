@@ -1,5 +1,5 @@
-import type { Router } from '../../../shared/app'
-import type { RouterWorker } from '../../../shared/router'
+import type { Router } from '@owlto/sdk/shared/app'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 
 const newestFirst = (a: RouterWorker, b: RouterWorker): number =>
   b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)

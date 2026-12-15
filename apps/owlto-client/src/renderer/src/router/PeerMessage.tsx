@@ -1,7 +1,7 @@
+import type { SessionItem } from '@owlto/sdk/shared/app'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { LaptopIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import type { SessionItem } from '../../../shared/app'
 import { UIError } from '../app/failures'
 import { backend } from '../remote/backend'
 

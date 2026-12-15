@@ -1,3 +1,4 @@
+import type { AgentRequest, SessionItem } from '@owlto/sdk/shared/app'
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
@@ -18,7 +19,6 @@ import { code } from '@streamdown/code'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown, type StreamdownProps } from 'streamdown'
-import type { AgentRequest, SessionItem } from '../../../shared/app'
 import {
   messageDirectiveRenderer,
   remarkMessageDirectives

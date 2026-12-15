@@ -6,10 +6,14 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { unwrapAvcc } from '@owlto/sdk/core/simulator/envelope.js'
+import type {
+  SimulatorHostPaths,
+  SimulatorHostReply,
+  SimulatorHostRequest
+} from '@owlto/sdk/core/simulator/protocol.js'
+import type { SimulatorInputMessage, SimulatorStreamMessage } from '@owlto/sdk/shared/simulator.js'
 import type { MessagePortMain } from 'electron'
-import type { SimulatorInputMessage, SimulatorStreamMessage } from '../../shared/simulator.js'
-import { unwrapAvcc } from './envelope.js'
-import type { SimulatorHostPaths, SimulatorHostReply, SimulatorHostRequest } from './protocol.js'
 
 type Unsubscribe = () => void | Promise<void>
 

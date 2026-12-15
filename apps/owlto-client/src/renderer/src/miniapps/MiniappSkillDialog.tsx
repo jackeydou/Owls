@@ -1,11 +1,11 @@
+import type { Reply } from '@owlto/sdk/shared/app'
+import type { MiniappSkillTarget, MiniappSkillTargetId } from '@owlto/sdk/shared/miniapps'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { XIcon } from '@renderer/components/ui/icons'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Reply } from '../../../shared/app'
-import type { MiniappSkillTarget, MiniappSkillTargetId } from '../../../shared/miniapps'
 import './miniapp-settings.css'
 
 type Loaded =

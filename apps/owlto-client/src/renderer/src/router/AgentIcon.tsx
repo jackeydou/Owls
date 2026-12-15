@@ -1,4 +1,4 @@
-import type { AgentProvider } from '../../../shared/app'
+import type { AgentProvider } from '@owlto/sdk/shared/app'
 
 // Claude Code's and Cursor's marks come from simple-icons (CC0); the OpenAI mark, for Codex,
 // matches resources/openai.svg. All are their owners' trademarks and stay unmodified.

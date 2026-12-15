@@ -1,3 +1,11 @@
+import type { Failure, Project } from '@owlto/sdk/shared/app'
+import {
+  ASC_WHAT_TO_TEST_LIMIT,
+  type AscBetaGroup,
+  type AscBuild,
+  type AscOverview,
+  ascInviteSchema
+} from '@owlto/sdk/shared/app-store'
 import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
@@ -13,14 +21,6 @@ import {
 import { Select } from '@renderer/components/ui/select'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Failure, Project } from '../../../shared/app'
-import {
-  ASC_WHAT_TO_TEST_LIMIT,
-  type AscBetaGroup,
-  type AscBuild,
-  type AscOverview,
-  ascInviteSchema
-} from '../../../shared/app-store'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { Versions } from './AppStoreVersions'

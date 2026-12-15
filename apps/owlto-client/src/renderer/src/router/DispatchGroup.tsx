@@ -1,5 +1,5 @@
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { useTranslation } from 'react-i18next'
-import type { RouterWorker } from '../../../shared/router'
 import { showBrowserTab, useWorkerTab } from '../browser/store'
 import { workerState, workerTitle, workerTone } from './activity'
 import { useRouterStore } from './store'

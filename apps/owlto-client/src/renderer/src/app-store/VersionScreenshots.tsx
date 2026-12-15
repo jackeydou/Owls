@@ -1,3 +1,12 @@
+import type { Failure } from '@owlto/sdk/shared/app'
+import {
+  ASC_SCREENSHOT_LIMIT,
+  ASC_SCREENSHOT_MAX_BYTES,
+  ASC_SCREENSHOT_TYPES,
+  type AscPlatform,
+  type AscScreenshot,
+  type AscScreenshotSet
+} from '@owlto/sdk/shared/app-store'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
@@ -6,15 +15,6 @@ import { LoaderIcon, UploadIcon, XIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Failure } from '../../../shared/app'
-import {
-  ASC_SCREENSHOT_LIMIT,
-  ASC_SCREENSHOT_MAX_BYTES,
-  ASC_SCREENSHOT_TYPES,
-  type AscPlatform,
-  type AscScreenshot,
-  type AscScreenshotSet
-} from '../../../shared/app-store'
 import { ErrorLine } from './parts'
 import { appStoreActions, appStoreFailure } from './store'
 

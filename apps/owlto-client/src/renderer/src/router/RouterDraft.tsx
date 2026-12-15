@@ -1,3 +1,13 @@
+import {
+  type AgentProvider,
+  projectTiers,
+  providerSchema,
+  tierAgents
+} from '@owlto/sdk/shared/agents'
+import type { Project, Router } from '@owlto/sdk/shared/app'
+import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '@owlto/sdk/shared/cards'
+import { MENTION_CHIP_LIMIT, type MentionChip } from '@owlto/sdk/shared/mentions'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { CardsIcon, SearchIcon, XIcon } from '@renderer/components/ui/icons'
 import type { Editor } from '@tiptap/core'
@@ -6,16 +16,6 @@ import StarterKit from '@tiptap/starter-kit'
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
-import {
-  type AgentProvider,
-  projectTiers,
-  providerSchema,
-  tierAgents
-} from '../../../shared/agents'
-import type { Project, Router } from '../../../shared/app'
-import { ATTACHED_CARD_LIMIT, type Card, type CardRef } from '../../../shared/cards'
-import { MENTION_CHIP_LIMIT, type MentionChip } from '../../../shared/mentions'
-import type { RouterWorker } from '../../../shared/router'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
 import { useCardsStore } from '../cards/store'

@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-/** Keep in sync with NOTES_ICLOUD_CONTAINER in src/main/cards/icloud.ts and the iOS entitlements. */
+/** Keep in sync with NOTES_ICLOUD_CONTAINER in packages/owlto-sdk/src/core/cards/icloud.ts and the iOS entitlements. */
 const ICLOUD_CONTAINER = 'iCloud.dev.owlto.app'
 
 /**

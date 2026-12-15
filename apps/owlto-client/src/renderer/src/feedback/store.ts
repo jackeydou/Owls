@@ -1,5 +1,5 @@
+import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from '@owlto/sdk/shared/feedback'
 import { create } from 'zustand'
-import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from '../../../shared/feedback'
 
 type Draft = Pick<FeedbackInput, 'title' | 'body'>
 const emptyDraft: Draft = { title: '', body: '' }

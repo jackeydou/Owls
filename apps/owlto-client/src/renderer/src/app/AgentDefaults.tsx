@@ -1,16 +1,16 @@
-import { ChoiceSelect } from '@renderer/components/ui/choice-select'
-import { Select } from '@renderer/components/ui/select'
-import { Switch } from '@renderer/components/ui/switch'
-import { useId } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   type AgentConfig,
   type AgentProvider,
   agentPermissions,
   effortSchema,
   workerBrowserEnabled
-} from '../../../shared/agents'
-import type { AgentModel, Effort } from '../../../shared/app'
+} from '@owlto/sdk/shared/agents'
+import type { AgentModel, Effort } from '@owlto/sdk/shared/app'
+import { ChoiceSelect } from '@renderer/components/ui/choice-select'
+import { Select } from '@renderer/components/ui/select'
+import { Switch } from '@renderer/components/ui/switch'
+import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
 import { permissionChoices } from './permission-choices'
 import { SettingRow } from './SettingRow'
 import { agentConnection, useAppStore } from './store'

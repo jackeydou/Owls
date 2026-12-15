@@ -1,3 +1,10 @@
+import type {
+  SimulatorAsk,
+  SimulatorDevice,
+  SimulatorInputMessage,
+  SimulatorLease
+} from '@owlto/sdk/shared/simulator'
+import { hidUsageForCode } from '@owlto/sdk/shared/simulator-keys'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
@@ -20,13 +27,6 @@ import {
 } from '@renderer/components/ui/menu'
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type {
-  SimulatorAsk,
-  SimulatorDevice,
-  SimulatorInputMessage,
-  SimulatorLease
-} from '../../../shared/simulator'
-import { hidUsageForCode } from '../../../shared/simulator-keys'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { WorkingDots } from '../app/WorkingDots'
 import { simulatorActions, useSimulatorStore } from './store'

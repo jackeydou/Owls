@@ -1,7 +1,7 @@
+import type { MentionChip } from '@owlto/sdk/shared/mentions'
 import { code } from '@streamdown/code'
 import { type ComponentProps, memo, useMemo } from 'react'
 import { Streamdown } from 'streamdown'
-import type { MentionChip } from '../../../shared/mentions'
 import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { SentMentionChip } from './MentionChip'

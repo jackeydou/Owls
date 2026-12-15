@@ -1,8 +1,13 @@
+import {
+  type AgentProvider,
+  type Failure,
+  providerSchema,
+  type Router
+} from '@owlto/sdk/shared/app'
+import type { RouterEngineId } from '@owlto/sdk/shared/router'
 import { Button } from '@renderer/components/ui/button'
 import { SettingsIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import { type AgentProvider, type Failure, providerSchema, type Router } from '../../../shared/app'
-import type { RouterEngineId } from '../../../shared/router'
 import { agentConnection, isAgentReady, isAgentStarting, useAppStore } from '../app/store'
 import { useViewingRemote } from '../remote/viewing'
 import { ThreadRow } from './ThreadRow'

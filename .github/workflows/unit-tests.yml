@@ -55,6 +55,10 @@ jobs:
       - name: Typecheck
         run: pnpm --filter owlto-client typecheck
 
+      # The SDK has no Electron types, so this fails when Electron leaks into the core.
+      - name: Typecheck SDK
+        run: pnpm --filter @owlto/sdk typecheck
+
       - name: Build
         run: pnpm --dir apps/owlto-client exec electron-vite build
 

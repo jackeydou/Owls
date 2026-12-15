@@ -1,7 +1,3 @@
-import { IconButton } from '@renderer/components/ui/icon-button'
-import { FileCodeIcon, PencilIcon, RefreshIcon } from '@renderer/components/ui/icons'
-import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   directiveAppId,
   NOTE_FRAME_HEIGHT_MESSAGE,
@@ -10,7 +6,11 @@ import {
   type NoteDirective,
   noteAssetUrl,
   noteFrameHeight
-} from '../../../../shared/note-directives'
+} from '@owlto/sdk/shared/note-directives'
+import { IconButton } from '@renderer/components/ui/icon-button'
+import { FileCodeIcon, PencilIcon, RefreshIcon } from '@renderer/components/ui/icons'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { MiniappCard } from '../../miniapps/MiniappCard'
 import './note-directives.css'
 

@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import type {
+  SimulatorHostPaths,
+  SimulatorHostReply,
+  SimulatorHostRequest
+} from '@owlto/sdk/core/simulator/protocol.js'
 import { type MessagePortMain, type UtilityProcess, utilityProcess } from 'electron'
-import type { SimulatorHostPaths, SimulatorHostReply, SimulatorHostRequest } from './protocol.js'
 
 /** Distributive Omit, so each request keeps its own fields. */
 type RequestBody = SimulatorHostRequest extends infer R

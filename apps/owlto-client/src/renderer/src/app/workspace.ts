@@ -1,6 +1,6 @@
+import type { Project, Reply } from '@owlto/sdk/shared/app'
+import type { WorkspaceListing } from '@owlto/sdk/shared/workspace'
 import { create } from 'zustand'
-import type { Project, Reply } from '../../../shared/app'
-import type { WorkspaceListing } from '../../../shared/workspace'
 import { UIError, uiFailure } from './failures'
 import { useAppStore } from './store'
 

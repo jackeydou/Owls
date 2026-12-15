@@ -1,5 +1,5 @@
+import type { FeatureFlagKey, FeatureFlagValue } from '@owlto/sdk/shared/analytics'
 import { useEffect, useState } from 'react'
-import type { FeatureFlagKey, FeatureFlagValue } from '../../../shared/analytics'
 
 /**
  * A PostHog feature flag for an A/B test: `undefined` while it loads, then its variant,

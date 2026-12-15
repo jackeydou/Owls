@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
+import type {
+  BrowserHostReply,
+  BrowserHostRequest,
+  BrowserRunMode
+} from '@owlto/sdk/core/browser/protocol.js'
+import type { WorkerBrowser } from '@owlto/sdk/core/browser/tool.js'
+import type { ReportToolResult } from '@owlto/sdk/core/router/report.js'
 import { type UtilityProcess, utilityProcess } from 'electron'
-import type { ReportToolResult } from '../router/report.js'
 import type { HandoffResult } from './manager.js'
 import type { DownloadsReport } from './profile.js'
-import type { BrowserHostReply, BrowserHostRequest, BrowserRunMode } from './protocol.js'
-import type { WorkerBrowser } from './tool.js'
 
 /** Extra time the host gets past a script's own timeout before it counts as hung. */
 const HANG_GRACE_MS = 15_000

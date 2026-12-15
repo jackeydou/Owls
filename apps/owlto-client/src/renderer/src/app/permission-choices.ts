@@ -1,7 +1,7 @@
+import type { Permission } from '@owlto/sdk/shared/agents'
 import type { Choice } from '@renderer/components/ui/choice-select'
 import { AlertCircleIcon, FileIcon, ShieldCheckIcon } from '@renderer/components/ui/icons'
 import type { TFunction } from 'i18next'
-import type { Permission } from '../../../shared/agents'
 
 /** The permission levels as rich choices: icon, name, and what each one allows. */
 export function permissionChoices(t: TFunction): Choice<Permission>[] {

@@ -302,7 +302,7 @@ PostHog; no other build does.
   `feedback_sent`. Properties are enums, counts, and the app version, OS, and
   architecture. Never send message text, code, file names, paths, or project
   names; add new events to the closed `AnalyticsEvent` union and the IPC table in
-  `src/main/analytics/service.ts`.
+  `packages/owlto-sdk/src/core/analytics/service.ts`.
 - **Daily active users.** `app_active` is sent the first time each local
   calendar day the user is active: the launch, a focused Owlto window, or a
   tracked action. It keeps counting while the app stays open for days, and
@@ -336,7 +336,7 @@ patch instead of downloading the whole ZIP.
   Users pick Stable or Beta in Settings > Updates; until they do, a beta build
   follows beta and a stable build follows stable.
 - **Version order.** The app reads its channel's feed, compares versions with
-  `isNewerRelease` in `apps/owlto-client/src/shared/updates.ts` (a stable release
+  `isNewerRelease` in `packages/owlto-sdk/src/shared/updates.ts` (a stable release
   sorts after its betas), and only then hands the feed URL to Squirrel in its
   default server mode. Squirrel's own JSON mode and
   `ElectronSquirrelPreventDowngrades` cannot order `-beta.N` versions.

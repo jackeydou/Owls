@@ -1,5 +1,5 @@
+import type { UpdateSnapshot } from '@owlto/sdk/shared/updates'
 import { useEffect, useState } from 'react'
-import type { UpdateSnapshot } from '../../../shared/updates'
 
 /** `undefined` while loading, null when the main process could not answer. */
 export function useUpdateSnapshot(): UpdateSnapshot | null | undefined {

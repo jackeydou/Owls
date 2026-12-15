@@ -1,8 +1,8 @@
+import { type RouterWorker, STEER_MODES } from '@owlto/sdk/shared/router'
 import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
 import { PaperclipIcon, XIcon } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useTranslation } from 'react-i18next'
-import { type RouterWorker, STEER_MODES } from '../../../shared/router'
 import { useRouterStore } from './store'
 
 /** Statuses with a turn in progress; a message written then waits in the queue. */

@@ -1,8 +1,3 @@
-import { IconButton } from '@renderer/components/ui/icon-button'
-import { AlertCircleIcon, FileIcon, LoaderIcon, XIcon } from '@renderer/components/ui/icons'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useCallback, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   ATTACHMENT_LIMIT,
   ATTACHMENT_MAX_BYTES,
@@ -12,7 +7,12 @@ import {
   isInlineImage,
   isTextAttachment,
   textExcerpt
-} from '../../../shared/attachments'
+} from '@owlto/sdk/shared/attachments'
+import { IconButton } from '@renderer/components/ui/icon-button'
+import { AlertCircleIcon, FileIcon, LoaderIcon, XIcon } from '@renderer/components/ui/icons'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import './draft-attachments.css'
 import { type DraftFile, draftFiles, useDraftFiles, useDraftStore } from './drafts'
 import { ImageViewer, type ViewerImage } from './ImageViewer'

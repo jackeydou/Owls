@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import type { MiniappMacAccess, MiniappSourceApp } from '@owlto/sdk/shared/miniapps.js'
 import {
   type BrowserWindow,
   ClipboardItem,
@@ -9,7 +10,6 @@ import {
   shell,
   systemPreferences
 } from 'electron'
-import type { MiniappMacAccess, MiniappSourceApp } from '../../shared/miniapps.js'
 
 /** The part of `@owlto/mac-system` Owlto uses. */
 type SystemBinding = {

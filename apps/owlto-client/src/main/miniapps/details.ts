@@ -1,7 +1,11 @@
-import type { MiniappAppSettings, MiniappDetail, MiniappMacAccess } from '../../shared/miniapps.js'
+import type { MiniappService } from '@owlto/sdk/core/miniapps/service.js'
+import type { MiniappStore } from '@owlto/sdk/core/miniapps/store.js'
+import type {
+  MiniappAppSettings,
+  MiniappDetail,
+  MiniappMacAccess
+} from '@owlto/sdk/shared/miniapps.js'
 import type { MiniappHotkeyStatus } from './hotkeys.js'
-import type { MiniappService } from './service.js'
-import type { MiniappStore } from './store.js'
 
 /** Calls the app settings dialog lists. */
 const CALL_LOG_SHOWN = 50

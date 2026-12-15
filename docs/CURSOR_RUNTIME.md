@@ -9,15 +9,15 @@ also be the Router engine (see [ACP Router engine](#acp-router-engine)).
 
 ## Entries and ownership
 
-- Host routing: `apps/owlto-client/src/main/app/host.ts` (one `AgentRuntime` per
-  provider, `src/main/app/agent-runtime.ts`).
+- Host routing: `packages/owlto-sdk/src/core/app/host.ts` (one `AgentRuntime` per
+  provider, `packages/owlto-sdk/src/core/app/agent-runtime.ts`).
 - Cursor's agent definition (discovery names, connection probe, launch
-  arguments, modes, and its `cursor/*` extension methods): `src/main/cursor/agent.ts`.
-- Account, model, question, and plan parsing: `src/main/cursor/normalize.ts`.
+  arguments, modes, and its `cursor/*` extension methods): `packages/owlto-sdk/src/core/cursor/agent.ts`.
+- Account, model, question, and plan parsing: `packages/owlto-sdk/src/core/cursor/normalize.ts`.
 - The shared ACP runtime, also used by [Antigravity](ANTIGRAVITY_RUNTIME.md):
-  discovery `src/main/acp/discovery.ts`, transport `src/main/acp/connection.ts`,
-  session orchestration `src/main/acp/service.ts` (`AcpAgentService`), and update,
-  tool, and approval normalization `src/main/acp/normalize.ts`.
+  discovery `packages/owlto-sdk/src/core/acp/discovery.ts`, transport `packages/owlto-sdk/src/core/acp/connection.ts`,
+  session orchestration `packages/owlto-sdk/src/core/acp/service.ts` (`AcpAgentService`), and update,
+  tool, and approval normalization `packages/owlto-sdk/src/core/acp/normalize.ts`.
 
 Paths after the first entry are relative to `apps/owlto-client/`.
 
@@ -103,11 +103,11 @@ a real signed-in CLI.
 
 ## ACP Router engine
 
-Cursor and Antigravity can run the Router (`src/main/router/engines/acp.ts`,
+Cursor and Antigravity can run the Router (`packages/owlto-sdk/src/core/router/engines/acp.ts`,
 `AcpRouterEngine`). Each thread picks its Router agent and model when it is
 created (the bar pinned to the bottom of the thread) and keeps them for life. ACP cannot take in-process tools, so the Router tools are
-served by a loopback Streamable HTTP MCP server (`src/main/router/tool-server.ts`
-on top of `src/main/router/loopback-mcp.ts`, the same server the worker
+served by a loopback Streamable HTTP MCP server (`packages/owlto-sdk/src/core/router/tool-server.ts`
+on top of `packages/owlto-sdk/src/core/router/loopback-mcp.ts`, the same server the worker
 `report` tool uses), one unguessable path per Router thread, handed to the agent
 in `session/new` / `session/load` as the `owlto` MCP server. An agent that does
 not advertise `mcpCapabilities.http` cannot run the Router; the batch fails

@@ -20,7 +20,10 @@ import { fileURLToPath } from 'node:url'
 import { memoryRouterStore } from '../fixtures/router-store.mjs'
 
 const require = createRequire(import.meta.url)
-const MIGRATIONS = resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations')
+const MIGRATIONS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../packages/owlto-sdk/migrations'
+)
 const {
   OwltoHost,
   acpNormalize,

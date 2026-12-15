@@ -1,5 +1,4 @@
-import { create } from 'zustand'
-import type { Failure, Reply } from '../../../shared/app'
+import type { Failure, Reply } from '@owlto/sdk/shared/app'
 import type {
   AscAccount,
   AscAddAccount,
@@ -13,7 +12,8 @@ import type {
   AscUploadScreenshot,
   AscVersionActionInput,
   AscVersionRef
-} from '../../../shared/app-store'
+} from '@owlto/sdk/shared/app-store'
+import { create } from 'zustand'
 import { UIError } from '../app/failures'
 import { useAppStore } from '../app/store'
 

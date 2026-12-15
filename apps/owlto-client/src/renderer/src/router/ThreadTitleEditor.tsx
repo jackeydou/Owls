@@ -1,10 +1,10 @@
+import type { Router } from '@owlto/sdk/shared/app'
+import { THREAD_TITLE_LIMIT } from '@owlto/sdk/shared/router'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { CheckIcon, XIcon } from '@renderer/components/ui/icons'
 import { cn } from '@renderer/lib/utils'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Router } from '../../../shared/app'
-import { THREAD_TITLE_LIMIT } from '../../../shared/router'
 import { threadTitle, useThreadTitle } from './activity'
 import { useRouterStore } from './store'
 

@@ -18,7 +18,7 @@
 
 - **Never** introduce runtime configuration via environment variables.
 - In `apps/owlto-client`, prefer persisted settings, bootstrap files, or explicit code constants over `process.env` and `import.meta.env`.
-- If a new runtime knob is needed, route it through the existing persisted settings / bootstrap path flow (`src/main/app/store.ts` settings → `owlto-paths.ts`) instead of env-based overrides.
+- If a new runtime knob is needed, route it through the existing persisted settings / bootstrap path flow (`packages/owlto-sdk/src/core/app/store.ts` settings → `owlto-paths.ts`) instead of env-based overrides.
 
 ### Package Manager
 
@@ -257,12 +257,18 @@ Release MR flow:
 ## Source Map
 
 - App package and scripts: `apps/owlto-client/package.json`.
-- Main process: `apps/owlto-client/src/main/`.
+- Platform-free core (`@owlto/sdk`): `packages/owlto-sdk/src/core/` (Router,
+  workers, agent connections, memory, notes, remote devices, the host) and its
+  `README.md`. Code there must never import `electron`; `pnpm --filter
+  @owlto/sdk typecheck` enforces that.
+- Electron main process (windows, IPC, menus, native integrations):
+  `apps/owlto-client/src/main/`.
 - Preload bridge and renderer API types: `apps/owlto-client/src/preload/`.
 - Renderer app: `apps/owlto-client/src/renderer/src/`.
-- Shared cross-process types: `apps/owlto-client/src/shared/`.
-- Database schema and migrations: `apps/owlto-client/src/main/app/schema.ts` and
-  `apps/owlto-client/migrations/` (`owlto.db`).
+- Shared cross-process types: `packages/owlto-sdk/src/shared/`, imported as
+  `@owlto/sdk/shared/...`.
+- Database schema and migrations: `packages/owlto-sdk/src/core/app/schema.ts` and
+  `packages/owlto-sdk/migrations/` (`owlto.db`).
 - Release notes: `docs/reference/RELEASING.md` and `release-notes/`.
 - Native mac helper (raises file limits while signing): `packages/mac-process-limits`.
 - Remote Router relay (Cloudflare Worker + Node): `packages/owlto-relay` and its `README.md`.
@@ -425,11 +431,11 @@ Release MR flow:
 
 ### Database And Data Root
 
-- For schema changes, update `src/main/app/schema.ts`, generate Drizzle migration
+- For schema changes, update `packages/owlto-sdk/src/core/app/schema.ts`, generate Drizzle migration
   files with `db:generate:app`, and commit generated SQL plus
   `migrations/meta/_journal.json` together.
 - Keep data-root behavior behind `owlto-paths.ts` and the persisted settings in
-  `src/main/app/store.ts`; do not
+  `packages/owlto-sdk/src/core/app/store.ts`; do not
   add alternate path/config mechanisms without explicit need.
 - Migrations must be forward-only and deterministic. Do not edit existing
   applied migrations unless the task explicitly targets unreleased migration

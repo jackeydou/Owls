@@ -1,5 +1,5 @@
-import type { Reply } from '../../../shared/app'
-import type { RemoteMethod, RemoteParams, RemoteResults } from '../../../shared/remote'
+import type { Reply } from '@owlto/sdk/shared/app'
+import type { RemoteMethod, RemoteParams, RemoteResults } from '@owlto/sdk/shared/remote'
 import { viewingDevice } from './viewing'
 
 /**

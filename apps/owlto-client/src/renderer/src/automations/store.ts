@@ -1,6 +1,6 @@
+import type { Reply } from '@owlto/sdk/shared/app'
+import type { Automation, AutomationSave } from '@owlto/sdk/shared/automations'
 import { create } from 'zustand'
-import type { Reply } from '../../../shared/app'
-import type { Automation, AutomationSave } from '../../../shared/automations'
 import { UIError, uiFailure } from '../app/failures'
 import { useRouterStore } from '../router/store'
 

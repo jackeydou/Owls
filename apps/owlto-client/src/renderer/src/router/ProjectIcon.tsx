@@ -1,5 +1,5 @@
+import type { Project } from '@owlto/sdk/shared/app'
 import { GridIcon } from '@renderer/components/ui/icons'
-import type { Project } from '../../../shared/app'
 
 /**
  * A project's icon tile: its initial, an emoji, or an image. Decorative, since the

@@ -1,7 +1,7 @@
 # Mini App Sharing
 
 Users share mini apps with each other as one signed `.owltoapp` file, sent any way they
-like (chat, mail, AirDrop). Code: `apps/owlto-client/src/main/miniapps/share.ts` (format and
+like (chat, mail, AirDrop). Code: `packages/owlto-sdk/src/core/miniapps/share.ts` (format and
 checks) and `sharing.ts` (key, export, import). Tests:
 `apps/owlto-client/tests/admin/miniapp-share.test.mjs`.
 

@@ -1,3 +1,5 @@
+import { faviconHost, faviconUrl } from '@owlto/sdk/shared/favicons'
+import type { WorkerReport } from '@owlto/sdk/shared/router'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import {
@@ -11,8 +13,6 @@ import {
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
-import { faviconHost, faviconUrl } from '../../../shared/favicons'
-import type { WorkerReport } from '../../../shared/router'
 import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
 import { FileBaseContext, FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'

@@ -13,7 +13,7 @@ import {
   ascVersionActionSchema,
   ascVersionSchema
 } from '../../shared/app-store.js'
-import type { IpcHandle } from '../app/ipc.js'
+import type { IpcHandle } from '../app/rpc.js'
 import type { AppStoreService } from './service.js'
 
 /** The `asc-*` channels behind `window.owlto.appStore`. */

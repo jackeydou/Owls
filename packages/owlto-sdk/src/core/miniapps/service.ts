@@ -27,14 +27,18 @@ import {
   sandboxedRequest,
   serveSandboxedFile
 } from '../app/sandboxed-files.js'
-import type { MiniappWindowSize } from './app-windows.js'
-import {
-  buildMiniapp,
-  esbuildBinary,
-  miniappResource,
-  miniappRuntimeDir,
-  withMiniappAppearance
-} from './builder.js'
+import { buildMiniapp, withMiniappAppearance } from './builder.js'
+
+export type MiniappWindowSize = { width: number; height: number }
+
+/**
+ * Files a mini app build needs from the host install: the esbuild binary, and the bundled
+ * folders under `resources/` (`miniapp-runtime`, `miniapp-template`, `miniapp-skill`).
+ */
+export type MiniappResources = {
+  esbuild(): string
+  resource(name: string): string
+}
 
 /** `owlto.app.json` as read: checked, or why it does not parse. */
 export type ManifestRead = { ok: true; manifest: MiniappManifest } | { ok: false; problem: string }
@@ -70,8 +74,15 @@ export class MiniappService {
     /** The hosts the user approved for an app; only declared ones reach its page. */
     private readonly approvedHosts: (appId: string) => string[] = () => [],
     /** Owlto's theme and language, marked on each app page it serves; null leaves pages as built. */
-    private readonly appearance: () => MiniappAppearance | null = () => null
+    private readonly appearance: () => MiniappAppearance | null = () => null,
+    /** Where this install keeps esbuild and the bundled mini app folders. */
+    private readonly resources: MiniappResources | null = null
   ) {}
+
+  private requireResources(): MiniappResources {
+    if (!this.resources) throw new Error('Mini app resources are not available here.')
+    return this.resources
+  }
 
   private home(): string {
     return this.homeFolder()
@@ -86,7 +97,7 @@ export class MiniappService {
     const folder = this.dir(id)
     if (existsSync(folder)) throw new Error(`An app with the id "${id}" already exists.`)
     mkdirSync(this.home(), { recursive: true })
-    cpSync(miniappResource('miniapp-template'), folder, { recursive: true })
+    cpSync(this.requireResources().resource('miniapp-template'), folder, { recursive: true })
     const manifest = { name: name.trim().slice(0, 80), permissions: [], surfaces: { window: {} } }
     writeFileSync(join(folder, 'owlto.app.json'), `${JSON.stringify(manifest, null, 2)}\n`)
     this.changed()
@@ -146,7 +157,7 @@ export class MiniappService {
     const started = performance.now()
     const read = this.readManifest(id)
     const building: Promise<MiniappBuild> = read.ok
-      ? buildMiniapp({ appId: id, appDir: this.dir(id), binary: esbuildBinary() })
+      ? buildMiniapp({ appId: id, appDir: this.dir(id), binary: this.requireResources().esbuild() })
       : Promise.resolve({
           appId: id,
           ok: false,
@@ -200,7 +211,7 @@ export class MiniappService {
     let body: Buffer
     try {
       // Owlto's own files, named by the pattern above, so a plain read is enough here.
-      body = await readFile(join(miniappRuntimeDir(), file))
+      body = await readFile(join(this.requireResources().resource('miniapp-runtime'), file))
     } catch {
       return sandboxedNotFound()
     }

@@ -7,6 +7,8 @@ import {
   useFloating,
   type VirtualElement
 } from '@floating-ui/react-dom'
+import type { Router, SessionItem } from '@owlto/sdk/shared/app'
+import { CARD_BODY_LIMIT } from '@owlto/sdk/shared/cards'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   CardPlusIcon,
@@ -18,8 +20,6 @@ import {
 import { type RefObject, useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import type { Router, SessionItem } from '../../../shared/app'
-import { CARD_BODY_LIMIT } from '../../../shared/cards'
 import { useAppStore } from '../app/store'
 import { titleFrom } from '../cards/CardActions'
 import { useCardsStore } from '../cards/store'

@@ -1,6 +1,6 @@
+import { frontmatterAsCode } from '@owlto/sdk/shared/file-preview'
 import { code } from '@streamdown/code'
 import { Streamdown } from 'streamdown'
-import { frontmatterAsCode } from '../../../shared/file-preview'
 import { markdownLinkComponents } from '../app/MarkdownLink'
 import { mermaidRenderer } from '../app/MermaidDiagram'
 import { FileBaseContext } from './FileLink'

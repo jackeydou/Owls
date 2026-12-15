@@ -1,4 +1,4 @@
-import type { CardRemoveRefusal, CardRemoveResult } from '../../../shared/cards'
+import type { CardRemoveRefusal, CardRemoveResult } from '@owlto/sdk/shared/cards'
 
 /** How the last try stopped: how many notes it moved to the Trash first, and why it stopped. */
 export type DeleteNotice = {

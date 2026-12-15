@@ -16,7 +16,7 @@ const {
 } = require('../../out/main/app/runtime.js')
 
 const here = dirname(fileURLToPath(import.meta.url))
-const MIGRATIONS = resolve(here, '../../migrations')
+const MIGRATIONS = resolve(here, '../../../../packages/owlto-sdk/migrations')
 const PROVIDERS = resolve(here, '../fixtures/providers')
 
 /** The recorded provider messages of one fixture, in order. */

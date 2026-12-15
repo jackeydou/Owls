@@ -1,13 +1,13 @@
+import {
+  PROFILE_AVATAR_IMAGE_LIMIT,
+  PROFILE_AVATAR_SIZE,
+  PROFILE_NAME_LIMIT
+} from '@owlto/sdk/shared/profile'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { GitPullRequestIcon, UploadIcon } from '@renderer/components/ui/icons'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  PROFILE_AVATAR_IMAGE_LIMIT,
-  PROFILE_AVATAR_SIZE,
-  PROFILE_NAME_LIMIT
-} from '../../../shared/profile'
 import { DraftText } from './DraftText'
 import { SettingRow } from './SettingRow'
 import { squareImageFromFile } from './square-image'

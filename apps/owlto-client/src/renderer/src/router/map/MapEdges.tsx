@@ -1,4 +1,4 @@
-import type { MapEdge, MapNode, WorkerMap } from '../../../../shared/worker-map'
+import type { MapEdge, MapNode, WorkerMap } from '@owlto/sdk/shared/worker-map'
 import { isWaitingOnUser, isWorking, workerTone } from '../activity'
 import type { WorkerProject } from './projects'
 

@@ -1,12 +1,12 @@
-import { create } from 'zustand'
-import { useShallow } from 'zustand/react/shallow'
-import type { Reply } from '../../../shared/app'
+import type { Reply } from '@owlto/sdk/shared/app'
 import type {
   BrowserAnswer,
   BrowserBounds,
   BrowserSnapshot,
   BrowserTab
-} from '../../../shared/browser-panel'
+} from '@owlto/sdk/shared/browser-panel'
+import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { UIError, uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from '../router/store'

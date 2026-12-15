@@ -1,3 +1,4 @@
+import type { MiniappSharePreview, MiniappSummary } from '@owlto/sdk/shared/miniapps'
 import { ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
@@ -10,7 +11,6 @@ import {
 } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MiniappSharePreview, MiniappSummary } from '../../../shared/miniapps'
 import { MiniappImportDialog } from './MiniappImportDialog'
 import { MiniappSettingsDialog } from './MiniappSettingsDialog'
 import { MiniappSkillDialog } from './MiniappSkillDialog'

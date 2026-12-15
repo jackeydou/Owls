@@ -9,7 +9,7 @@ import {
   setClientAllowedSchema
 } from '../../shared/remote.js'
 import { OwltoError } from '../app/errors.js'
-import type { IpcHandle } from '../app/ipc.js'
+import type { IpcHandle } from '../app/rpc.js'
 import type { PeerService } from './peer-service.js'
 import type { RemoteService } from './service.js'
 

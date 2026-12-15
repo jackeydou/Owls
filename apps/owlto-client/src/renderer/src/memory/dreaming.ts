@@ -1,6 +1,6 @@
+import type { MemoryRun } from '@owlto/sdk/shared/memory'
 import type { ActionOutcome } from '@renderer/components/ui/use-action'
 import { create } from 'zustand'
-import type { MemoryRun } from '../../../shared/memory'
 
 /** What a manual Dreaming run ended with, shown at the end of its thread for a moment. */
 export type DreamNotice = { threadId: string; kind: 'nothing' | 'failed'; run: MemoryRun | null }

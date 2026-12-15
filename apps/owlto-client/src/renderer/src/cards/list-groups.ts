@@ -1,4 +1,4 @@
-import type { Card } from '../../../shared/cards'
+import type { Card } from '@owlto/sdk/shared/cards'
 
 /**
  * A note's body as plain text for list previews: Markdown marks are dropped, and line breaks

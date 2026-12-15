@@ -1,5 +1,5 @@
+import type { AgentUsage, UsageOverview, UsageWindow } from '@owlto/sdk/shared/usage'
 import { create } from 'zustand'
-import type { AgentUsage, UsageOverview, UsageWindow } from '../../../shared/usage'
 
 type State = {
   /** Null until the first read answers. */

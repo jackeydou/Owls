@@ -1,8 +1,12 @@
 import { writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, shell } from 'electron'
-import { z } from 'zod'
-import { featureFlagKeySchema } from '../../shared/analytics.js'
+import type { Analytics } from '@owlto/sdk/core/analytics/service.js'
+import { OwltoError, toFailure } from '@owlto/sdk/core/app/errors.js'
+import type { OwltoHost } from '@owlto/sdk/core/app/host.js'
+import { nodeOpenInPlatform, OpenInApps } from '@owlto/sdk/core/app/open-in.js'
+import type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
+import { startupGuide } from '@owlto/sdk/core/app/startup-guide.js'
+import { featureFlagKeySchema } from '@owlto/sdk/shared/analytics.js'
 import {
   type AppSettings,
   folderTargetSchema,
@@ -10,36 +14,36 @@ import {
   type Reply,
   respondSchema,
   settingsUpdateSchema
-} from '../../shared/app.js'
-import { attachmentSchema, stageAttachmentSchema } from '../../shared/attachments.js'
+} from '@owlto/sdk/shared/app.js'
+import { attachmentSchema, stageAttachmentSchema } from '@owlto/sdk/shared/attachments.js'
 import {
   automationEnableSchema,
   automationIdSchema,
   automationSaveSchema
-} from '../../shared/automations.js'
+} from '@owlto/sdk/shared/automations.js'
 import {
   boardSaveSchema,
   cardCaptureSchema,
   cardIdSchema,
   cardRemoveSchema,
   cardSaveSchema
-} from '../../shared/cards.js'
-import { feedbackInputSchema } from '../../shared/feedback.js'
-import { fileTargetSchema, openFileInSchema } from '../../shared/file-preview.js'
-import { gitHubTokenSchema } from '../../shared/github.js'
+} from '@owlto/sdk/shared/cards.js'
+import { feedbackInputSchema } from '@owlto/sdk/shared/feedback.js'
+import { fileTargetSchema, openFileInSchema } from '@owlto/sdk/shared/file-preview.js'
+import { gitHubTokenSchema } from '@owlto/sdk/shared/github.js'
 import {
   memoryCategoryActionSchema,
   memoryExportSchema,
   memoryListSchema,
   memoryRemoveSchema,
   memorySaveSchema
-} from '../../shared/memory.js'
-import { openWorkerInSchema } from '../../shared/open-in.js'
+} from '@owlto/sdk/shared/memory.js'
+import { openWorkerInSchema } from '@owlto/sdk/shared/open-in.js'
 import {
   cloneProjectSchema,
   createProjectSchema,
   saveProjectSchema
-} from '../../shared/projects.js'
+} from '@owlto/sdk/shared/projects.js'
 import {
   archiveThreadSchema,
   createThreadSchema,
@@ -53,16 +57,13 @@ import {
   setRouterKeySchema,
   threadItemsSchema,
   workerActionSchema
-} from '../../shared/router.js'
-import { usageStatsRequestSchema } from '../../shared/usage-stats.js'
-import type { Analytics } from '../analytics/service.js'
+} from '@owlto/sdk/shared/router.js'
+import { usageStatsRequestSchema } from '@owlto/sdk/shared/usage-stats.js'
+import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, shell } from 'electron'
+import { z } from 'zod'
 import type { AppUpdater } from '../updates/updater.js'
 import { macAppIcon } from './app-icon.js'
 import { applyAppLogo } from './app-logo.js'
-import { OwltoError, toFailure } from './errors.js'
-import type { OwltoHost } from './host.js'
-import { nodeOpenInPlatform, OpenInApps } from './open-in.js'
-import { startupGuide } from './startup-guide.js'
 
 /**
  * Since Electron 43 an open dialog without `defaultPath` starts in Downloads and no longer
@@ -70,11 +71,8 @@ import { startupGuide } from './startup-guide.js'
  */
 const executableFolder = (path: string | null) => (path ? dirname(path) : app.getPath('home'))
 const workspacePathSchema = z.string().min(1).max(4096)
-/**
- * Registers one `owlto:` channel. Only the main window's top frame may call it; the reply
- * is a `Reply`, never a raw exception.
- */
-export type IpcHandle = <T>(channel: string, action: (input: unknown) => T | Promise<T>) => void
+
+export type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
 
 export function registerIpc(
   host: OwltoHost,

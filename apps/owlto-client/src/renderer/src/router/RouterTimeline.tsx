@@ -1,3 +1,7 @@
+import { pickedAgents } from '@owlto/sdk/shared/agents'
+import type { Router, SessionItem } from '@owlto/sdk/shared/app'
+import type { CardRef } from '@owlto/sdk/shared/cards'
+import type { FileBase } from '@owlto/sdk/shared/file-preview'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
@@ -10,10 +14,6 @@ import {
 } from '@renderer/components/ui/icons'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { pickedAgents } from '../../../shared/agents'
-import type { Router, SessionItem } from '../../../shared/app'
-import type { CardRef } from '../../../shared/cards'
-import type { FileBase } from '../../../shared/file-preview'
 import { ConversationItem } from '../app/Conversation'
 import { failureMessage } from '../app/failures'
 import { OwlAvatar } from '../app/OwlAvatar'

@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  deltaBases,
-  feedDate,
-  feedEntry,
-  planFeedUpdates
-} from '../../scripts/release-update-feed.mjs'
-import {
   isNewerRelease,
   parseReleaseVersion,
   releaseChannel,
   remoteRouterAvailable,
   updateFeedEntrySchema,
   updateFeedUrl
-} from '../../src/shared/updates.ts'
+} from '../../../../packages/owlto-sdk/src/shared/updates.ts'
+import {
+  deltaBases,
+  feedDate,
+  feedEntry,
+  planFeedUpdates
+} from '../../scripts/release-update-feed.mjs'
 
 const sha = (character) => character.repeat(64)
 const entry = (version) => ({

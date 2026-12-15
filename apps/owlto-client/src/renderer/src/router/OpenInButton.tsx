@@ -1,3 +1,5 @@
+import type { OpenInApp, OpenInAppId } from '@owlto/sdk/shared/open-in'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -17,8 +19,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useAction } from '@renderer/components/ui/use-action'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { OpenInApp, OpenInAppId } from '../../../shared/open-in'
-import type { RouterWorker } from '../../../shared/router'
 import { useAppStore } from '../app/store'
 import { useRouterStore } from './store'
 

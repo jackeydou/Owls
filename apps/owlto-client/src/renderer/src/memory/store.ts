@@ -1,5 +1,4 @@
-import { create } from 'zustand'
-import type { Reply } from '../../../shared/app'
+import type { Reply } from '@owlto/sdk/shared/app'
 import type {
   MemoryCategoryAction,
   MemoryExportFormat,
@@ -9,7 +8,8 @@ import type {
   MemoryStore,
   MemoryView,
   ProjectMemoryKind
-} from '../../../shared/memory'
+} from '@owlto/sdk/shared/memory'
+import { create } from 'zustand'
 
 /** What the memory tab's error line says, as an i18n key. */
 export type MemoryError =

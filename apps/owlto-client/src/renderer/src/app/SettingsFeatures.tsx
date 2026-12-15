@@ -1,6 +1,6 @@
+import type { AppSettings } from '@owlto/sdk/shared/app'
 import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
-import type { AppSettings } from '../../../shared/app'
 import { NotesICloudSetting } from '../cards/SettingsNotes'
 import { MiniappsFeatureSettings } from '../miniapps/SettingsMiniapps'
 import { SettingRow } from './SettingRow'

@@ -1,6 +1,6 @@
+import type { Failure } from '@owlto/sdk/shared/app'
+import type { FilePreviewResult, FileTarget } from '@owlto/sdk/shared/file-preview'
 import { create } from 'zustand'
-import type { Failure } from '../../../shared/app'
-import type { FilePreviewResult, FileTarget } from '../../../shared/file-preview'
 import { useAppStore } from '../app/store'
 import { backend } from '../remote/backend'
 

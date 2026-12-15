@@ -1,16 +1,16 @@
-import { Button } from '@renderer/components/ui/button'
-import { Dialog } from '@renderer/components/ui/dialog'
-import { AlertCircleIcon, CircleCheckIcon, ExternalLinkIcon } from '@renderer/components/ui/icons'
-import { Switch } from '@renderer/components/ui/switch'
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   diagnosticsLine,
   FEEDBACK_BODY_MAX,
   FEEDBACK_REPOSITORY,
   FEEDBACK_TITLE_MAX,
   type FeedbackResult
-} from '../../../shared/feedback'
+} from '@owlto/sdk/shared/feedback'
+import { Button } from '@renderer/components/ui/button'
+import { Dialog } from '@renderer/components/ui/dialog'
+import { AlertCircleIcon, CircleCheckIcon, ExternalLinkIcon } from '@renderer/components/ui/icons'
+import { Switch } from '@renderer/components/ui/switch'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useFeedbackStore } from './store'
 

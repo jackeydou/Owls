@@ -18,7 +18,7 @@ the device it belongs to.
 - Turning it off copies the notes back and leaves the iCloud files for the other devices.
   It refuses while any note is not downloaded yet (an `.<name>.md.icloud` placeholder or
   a file that fails to read): it asks iCloud to download them and the user tries again.
-- `NotesStorageService` (`src/main/cards/storage.ts`) moves the files while the store is
+- `NotesStorageService` (`packages/owlto-sdk/src/core/cards/storage.ts`) moves the files while the store is
   not watching, then points `CardStore` and the agents (Claude, Cursor, Antigravity read
   access; worker prompts) at the new folder. The index keeps ids, versions, and board places.
 - `CardStore` treats a placeholder or a file that fails to read as unchanged, never as

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {
+  parseDataRootArg,
+  parseDevNameArg
+} from '../../../../packages/owlto-sdk/src/shared/startup-args.ts'
 import { splitDevArgs } from '../../scripts/dev.mjs'
-import { parseDataRootArg, parseDevNameArg } from '../../src/shared/startup-args.ts'
 
 test('startup args read inline and following values, and ignore missing ones', () => {
   const cases = [

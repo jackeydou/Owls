@@ -1,3 +1,9 @@
+import {
+  formatRemoteAddress,
+  formatRemoteInvite,
+  type RemoteJustPaired,
+  type RemoteOverview
+} from '@owlto/sdk/shared/remote'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import {
   CopyIcon,
@@ -10,12 +16,6 @@ import { Select } from '@renderer/components/ui/select'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { renderSVG } from 'uqr'
-import {
-  formatRemoteAddress,
-  formatRemoteInvite,
-  type RemoteJustPaired,
-  type RemoteOverview
-} from '../../../shared/remote'
 import { useRemoteStore } from './store'
 
 /** How the other device reaches this Mac: through the relay from anywhere, or on this network. */

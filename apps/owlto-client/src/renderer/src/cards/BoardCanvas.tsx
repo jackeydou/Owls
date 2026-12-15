@@ -1,3 +1,4 @@
+import type { Board, BoardPlacement, Card } from '@owlto/sdk/shared/cards'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   CardPlusIcon,
@@ -26,7 +27,6 @@ import {
   useState
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Board, BoardPlacement, Card } from '../../../shared/cards'
 import { useAppStore } from '../app/store'
 import { RouterComposer } from '../router/RouterComposer'
 import { BOARD_CARD_WIDTH, nextSlot } from './board'

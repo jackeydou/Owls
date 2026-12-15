@@ -1,3 +1,5 @@
+import type { MemoryCategoryView, MemoryExportFormat } from '@owlto/sdk/shared/memory'
+import { MEMORY_TEXT_LIMIT, projectMemoryKindSchema } from '@owlto/sdk/shared/memory'
 import { Button } from '@renderer/components/ui/button'
 import {
   AlertCircleIcon,
@@ -17,8 +19,6 @@ import { Select } from '@renderer/components/ui/select'
 import { useAction } from '@renderer/components/ui/use-action'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MemoryCategoryView, MemoryExportFormat } from '../../../shared/memory'
-import { MEMORY_TEXT_LIMIT, projectMemoryKindSchema } from '../../../shared/memory'
 import { useAppStore } from '../app/store'
 import { CategoryDialog } from './MemoryDialogs'
 import { MemoryEditor, MemoryRow } from './MemoryRow'

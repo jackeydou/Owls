@@ -1,14 +1,14 @@
 import { mkdirSync } from 'node:fs'
-import { dialog, shell } from 'electron'
-import type { AppSettings } from '../../shared/app.js'
+import type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
+import type { AppSettings } from '@owlto/sdk/shared/app.js'
 import {
   browserAnswerSchema,
   browserBoundsSchema,
   browserHistorySchema,
   browserNavigateSchema,
   browserTabIdSchema
-} from '../../shared/browser-panel.js'
-import type { IpcHandle } from '../app/ipc.js'
+} from '@owlto/sdk/shared/browser-panel.js'
+import { dialog, shell } from 'electron'
 import type { BrowserManager } from './manager.js'
 
 export type BrowserIpcDeps = {

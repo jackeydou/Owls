@@ -1,3 +1,10 @@
+import type { Failure, Project } from '@owlto/sdk/shared/app'
+import {
+  ASC_KEYS_URL,
+  type AscAccount,
+  type AscApp,
+  ascAddAccountSchema
+} from '@owlto/sdk/shared/app-store'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
@@ -15,13 +22,6 @@ import { Select } from '@renderer/components/ui/select'
 import { Switch } from '@renderer/components/ui/switch'
 import { type DragEvent, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Failure, Project } from '../../../shared/app'
-import {
-  ASC_KEYS_URL,
-  type AscAccount,
-  type AscApp,
-  ascAddAccountSchema
-} from '../../../shared/app-store'
 import { failureMessage } from '../app/failures'
 import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'

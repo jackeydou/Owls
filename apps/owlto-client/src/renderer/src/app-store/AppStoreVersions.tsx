@@ -1,11 +1,4 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
-import { Button } from '@renderer/components/ui/button'
-import { Dialog } from '@renderer/components/ui/dialog'
-import { PlusIcon } from '@renderer/components/ui/icons'
-import { Select } from '@renderer/components/ui/select'
-import { useId, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import type { Failure } from '../../../shared/app'
+import type { Failure } from '@owlto/sdk/shared/app'
 import {
   ASC_PLATFORMS,
   type AscOverview,
@@ -14,7 +7,14 @@ import {
   type AscVersionAction,
   ascCreateVersionSchema,
   ascVersionEditable
-} from '../../../shared/app-store'
+} from '@owlto/sdk/shared/app-store'
+import { ActionButton } from '@renderer/components/ui/action-button'
+import { Button } from '@renderer/components/ui/button'
+import { Dialog } from '@renderer/components/ui/dialog'
+import { PlusIcon } from '@renderer/components/ui/icons'
+import { Select } from '@renderer/components/ui/select'
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { ErrorLine, Section, Status, versionTone } from './parts'
 import { appStoreActions, appStoreFailure } from './store'

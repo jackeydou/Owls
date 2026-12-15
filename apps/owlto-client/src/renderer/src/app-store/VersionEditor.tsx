@@ -1,13 +1,4 @@
-import { ActionButton } from '@renderer/components/ui/action-button'
-import { Button } from '@renderer/components/ui/button'
-import { Dialog } from '@renderer/components/ui/dialog'
-import { IconButton } from '@renderer/components/ui/icon-button'
-import { LoaderIcon, XIcon } from '@renderer/components/ui/icons'
-import { Select } from '@renderer/components/ui/select'
-import { Switch } from '@renderer/components/ui/switch'
-import { useEffect, useId, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import type { Failure } from '../../../shared/app'
+import type { Failure } from '@owlto/sdk/shared/app'
 import {
   ASC_LOCALIZED_FIELDS,
   ASC_TEXT_LIMITS,
@@ -17,7 +8,16 @@ import {
   type AscVersion,
   type AscVersionDetail,
   ascVersionEditable
-} from '../../../shared/app-store'
+} from '@owlto/sdk/shared/app-store'
+import { ActionButton } from '@renderer/components/ui/action-button'
+import { Button } from '@renderer/components/ui/button'
+import { Dialog } from '@renderer/components/ui/dialog'
+import { IconButton } from '@renderer/components/ui/icon-button'
+import { LoaderIcon, XIcon } from '@renderer/components/ui/icons'
+import { Select } from '@renderer/components/ui/select'
+import { Switch } from '@renderer/components/ui/switch'
+import { useEffect, useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ErrorLine, Status, versionTone } from './parts'
 import { appStoreActions, appStoreFailure } from './store'
 import { VersionScreenshots } from './VersionScreenshots'

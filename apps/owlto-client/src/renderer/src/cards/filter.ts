@@ -1,5 +1,5 @@
+import type { Card } from '@owlto/sdk/shared/cards'
 import { useMemo } from 'react'
-import type { Card } from '../../../shared/cards'
 import { type CardFilter, useCardsStore } from './store'
 
 export function matches(card: Card, filter: CardFilter): boolean {

@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FAVICON_SCHEME, faviconHost } from '../../shared/favicons.js'
-import { publicWebRequestAllowed, type ResolveHost } from './sandboxed-network.js'
+import { publicWebRequestAllowed, type ResolveHost } from './network-guard.js'
 
 /**
  * Site icons for web links in messages, served as `owlto-favicon://<host>/`.

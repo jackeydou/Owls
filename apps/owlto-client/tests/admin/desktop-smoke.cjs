@@ -15,7 +15,7 @@ app
     let reopened
     try {
       const database = join(temp, 'test.db')
-      const migrations = resolve(__dirname, '../../migrations')
+      const migrations = resolve(__dirname, '../../../../packages/owlto-sdk/migrations')
       const store = new OwltoStore(database, migrations)
       store.saveSettings({ ...store.settings(), executablePath: fixture })
       let wake = () => {}
