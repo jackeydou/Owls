@@ -2,7 +2,7 @@
 // coding agents, each told by one looping animation. Mirrors caps.zh.mjs.
 export default {
   kicker: 'And then some',
-  title: 'Five things you can stop worrying about.',
+  title: 'Four things you can stop worrying about.',
   beta: 'Beta',
   tiers: {
     label: 'Model tiers',
@@ -79,20 +79,40 @@ export default {
     focus: 'Focusing',
     buttons: ['Pause', 'Skip']
   },
-  devices: {
+  fleet: {
+    kicker: 'Every device',
     label: 'Every device',
-    title: 'Step away. The work keeps going.',
-    text: 'Ask from your phone, let a server do the work, and find the result waiting on your Mac. The iPhone app is on the beta channel for now.',
-    phone: 'iPhone',
-    server: 'Linux server',
-    mac: 'Mac',
-    ask: 'Fix the login page bug',
-    report: 'Fixed. PR is open.',
-    command: '$ owlto serve',
-    working: '2 workers on it',
-    finished: '2 workers done',
-    thread: 'Fix login page bug',
-    stateWorking: 'Working',
-    stateDone: 'Done'
+    title: 'Lots of devices? No problem.',
+    text: 'Owlto lets your phone, computers, and servers message each other and work as one.',
+    channel: 'Beta channel',
+    names: ['iPhone', 'MacBook', 'Mac mini', 'Linux server'],
+    ask: 'Run the tests, then deploy to staging',
+    plan: 'Tests go to the Mac mini. Deploy goes to the server.',
+    miniRun: 'On it. Running the tests',
+    miniDone: 'All 312 tests passed',
+    serverRun: 'On it. Deploying to staging',
+    serverDone: 'Staging is live',
+    report: 'Tests passed. Staging is live.',
+    cards: [
+      {
+        title: 'iPhone app',
+        text: 'Read threads, message the Router, approve requests, and stop workers from your phone.',
+        channel: true
+      },
+      {
+        title: 'Remote Router',
+        text: 'Sit at one Mac and use the Router on another device as if it were here.',
+        channel: true
+      },
+      {
+        title: 'Routers that collaborate',
+        text: "Routers on your devices see each other's projects, message each other, and ask each other for help.",
+        channel: true
+      },
+      {
+        title: 'Linux server',
+        text: 'Runs on a server around the clock, driven from the command line or a web page, so work continues with your laptop closed.'
+      }
+    ]
   }
 }

@@ -2,7 +2,7 @@
 // top of the coding agents, each told by one looping animation.
 export default {
   kicker: '还有这些',
-  title: '装上之后，你可以少操心五件事。',
+  title: '装上之后，你可以少操心四件事。',
   beta: 'Beta',
   tiers: {
     label: '模型梯队',
@@ -79,20 +79,40 @@ export default {
     focus: '专注中',
     buttons: ['暂停', '跳过']
   },
-  devices: {
+  fleet: {
+    kicker: '多设备',
     label: '多设备',
-    title: '人离开电脑，活儿不用停。',
-    text: '路上用手机交代一句，服务器接着干，回到 Mac 前结果已经在了。iPhone App 目前在测试通道。',
-    phone: 'iPhone',
-    server: 'Linux 服务器',
-    mac: 'Mac',
-    ask: '把登录页的 bug 修了',
-    report: '修好了，PR 已创建',
-    command: '$ owlto serve',
-    working: '2 个 worker 进行中',
-    finished: '2 个 worker 已完成',
-    thread: '修登录页 bug',
-    stateWorking: '进行中',
-    stateDone: '已完成'
+    title: '多台设备？没问题。',
+    text: 'Owlto 让手机、电脑和服务器互通消息，一起协作。',
+    channel: '测试通道',
+    names: ['iPhone', 'MacBook', 'Mac mini', 'Linux 服务器'],
+    ask: '跑一遍测试，再部署到预发',
+    plan: '测试交给 Mac mini，部署交给服务器。',
+    miniRun: '收到，测试在跑',
+    miniDone: '312 个测试全过',
+    serverRun: '收到，正在部署预发',
+    serverDone: '预发已上线',
+    report: '测试全过，预发已上线。',
+    cards: [
+      {
+        title: 'iPhone App',
+        text: '在手机上看对话、给 Router 发消息、批准请求、叫停 worker。',
+        channel: true
+      },
+      {
+        title: '远程 Router',
+        text: '坐在一台 Mac 前，直接打开另一台设备上的 Router 来用。',
+        channel: true
+      },
+      {
+        title: 'Router 之间协作',
+        text: '各台设备上的 Router 互相看得到对方的项目，可以互相发消息、互相求助。',
+        channel: true
+      },
+      {
+        title: 'Linux 服务器版',
+        text: '在服务器上常驻运行，用命令行或网页界面操作，关掉电脑活儿也不停。'
+      }
+    ]
   }
 }

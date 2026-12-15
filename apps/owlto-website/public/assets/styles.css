@@ -2965,7 +2965,8 @@ details[open] p {
     width 1s var(--ease);
 }
 
-.cap-reset .cap-stage * {
+.cap-reset .cap-stage *,
+.cap-reset.cap-stage * {
   transition: none !important;
 }
 
@@ -3596,12 +3597,34 @@ details[open] p {
   transform: rotate(-2deg);
 }
 
-/* Devices: asked on the phone, done on the server, seen on the Mac. */
-.devs {
+/* Devices: four devices on one line. A request starts on the phone, the
+   MacBook's Router splits it between the Mac mini and the server, and the
+   answer travels back. The amber packet rides the line under the devices. */
+.fleet {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  min-height: 0;
+  padding: 30px 16px 22px;
+}
+
+.fd {
   display: grid;
-  grid-template-columns: 132px minmax(18px, 1fr) minmax(0, 170px) minmax(18px, 1fr) minmax(0, 170px);
-  align-items: center;
-  padding-top: 26px;
+  justify-items: center;
+  align-content: end;
+  gap: 10px;
+  min-height: 300px;
+  padding: 0 12px;
+}
+
+.fd > * {
+  min-width: 0;
+}
+
+.fd-name {
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
 }
 
 .dev {
@@ -3609,35 +3632,28 @@ details[open] p {
   display: grid;
   align-content: start;
   gap: 10px;
+  width: 100%;
   padding: 12px;
   background: var(--card);
   border: var(--border);
   border-radius: 14px;
-}
-
-.dev-name {
-  position: absolute;
-  left: 0;
-  top: -30px;
-  color: var(--muted);
   font-size: 0.8rem;
-  font-weight: 800;
 }
 
 .dev-phone {
-  min-height: 220px;
-  padding-top: 30px;
-  border-radius: 24px;
-  font-size: 0.8rem;
+  max-width: 172px;
+  min-height: 250px;
+  padding-top: 32px;
+  border-radius: 26px;
 }
 
 .dev-phone .phone-island {
   position: absolute;
   left: 50%;
-  top: 9px;
-  width: 40px;
-  height: 10px;
-  margin-left: -20px;
+  top: 10px;
+  width: 44px;
+  height: 11px;
+  margin-left: -22px;
   background: var(--line);
   border-radius: 999px;
 }
@@ -3649,134 +3665,244 @@ details[open] p {
   border-radius: 16px 16px 16px 4px;
 }
 
-.dev-phone p {
-  opacity: 0;
-  transform: translateY(10px);
-}
-
-.dev-server {
-  min-height: 170px;
-  background: #1c1f2b;
-  color: #e6e9f2;
-}
-
-.dev-server code {
-  color: var(--amber);
-  font-size: 0.8rem;
-}
-
-.dev-owls {
-  display: flex;
-  gap: 8px;
-  opacity: 0;
-  transform: scale(0.6);
-}
-
-.dev-owls img {
-  border-radius: 50%;
-  background: #fff9ec;
-}
-
-.dev-log {
-  font-size: 0.78rem;
-  font-weight: 700;
-  opacity: 0;
-}
-
-.dev-log::after {
-  content: attr(data-working);
-}
-
 .dev-mac {
-  min-height: 170px;
+  width: calc(100% - 20px);
+  min-height: 210px;
   padding: 0 0 12px;
-  overflow: hidden;
-}
-
-.dev-mac .dev-name {
-  top: -30px;
-}
-
-.dev-mac {
-  overflow: visible;
+  border-radius: 12px 12px 0 0;
 }
 
 .dev-mac .mini-url {
   border-bottom: 2px solid var(--line);
-  border-radius: 11px 11px 0 0;
+  border-radius: 9px 9px 0 0;
 }
 
 .dev-thread {
   display: grid;
-  justify-items: start;
-  gap: 6px;
-  margin: 0 12px;
-  padding: 10px;
-  background: var(--bg-2);
-  border-radius: 10px;
-  font-size: 0.82rem;
-  opacity: 0;
+  gap: 10px;
+  padding: 2px 10px 0;
 }
 
-.wire {
+.dev-thread .bub-router {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.book-base {
+  width: 100%;
+  height: 12px;
+  margin-top: -10px;
+  background: var(--card);
+  border: var(--border);
+  border-radius: 3px 3px 12px 12px;
+}
+
+.fleet-say {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 12px 7px 8px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 16px 16px 16px 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.fleet-say img {
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--line);
+}
+
+.say-done {
+  display: none;
+  color: var(--green);
+}
+
+:root[data-theme="dark"] .say-done {
+  color: #7fdba0;
+}
+
+.s5 .say-run {
+  display: none;
+}
+
+.s5 .say-done {
+  display: inline;
+}
+
+.box-mini,
+.box-server {
   position: relative;
+  border: var(--border);
+}
+
+.box-mini {
+  width: 140px;
+  max-width: 100%;
+  height: 52px;
+  background: #e3e5ea;
+  border-radius: 12px;
+}
+
+.box-mini i,
+.box-server i {
+  width: 7px;
+  height: 7px;
+  background: #9aa0ad;
+  border-radius: 50%;
+}
+
+.box-mini i {
+  position: absolute;
+  right: 12px;
+  bottom: 9px;
+}
+
+.box-server {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  max-width: 220px;
+  height: 64px;
+  padding: 0 12px;
+  background: #1c1f2b;
+  border-radius: 8px;
+}
+
+.box-server code {
+  margin-right: auto;
+  color: var(--amber);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.s3 .box-mini i,
+.s4 .box-server i {
+  background: var(--green);
+}
+
+.fleet .bub-user,
+.fleet .bub-router,
+.fleet-say {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.s1 .dev-phone .bub-user,
+.s2 .dev-mac .bub-user,
+.s2 .fleet-plan,
+.s3 .fd-mini .fleet-say,
+.s4 .fd-server .fleet-say,
+.s5 .dev-mac .fleet-report,
+.s6 .dev-phone .fleet-report {
+  opacity: 1;
+  transform: none;
+}
+
+.bus {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 62px;
   height: 0;
   border-top: 3px dashed var(--line);
 }
 
-.wire b {
+.bus i,
+.bus b {
   position: absolute;
-  left: 0;
-  top: -9px;
-  width: 14px;
-  height: 14px;
-  margin-left: -7px;
-  background: var(--amber);
+  top: -1.5px;
+  translate: -50% -50%;
   border: 2px solid var(--line);
   border-radius: 50%;
+}
+
+.bus i {
+  width: 12px;
+  height: 12px;
+  background: var(--card);
+}
+
+.bus i:nth-child(1) {
+  left: 12.5%;
+}
+
+.bus i:nth-child(2) {
+  left: 37.5%;
+}
+
+.bus i:nth-child(3) {
+  left: 62.5%;
+}
+
+.bus i:nth-child(4) {
+  left: 87.5%;
+}
+
+.bus b {
+  left: 12.5%;
+  width: 20px;
+  height: 20px;
+  background: var(--amber);
   opacity: 0;
 }
 
-.s1 .dev-phone .bub-user,
-.s6 .dev-phone .bub-router {
-  opacity: 1;
-  transform: none;
-}
-
-.s2 .wire-1 b,
-.s3 .wire-2 b {
-  left: 100%;
+.s1 .bus b {
   opacity: 1;
 }
 
-.s3 .wire-1 b,
-.s4 .wire-2 b {
-  opacity: 0;
+.s2 .bus b {
+  left: 37.5%;
 }
 
-.s5 .wire-1 b {
-  left: 0;
-  opacity: 1;
+.s3 .bus b {
+  left: 62.5%;
 }
 
-.s6 .wire-1 b {
-  opacity: 0;
+.s4 .bus b {
+  left: 87.5%;
 }
 
-.s3 .dev-owls,
-.s3 .dev-log,
-.s4 .dev-thread {
-  opacity: 1;
-  transform: none;
+.s5 .bus b {
+  left: 37.5%;
 }
 
-.s5 .dev-log::after,
-.s5 .dev-thread .pill::after {
-  content: attr(data-done);
+.s6 .bus b {
+  left: 12.5%;
 }
 
-.s5 .dev-thread .pill {
-  background: var(--green);
+.fleet-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(18px, 2.4vw, 30px);
+  margin-top: clamp(28px, 4vw, 44px);
+}
+
+.fleet-cards li {
+  padding-top: 16px;
+  border-top: var(--border);
+}
+
+.fleet-cards h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 1.12rem;
+}
+
+.fleet-cards p {
+  color: var(--muted);
+  font-size: 0.97rem;
+  text-wrap: pretty;
 }
 
 @media (max-width: 1000px) {
@@ -3833,16 +3959,6 @@ details[open] p {
     display: flex;
     flex-wrap: wrap;
   }
-
-  .devs {
-    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
-    gap: 40px 0;
-  }
-
-  .dev-mac,
-  .wire-2 {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3850,5 +3966,45 @@ details[open] p {
   .mini-ring b,
   .mini-ring span {
     animation: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .fleet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 26px;
+    padding: 22px 8px 18px;
+  }
+
+  .bus {
+    display: none;
+  }
+
+  .fd {
+    min-height: 0;
+    padding: 0 8px;
+  }
+
+  .fd-name {
+    margin-top: 4px;
+  }
+
+  .dev-phone,
+  .dev-mac {
+    min-height: 190px;
+  }
+
+  .box-server i + i {
+    display: none;
+  }
+
+  .fleet-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .fleet-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
