@@ -80,6 +80,8 @@ export class CdpGate {
   /** Endpoint tokens, each naming the worker key it was issued for. */
   private readonly tokens = new Map<string, string>()
   private readonly clients = new Set<Client>()
+  /** Tabs an earlier connection attached to; their debugger still has its domains enabled. */
+  private readonly attachedBefore = new Set<string>()
   private nextSession = 1
 
   constructor(private readonly backend: GateBackend) {}
@@ -123,7 +125,11 @@ export class CdpGate {
   /** Forgets a worker: its endpoint stops working and its connections close. */
   revoke(key: string): void {
     for (const [token, owner] of this.tokens) if (owner === key) this.tokens.delete(token)
-    for (const client of this.clients) if (client.key === key) client.socket.close()
+    for (const client of this.clients) {
+      if (client.key !== key) continue
+      this.clients.delete(client)
+      client.socket.close()
+    }
   }
 
   /** A tab's debugger event, from its main session or a child one. */
@@ -149,6 +155,7 @@ export class CdpGate {
   }
 
   tabRemoved(tabId: string): void {
+    this.attachedBefore.delete(tabId)
     for (const client of this.clients) {
       const session = client.sessions.get(tabId)
       if (!session) continue
@@ -164,6 +171,7 @@ export class CdpGate {
     for (const client of this.clients) client.socket.terminate()
     this.clients.clear()
     this.tokens.clear()
+    this.attachedBefore.clear()
     this.wss.close()
     this.server?.close()
     this.server = null
@@ -196,6 +204,7 @@ export class CdpGate {
   }
 
   private async message(client: Client, data: RawData): Promise<void> {
+    if (!this.clients.has(client)) return
     let command: Command
     try {
       command = JSON.parse(data.toString()) as Command
@@ -248,7 +257,7 @@ export class CdpGate {
       }
       case 'Target.closeTarget': {
         const session = this.byTarget(client, params?.targetId)
-        return { success: session ? this.backend.closeTab(client.key, session.tab.id) : false }
+        return { success: session ? this.closeTab(client, session) : false }
       }
       case 'Target.activateTarget': {
         const session = this.byTarget(client, params?.targetId)
@@ -285,7 +294,8 @@ export class CdpGate {
     if (SESSION_BLOCKED.has(method) || SESSION_BLOCKED_DOMAINS.some((d) => method.startsWith(d)))
       throw new GateError(`${method} is not available in Owlto's browser.`)
     if (method === 'Page.close') {
-      this.backend.closeTab(client.key, session.tab.id)
+      if (child || !this.closeTab(client, session))
+        throw new GateError('This page is no longer open.')
       return {}
     }
     if (method === 'Target.getTargetInfo' && !child) return { targetInfo: session.targetInfo }
@@ -297,6 +307,14 @@ export class CdpGate {
     return session.tab.send(method, params, child)
   }
 
+  private closeTab(client: Client, session: TabSession): boolean {
+    if (!this.backend.agentMayDrive(session.tab.id))
+      throw new GateError(
+        'The user is using this tab. Wait for them to hand it back, then try again.'
+      )
+    return this.backend.closeTab(client.key, session.tab.id)
+  }
+
   private attach(client: Client, tab: GateTab): Promise<TabSession> {
     const existing = client.sessions.get(tab.id)
     if (existing) return Promise.resolve(existing)
@@ -306,6 +324,11 @@ export class CdpGate {
       const reply = (await tab.send('Target.getTargetInfo', undefined)) as {
         targetInfo: TargetInfo
       }
+      // A tab keeps one debugger across connections. Runtime stays enabled after an earlier
+      // client leaves, and enabling it again would not replay the page's execution contexts.
+      if (this.attachedBefore.has(tab.id) && !this.attachedElsewhere(client, tab.id))
+        await tab.send('Runtime.disable', undefined).catch(() => {})
+      this.attachedBefore.add(tab.id)
       const session: TabSession = {
         tab,
         sessionId: `owlto-${this.nextSession++}`,
@@ -325,6 +348,11 @@ export class CdpGate {
     })().finally(() => client.attaching.delete(tab.id))
     client.attaching.set(tab.id, attaching)
     return attaching
+  }
+
+  private attachedElsewhere(client: Client, tabId: string): boolean {
+    for (const other of this.clients) if (other !== client && other.sessions.has(tabId)) return true
+    return false
   }
 
   private byTarget(client: Client, targetId: unknown): TabSession | undefined {

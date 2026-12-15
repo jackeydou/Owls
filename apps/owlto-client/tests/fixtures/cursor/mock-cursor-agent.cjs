@@ -49,7 +49,7 @@ const report = JSON.stringify({ status: 'done', summary: 'Fixed it.', artifacts:
 async function prompt(params) {
   const sessionId = params.sessionId
   const input = params.prompt.map((block) => block.text).join('\n')
-  if (input.includes('wait')) {
+  if (/\bwait\b/.test(input)) {
     update(sessionId, text('agent_message_chunk', 'Working'))
     await new Promise((resolve) => {
       cancel = resolve

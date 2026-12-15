@@ -40,6 +40,7 @@ export function useWorkerTab(workerId: string): { tabId: string; needsYou: boole
 
 /** Opens the Browser panel on a tab, as when the user picks it from a worker. */
 export function showBrowserTab(tabId: string): void {
+  if (!useBrowserStore.getState().tabs.some((tab) => tab.id === tabId)) return
   useAppStore.getState().showRightPanel('browser')
   void browserActions.activate(tabId)
 }
@@ -55,10 +56,18 @@ export function watchBrowser(): () => void {
     if (snapshot.tabs.some((tab) => tabNeed(tab) && !before.has(tabNeed(tab))))
       useAppStore.getState().showRightPanel('browser')
   }
-  void window.owlto.browser.snapshot().then((reply) => {
-    if (reply.ok) apply(reply.value)
+  let useInitialSnapshot = true
+  const unsubscribe = window.owlto.browser.onChanged((snapshot) => {
+    useInitialSnapshot = false
+    apply(snapshot)
   })
-  return window.owlto.browser.onChanged(apply)
+  void window.owlto.browser.snapshot().then((reply) => {
+    if (useInitialSnapshot && reply.ok) apply(reply.value)
+  })
+  return () => {
+    useInitialSnapshot = false
+    unsubscribe()
+  }
 }
 
 /** Runs a browser call; a failure shows in the shell's error toast. */

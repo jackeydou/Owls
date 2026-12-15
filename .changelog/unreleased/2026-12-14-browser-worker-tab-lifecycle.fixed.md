@@ -1,0 +1,1 @@
+- The Browser panel stays open when its last tab closes, and New tab takes focus. Owlto closes idle worker tabs after 30 minutes and keeps tabs you’re holding open. Worker browser calls recover after a dropped connection and can use pages again after idle cleanup. (#341)

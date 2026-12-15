@@ -27,6 +27,7 @@ const DEFAULT_SIZE = { width: 1280, height: 800 }
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'about:', 'data:', 'blob:'])
 /** An ask nobody answers counts as blocked after this long. */
 const ASK_TIMEOUT_MS = 5 * 60_000
+const WORKER_IDLE_MS = 30 * 60_000
 
 type PendingAsk = { ask: BrowserAsk; resolve: (answer: AskAnswer) => void; timer: NodeJS.Timeout }
 type PendingHandoff = { resolve: (status: HandoffStatus) => void; timer: NodeJS.Timeout }
@@ -52,6 +53,7 @@ export type BrowserNeed = { tabId: string; kind: 'handoff' | BrowserAsk['kind'];
 export type BrowserOwnerInfo = { provider: AgentProvider; title: string }
 
 type Waiter = { key: string; resolve: (ready: boolean) => void; timer: NodeJS.Timeout }
+type Activity = { calls: number; timer: NodeJS.Timeout | null }
 
 export class BrowserManager implements GateBackend {
   private readonly byId = new Map<string, Tab>()
@@ -65,6 +67,7 @@ export class BrowserManager implements GateBackend {
   private policyInstalled = false
   private nextId = 1
   private waiters = new Set<Waiter>()
+  private readonly activity = new Map<string, Activity>()
   private changeTimer: NodeJS.Timeout | null = null
 
   constructor(
@@ -80,6 +83,7 @@ export class BrowserManager implements GateBackend {
       settings: () => BrowserSettings
       /** A worker's tab started or stopped waiting on the user; null when nothing waits. */
       needs: (key: string, need: BrowserNeed | null) => void
+      idleMs?: number
     }
   ) {
     this.profile = new BrowserProfile({
@@ -167,6 +171,7 @@ export class BrowserManager implements GateBackend {
     tab.control = { kind: 'agent', action: null }
     this.settleHandoff(tab, 'done')
     this.settleWaiters(tab.key)
+    this.scheduleIdle(tab.key)
     this.changed()
   }
 
@@ -202,6 +207,7 @@ export class BrowserManager implements GateBackend {
           if (tab.control.kind === 'handoff') tab.control = { kind: 'agent', action: null }
           this.settleHandoff(tab, 'timeout')
           this.settleWaiters(key)
+          this.scheduleIdle(key)
           this.changed()
         }, timeoutMs)
       }
@@ -229,12 +235,60 @@ export class BrowserManager implements GateBackend {
     if (event.type === 'thread-removed') for (const id of event.workerIds) this.forgetOwner(id)
   }
 
-  /** Closes every tab a worker opened, once the worker is gone. */
+  /** Drops a worker's browser session, leaving pages the user is holding as their own tabs. */
   forgetOwner(key: string): void {
-    for (const tab of [...this.byId.values()]) if (tab.key === key) this.remove(tab)
+    const activity = this.activity.get(key)
+    if (activity?.timer) clearTimeout(activity.timer)
+    this.activity.delete(key)
+    for (const waiter of this.waiters) {
+      if (waiter.key !== key) continue
+      clearTimeout(waiter.timer)
+      this.waiters.delete(waiter)
+      waiter.resolve(false)
+    }
+    for (const tab of this.byId.values()) {
+      if (tab.key !== key) continue
+      if (tab.control.kind === 'agent') this.remove(tab)
+      else this.keepForUser(tab)
+    }
     this.gate?.revoke(key)
     this.policy.forgetWorker(key)
     this.profile.forgetWorker(key)
+    this.deps.needs(key, null)
+  }
+
+  /** A running or queued tool call keeps its worker's pages from expiring. */
+  beginRun(key: string): () => void {
+    const activity = this.activityFor(key)
+    if (activity.timer) clearTimeout(activity.timer)
+    activity.timer = null
+    activity.calls += 1
+    return () => {
+      if (this.activity.get(key) !== activity) return
+      activity.calls -= 1
+      this.scheduleIdle(key)
+    }
+  }
+
+  private activityFor(key: string): Activity {
+    const existing = this.activity.get(key)
+    if (existing) return existing
+    const activity = { calls: 0, timer: null }
+    this.activity.set(key, activity)
+    return activity
+  }
+
+  private scheduleIdle(key: string): void {
+    const activity = this.activityFor(key)
+    if (activity.calls > 0) return
+    if (activity.timer) clearTimeout(activity.timer)
+    activity.timer = setTimeout(() => {
+      this.activity.delete(key)
+      for (const tab of this.byId.values()) {
+        if (tab.key === key && tab.control.kind === 'agent') this.remove(tab)
+      }
+      this.gate?.revoke(key)
+    }, this.deps.idleMs ?? WORKER_IDLE_MS).unref()
   }
 
   /**
@@ -262,6 +316,8 @@ export class BrowserManager implements GateBackend {
       waiter.resolve(false)
     }
     this.waiters.clear()
+    for (const activity of this.activity.values()) if (activity.timer) clearTimeout(activity.timer)
+    this.activity.clear()
     for (const tab of [...this.byId.values()]) this.remove(tab)
   }
 
@@ -279,6 +335,7 @@ export class BrowserManager implements GateBackend {
   }
 
   async createTab(key: string, url: string): Promise<GateTab> {
+    if (!this.deps.owner(key)) throw new Error('This worker no longer exists.')
     const tab = this.open(key)
     // A debugger command sent before the first load can stall until a navigation happens.
     await tab.view.webContents.loadURL('about:blank').catch(() => {})
@@ -289,7 +346,7 @@ export class BrowserManager implements GateBackend {
 
   closeTab(key: string, tabId: string): boolean {
     const tab = this.byId.get(tabId)
-    if (!tab || tab.key !== key) return false
+    if (!tab || tab.key !== key || tab.control.kind !== 'agent') return false
     this.remove(tab)
     return true
   }
@@ -359,9 +416,9 @@ export class BrowserManager implements GateBackend {
     contents.on('did-navigate-in-page', changed)
     contents.on('page-title-updated', changed)
     contents.setWindowOpenHandler(({ url }) => {
-      // A pop-up becomes a tab of the same owner; workers' scripts see it through the gate.
+      // Pop-ups follow whoever is driving the page when they open.
       if (safeUrl(url)) {
-        const opened = this.open(tab.key)
+        const opened = this.open(tab.control.kind === 'agent' ? tab.key : null)
         void opened.view.webContents.loadURL(url).catch(() => {})
         if (opened.key) this.gate?.tabAdded(this.gateTab(opened))
         this.activate(opened.id)
@@ -417,6 +474,17 @@ export class BrowserManager implements GateBackend {
     if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close()
   }
 
+  private keepForUser(tab: Tab): void {
+    tab.key = null
+    tab.control = { kind: 'user' }
+    this.settleAsk(tab, 'block')
+    this.settleHandoff(tab, 'closed')
+    this.gate?.tabRemoved(tab.id)
+    const contents = tab.view.webContents
+    if (!contents.isDestroyed() && contents.debugger.isAttached()) contents.debugger.detach()
+    this.changed()
+  }
+
   private forget(tab: Tab): void {
     this.byId.delete(tab.id)
     this.settleAsk(tab, 'block')
@@ -425,6 +493,7 @@ export class BrowserManager implements GateBackend {
     this.window?.contentView.removeChildView(tab.view)
     if (tab.key) this.settleWaiters(tab.key)
     if (this.activeId === tab.id) this.activeId = [...this.byId.keys()].at(-1) ?? null
+    if (!this.activeId) this.bounds = null
     this.layout()
     this.changed()
   }

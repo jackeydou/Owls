@@ -34,6 +34,17 @@ function OwnerMark({ tab }: { tab: BrowserTab }) {
 
 function BrowserTabs({ tabs, activeId }: { tabs: BrowserTab[]; activeId: string | null }) {
   const { t } = useTranslation()
+  const newTab = useRef<HTMLButtonElement>(null)
+  /** Set when a tab's own close button had focus, so its removal does not drop focus. */
+  const refocus = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when main removes a tab.
+  useLayoutEffect(() => {
+    if (!refocus.current) return
+    const focused = document.activeElement
+    if (focused && focused !== document.body && focused.isConnected) return
+    refocus.current = false
+    newTab.current?.focus()
+  }, [tabs])
   return (
     <div className="browser-tabs" role="tablist" aria-label={t('browser.tabs')}>
       {tabs.map((tab) => {
@@ -74,12 +85,16 @@ function BrowserTabs({ tabs, activeId }: { tabs: BrowserTab[]; activeId: string 
               className="browser-tab-close"
               label={t('browser.closeTab', { title })}
               icon={<XIcon size={13} />}
-              onClick={() => void browserActions.close(tab.id)}
+              onClick={(event) => {
+                refocus.current = document.activeElement === event.currentTarget
+                void browserActions.close(tab.id)
+              }}
             />
           </div>
         )
       })}
       <IconButton
+        ref={newTab}
         size="sm"
         className="browser-tab-new"
         label={t('browser.newTab')}

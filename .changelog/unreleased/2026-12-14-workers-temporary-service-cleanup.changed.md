@@ -1,0 +1,1 @@
+- Workers are prompted to stop the temporary services they started before reporting back, close the browser pages they finished with, and explain which services are still running. (#341)

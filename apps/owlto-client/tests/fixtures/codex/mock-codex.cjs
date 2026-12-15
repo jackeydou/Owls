@@ -126,6 +126,12 @@ lines.on('line', (line) => {
         }
       })
     threadTools.set(`thread-${id}`, params.dynamicTools ?? [])
+    // Router workers start with developer instructions; tests read them back from the cwd.
+    if (params.developerInstructions && params.cwd)
+      appendFileSync(
+        join(params.cwd, '.mock-codex-log.jsonl'),
+        `${JSON.stringify({ method, developerInstructions: params.developerInstructions })}\n`
+      )
     return send({ id, result: { thread: { id: `thread-${id}` } } })
   }
   if (method === 'thread/resume') return send({ id, result: { thread: { id: params.threadId } } })
