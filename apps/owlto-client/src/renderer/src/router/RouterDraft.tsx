@@ -356,8 +356,9 @@ export function useRouterDraft({
       0,
       ATTACHED_CARD_LIMIT
     )
+    // A worker picked by `target` is written to where its own conversation shows the message.
     const to: SendTarget | undefined = addressed
-      ? { workerId: addressed.id }
+      ? { workerId: addressed.id, ...(target ? { origin: 'worker' as const } : {}) }
       : namedWorkers.length || namedAgents.length
         ? { agents: namedAgents, mentions: namedWorkers.map((w) => w.id) }
         : undefined

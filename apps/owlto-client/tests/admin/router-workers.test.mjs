@@ -251,6 +251,38 @@ test('a message to a running worker waits in its queue and reaches the Router la
   service.close()
 })
 
+test("a message written in a worker's panel stays out of the thread but reaches the Router", async () => {
+  const { service, router, engine, current, store, sent } = await withTools(async (call) => [
+    await call('dispatch_task', { goal: 'Run the suite' })
+  ])
+  await waitFor(() => current().status === 'idle', 'dispatch batch')
+  const worker = service.snapshot().workers[0]
+  const before = current().updatedAt
+  const commandId = crypto.randomUUID()
+  await service.send({
+    routerId: router.id,
+    commandId,
+    text: 'Use the staging database.',
+    workerId: worker.id,
+    origin: 'worker'
+  })
+  assert.equal(
+    current().items.find((i) => i.id === commandId),
+    undefined,
+    'the worker panel shows it'
+  )
+  assert.equal(current().updatedAt, before, 'the thread does not move up the list')
+  const event = store.allEvents().find((e) => e.kind === 'user_message' && e.workerId === worker.id)
+  assert.equal(event.origin, 'worker')
+  const turns = sent.length
+  service.settled(worker.sessionId, report('Passed.'))
+  await waitFor(() => sent.length === turns + 1, 'queued turn')
+  assert.equal(sent.at(-1).text, 'Use the staging database.')
+  await waitFor(() => engine.runs.length === 2, 'report batch')
+  assert.match(engine.runs[1].text, new RegExp(`user_message · user · .* · to ${worker.id}\\n`))
+  service.close()
+})
+
 test('steering a queued message injects it, and dropping one removes it', async () => {
   const { service, router, current, fake } = await withTools(async (call) => [
     await call('dispatch_task', { goal: 'Run the suite' })

@@ -302,6 +302,12 @@ export const sendRouterSchema = z
     /** Delivers the message straight to this worker instead of the Router's model. */
     workerId: z.string().min(1).max(64).optional(),
     /**
+     * `worker` when the user wrote the message in the worker's own panel or on the map, where
+     * the worker's conversation shows it; the Router thread then keeps no copy. Without it the
+     * message was written in the thread, which shows it.
+     */
+    origin: z.literal('worker').optional(),
+    /**
      * The coding agents the user picked with `@` for any worker this message starts. The
      * Router must dispatch on one of them; main refuses any other agent in that batch.
      */
@@ -326,6 +332,10 @@ export const sendRouterSchema = z
   .refine((input) => !(input.workerId && (input.agents.length || input.mentions.length)), {
     message: 'A message to a worker cannot pick agents or name other workers.',
     path: ['workerId']
+  })
+  .refine((input) => !input.origin || input.workerId, {
+    message: 'Only a message to a worker can come from its panel.',
+    path: ['origin']
   })
 export const forwardSchema = z.object({
   commandId: z.string().uuid(),

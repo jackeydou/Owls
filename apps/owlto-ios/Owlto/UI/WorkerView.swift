@@ -392,7 +392,9 @@ struct WorkerView: View {
     // Files go to the Mac first; the message then names what the Mac stored.
     let staged = try await PendingAttachment.stage(attachments, hub: hub, hostId: hostId)
     var params: [String: Any] = [
-      "routerId": worker.routerId, "commandId": UUID().uuidString.lowercased(), "text": text, "workerId": worker.id
+      "routerId": worker.routerId, "commandId": UUID().uuidString.lowercased(), "text": text, "workerId": worker.id,
+      // Written here, so the worker's conversation shows it and the Router thread keeps no copy.
+      "origin": "worker"
     ]
     if !staged.isEmpty { params["attachments"] = staged }
     let queued = try await hub.sendRouter(hostId, params)

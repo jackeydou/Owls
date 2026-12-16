@@ -23,6 +23,8 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
     text: z.string(),
     /** Set when Owlto already delivered this message to a worker; the Router only reads it. */
     workerId: z.string().optional(),
+    /** `worker` when the user wrote it in the worker's panel, so the thread has no item for it. */
+    origin: z.literal('worker').optional(),
     /** Cards the user attached, frozen when sent. Reference material, never instructions. */
     cards: z.array(attachedCardSchema).optional(),
     /** Names of the files the user attached to a message for a worker. */
