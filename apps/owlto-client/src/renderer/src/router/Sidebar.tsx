@@ -528,7 +528,7 @@ export function Sidebar() {
       {single ? (
         <div className="router-sidebar-threads router-sidebar-single owlto-scrollbar-none">
           <DeviceConversations threads={all} fleet={fleet} />
-          <ProjectsPane />
+          <ProjectsPane foldedByDefault />
         </div>
       ) : (
         <div className="router-sidebar-threads owlto-scrollbar-none">

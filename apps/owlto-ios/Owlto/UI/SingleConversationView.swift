@@ -30,7 +30,11 @@ struct SingleConversationView: View {
   var body: some View {
     let (threads, more) = MergedConversation.threads(store?.routers ?? [], hostId: hostId, limit: limit)
     let items = store?.threadItems ?? [:]
-    let rows = MergedRow.build(MergedConversation.segments(threads, items: items), inbox: store?.inbox, items: items)
+    // The first threads show together once all have loaded, so the list does not grow row by
+    // row under the user; older ones loaded later join the rows already there.
+    let rows: [MergedRow] = loading && keepRow == nil
+      ? []
+      : MergedRow.build(MergedConversation.segments(threads, items: items), inbox: store?.inbox, items: items)
     let working = threads.filter { !$0.isInbox && $0.isRunning }
     let routing = store?.inbox?.isRunning == true
     ScrollViewReader { proxy in
@@ -47,7 +51,7 @@ struct SingleConversationView: View {
                 limit += MergedConversation.page
               }
           }
-          if loading && rows.isEmpty {
+          if loading && keepRow == nil {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
           } else if rows.isEmpty {
             EmptyState(title: "Say what you need", message: "Each message goes to the thread it belongs to. When it is not clear which, you are asked first.")
@@ -55,10 +59,10 @@ struct SingleConversationView: View {
           ForEach(rows) { row in
             self.row(row).id(row.id)
           }
-          ForEach(working) { router in
+          ForEach(rows.isEmpty ? [Router]() : working) { router in
             workingRow(quote: MergedConversation.quote(items[router.id]))
           }
-          if routing { routingRow }
+          if routing && !rows.isEmpty { routingRow }
           Color.clear.frame(height: 1).id("bottom").followingBottom($atBottom)
         }
         .padding(.horizontal, 16)
@@ -73,6 +77,12 @@ struct SingleConversationView: View {
         if let keepRow { proxy.scrollTo(keepRow, anchor: .top) }
       }
       .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+      // The first load done: open at the end.
+      .onChange(of: loading) { _, now in
+        guard !now, keepRow == nil else { return }
+        atBottom = true
+        Task { @MainActor in proxy.scrollTo("bottom", anchor: .bottom) }
+      }
     }
     .safeAreaInset(edge: .top, spacing: 0) { head }
     .safeAreaInset(edge: .bottom, spacing: 0) { composer }

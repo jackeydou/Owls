@@ -49,6 +49,7 @@ export function TimelineFrame({
   router,
   itemOf,
   onNearTop,
+  startAtEnd = false,
   editor,
   children
 }: {
@@ -65,6 +66,8 @@ export function TimelineFrame({
    * the view holds its place for them.
    */
   onNearTop?: () => boolean
+  /** Opens a new scope at its end once it has loaded, for rows that arrive all at once. */
+  startAtEnd?: boolean
   editor: ReactNode
   children: ReactNode
 }) {
@@ -103,6 +106,18 @@ export function TimelineFrame({
     observer.observe(scroller)
     return () => observer.disconnect()
   }, [])
+  /** The scope last opened at its end. */
+  const opened = useRef<string | undefined | null>(null)
+  useLayoutEffect(() => {
+    if (!startAtEnd || !loaded || opened.current === scope) return
+    opened.current = scope
+    const scroller = scroll.current
+    const tail = spacer.current
+    if (!scroller || !tail || !content.current) return
+    sizeSpacer(scroller, content.current, tail)
+    nearBottom.current = true
+    scroller.scrollTop = naturalEnd(scroller, tail)
+  }, [startAtEnd, scope, loaded])
   const seen = useRef<{ scope: string | undefined; lastUser: string | undefined } | null>(null)
   useLayoutEffect(() => {
     const previous = seen.current

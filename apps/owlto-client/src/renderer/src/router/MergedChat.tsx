@@ -102,6 +102,14 @@ export function MergedChat() {
     for (const router of threads) void loadItems(router.id)
   }, [threadIds, loadItems])
   const loaded = threads.every((r) => itemsLoaded[r.id])
+  // The first threads show together once all have loaded, so the list does not grow row by
+  // row under the user; older ones loaded later join the rows already there.
+  const [ready, setReady] = useState<string | null>(null)
+  const scopeKey = `merged:${device ?? 'local'}`
+  useEffect(() => {
+    if (loaded) setReady(scopeKey)
+  }, [loaded, scopeKey])
+  const shown = ready === scopeKey
   const segments = useMemo(() => mergeThreads(threads, items), [threads, items])
   const entries = useMemo(
     () => segments.map((segment) => ({ segment, entries: entriesOf(segment.items) })),
@@ -138,9 +146,10 @@ export function MergedChat() {
       <header className="owlto-topbar router-topbar" />
       <div className="owlto-conversation-column">
         <TimelineFrame
-          scope={`merged:${device ?? 'local'}`}
+          scope={scopeKey}
           lastUser={lastUserEntry(flat)}
-          loaded={loaded}
+          loaded={loaded && shown}
+          startAtEnd
           router={inbox}
           itemOf={itemOf}
           onNearTop={older}
@@ -169,7 +178,7 @@ export function MergedChat() {
               {t('thread.loading')}
             </div>
           ) : null}
-          {entries.map(({ segment, entries: rows }, index) => (
+          {(shown ? entries : []).map(({ segment, entries: rows }, index) => (
             <SegmentRows
               key={segment.key}
               segment={segment}
@@ -182,10 +191,10 @@ export function MergedChat() {
               }
             />
           ))}
-          {working.map((router) => (
+          {(shown ? working : []).map((router) => (
             <RouterWorking key={router.id} router={router} quote={threadQuote(items[router.id])} />
           ))}
-          {inbox?.status === 'running' ? (
+          {shown && inbox?.status === 'running' ? (
             <ThreadRow speaker="router" working>
               <div className="router-working" role="status">
                 <WorkingDots speaker="router" />
