@@ -8,9 +8,7 @@ struct SingleConversationView: View {
   let hostId: String
   @Environment(RemoteHub.self) private var hub
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var draft = ""
-  @State private var attachments: [PendingAttachment] = []
-  @State private var quotes: [DraftQuote] = []
+  @State private var compose = ComposeDraft()
   @State private var focusRequest = 0
   @State private var expandedSteps: Set<String> = []
   @State private var atBottom = true
@@ -170,14 +168,15 @@ struct SingleConversationView: View {
     if hub.status(of: hostId) == .offline && hub.host(hostId)?.relay == nil {
       OfflineComposerBar(hostId: hostId)
     } else {
+      @Bindable var compose = compose
       Composer(
-        text: $draft,
+        text: $compose.text,
         placeholder: placeholder,
         sendLabel: "Send",
-        send: { try await send(draft) },
+        send: { try await send(compose.text) },
         onError: { error = describe($0) },
-        attachments: $attachments,
-        quotes: $quotes,
+        attachments: $compose.attachments,
+        quotes: $compose.quotes,
         focusRequest: focusRequest
       )
     }
@@ -239,11 +238,11 @@ struct SingleConversationView: View {
   }
 
   private func addQuote(_ text: String) {
-    guard quotes.count < DraftQuote.limit else {
+    guard compose.quotes.count < DraftQuote.limit else {
       error = String(localized: "A message can quote up to 4 passages.")
       return
     }
-    quotes.append(DraftQuote(text: text))
+    compose.quotes.append(DraftQuote(text: text))
     focusRequest += 1
   }
 
@@ -251,8 +250,8 @@ struct SingleConversationView: View {
   /// project is the inbox on a Mac that runs one conversation. A picked answer goes alone,
   /// leaving the draft as it is.
   private func send(_ value: String, typed: Bool = true) async throws {
-    let body = typed ? DraftQuote.message(quotes, text: value.trimmingCharacters(in: .whitespacesAndNewlines)) : value
-    guard !body.isEmpty || (typed && !attachments.isEmpty) else { return }
+    let body = typed ? DraftQuote.message(compose.quotes, text: value.trimmingCharacters(in: .whitespacesAndNewlines)) : value
+    guard !body.isEmpty || (typed && !compose.attachments.isEmpty) else { return }
     let inboxId: String
     if let id = store?.inbox?.id ?? madeInbox {
       inboxId = id
@@ -263,15 +262,11 @@ struct SingleConversationView: View {
     }
     var params: [String: Any] = ["routerId": inboxId, "commandId": UUID().uuidString.lowercased(), "text": body]
     if typed {
-      let staged = try await PendingAttachment.stage(attachments, hub: hub, hostId: hostId)
+      let staged = try await PendingAttachment.stage(compose.attachments, hub: hub, hostId: hostId)
       if !staged.isEmpty { params["attachments"] = staged }
     }
     let queued = try await hub.sendRouter(hostId, params)
-    if typed {
-      draft = ""
-      attachments = []
-      quotes = []
-    }
+    if typed { compose.clear() }
     atBottom = true
     if queued { notice = String(localized: "The Mac is offline. The message waits on the relay and is sent when the Mac is back.") }
   }
@@ -292,6 +287,24 @@ struct SingleConversationView: View {
       self.working = working
       self.routing = routing
     }
+  }
+}
+
+/// What the message field holds. The field stands in the dock's bar, which the dock modifier
+/// draws apart from this page, so a `@State` string bound into it did not reach the field when
+/// the page cleared it after a send. An observed object does: the field reads it directly and
+/// redraws whenever it changes, wherever it is drawn.
+@MainActor
+@Observable
+private final class ComposeDraft {
+  var text = ""
+  var attachments: [PendingAttachment] = []
+  var quotes: [DraftQuote] = []
+
+  func clear() {
+    text = ""
+    attachments = []
+    quotes = []
   }
 }
 
