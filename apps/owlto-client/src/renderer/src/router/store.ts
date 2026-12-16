@@ -68,7 +68,10 @@ type State = {
   flippedDays: ReadonlySet<string>
   /** Workers whose children are folded on the map. */
   collapsed: ReadonlySet<string>
-  /** Projects whose workers are folded away in the sidebar. */
+  /**
+   * Projects the user turned from the list's default: folded away, or opened where rows
+   * start folded.
+   */
   foldedProjects: ReadonlySet<string>
   hydrate(routers: Router[], workers: RouterWorker[]): void
   /** Forgets the shown device's threads and workers before another device's load. */

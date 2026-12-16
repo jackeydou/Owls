@@ -10,9 +10,11 @@ import { threadTitle, useThreadTitle } from './activity'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
+import { MergedChat } from './MergedChat'
 import { RequestTray } from './RequestTray'
 import { RouterSetupNotice, RouterStarting, useRouterSetup, useStartingAgent } from './RouterSetup'
 import { RouterTimeline } from './RouterTimeline'
+import { useViewedSingleThread } from './single-thread'
 import { useRouterStore } from './store'
 import { ThreadBar } from './ThreadAgentBar'
 import { ThreadEditor } from './ThreadEditor'
@@ -43,8 +45,16 @@ function DreamButton({ router }: { router: Router }) {
     />
   )
 }
-/** The home screen: one thread with its Router, or a new thread's first line. */
+/**
+ * The home screen: the device's one conversation when it runs in single-thread mode, else one
+ * thread. It follows the device the window shows, not this Mac's own mode.
+ */
 export function RouterChat() {
+  return useViewedSingleThread() ? <MergedChat /> : <ThreadChat />
+}
+
+/** One thread with its Router, or a new thread's first line. */
+function ThreadChat() {
   const threadId = useAppStore((s) => s.threadId)
   const loadItems = useRouterStore((s) => s.loadItems)
   const router = useRouterStore((s) => s.routers.find((r) => r.id === threadId))

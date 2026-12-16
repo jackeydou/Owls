@@ -41,9 +41,10 @@ enum ThreadPick: Hashable {
   case betweenDevices
 }
 
-/// Every paired Mac's threads in one list, newest first, under the owls that are out and what
+/// The threads of the Mac the app shows, newest first, under the owls that are out and what
 /// waits on the user. Where there is room (iPad, an open iPhone Duo) the selected thread sits
-/// beside the list; on a compact width the split collapses into one stack.
+/// beside the list; on a compact width the split collapses into one stack. A Mac that runs one
+/// conversation shows it the way the Mac does instead (`SingleConversationView`).
 struct ThreadsView: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(AppNav.self) private var nav
@@ -59,6 +60,30 @@ struct ThreadsView: View {
   @Environment(\.skin) private var skin
 
   var body: some View {
+    Group {
+      if let id = hub.selectedHost?.deviceId, hub.isSingleThread(id) {
+        NavigationStack {
+          SingleConversationView(hostId: id)
+            .owltoDestinations()
+        }
+        .id(id)
+      } else {
+        threadList
+      }
+    }
+    .onChange(of: nav.newThreadTick) { selection = .draft }
+    .onChange(of: nav.openThread) { _, route in
+      guard let route else { return }
+      selection = .thread(route)
+      nav.openThread = nil
+    }
+    // Another Mac's thread does not stay open beside this Mac's list.
+    .onChange(of: hub.selectedHostId) {
+      if case .thread(let route) = selection, route.hostId != hub.selectedHostId { selection = nil }
+    }
+  }
+
+  private var threadList: some View {
     NavigationSplitView(columnVisibility: $columns) {
       Group {
         if !hub.hosts.isEmpty { list }
@@ -106,7 +131,6 @@ struct ThreadsView: View {
     }
     .onChange(of: fold) { updateColumns() }
     .onChange(of: sizeClass) { updateColumns() }
-    .onChange(of: nav.newThreadTick) { selection = .draft }
     .sheet(isPresented: $showOwls) {
       NavigationStack { AllOwlsView(hostIds: hub.shownDeviceIds).owltoDestinations() }
     }
@@ -153,8 +177,7 @@ struct ThreadsView: View {
   @ViewBuilder
   private var list: some View {
     let threads = hub.shownThreads
-    let shown = Set(hub.shownDeviceIds)
-    let waiting = hub.attention.filter { shown.contains($0.hostId) }
+    let waiting = hub.shownAttention
     let links = hub.askLinks
     // Each thread's newest ask that is still under way, for its second line.
     let openAsks = Dictionary(
@@ -166,11 +189,7 @@ struct ThreadsView: View {
     let peerWaiting = waiting.filter(\.isPeerAsk).count
     List(selection: $selection) {
       Section {
-        HStack(spacing: 8) {
-          DeviceSummary()
-          Spacer(minLength: 8)
-          SettingsButton()
-        }
+        DeviceHead()
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 0, trailing: 16))
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           Text("Threads").displayFont(.largeTitle.weight(.bold), size: 38, relativeTo: .largeTitle)
@@ -179,10 +198,7 @@ struct ThreadsView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-        if hub.isMultiDevice {
-          DeviceFilterBar()
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-        } else if let host = hub.hosts.first, hub.status(of: host.deviceId) != .online {
+        if let host = hub.selectedHost, hub.status(of: host.deviceId) != .online {
           ConnectionBanner(host: host)
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
         }
@@ -240,7 +256,6 @@ struct ThreadsView: View {
       ThreadRow(
         router: thread.router,
         store: hub.stores[thread.hostId],
-        device: hub.isMultiDevice ? thread.hostId : nil,
         ask: ask
       )
       // A Mac that is away keeps its threads in the list as last synced: quieter, still open.

@@ -155,12 +155,11 @@ struct SettingsView: View {
     .accessibilityAddTraits(.isSelected)
   }
 
-  /// A Mac that is not shown first: tapping it filters the thread list to its threads.
+  /// A Mac that is not shown first: tapping it shows that Mac in the app.
   private func deviceRow(_ host: PairedHost, fill: Color, radius: CGFloat, titleSize: CGFloat) -> some View {
     let status = hub.status(of: host.deviceId)
     return Button {
       hub.selectedHostId = host.deviceId
-      hub.threadDevices = [host.deviceId]
     } label: {
       HStack(spacing: 12) {
         Circle().fill(DeviceStatusDot.color(status)).frame(width: 8, height: 8)

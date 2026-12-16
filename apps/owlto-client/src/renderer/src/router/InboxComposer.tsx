@@ -1,0 +1,126 @@
+import type { Router } from '@owlto/sdk/shared/app'
+import { IconButton } from '@renderer/components/ui/icon-button'
+import { ArrowUpIcon, LoaderIcon, PlusIcon } from '@renderer/components/ui/icons'
+import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAppStore } from '../app/store'
+import { useViewingRemote } from '../remote/viewing'
+import { DraftAttachmentChips, type DraftAttachments } from './DraftAttachments'
+import { DraftQuoteTags } from './DraftQuotes'
+import { useQuoteStore, useThreadQuotes } from './quotes'
+import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDraft'
+import { AgentPicker } from './ThreadAgentBar'
+
+/**
+ * Single-thread mode's message box: pinned under the conversation instead of at its end,
+ * with files on the left and, on the right, the coding agent and model new threads start
+ * on, then Send. What the user writes goes to the inbox, where the message router places it.
+ */
+export function InboxComposer({
+  inbox,
+  draftKey,
+  attachments
+}: {
+  inbox: Router
+  /** Where the unsent draft waits while the user is elsewhere. */
+  draftKey: string
+  /** Files for the message, dropped anywhere on the page, pasted, or picked here. */
+  attachments: DraftAttachments
+}) {
+  const { t } = useTranslation()
+  const showThread = useAppStore((s) => s.showThread)
+  const quotes = useThreadQuotes(inbox.id)
+  const { remove: removeQuote, clear: clearQuotes } = useQuoteStore()
+  const draft = useRouterDraft({
+    projectId: null,
+    router: inbox,
+    onThread: showThread,
+    attachments,
+    draftKey,
+    quotes: { items: quotes, clear: () => clearQuotes(inbox.id) }
+  })
+  const { editor } = draft
+  // A new quote is something to write about: the caret moves here.
+  const quoteCount = useRef(quotes.length)
+  useEffect(() => {
+    if (quotes.length > quoteCount.current) editor.commands.focus('end')
+    quoteCount.current = quotes.length
+  }, [quotes.length, editor])
+  const picker = useRef<HTMLInputElement>(null)
+  // Files and agents are this Mac's; another device's conversation takes its own defaults.
+  const remote = useViewingRemote()
+  const sendLabel = t('singleThread.send')
+  return (
+    <div className="inbox-composer">
+      <MentionMenu
+        options={draft.options}
+        query={draft.query}
+        highlight={draft.highlight}
+        onPick={draft.pick}
+      />
+      <fieldset className="owlto-composer" aria-label={t('router.prompt')}>
+        <DraftQuoteTags quotes={quotes} onRemove={(id) => removeQuote(inbox.id, id)} />
+        <DraftAttachmentChips attachments={attachments} />
+        <DraftCards cards={draft.cards} onRemove={draft.removeCard} />
+        <DraftInput
+          editor={draft.editor}
+          empty={draft.empty}
+          label={t('router.prompt')}
+          placeholder={t('singleThread.placeholder')}
+        />
+        {attachments.error ? (
+          <p className="worker-composer-error" role="alert">
+            {attachments.error}
+          </p>
+        ) : null}
+        <div className="owlto-composer-toolbar">
+          {remote ? (
+            <span />
+          ) : (
+            <>
+              <IconButton
+                size="sm"
+                className="inbox-composer-attach"
+                label={t('workerComposer.attach')}
+                tooltip={t('workerComposer.attach')}
+                icon={<PlusIcon size={18} />}
+                onClick={() => picker.current?.click()}
+              />
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                hidden
+                tabIndex={-1}
+                onChange={(event) => {
+                  attachments.add([...(event.target.files ?? [])])
+                  // The same file can be picked again after it was removed.
+                  event.target.value = ''
+                  editor.commands.focus()
+                }}
+              />
+            </>
+          )}
+          <div className="inbox-composer-tools">
+            {remote ? null : <AgentPicker />}
+            <IconButton
+              variant="default"
+              className="owlto-send"
+              label={sendLabel}
+              tooltip={sendLabel}
+              icon={
+                draft.sending || attachments.staging ? (
+                  <LoaderIcon size={18} className="animate-spin" />
+                ) : (
+                  <ArrowUpIcon size={19} />
+                )
+              }
+              disabled={!draft.canSend}
+              onClick={() => void draft.submit()}
+            />
+          </div>
+        </div>
+      </fieldset>
+    </div>
+  )
+}

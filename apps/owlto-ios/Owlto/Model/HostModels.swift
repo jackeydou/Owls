@@ -55,6 +55,14 @@ struct Item: Decodable, Identifiable, Equatable, Hashable {
   let automation: AutomationRef?
   /// On a `user` item: the pull request whose GitHub activity it carries.
   let github: GitHubRef?
+  /// When the item first appeared, so a single-thread Mac's threads merge in time order.
+  /// Items from before the Mac kept a time have none.
+  let at: String?
+  /// On the message router's question: answers the user can pick instead of typing one.
+  let choices: [String]?
+  /// On a `user` item the message router delivered after a question: the same words already
+  /// show in the inbox, so the merged list leaves this copy out.
+  let mirror: Bool?
 
   var isRunning: Bool { status == "running" }
 
@@ -164,8 +172,12 @@ struct Router: Decodable, Equatable, Identifiable, Hashable {
   let archivedAt: String?
   let createdAt: String
   let updatedAt: String
+  /// The single-thread inbox: messages sent to it go to the Mac's message router, which
+  /// places each in a thread or asks first. Absent from a Mac that predates the mode.
+  let inbox: Bool?
 
   var isRunning: Bool { status == "running" }
+  var isInbox: Bool { inbox == true }
 }
 
 struct WorkerReport: Decodable, Equatable, Hashable {
@@ -244,6 +256,9 @@ struct HostSnapshot: Decodable {
   let projects: [Project]
   let routers: [Router]
   let workers: [Worker]
+  /// Whether the Mac runs one conversation (its Settings → Features). Absent from a Mac
+  /// that predates the mode, which shows threads.
+  let singleThread: Bool?
 }
 
 /// A host event, as `AppEvent` in `shared/app.ts`; the ones the phone does not show are `.other`.
@@ -254,6 +269,8 @@ enum HostEvent {
   case worker(Worker)
   case session(Session)
   case sessionRemoved(String)
+  /// The Mac switched between one conversation and separate threads.
+  case conversationMode(singleThread: Bool)
   case other
 
   static func decode(_ data: Data) -> HostEvent {
@@ -264,6 +281,7 @@ enum HostEvent {
     struct WorkerEvent: Decodable { let worker: Worker }
     struct SessionEvent: Decodable { let session: Session }
     struct Removed: Decodable { let sessionId: String }
+    struct Mode: Decodable { let singleThread: Bool }
     let decoder = JSONDecoder()
     guard let type = try? decoder.decode(Envelope.self, from: data).type else { return .other }
     switch type {
@@ -273,6 +291,7 @@ enum HostEvent {
     case "worker": return (try? decoder.decode(WorkerEvent.self, from: data)).map { .worker($0.worker) } ?? .other
     case "session": return (try? decoder.decode(SessionEvent.self, from: data)).map { .session($0.session) } ?? .other
     case "removed": return (try? decoder.decode(Removed.self, from: data)).map { .sessionRemoved($0.sessionId) } ?? .other
+    case "conversation-mode": return (try? decoder.decode(Mode.self, from: data)).map { .conversationMode(singleThread: $0.singleThread) } ?? .other
     default: return .other
     }
   }

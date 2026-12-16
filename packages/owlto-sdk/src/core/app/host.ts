@@ -377,8 +377,14 @@ export class OwltoHost {
     if (routerChanged) this.router?.settingsChanged()
     return saved
   }
+  /**
+   * In single-thread mode a thread without a project is the device's inbox, so the user's next
+   * message, from this Mac, a phone, or another Mac's hand-off, goes to the message router.
+   */
   createThread(input: CreateThread): Router {
-    return this.requireRouter().createThread(input)
+    const router = this.requireRouter()
+    if (!input.projectId && router.singleThread()) return router.inbox()
+    return router.createThread(input)
   }
   threadItems(input: ThreadItemsRequest): ThreadItem[] {
     return this.requireRouter().items(input.routerId, input.after)
@@ -654,12 +660,22 @@ export class OwltoHost {
   folderFor(target: FolderTarget): string {
     if (target.kind === 'workspace') return this.workspaceFolder()
     if (target.kind === 'apps') return this.appsFolder()
+    if (target.kind === 'inboxRouter') {
+      const folder = this.inboxRouterFolder()
+      if (!folder) throw new OwltoError('request_unavailable', 'The message router is not running.')
+      // The router writes its notes on first use; the folder opens before that too.
+      mkdirSync(folder, { recursive: true })
+      return folder
+    }
     const project = this.codex.snapshot().projects.find((p) => p.id === target.projectId)
     if (!project) throw new OwltoError('request_unavailable', 'That project no longer exists.')
     return project.path
   }
   projectsFolder(): string {
     return this.projectsHome
+  }
+  inboxRouterFolder(): string | null {
+    return this.router?.inboxFolder() ?? null
   }
   /** Where workers run tasks that belong to no project: the user's pick, else the default. */
   workspaceFolder(): string {

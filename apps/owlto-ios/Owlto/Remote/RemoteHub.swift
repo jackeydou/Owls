@@ -37,8 +37,11 @@ final class RemoteHub {
   private(set) var paths: [String: LinkPath] = [:]
   /// A pairing that just finished, until the user compares its safety code with the Mac's.
   var justPaired: PairResult?
-  /// The Mac whose threads the app shows.
-  var selectedHostId: String?
+  /// The Mac the app shows and sends to: its threads, what waits on the user there, and
+  /// where a new message goes. Saved on this phone.
+  var selectedHostId: String? {
+    didSet { deviceStore.currentDevice = selectedHostId }
+  }
 
   private let deviceStore: DeviceStore
   private var links: [String: Link] = [:]
@@ -65,14 +68,6 @@ final class RemoteHub {
   private static let relayHeadStart: TimeInterval = 0.3
   /// The APNs token, hex, once iOS hands it over; sent to each Mac with `registerPush`.
   private var pushToken: String?
-  /// The Macs the thread list shows: nil for all of them. Saved on this phone.
-  var threadDevices: [String]? {
-    didSet { deviceStore.threadDevices = threadDevices }
-  }
-  /// The Mac the last new thread started on. Saved on this phone.
-  var newThreadDevice: String? {
-    didSet { deviceStore.newThreadDevice = newThreadDevice }
-  }
   /// A pending reload of a Mac's asks, so a burst of events reloads them once.
   private var askReloads: [String: Task<Void, Never>] = [:]
   /// Coalesces ask-touching events, as `ASK_RELOAD_MS` does on the desktop.
@@ -83,9 +78,8 @@ final class RemoteHub {
   init(deviceStore: DeviceStore = DeviceStore()) {
     self.deviceStore = deviceStore
     hosts = deviceStore.hosts()
-    selectedHostId = hosts.first?.deviceId
-    threadDevices = deviceStore.threadDevices
-    newThreadDevice = deviceStore.newThreadDevice
+    let saved = deviceStore.currentDevice
+    selectedHostId = hosts.contains { $0.deviceId == saved } ? saved : hosts.first?.deviceId
     for host in hosts { stores[host.deviceId] = HostStore(deviceId: host.deviceId) }
   }
 

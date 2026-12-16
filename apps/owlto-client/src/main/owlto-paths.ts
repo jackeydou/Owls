@@ -127,6 +127,11 @@ export function threadTitlesHome(dataRoot = getDataRoot()): string {
   return join(dataRoot, 'thread-titles')
 }
 
+/** The single-thread message router's folder: MEMORY.md, daily summaries, and its log. */
+export function inboxRouterHome(dataRoot = getDataRoot()): string {
+  return join(dataRoot, 'inbox-router')
+}
+
 function bootstrapPath(): string {
   return join(app.getPath('userData'), BOOTSTRAP_FILENAME)
 }

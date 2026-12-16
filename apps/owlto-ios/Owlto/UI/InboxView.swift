@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Everything waiting on the user across every paired Mac. The first one is a card that can be
+/// Everything waiting on the user on the Mac the app shows; the device chip at the top
+/// switches Macs and marks one with something waiting. The first one is a card that can be
 /// answered where it stands; the rest wait under it, and tapping one opens a sheet with the
 /// details and the buttons.
 struct InboxView: View {
@@ -11,10 +12,11 @@ struct InboxView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
-    let items = hub.attention
+    let items = hub.shownAttention
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        PageHeader(title: "Needs You", count: items.isEmpty ? nil : items.count)
+        DeviceHead()
+        PageHeader(title: "Needs You", count: items.isEmpty ? nil : items.count, settings: false)
         if sizeClass == .regular, items.count > 1, split.leading > 24 {
           // Room for two: a card on each side of the middle (an iPhone Duo's hinge), each
           // answered where it stands.
@@ -75,9 +77,8 @@ struct InboxView: View {
     }
   }
 
-  private func hostName(_ item: AttentionItem) -> String? {
-    hub.hosts.count > 1 ? hub.hosts.first { $0.deviceId == item.hostId }?.name : nil
-  }
+  /// The list is one Mac's, which the chip above names.
+  private func hostName(_ item: AttentionItem) -> String? { nil }
 }
 
 /// The request at the head of the inbox, large enough to decide on: who asks, what for, the

@@ -9,6 +9,7 @@ import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
 import { NewThreadDevice } from '../remote/NewThreadDevice'
 import { useViewingRemote } from '../remote/viewing'
+import { useSingleThread, useViewedSingleThread } from './single-thread'
 import './thread-agent-bar.css'
 
 type EngineAgent = Exclude<RouterEngineId, 'owlto'>
@@ -47,12 +48,16 @@ function useEngineLabels(engine: RouterEngineId, model: string | null) {
  */
 export function ThreadBar({ router }: { router: Router | undefined }) {
   const { t } = useTranslation()
+  // The device list in this Mac's sidebar picks the device, and a device that runs one
+  // conversation has no new thread to place.
+  const viewedSingle = useViewedSingleThread()
+  const single = useSingleThread() || viewedSingle
   return (
     <div className="thread-bar">
       {/* biome-ignore lint/a11y/useSemanticElements: a labelled toolbar of menu buttons, not a form fieldset. */}
       <div className="thread-bar-pill" role="group" aria-label={t('threadAgent.label')}>
         <ThreadAgent router={router} />
-        <NewThreadDevice router={router} />
+        {single ? null : <NewThreadDevice router={router} />}
       </div>
     </div>
   )
@@ -87,7 +92,7 @@ function LockedAgent({ engine, model }: { engine: RouterEngineId; model: string 
   )
 }
 
-function AgentPicker() {
+export function AgentPicker() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const save = useAppStore((s) => s.saveSettings)

@@ -29,6 +29,7 @@ export function serverHomes(dataRoot: string): CoreHomes {
     memoryDreaming: join(dataRoot, 'memory-dreaming'),
     miniappAi: join(dataRoot, 'miniapp-ai'),
     threadTitles: join(dataRoot, 'thread-titles'),
+    inboxRouter: join(dataRoot, 'inbox-router'),
     analyticsIdentity: join(dataRoot, 'analytics.json')
   }
 }

@@ -8,40 +8,35 @@ struct FleetThread: Identifiable, Hashable {
   var id: String { router.id }
 }
 
-/// Every paired Mac at once: the merged thread list, its filter, and the asks between Macs.
-/// The desktop's `remote/fleet.ts` does the same for a Mac that drives other devices.
+/// Every paired Mac at once: the Mac the app shows, its threads, and the asks between Macs.
+/// The phone shows one Mac at a time, since a message has to name the Mac it goes to; the
+/// desktop's `remote/fleet.ts` keeps the same state for a Mac that drives other devices.
 extension RemoteHub {
   /// More than one Mac is paired, so the phone has to tell them apart.
   var isMultiDevice: Bool { hosts.count > 1 }
 
-  /// The Macs the thread list shows: the saved filter, less Macs no longer paired; with none
-  /// left, all of them. In pairing order.
-  var shownDeviceIds: [String] {
-    let paired = hosts.map(\.deviceId)
-    guard let filter = threadDevices else { return paired }
-    let shown = paired.filter { filter.contains($0) }
-    return shown.isEmpty ? paired : shown
+  /// The Mac the app shows, as a list for the views that gather over Macs.
+  var shownDeviceIds: [String] { selectedHost.map { [$0.deviceId] } ?? [] }
+
+  /// Shows a Mac: its threads, what waits on the user there, and where messages go.
+  func show(_ deviceId: String) {
+    guard hosts.contains(where: { $0.deviceId == deviceId }) else { return }
+    selectedHostId = deviceId
   }
 
-  /// Whether the filter leaves any Mac out.
-  var isFiltered: Bool { shownDeviceIds.count < hosts.count }
+  /// Whether a Mac runs one conversation, so the phone shows its threads merged.
+  func isSingleThread(_ deviceId: String) -> Bool { stores[deviceId]?.singleThread == true }
 
-  /// Shows or hides one Mac in the list. Showing every Mac, or hiding the last one shown,
-  /// clears the filter.
-  func toggleShown(_ deviceId: String) {
-    var shown = Set(shownDeviceIds)
-    if !isFiltered {
-      shown = [deviceId]
-    } else if shown.contains(deviceId) {
-      shown.remove(deviceId)
-    } else {
-      shown.insert(deviceId)
-    }
-    let all = Set(hosts.map(\.deviceId))
-    threadDevices = shown.isEmpty || shown == all ? nil : hosts.map(\.deviceId).filter { shown.contains($0) }
+  /// What waits on the user on the Mac the app shows.
+  var shownAttention: [AttentionItem] {
+    guard let id = selectedHost?.deviceId else { return [] }
+    return stores[id]?.attention ?? []
   }
 
-  func showAllDevices() { threadDevices = nil }
+  /// Whether a Mac the app does not show has something waiting on the user.
+  var waitingElsewhere: Bool {
+    hosts.contains { $0.deviceId != selectedHost?.deviceId && !(stores[$0.deviceId]?.attention.isEmpty ?? true) }
+  }
 
   var offlineCount: Int { hosts.filter { status(of: $0.deviceId) == .offline }.count }
 
@@ -76,7 +71,7 @@ extension RemoteHub {
     return byId.values.map(\.thread).sorted { ($0.router.updatedAt, $0.id) > ($1.router.updatedAt, $1.id) }
   }
 
-  /// The merged list as the filter leaves it.
+  /// The threads of the Mac the app shows.
   var shownThreads: [FleetThread] {
     let shown = Set(shownDeviceIds)
     return allThreads.filter { shown.contains($0.hostId) }
@@ -92,17 +87,5 @@ extension RemoteHub {
   /// The asks a thread sent, oldest first, for its header and the fold.
   func outgoingAsks(hostId: String, routerId: String) -> [PeerAskLink] {
     askLinks.filter { $0.fromDeviceId == hostId && $0.fromRouterId == routerId }.reversed()
-  }
-
-  /// Where a new thread starts unless the user picks another Mac: the Mac the list is
-  /// filtered to, else the last one used, else the first that is online. A Mac that cannot
-  /// be reached is skipped while another can.
-  var defaultNewThreadDevice: String? {
-    let shown = shownDeviceIds
-    let candidates = [shown.count == 1 ? shown.first : nil, newThreadDevice].compactMap { $0 }
-    if let pick = candidates.first(where: { id in hosts.contains { $0.deviceId == id } && status(of: id) != .offline }) {
-      return pick
-    }
-    return hosts.first { status(of: $0.deviceId) != .offline }?.deviceId ?? shown.first
   }
 }

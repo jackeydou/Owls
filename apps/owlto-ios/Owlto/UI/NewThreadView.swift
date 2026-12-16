@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// A thread not started yet: what the dock's + opens, with no question asked first. With
-/// several Macs paired, the composer's chip says which Mac the thread starts on: the one
-/// the list is filtered to, else the last one used. The first message creates the thread on
-/// that Mac and sends itself there; from then on the thread belongs to that Mac.
+/// A thread not started yet: what the dock's + opens, with no question asked first. It starts
+/// on the Mac the app shows, which the placeholder names. The first message creates the
+/// thread on that Mac and sends itself there; from then on the thread belongs to that Mac.
 struct NewThreadView: View {
   var created: (ThreadRoute) -> Void
   @Environment(RemoteHub.self) private var hub
   @Environment(AppNav.self) private var nav
-  @State private var deviceId: String?
   @State private var draft = ""
   @State private var attachments: [PendingAttachment] = []
   @State private var error: String?
@@ -29,13 +27,12 @@ struct NewThreadView: View {
         if let fold { Color.clear.frame(height: fold.hinge) }
         Composer(
           text: $draft,
-          placeholder: "Message the Router…",
+          placeholder: placeholder,
           sendLabel: "Send to the Router",
           send: send,
           onError: { error = describe($0) },
           attachments: $attachments,
-          quotes: nil,
-          accessory: hub.isMultiDevice ? AnyView(DeviceChoiceChip(deviceId: $deviceId)) : nil
+          quotes: nil
         )
       }
       .frame(height: fold?.below, alignment: .top)
@@ -44,17 +41,18 @@ struct NewThreadView: View {
     .background(Theme.background)
     .navigationTitle("New thread")
     .navigationBarTitleDisplayMode(.inline)
-    .onAppear { if deviceId == nil { deviceId = hub.defaultNewThreadDevice } }
-    // A Mac that drops away while the draft is open gives way to one that can be reached.
-    .onChange(of: deviceId.map { hub.status(of: $0) }) { _, status in
-      if status == .offline, let other = hub.defaultNewThreadDevice, other != deviceId { deviceId = other }
-    }
+    .deviceHeader(hostId: hub.selectedHost?.deviceId ?? "")
     .errorToast($error)
+  }
+
+  private var placeholder: LocalizedStringKey {
+    guard let name = hub.selectedHost?.name else { return "Message the Router…" }
+    return "Message \(name)…"
   }
 
   private func send() async throws {
     let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty || !attachments.isEmpty, let hostId = deviceId ?? hub.defaultNewThreadDevice else { return }
+    guard !text.isEmpty || !attachments.isEmpty, let hostId = hub.selectedHost?.deviceId else { return }
     nav.creatingThread = true
     defer { nav.creatingThread = false }
     let route: ThreadRoute
@@ -70,7 +68,6 @@ struct NewThreadView: View {
     var params: [String: Any] = ["routerId": route.routerId, "commandId": UUID().uuidString.lowercased(), "text": text]
     if !staged.isEmpty { params["attachments"] = staged }
     try await hub.sendRouter(hostId, params)
-    hub.newThreadDevice = hostId
     draft = ""
     attachments = []
     created(route)

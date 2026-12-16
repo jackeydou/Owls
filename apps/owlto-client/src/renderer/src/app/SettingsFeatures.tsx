@@ -21,6 +21,20 @@ export function FeaturesSettingsPane() {
     <section className="owlto-settings-section owlto-features">
       <h2>{t('features.title')}</h2>
 
+      <h3 className="owlto-settings-heading">{t('features.conversation')}</h3>
+      <SettingRow
+        label={t('features.singleThread')}
+        htmlFor="features-single-thread"
+        beta
+        description={t('features.singleThreadHelp')}
+      >
+        <Switch
+          id="features-single-thread"
+          checked={features.singleThread}
+          onCheckedChange={(on) => void saveFeature('singleThread', on)}
+        />
+      </SettingRow>
+
       <h3 className="owlto-settings-heading">{t('memory.title')}</h3>
       <SettingRow
         label={t('features.memoryPage')}

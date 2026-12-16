@@ -1,3 +1,4 @@
+import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   AutomationIcon,
   CardsIcon,
@@ -19,6 +20,7 @@ import { DeviceFilter } from '../remote/DeviceFilter'
 import { DeviceGlyphIcon, useDeviceIcon } from '../remote/device-icon'
 import {
   type FleetThread,
+  type FleetThreadState,
   inFilter,
   mergeFleet,
   threadState,
@@ -32,7 +34,10 @@ import { usageSummaryRows, useUsageStore, watchUsage } from '../usage/store'
 import { UsagePanel } from '../usage/UsagePanel'
 import { UsageSummary } from '../usage/UsageSummary'
 import { byRecent, threadTitle, useThreadTitle } from './activity'
+import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
+import { useSingleThread } from './single-thread'
+import './single-thread.css'
 import { useRouterStore } from './store'
 import { ThreadMenu, useThreadMenu } from './ThreadMenu'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
@@ -110,14 +115,24 @@ function ThreadEntry({ entry, deviceColumn }: { entry: FleetThread; deviceColumn
     </>
   )
 }
+/** A paired device that runs one conversation, listed as one row among the threads. */
+type DeviceEntry = {
+  owner: string
+  name: string
+  state: FleetThreadState
+  /** Its latest activity, to place it among the threads. */
+  updatedAt: string
+}
+type ListEntry = { thread: FleetThread } | { device: DeviceEntry }
+
 /** A labeled group of thread rows; Pinned and the rest share one scrolling column. */
 function ThreadGroup({
   label,
-  threads,
+  entries,
   deviceColumn
 }: {
   label: string
-  threads: FleetThread[]
+  entries: ListEntry[]
   deviceColumn: boolean
 }) {
   return (
@@ -126,9 +141,23 @@ function ThreadGroup({
         <h2>{label}</h2>
       </header>
       <div className="router-sidebar-list">
-        {threads.map((entry) => (
-          <ThreadEntry key={entry.router.id} entry={entry} deviceColumn={deviceColumn} />
-        ))}
+        {entries.map((entry) =>
+          'thread' in entry ? (
+            <ThreadEntry
+              key={entry.thread.router.id}
+              entry={entry.thread}
+              deviceColumn={deviceColumn}
+            />
+          ) : (
+            <DeviceRow
+              key={entry.device.owner}
+              owner={entry.device.owner}
+              deviceId={entry.device.owner}
+              name={entry.device.name}
+              state={entry.device.state}
+            />
+          )
+        )}
       </div>
     </section>
   )
@@ -159,6 +188,158 @@ function useListedThreads(): { threads: FleetThread[]; fleet: boolean } {
   )
   return { threads, fleet }
 }
+/** Whether a thread shows in a list: it has a first message, and is not archived or an inbox. */
+function listable(router: FleetThread['router']): boolean {
+  // The single-thread inbox holds only the message router's questions.
+  return Boolean(router.itemCount) && !router.archivedAt && !router.inbox
+}
+/** The busiest state among a device's threads. */
+function deviceState(threads: FleetThread[], owner: string | null): FleetThreadState {
+  const states = threads.filter((x) => x.owner === owner).map((x) => x.state)
+  return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
+}
+/** Shows a device in the window first, then runs `show` there. */
+async function onDevice(owner: string | null, show: () => void): Promise<void> {
+  const { viewDevice } = useAppStore.getState()
+  if (viewingDevice() !== owner) await viewDevice(owner)
+  show()
+}
+
+/**
+ * One device's row: its one conversation when it runs in single-thread mode, else a heading
+ * for its threads with a + that starts one there. `owner` is null for this Mac.
+ */
+function DeviceRow({
+  owner,
+  deviceId,
+  name,
+  state,
+  onNew,
+  latest,
+  offline = false
+}: {
+  owner: string | null
+  deviceId: string
+  name: string
+  state: FleetThreadState
+  /** A paired device that is not reachable now: nothing can start there. */
+  offline?: boolean
+  /** Starts a thread on the device; only a device that keeps threads has one. */
+  onNew?: () => void
+  /** The device's latest thread, which the row opens when the device keeps threads. */
+  latest?: FleetThread
+}) {
+  const { t } = useTranslation()
+  const icon = useDeviceIcon({ deviceId, key: deviceId, kind: 'mac' })
+  const here = useViewingStore((s) => s.deviceId === owner)
+  // A device that keeps threads marks its open thread instead.
+  const current = useAppStore((s) => here && s.view === 'chat' && !onNew)
+  const label = state ? t(`thread.state.${state}`, { title: name }) : name
+  return (
+    <div className="router-device-line">
+      <button
+        type="button"
+        className="router-thread router-device-row"
+        aria-label={label}
+        aria-current={current || undefined}
+        onClick={() =>
+          void (latest
+            ? openThread(latest)
+            : onDevice(owner, () =>
+                onNew ? useAppStore.getState().newThread() : useAppStore.getState().showChat()
+              ))
+        }
+      >
+        <DeviceGlyphIcon icon={icon} size={16} label={name} />
+        <span>{name}</span>
+        {state ? <i className={state} aria-hidden /> : null}
+      </button>
+      {onNew ? (
+        <IconButton
+          size="sm"
+          className="router-device-new"
+          label={t('singleThread.newOn', { device: name })}
+          tooltip={t('singleThread.newOn', { device: name })}
+          icon={<PlusIcon size={15} />}
+          disabled={offline}
+          onClick={onNew}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Single-thread mode lists devices instead of threads, this Mac first, then the paired Macs
+ * when the window shows them all. A device that runs one conversation is one row; a device
+ * that keeps threads, as it runs them, has a + and lists its threads while the window shows it.
+ */
+function DeviceConversations({ threads, fleet }: { threads: FleetThread[]; fleet: boolean }) {
+  const { t } = useTranslation()
+  const overview = useRemoteStore((s) => s.overview)
+  const remote = useFleetStore((s) => s.remote)
+  const viewing = useViewingStore((s) => s.deviceId)
+  const rows = useMemo(() => {
+    const local = {
+      owner: null,
+      deviceId: overview?.deviceId ?? 'local',
+      name: overview?.deviceName ?? t('singleThread.thisDevice'),
+      state: deviceState(threads, null),
+      offline: false,
+      single: true
+    }
+    const others = fleet
+      ? [...(overview?.devices ?? [])]
+          .sort((a, b) => a.name.localeCompare(b.name) || a.deviceId.localeCompare(b.deviceId))
+          .map((d) => ({
+            owner: d.deviceId,
+            deviceId: d.deviceId,
+            name: d.name,
+            state: deviceState(threads, d.deviceId),
+            offline: d.status !== 'online',
+            single: remote[d.deviceId]?.singleThread ?? false
+          }))
+      : []
+    return [local, ...others].map((row) => {
+      const own = row.single
+        ? []
+        : threads
+            .filter((x) => x.owner === row.owner && listable(x.router))
+            .sort((a, b) => byRecent(a.router, b.router))
+      return { ...row, own }
+    })
+  }, [overview, threads, fleet, remote, t])
+  return (
+    <section className="router-sidebar-group" aria-label={t('singleThread.devices')}>
+      <header>
+        <h2>{t('singleThread.devices')}</h2>
+      </header>
+      <div className="router-sidebar-list">
+        {rows.map(({ own, single, ...row }) => (
+          <div key={row.deviceId} className="router-device-group">
+            <DeviceRow
+              {...row}
+              onNew={
+                single
+                  ? undefined
+                  : () => void onDevice(row.owner, () => useAppStore.getState().newThread())
+              }
+              latest={single || viewing === row.owner ? undefined : own[0]}
+            />
+            {!single && viewing === row.owner && own.length ? (
+              <div className="router-device-threads">
+                {own.map((entry) => (
+                  <ThreadEntry key={entry.router.id} entry={entry} deviceColumn={false} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 /** Hovering shows each agent's tightest limit; a click opens the full Usage popover above it. */
 function UsageEntry() {
   const { t } = useTranslation()
@@ -223,16 +404,34 @@ export function Sidebar() {
   const { showMap, showCards, showProjects, showAutomations, showSettings, newThread } =
     useAppStore()
   const { threads: all, fleet } = useListedThreads()
+  const single = useSingleThread()
   const filter = useDeviceFilter()
   const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
+  const fleetDevices = useFleetStore((s) => s.remote)
+  const deviceNames = useRemoteStore((s) => s.overview?.devices)
   // A thread exists once it has its first message; this hides one whose send failed.
   // Archived threads are listed in Settings instead.
   // Pinned threads keep the order they were pinned in, newest first.
+  // A paired device that runs one conversation shows as one row in place of its threads.
   const { pinned, threads } = useMemo(() => {
+    const singleOwner = (owner: string | null) =>
+      owner !== null && fleetDevices[owner]?.singleThread
     const listed = all.filter(
       ({ router, owner }) =>
-        router.itemCount && !router.archivedAt && (!fleet || inFilter(filter, owner, localId))
+        listable(router) && !singleOwner(owner) && (!fleet || inFilter(filter, owner, localId))
     )
+    const devices: DeviceEntry[] = (fleet ? (deviceNames ?? []) : [])
+      .filter((d) => singleOwner(d.deviceId) && inFilter(filter, d.deviceId, localId))
+      .map((d) => ({
+        owner: d.deviceId,
+        name: d.name,
+        state: deviceState(all, d.deviceId),
+        updatedAt: all
+          .filter((x) => x.owner === d.deviceId && !x.router.archivedAt)
+          .reduce((latest, x) => (x.router.updatedAt > latest ? x.router.updatedAt : latest), '')
+      }))
+    const at = (entry: ListEntry) =>
+      'thread' in entry ? entry.thread.router.updatedAt : entry.device.updatedAt
     return {
       pinned: listed
         .filter(({ router }) => router.pinnedAt)
@@ -240,12 +439,17 @@ export function Sidebar() {
           (a, b) =>
             (b.router.pinnedAt ?? '').localeCompare(a.router.pinnedAt ?? '') ||
             byRecent(a.router, b.router)
-        ),
-      threads: listed
-        .filter(({ router }) => !router.pinnedAt)
-        .sort((a, b) => byRecent(a.router, b.router))
+        )
+        .map((thread): ListEntry => ({ thread })),
+      threads: [
+        ...listed
+          .filter(({ router }) => !router.pinnedAt)
+          .sort((a, b) => byRecent(a.router, b.router))
+          .map((thread): ListEntry => ({ thread })),
+        ...devices.map((device): ListEntry => ({ device }))
+      ].sort((a, b) => at(b).localeCompare(at(a)))
     }
-  }, [all, fleet, filter, localId])
+  }, [all, fleet, filter, localId, fleetDevices, deviceNames])
   // With one device left in the filter, the device column says nothing.
   const deviceColumn = fleet && filter?.length !== 1
   const mine = remote && !fleet
@@ -264,17 +468,19 @@ export function Sidebar() {
   return (
     <nav className="router-sidebar" style={{ width }} aria-label={t('router.sidebar')}>
       <div className="router-sidebar-head" />
-      {fleet ? <DeviceFilter threads={all} /> : null}
-      <button
-        type="button"
-        className="router-sidebar-item router-sidebar-action"
-        aria-current={drafting || undefined}
-        onClick={() => void startThread()}
-      >
-        <PlusIcon size={17} />
-        <span>{t('thread.new')}</span>
-        <kbd>⌘ N</kbd>
-      </button>
+      {fleet && !single ? <DeviceFilter threads={all} /> : null}
+      {single ? null : (
+        <button
+          type="button"
+          className="router-sidebar-item router-sidebar-action"
+          aria-current={drafting || undefined}
+          onClick={() => void startThread()}
+        >
+          <PlusIcon size={17} />
+          <span>{t('thread.new')}</span>
+          <kbd>⌘ N</kbd>
+        </button>
+      )}
       <button
         type="button"
         className="router-sidebar-item router-sidebar-action"
@@ -319,25 +525,32 @@ export function Sidebar() {
           </button>
         </>
       )}
-      <div className="router-sidebar-threads owlto-scrollbar-none">
-        {pinned.length ? (
-          <ThreadGroup
-            label={t('threadActions.pinned')}
-            threads={pinned}
-            deviceColumn={deviceColumn}
-          />
-        ) : null}
-        {threads.length ? (
-          <ThreadGroup label={t('thread.title')} threads={threads} deviceColumn={deviceColumn} />
-        ) : pinned.length ? null : (
-          <section className="router-sidebar-group" aria-label={t('thread.title')}>
-            <header>
-              <h2>{t('thread.title')}</h2>
-            </header>
-            <p>{t('thread.none')}</p>
-          </section>
-        )}
-      </div>
+      {single ? (
+        <div className="router-sidebar-threads router-sidebar-single owlto-scrollbar-none">
+          <DeviceConversations threads={all} fleet={fleet} />
+          <ProjectsPane foldedByDefault />
+        </div>
+      ) : (
+        <div className="router-sidebar-threads owlto-scrollbar-none">
+          {pinned.length ? (
+            <ThreadGroup
+              label={t('threadActions.pinned')}
+              entries={pinned}
+              deviceColumn={deviceColumn}
+            />
+          ) : null}
+          {threads.length ? (
+            <ThreadGroup label={t('thread.title')} entries={threads} deviceColumn={deviceColumn} />
+          ) : pinned.length ? null : (
+            <section className="router-sidebar-group" aria-label={t('thread.title')}>
+              <header>
+                <h2>{t('thread.title')}</h2>
+              </header>
+              <p>{t('thread.none')}</p>
+            </section>
+          )}
+        </div>
+      )}
       {mine ? null : <UsageEntry />}
       <button
         type="button"

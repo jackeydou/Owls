@@ -69,6 +69,7 @@ import {
   browserHome,
   faviconsHome,
   getDataRoot,
+  inboxRouterHome,
   memoryDreamingHome,
   miniappAiHome,
   miniappsHome,
@@ -280,6 +281,7 @@ void app
         memoryDreaming: memoryDreamingHome(root),
         miniappAi: miniappAiHome(root),
         threadTitles: threadTitlesHome(root),
+        inboxRouter: inboxRouterHome(root),
         analyticsIdentity: analyticsIdentityPath(root)
       },
       cipher: safeStorageCipher,

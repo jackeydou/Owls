@@ -10,6 +10,8 @@ final class AppNav {
   var showSettings = false
   var newThreadTick = 0
   var newNoteTick = 0
+  /// A thread to open on Threads, picked somewhere else (the devices sheet).
+  var openThread: ThreadRoute?
   /// A thread is being created on the Mac; the dock's button spins meanwhile.
   var creatingThread = false
 }
@@ -77,9 +79,11 @@ private struct SideDockHost: ViewModifier {
 }
 
 /// The places and one round button for a new thread or note, in place of the system tab bar: a
-/// floating bar at the bottom of each tab's first page, or, with `vertical`, a column for the
-/// system's bar at the side, which also carries Settings. The places are icons only; Notes is
-/// one of them only while it is switched on in Settings.
+/// small pill centered at the bottom of each tab's first page with the button at the right,
+/// or, with `vertical`, a full-size column for the system's bar at the side, which also
+/// carries Settings. The places are icons only; Notes is one of them only while it is
+/// switched on in Settings. A Mac that runs one conversation has no new thread: its message
+/// field stands above the pill instead.
 struct Dock: View {
   var vertical = false
   @Environment(AppNav.self) private var nav
@@ -90,31 +94,35 @@ struct Dock: View {
     if vertical {
       VStack(spacing: 10) {
         SettingsButton(always: true)
-        newButton
+        if showsNew { newButton }
         VStack(spacing: 4) { items }
           .padding(4)
           .owlCard(Theme.card, radius: 26, stroke: Theme.border.opacity(0.6))
       }
       .padding(.bottom, 8)
     } else {
-      HStack(spacing: 10) {
-        HStack(spacing: 4) { items }
-          .padding(.horizontal, 8)
-          .frame(height: 60)
-          .owlCard(Theme.card, radius: 30, stroke: Theme.border.opacity(0.6))
-        Spacer(minLength: 0)
-        newButton
-      }
-      .frame(maxWidth: 460)
-      .padding(.horizontal, 16)
-      .padding(.bottom, 8)
+      HStack(spacing: 2) { items }
+        .padding(4)
+        .owlCard(Theme.card, radius: 20, stroke: Theme.border.opacity(0.6))
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+          if showsNew { newButton }
+        }
+        .frame(maxWidth: 460, minHeight: 48)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
+  }
+
+  /// A new note on Notes; a new thread elsewhere, unless the Mac runs one conversation.
+  private var showsNew: Bool {
+    nav.tab == .notes || !(hub.selectedHost.map { hub.isSingleThread($0.deviceId) } ?? false)
   }
 
   @ViewBuilder
   private var items: some View {
     item(.threads, title: "Threads", systemImage: "bubble.left")
-    item(.inbox, title: "Needs You", systemImage: "tray", badge: hub.attention.count)
+    item(.inbox, title: "Needs You", systemImage: "tray", badge: hub.shownAttention.count)
     if notesTab { item(.notes, title: "Notes", systemImage: "doc.text") }
   }
 
@@ -124,13 +132,13 @@ struct Dock: View {
       nav.tab = tab
     } label: {
       Image(systemName: systemImage)
-        .font(.system(size: 17, weight: .semibold))
+        .font(.system(size: vertical ? 17 : 15, weight: .semibold))
         .foregroundStyle(selected ? Theme.foreground : Theme.secondary)
-        .frame(minWidth: vertical ? 44 : 64, minHeight: 44)
+        .frame(minWidth: vertical ? 44 : 52, minHeight: vertical ? 44 : 32)
         .background(selected ? Theme.raised : .clear, in: Capsule())
         .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
         .overlay(alignment: .topTrailing) {
-          if badge > 0 { count(badge).offset(x: vertical ? 3 : -8, y: vertical ? -1 : 4) }
+          if badge > 0 { count(badge).offset(x: vertical ? 3 : 4, y: vertical ? -1 : -6) }
         }
         .contentShape(Capsule())
     }
@@ -163,12 +171,12 @@ struct Dock: View {
         if nav.creatingThread {
           ProgressView().tint(Theme.onPrimary)
         } else {
-          Image(systemName: "plus").font(.system(size: 20, weight: .bold))
+          Image(systemName: "plus").font(.system(size: vertical ? 20 : 18, weight: .bold))
         }
       }
       .foregroundStyle(Theme.onPrimary)
-      .frame(width: vertical ? 52 : 60, height: vertical ? 52 : 60)
-      .owlCard(Theme.primary, radius: 30)
+      .frame(width: vertical ? 52 : 48, height: vertical ? 52 : 48)
+      .owlCard(Theme.primary, radius: vertical ? 26 : 24)
     }
     .buttonStyle(PressStyle())
     .disabled(nav.creatingThread || (!note && hub.selectedHost == nil))
@@ -213,10 +221,12 @@ struct SettingsButton: View {
   }
 }
 
-/// A tab's own title row: the large title, an optional count, and Settings.
+/// A tab's own title row: the large title, an optional count, and Settings unless the page
+/// has it in a row above.
 struct PageHeader: View {
   let title: LocalizedStringKey
   var count: Int?
+  var settings = true
   @Environment(\.sideDock) private var sideDock
 
   var body: some View {
@@ -236,7 +246,7 @@ struct PageHeader: View {
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
       Spacer(minLength: 8)
-      SettingsButton()
+      if settings { SettingsButton() }
     }
   }
 }

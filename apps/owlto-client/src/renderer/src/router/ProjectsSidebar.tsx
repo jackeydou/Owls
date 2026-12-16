@@ -13,7 +13,7 @@ import {
   XIcon
 } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
@@ -94,6 +94,9 @@ function WorkerRow({
     </li>
   )
 }
+/** Whether project rows start folded: the left sidebar's list in single-thread mode. */
+const FoldedByDefault = createContext(false)
+
 /** Workers an opened project lists at first, and how many more each "Load more" click adds. */
 const FIRST_WORKERS = 5
 const EARLIER_WORKERS = 10
@@ -119,7 +122,10 @@ function HomeRow({
   const { t } = useTranslation()
   // The same project or Workspace id can turn up on several devices.
   const foldKey = group.device ? `${group.device}:${entry.id}` : entry.id
-  const folded = useRouterStore((s) => s.foldedProjects.has(foldKey))
+  // The store keeps the rows the user turned from the list's default.
+  const foldedByDefault = useContext(FoldedByDefault)
+  const turned = useRouterStore((s) => s.foldedProjects.has(foldKey))
+  const folded = foldedByDefault ? !turned : turned
   const toggleProjectFold = useRouterStore((s) => s.toggleProjectFold)
   const [shown, setShown] = useState(FIRST_WORKERS)
   // Newest first, finished ones included, leaving out workers of archived threads.
@@ -361,25 +367,27 @@ export function useWorkspaceRefresh() {
  * The right-hand sidebar's projects list: the Workspace, then each project, with their
  * workers. With paired devices it follows the map: one group per device in the device filter.
  */
-export function ProjectsPane() {
+export function ProjectsPane({ foldedByDefault = false }: { foldedByDefault?: boolean }) {
   const { t } = useTranslation()
   const groups = useProjectGroups()
   useWorkspaceRefresh()
   return (
-    <section className="router-right-pane" aria-label={t('router.projectsPanel')}>
-      <header>
-        <h2>{t('router.projectsPanel')}</h2>
-        <AddProjectMenu />
-      </header>
-      <div className="router-sidebar-list">
-        {groups.map((group) =>
-          group.device ? (
-            <DeviceGroup key={group.device} group={group} />
-          ) : (
-            <GroupRows key="viewed" group={group} />
-          )
-        )}
-      </div>
-    </section>
+    <FoldedByDefault.Provider value={foldedByDefault}>
+      <section className="router-right-pane" aria-label={t('router.projectsPanel')}>
+        <header>
+          <h2>{t('router.projectsPanel')}</h2>
+          <AddProjectMenu />
+        </header>
+        <div className="router-sidebar-list">
+          {groups.map((group) =>
+            group.device ? (
+              <DeviceGroup key={group.device} group={group} />
+            ) : (
+              <GroupRows key="viewed" group={group} />
+            )
+          )}
+        </div>
+      </section>
+    </FoldedByDefault.Provider>
   )
 }
