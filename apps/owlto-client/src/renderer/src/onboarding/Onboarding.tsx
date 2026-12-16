@@ -1,6 +1,7 @@
 import { effectiveTiers, providerSchema } from '@owlto/sdk/shared/agents'
 import { guideSchema } from '@owlto/sdk/shared/app'
 import { ActionButton } from '@renderer/components/ui/action-button'
+import { BetaBadge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import {
   AppStoreIcon,
@@ -80,6 +81,76 @@ function Connections() {
         <p className="mt-4 text-muted-foreground">{t('guide.account')}</p>
       )}
     </>
+  )
+}
+
+/** Line drawings of each mode: a thread list beside one thread, or one list split by a wavy line. */
+function ModeSketch({ single }: { single: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 160 96"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+    >
+      {single ? (
+        <>
+          <path d="M44 16 H96 M44 26 H80" />
+          <path d="M116 38 H136" className="guide-mode-mine" />
+          <path
+            d="M20 50 q5 -5 10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0"
+            className="guide-mode-wave"
+          />
+          <path d="M44 64 H104 M44 74 H88" />
+          <path d="M108 86 H136" className="guide-mode-mine" />
+          <circle cx="32" cy="21" r="6" />
+          <circle cx="32" cy="69" r="6" />
+        </>
+      ) : (
+        <>
+          <path d="M44 0 V96" className="guide-mode-frame" />
+          <path d="M12 16 H32" className="guide-mode-mine" />
+          <path d="M12 30 H30 M12 44 H28 M12 58 H32" />
+          <path d="M64 22 H116 M64 32 H100" />
+          <path d="M120 52 H144" className="guide-mode-mine" />
+          <path d="M64 70 H124 M64 80 H108" />
+          <circle cx="56" cy="27" r="5" />
+          <circle cx="56" cy="75" r="5" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function ThreadMode() {
+  const { t } = useTranslation()
+  const settings = useAppStore((s) => s.settings)
+  const save = useAppStore((s) => s.saveSettings)
+  const single = settings.features.singleThread
+  return (
+    <div className="guide-modes" role="radiogroup" aria-label={t('guide.modes')}>
+      {([false, true] as const).map((on) => (
+        <label key={String(on)} className="guide-mode" data-selected={single === on}>
+          <ModeSketch single={on} />
+          <span className="guide-mode-name">
+            <input
+              type="radio"
+              name="guide-mode"
+              checked={single === on}
+              onChange={() =>
+                void save({ ...settings, features: { ...settings.features, singleThread: on } })
+              }
+            />
+            {t(on ? 'guide.mode.single' : 'guide.mode.threads')}
+            {on ? <BetaBadge /> : null}
+          </span>
+          <small className="guide-mode-help">
+            {t(on ? 'guide.mode.singleHelp' : 'guide.mode.threadsHelp')}
+          </small>
+        </label>
+      ))}
+    </div>
   )
 }
 
@@ -200,6 +271,8 @@ export function Onboarding() {
           <p>{t(`guide.${step}Body`)}</p>
           {step === 'agents' ? (
             <Connections />
+          ) : step === 'mode' ? (
+            <ThreadMode />
           ) : step === 'projects' ? (
             <Projects />
           ) : step === 'tiers' ? (
@@ -233,7 +306,7 @@ export function Onboarding() {
                 {t('guide.back')}
               </Button>
             ) : null}
-            {step === 'tiers' ? <small>{t('guide.saved')}</small> : null}
+            {step === 'tiers' || step === 'mode' ? <small>{t('guide.saved')}</small> : null}
             <span className="grow" />
             {step !== 'more' ? (
               <ActionButton size="sm" variant="ghost" onAction={() => leaveGuide()}>
