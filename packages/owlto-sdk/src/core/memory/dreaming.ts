@@ -44,8 +44,8 @@ export type DreamingDeps = {
   threads: () => Router[]
   /** A thread's saved items. */
   items: (threadId: string) => ThreadItem[]
-  /** A thread's worker reports after an Inbox `seq`, oldest first. */
-  reports: (threadId: string, after: number) => InboxEvent[]
+  /** A thread's worker reports and user messages after an Inbox `seq`, oldest first. */
+  events: (threadId: string, after: number) => InboxEvent[]
   worker: (workerId: string) => RouterWorker | undefined
   /** A worker session's items, for the worker's last messages. */
   sessionItems: (sessionId: string) => SessionItem[]
@@ -59,12 +59,22 @@ export type DreamingDeps = {
   now?: () => Date
 }
 
+type ReportEvent = Extract<InboxEvent, { kind: 'worker_report' }>
+type MessageEvent = Extract<InboxEvent, { kind: 'user_message' }> & { workerId: string }
 type Slice = {
   items: ThreadItem[]
-  reports: Extract<InboxEvent, { kind: 'worker_report' }>[]
+  reports: ReportEvent[]
+  /** What the user wrote in workers' panels, which the thread's items do not hold. */
+  messages: MessageEvent[]
   toItemRev: number
   toEventSeq: number
 }
+
+const empty = (slice: Slice) =>
+  !slice.items.length && !slice.reports.length && !slice.messages.length
+/** A message the user wrote in a worker's panel; messages written in the thread are its items. */
+const panelMessage = (event: InboxEvent): event is MessageEvent =>
+  event.kind === 'user_message' && event.origin === 'worker' && Boolean(event.workerId)
 
 const escapeInput = (text: string) =>
   text.replaceAll('</owlto-dreaming-input>', '<\\/owlto-dreaming-input>')
@@ -149,11 +159,10 @@ export class DreamingRunner {
     void this.drain()
   }
 
-  /** True when the thread has items or worker reports Dreaming has not read. */
+  /** True when the thread has items, panel messages, or worker reports Dreaming has not read. */
   pending(threadId: string): boolean {
     const cursor = this.deps.memory.records.cursor(threadId)
-    const slice = this.slice(threadId, cursor?.itemRev ?? 0, cursor?.eventSeq ?? 0)
-    return slice.items.length > 0 || slice.reports.length > 0
+    return !empty(this.slice(threadId, cursor?.itemRev ?? 0, cursor?.eventSeq ?? 0))
   }
 
   close(): void {
@@ -210,7 +219,7 @@ export class DreamingRunner {
     if (!thread) return false
     const cursor = memory.records.cursor(threadId) ?? { threadId, itemRev: 0, eventSeq: 0 }
     const slice = this.slice(threadId, cursor.itemRev, cursor.eventSeq)
-    if (!slice.items.length && !slice.reports.length) return false
+    if (empty(slice)) return false
     const settings = this.deps.settings()
     // Unless the user picked one, the agent that ran this thread's Router sorts it.
     const provider: MemoryProvider = dreamingProvider(settings.memory.provider, thread.engine)
@@ -315,8 +324,8 @@ export class DreamingRunner {
   }
 
   /**
-   * What one run reads: saved items after `itemRev`, then worker reports after
-   * `eventSeq`, until the input limit. Items that saved together share a rev,
+   * What one run reads: saved items after `itemRev`, then worker reports and panel
+   * messages after `eventSeq`, until the input limit. Items that saved together share a rev,
    * so a cut falls between revs and the cursor never splits one save.
    */
   private slice(threadId: string, itemRev: number, eventSeq: number): Slice {
@@ -331,10 +340,16 @@ export class DreamingRunner {
           e.item.text.trim()
       )
       .sort((a, b) => (a.rev ?? 0) - (b.rev ?? 0) || a.position - b.position)
-    const reports = this.deps
-      .reports(threadId, eventSeq)
-      .filter((e): e is Slice['reports'][number] => e.kind === 'worker_report')
-    const slice: Slice = { items: [], reports: [], toItemRev: itemRev, toEventSeq: eventSeq }
+    const events = this.deps
+      .events(threadId, eventSeq)
+      .filter((e): e is ReportEvent | MessageEvent => e.kind === 'worker_report' || panelMessage(e))
+    const slice: Slice = {
+      items: [],
+      reports: [],
+      messages: [],
+      toItemRev: itemRev,
+      toEventSeq: eventSeq
+    }
     let used = 0
     for (let i = 0; i < items.length; ) {
       const rev = items[i]?.rev ?? 0
@@ -346,12 +361,14 @@ export class DreamingRunner {
       slice.toItemRev = rev
       used += size
     }
-    for (const report of reports) {
-      const size = bytes(this.reportText(report))
-      if ((slice.items.length || slice.reports.length) && used + size > DREAMING_INPUT_BYTES)
-        return slice
-      slice.reports.push(report)
-      slice.toEventSeq = report.seq
+    for (const event of events) {
+      const size = bytes(
+        event.kind === 'worker_report' ? this.reportText(event) : this.messageText(event)
+      )
+      if (!empty(slice) && used + size > DREAMING_INPUT_BYTES) return slice
+      if (event.kind === 'worker_report') slice.reports.push(event)
+      else slice.messages.push(event)
+      slice.toEventSeq = event.seq
       used += size
     }
     return slice
@@ -370,7 +387,11 @@ export class DreamingRunner {
     return `[${item.id}] ${who}${note}\n${cut(item.text, ITEM_TEXT_LIMIT)}`
   }
 
-  private reportText(event: Extract<InboxEvent, { kind: 'worker_report' }>): string {
+  private messageText(event: MessageEvent): string {
+    return `[${event.workerId}] user · to ${event.workerId}\n${cut(event.text, ITEM_TEXT_LIMIT)}`
+  }
+
+  private reportText(event: ReportEvent): string {
     const worker = this.deps.worker(event.workerId)
     const project = worker
       ? (this.deps.projects().find((p) => p.id === worker.projectId)?.name ?? worker.projectId)
@@ -419,6 +440,10 @@ export class DreamingRunner {
       parts.push(
         `New conversation:\n${slice.items.map((e) => escapeInput(this.itemText(e))).join('\n\n')}`
       )
+    if (slice.messages.length)
+      parts.push(
+        `Messages the user wrote to workers:\n${slice.messages.map((e) => escapeInput(this.messageText(e))).join('\n\n')}`
+      )
     if (slice.reports.length)
       parts.push(
         `Worker reports:\n${slice.reports.map((e) => escapeInput(this.reportText(e))).join('\n\n')}`
@@ -453,8 +478,8 @@ export class DreamingRunner {
     )
     const projectIds = new Set<string>()
     if (defaultProjectId) projectIds.add(defaultProjectId)
-    for (const report of slice.reports) {
-      const worker = this.deps.worker(report.workerId)
+    for (const event of [...slice.reports, ...slice.messages]) {
+      const worker = this.deps.worker(event.workerId)
       if (worker?.projectId) projectIds.add(worker.projectId)
     }
     const projects = this.deps.projects()

@@ -352,7 +352,7 @@ export function createOwltoCore(platform: CorePlatform) {
     memory,
     threads: workThreads,
     items: (id) => routerStore.items(id),
-    reports: (id, after) => routerStore.eventsAfter(id, after, 'worker_report'),
+    events: (id, after) => routerStore.eventsAfter(id, after, ['worker_report', 'user_message']),
     worker: (id) => threads.worker(id),
     sessionItems: (id) => host.sessionItems(id),
     projects,

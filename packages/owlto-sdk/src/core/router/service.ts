@@ -379,9 +379,9 @@ export class RouterService implements TurnProfiles {
     cards: AttachedCard[],
     mirror = false
   ): Promise<void> {
-    // Writing in an archived thread brings it back to the sidebar.
-    router.archivedAt = null
     const copy = mirror ? { mirror: true as const } : {}
+    // Writing in an archived thread brings it back to the sidebar; a worker's panel is not the thread.
+    if (input.origin !== 'worker') router.archivedAt = null
     if (input.workerId) return this.sendToWorker(router, input, input.workerId, cards, copy)
     // Callers inside main may leave out the schema's default.
     const attachments = input.attachments ?? []
@@ -444,6 +444,7 @@ export class RouterService implements TurnProfiles {
    * The user named the worker, so Owlto delivers the message without a model
    * call (RFC_OWLTO_ROUTER_SHELL 4.4). The Router reads it in its next batch, and
    * the worker's report starts that batch as usual. Cards go ahead of the text.
+   * A message written in the worker's panel shows in the worker's conversation only.
    */
   private async sendToWorker(
     router: Router,
@@ -468,24 +469,26 @@ export class RouterService implements TurnProfiles {
         'queue'
       )
     )
-    this.put(router, {
-      id: input.commandId,
-      kind: 'user',
-      status: 'completed',
-      text: input.text,
-      detail: '',
-      turnId: null,
-      workerId,
-      ...cardRefs(cards),
-      ...(attachments.length ? { attachments } : {}),
-      ...(input.chips?.length ? { chips: input.chips } : {}),
-      ...copy
-    })
+    if (input.origin !== 'worker')
+      this.put(router, {
+        id: input.commandId,
+        kind: 'user',
+        status: 'completed',
+        text: input.text,
+        detail: '',
+        turnId: null,
+        workerId,
+        ...cardRefs(cards),
+        ...(attachments.length ? { attachments } : {}),
+        ...(input.chips?.length ? { chips: input.chips } : {}),
+        ...copy
+      })
     const body: InboxEventBody = {
       kind: 'user_message',
       at: new Date().toISOString(),
       text: input.text,
       workerId,
+      ...(input.origin ? { origin: input.origin } : {}),
       ...(cards.length ? { cards } : {}),
       ...(attachments.length ? { files: attachments.map((a) => a.name) } : {})
     }

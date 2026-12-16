@@ -30,7 +30,8 @@ export type RouterPanel =
   | { kind: 'router'; routerId: string }
 /** Where a message goes besides the Router's model: one worker, or agents and named workers. */
 export type SendTarget =
-  | { workerId: string }
+  /** `origin: 'worker'` when written in the worker's panel or on the map, so the thread keeps no copy. */
+  | { workerId: string; origin?: 'worker' }
   /** For the Router: agents its workers must use, and workers it passes their part. */
   | { agents: AgentProvider[]; mentions: string[] }
 /** What the forward dialog is sending; `preview` and `projectId` only fill it in. */

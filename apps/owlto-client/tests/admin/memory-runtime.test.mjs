@@ -434,7 +434,7 @@ function dreamingSetup({ engine, items, reports = {}, settings, records } = {}) 
     memory: base.service,
     threads: () => threads,
     items: (id) => items[id] ?? [],
-    reports: (id, after) => (reports[id] ?? []).filter((e) => e.seq > after),
+    events: (id, after) => (reports[id] ?? []).filter((e) => e.seq > after),
     worker: (id) => workers[id],
     sessionItems: () => [
       { id: 'a1', kind: 'assistant', status: 'completed', text: 'Checked the archive too.' }
@@ -522,6 +522,32 @@ test('a Dreaming run reads new content, commits staged changes with its cursor, 
   assert.equal(runner.pending('t1'), false)
   await runner.runNow()
   assert.equal(engine.runs.length, 1)
+})
+
+test("Dreaming reads what the user wrote in a worker's panel, and not the thread's copies", async () => {
+  const engine = scriptedEngine(async () => {})
+  const message = (seq, text, origin) => ({
+    seq,
+    kind: 'user_message',
+    at: NOW.toISOString(),
+    text,
+    workerId: 'w_1',
+    ...(origin ? { origin } : {})
+  })
+  const reports = {
+    t1: [message(3, 'Always use pnpm here', 'worker'), message(4, 'Typed in the thread')]
+  }
+  const { runner, records } = dreamingSetup({ engine: engine.factory, items: {}, reports })
+  assert.equal(runner.pending('t1'), true, 'a panel message alone is new content')
+  await runner.runNow()
+  const [{ input }] = engine.runs
+  assert.match(
+    input.text,
+    /Messages the user wrote to workers:\n\[w_1\] user · to w_1\nAlways use pnpm here/
+  )
+  assert.doesNotMatch(input.text, /Typed in the thread/, 'the thread item already holds it')
+  assert.match(input.text, /Project memory \(Reports\)/, "the worker's project is in play")
+  assert.equal(records.cursor('t1').eventSeq, 3)
 })
 
 test('the runner names the thread it is dreaming over only while the run goes', async () => {

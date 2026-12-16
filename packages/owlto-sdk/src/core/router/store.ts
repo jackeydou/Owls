@@ -256,7 +256,7 @@ export class RouterStore {
       .reverse()
   }
   /** A thread's events of one kind after `seq`, oldest first, for Dreaming. */
-  eventsAfter(routerId: string, after: number, kind: InboxEventBody['kind']): InboxEvent[] {
+  eventsAfter(routerId: string, after: number, kinds: InboxEventBody['kind'][]): InboxEvent[] {
     return this.db
       .select()
       .from(inboxEventsTable)
@@ -264,7 +264,7 @@ export class RouterStore {
         and(
           eq(inboxEventsTable.routerId, routerId),
           gt(inboxEventsTable.seq, after),
-          sql`json_extract(${inboxEventsTable.value}, '$.kind') = ${kind}`
+          inArray(sql`json_extract(${inboxEventsTable.value}, '$.kind')`, kinds)
         )
       )
       .orderBy(asc(inboxEventsTable.seq))

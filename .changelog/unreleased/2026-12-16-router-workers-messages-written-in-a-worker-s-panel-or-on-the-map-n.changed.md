@@ -1,0 +1,1 @@
+- Workers: messages written in a worker's panel or on the map no longer repeat in the Router thread; the Router and Dreaming still read them. (#351)
