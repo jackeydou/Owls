@@ -1,0 +1,1 @@
+- User guide: new Thread mode step lets new users pick single-thread or regular threads. (#348)

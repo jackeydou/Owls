@@ -395,7 +395,7 @@ export const skinSchema = z.enum(['standard', 'doodle'])
 export type Skin = z.infer<typeof skinSchema>
 export const guideSchema = z
   .object({
-    step: z.enum(['agents', 'projects', 'tiers', 'more']),
+    step: z.enum(['agents', 'mode', 'projects', 'tiers', 'more']),
     hidden: z.boolean(),
     reviewed: z.boolean()
   })
