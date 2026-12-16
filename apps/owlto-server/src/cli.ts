@@ -2,9 +2,18 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
-import type { AppSnapshot, Project, Router, ThreadItem } from '@owlto/sdk/shared/app.js'
+import type { AppEvent, AppSnapshot, Project, Router, ThreadItem } from '@owlto/sdk/shared/app.js'
 import type { RemoteOverview } from '@owlto/sdk/shared/remote.js'
 import { findChromium } from './browser/find-chromium.js'
+import {
+  type Listen,
+  modeUpdate,
+  placementText,
+  readConversation,
+  say,
+  type ThreadMode,
+  threadMode
+} from './cli-conversation.js'
 import { readConfig, writeConfig } from './config.js'
 import type { ServerStatus } from './control.js'
 import { ControlClient } from './control-client.js'
@@ -44,6 +53,12 @@ Work
   send <thread-id> <message>        Send a message to a thread
   read <thread-id>                  Print a thread
   watch                             Print app events as they happen
+
+Single-thread mode
+  mode [single|threads]             Show or set how you write: one conversation, or threads
+  say <message>                     Write in the conversation; the message router picks
+                                    the thread, or asks you which one
+  conversation [--threads <n>]      Print the conversation: its latest threads in time order
 
 Anything else
   methods                           List every method the server answers
@@ -96,7 +111,8 @@ function agentLines(snapshot: AppSnapshot): string[] {
 }
 
 function threadLine(router: Router): string {
-  return `${router.id}  ${router.status.padEnd(9)} ${router.title ?? '(untitled)'}`
+  const title = router.inbox ? '(conversation inbox)' : (router.title ?? '(untitled)')
+  return `${router.id}  ${router.status.padEnd(9)} ${title}`
 }
 
 function itemText(entry: ThreadItem): string | null {
@@ -171,6 +187,16 @@ async function command(args: Args): Promise<void> {
   }
   await withClient(dataRoot, async (client) => {
     const call = <T>(method: string, input?: unknown) => client.call<T>(method, input)
+    const listen: Listen = (listener) =>
+      client.onEvent((channel, payload) => {
+        if (channel === 'owlto:event') listener(payload as AppEvent)
+      })
+    const sayAndPrint = async (text: string) => {
+      await client.request({ op: 'watch' })
+      const placement = await say(call, listen, text)
+      const { routers } = await call<AppSnapshot>('snapshot')
+      console.log(placementText(placement, routers))
+    }
     switch (name) {
       case 'status': {
         const reply = await client.request({ op: 'status' })
@@ -304,6 +330,12 @@ async function command(args: Args): Promise<void> {
         const projectId = takeOption(words, '--project')
         const text = words.join(' ').trim()
         if (!text) throw new Error('Usage: owlto new [--project <id>] <message>')
+        const { settings } = await call<AppSnapshot>('snapshot')
+        if (!projectId && threadMode(settings) === 'single') {
+          // A thread without a project is the conversation's: the message router picks it.
+          await sayAndPrint(text)
+          return
+        }
         const router = await call<Router>('router-create', { projectId })
         await send(call, router.id, text)
         console.log(router.id)
@@ -322,6 +354,33 @@ async function command(args: Args): Promise<void> {
           const text = itemText(item)
           if (text) console.log(`${text}\n`)
         }
+        return
+      }
+      case 'mode': {
+        const { settings } = await call<AppSnapshot>('snapshot')
+        if (sub !== undefined) {
+          if (sub !== 'single' && sub !== 'threads')
+            throw new Error('Usage: owlto mode [single|threads]')
+          await call('settings', modeUpdate(settings, sub satisfies ThreadMode))
+          console.log(sub === 'single' ? 'Single-thread mode is on.' : 'Threads are back.')
+          return
+        }
+        console.log(threadMode(settings))
+        return
+      }
+      case 'say': {
+        const text = rest.slice(1).join(' ').trim()
+        if (!text) throw new Error('Usage: owlto say <message>')
+        await sayAndPrint(text)
+        return
+      }
+      case 'conversation': {
+        const words = rest.slice(1)
+        const count = takeOption(words, '--threads')
+        const limit = count === null ? undefined : Number(count)
+        if (limit !== undefined && !(Number.isInteger(limit) && limit > 0))
+          throw new Error('Usage: owlto conversation [--threads <n>]')
+        console.log(await readConversation(call, limit))
         return
       }
       case 'watch': {

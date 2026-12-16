@@ -8,6 +8,8 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
 import {
+  answerText,
+  conversationText,
   decodeWire,
   encodeWire,
   fileKeyCipher,
@@ -17,6 +19,7 @@ import {
   privateListenHost,
   readCookie,
   resolveListen,
+  say,
   secretKeyPath,
   tailscaleAddress,
   WebAuth
@@ -226,6 +229,165 @@ test('serve, sign in from a link, and call the core over the WebSocket', async (
   assert.match(await run(root, 'projects'), /demo/)
   await assert.rejects(() => run(root, 'projects', 'add', join(root, 'missing')), /not a folder/)
 
+  await run(root, 'stop')
+  await waitFor(() => daemon.exitCode !== null)
+})
+
+function thread(id, extra = {}) {
+  return {
+    id,
+    deviceId: 'dev-1',
+    title: `Thread ${id}`,
+    inbox: false,
+    itemCount: 1,
+    archivedAt: null,
+    error: null,
+    createdAt: '2026-12-16T08:00:00.000Z',
+    updatedAt: '2026-12-16T08:00:00.000Z',
+    ...extra
+  }
+}
+const entry = (position, item) => ({
+  position,
+  rev: 1,
+  item: { status: 'completed', detail: '', turnId: null, ...item }
+})
+
+test('the CLI prints the conversation in time order with a line at each thread change', () => {
+  const inbox = thread('inbox', { inbox: true, title: null })
+  const a = thread('a', { updatedAt: '2026-12-16T08:05:00.000Z' })
+  const b = thread('b', {
+    updatedAt: '2026-12-16T08:04:00.000Z',
+    error: { code: 'not_connected', message: 'No agent' }
+  })
+  const items = {
+    inbox: [
+      entry(0, {
+        id: 'm1',
+        kind: 'user',
+        text: 'fix login',
+        mirror: true,
+        at: '2026-12-16T08:01:00.000Z'
+      }),
+      entry(1, {
+        id: 'q',
+        kind: 'assistant',
+        text: 'Which one?',
+        choices: ['Login', 'Docs'],
+        at: '2026-12-16T08:06:00.000Z'
+      })
+    ],
+    a: [
+      entry(0, { id: 'm1', kind: 'user', text: 'fix login', at: '2026-12-16T08:01:00.000Z' }),
+      entry(1, { id: 'r1', kind: 'assistant', text: 'On it.', at: '2026-12-16T08:02:00.000Z' }),
+      entry(2, { id: 'm3', kind: 'user', text: 'and the test', at: '2026-12-16T08:05:00.000Z' })
+    ],
+    b: [entry(0, { id: 'm2', kind: 'user', text: 'write docs', at: '2026-12-16T08:03:00.000Z' })]
+  }
+  const text = conversationText(inbox, [inbox, a, b], items, 10)
+  const order = ['fix login', 'On it.', 'write docs', 'and the test', 'Which one?', '1. Login']
+  const at = order.map((line) => text.indexOf(line))
+  assert.ok(
+    at.every((i, n) => i >= 0 && (n === 0 || i > at[n - 1])),
+    text
+  )
+  assert.equal(text.split('fix login').length, 2, 'the inbox copy is left out')
+  assert.equal(text.match(/~~~~~~/g)?.length, 3, 'a line opens the list and marks each switch')
+  assert.match(text, /\(failed\) No agent/)
+})
+
+test('a number answers the message router with that choice', () => {
+  const items = [
+    entry(0, { id: 'q', kind: 'assistant', text: 'Which one?', choices: ['Login', 'Docs'] })
+  ]
+  assert.equal(answerText('2', items), 'Docs')
+  assert.equal(answerText('3', items), '3')
+  assert.equal(answerText('Docs please', items), 'Docs please')
+  assert.equal(answerText('1', []), '1')
+})
+
+test('the CLI reports where the message router put a message, or its question', async () => {
+  const inbox = thread('inbox', { inbox: true })
+  const sent = []
+  let listener = null
+  const call = async (method, input) => {
+    if (method === 'snapshot')
+      return { settings: { features: { singleThread: true } }, routers: [inbox] }
+    if (method === 'router-create') return inbox
+    if (method === 'router-items') return [entry(0, { id: 'old', kind: 'user', text: 'old' })]
+    if (method === 'router-send') {
+      sent.push(input)
+      queueMicrotask(() => listener(script.shift()(input)))
+      return undefined
+    }
+    throw new Error(method)
+  }
+  const listen = (fn) => {
+    listener = fn
+    return () => {
+      listener = () => {}
+    }
+  }
+  let script = [
+    (input) => ({
+      type: 'thread-items',
+      routerId: 'a',
+      items: [entry(3, { id: input.commandId, kind: 'user', text: input.text })]
+    })
+  ]
+  assert.deepEqual(await say(call, listen, 'fix login'), { kind: 'thread', routerId: 'a' })
+  script = [
+    () => ({
+      type: 'thread-items',
+      routerId: 'inbox',
+      items: [entry(1, { id: 'q', kind: 'assistant', text: 'Which one?', choices: ['A', 'B'] })]
+    })
+  ]
+  assert.deepEqual(await say(call, listen, 'do it'), {
+    kind: 'question',
+    question: 'Which one?',
+    choices: ['A', 'B']
+  })
+  assert.equal(sent[1].routerId, 'inbox')
+})
+
+test('single-thread mode from the CLI: one conversation, messages placed in threads', async (t) => {
+  const root = tempRoot(t)
+  const port = await freePort()
+  const daemon = spawn(
+    process.execPath,
+    [
+      '--disable-warning=ExperimentalWarning',
+      BIN,
+      '--data-root',
+      root,
+      'serve',
+      '--listen',
+      `127.0.0.1:${port}`
+    ],
+    { stdio: 'ignore' }
+  )
+  t.after(() => daemon.kill('SIGKILL'))
+  await waitFor(() => existsSync(join(root, 'owlto.sock')))
+
+  assert.equal((await run(root, 'mode')).trim(), 'threads')
+  await assert.rejects(() => run(root, 'say', 'hello'), /Single-thread mode is off/)
+  assert.match(await run(root, 'mode', 'single'), /on/)
+  assert.equal((await run(root, 'mode')).trim(), 'single')
+
+  // No agent is connected, so the router's fallback starts a thread, then stays in it.
+  const first = await run(root, 'say', 'fix the login bug')
+  const id = first.match(/→ (\S+)/)?.[1]
+  assert.ok(id, first)
+  assert.match(await run(root, 'new', 'and add a test'), new RegExp(`→ ${id}`))
+  const threads = await run(root, 'threads')
+  assert.match(threads, /\(conversation inbox\)/)
+  assert.equal(threads.trim().split('\n').length, 2, 'the inbox and one thread')
+  const conversation = await run(root, 'conversation')
+  assert.ok(conversation.indexOf('> fix the login bug') < conversation.indexOf('> and add a test'))
+  assert.match(conversation, new RegExp(id))
+
+  assert.match(await run(root, 'mode', 'threads'), /back/)
   await run(root, 'stop')
   await waitFor(() => daemon.exitCode !== null)
 })
