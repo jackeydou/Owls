@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1500-beta.2
+
+### Highlights
+
+- New users pick single-thread or regular threads in the setup guide, worker panel messages stay out of the Router thread, and the iOS app gets a lower, blurred bottom bar.
+
+### Changes
+
+- iOS: the bottom tabs sit closer to the screen edge with no shared pill, the current tab on a light gray background; the page blurs and fades under them with the system scroll edge effect (frosted glass before iOS 26); the new thread button floats at the bottom right above them; and while the keyboard is up the tabs stay behind it and only the message field rises. Tapping a conversation puts the keyboard away. On a Mac that runs one conversation, the list opens at the latest message without blank space, loads 5 threads at a time and shows them together, has a jump to latest button, and the phone remembers the mode so the tab opens in the right layout. (#349, #350)
+
+- User guide: new Thread mode step lets new users pick single-thread or regular threads. (#348)
+
+- Workers: messages written in a worker's panel or on the map no longer repeat in the Router thread; the Router and Dreaming still read them. (#351)
+
 ## 2026.12.1500-beta.1
 
 ### Highlights
