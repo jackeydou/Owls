@@ -6,7 +6,7 @@ import Foundation
 enum MergedConversation {
   /// Threads the merged list loads besides the inbox, most recent first. Fewer than the
   /// desktop's 30: each one is a request over a link that may be the relay.
-  static let threadLimit = 20
+  static let threadLimit = 10
 
   /// A run of one thread's items with nothing from another thread between them.
   struct Segment: Identifiable, Equatable {
