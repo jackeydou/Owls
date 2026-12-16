@@ -1,0 +1,1 @@
+- iOS: the bottom dock sits closer to the screen edge, and the dock and message field stand on a blurred bar instead of a see-through one. (#350)
