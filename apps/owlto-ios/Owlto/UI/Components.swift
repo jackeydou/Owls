@@ -189,9 +189,6 @@ struct Composer: View {
   var quotes: Binding<[DraftQuote]>?
   /// Moves the caret here, such as after the user quotes a message.
   var focusRequest = 0
-  /// Sits at the bottom left, in a row of controls under the text, such as the device a new
-  /// thread starts on.
-  var accessory: AnyView?
   @FocusState private var focused: Bool
   @Environment(\.skin) private var skin
 
@@ -205,26 +202,10 @@ struct Composer: View {
   }
 
   private var field: some View {
-    Group {
-      if let accessory {
-        // The text gets the whole width, the controls a row under it, as on the desktop.
-        VStack(alignment: .leading, spacing: 2) {
-          input
-          HStack(spacing: 8) {
-            accessory
-            if let attachments { AttachmentMenu(attachments: attachments, onError: onError) }
-            Spacer(minLength: 0)
-            sendButton
-          }
-        }
-        .padding(.top, 6)
-      } else {
-        HStack(alignment: .bottom, spacing: 8) {
-          if let attachments { AttachmentMenu(attachments: attachments, onError: onError) }
-          input
-          sendButton
-        }
-      }
+    HStack(alignment: .bottom, spacing: 8) {
+      if let attachments { AttachmentMenu(attachments: attachments, onError: onError) }
+      input
+      sendButton
     }
     .padding(.leading, 14)
     .padding(.trailing, 6)

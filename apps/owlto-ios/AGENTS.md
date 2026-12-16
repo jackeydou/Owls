@@ -54,7 +54,7 @@ default).
   first use. `OwlAvatar.swift` draws the owls
   from the same SVG path data as `apps/owlto-client/resources/owl-avatars`.
 - Navigation: `RootView` is a `TabView` with the system tab bar hidden. Each tab's first
-  page carries its own header (`PageHeader`, or the device summary and filter on Threads) and the
+  page carries its own header (`PageHeader`, and on Threads and Needs You the device chip, `DeviceHead`) and the
   dock (`Dock.swift`, added with `.dock()`; icons only, each with its name as the
   accessibility label), so a pushed page covers the dock with its
   own bottom bar; do not show or hide the dock from page lifecycle events. Every page
@@ -62,13 +62,23 @@ default).
   Settings (`SettingsView.swift`: devices, style, theme) is a sheet opened by
   `SettingsButton`. `Roost.swift` is the night sky on Threads: the workers that are
   running or waiting, in one row, opening the list of all of them.
-- Several Macs: Threads is one list over every paired Mac (`Model/Fleet.swift`: the
-  merged threads, the device filter saved on the phone, the device a new thread starts
-  on). A device's glyph and color come from `Model/DeviceIcon.swift`, the Mac's
-  `defaultDeviceIcon`; icons the user picks on a Mac do not reach the phone. Asks between
-  Macs (`peerAsks`, `resolvePeerAsk`) are loaded per Mac and joined by id in
-  `Model/PeerAsks.swift`; `UI/BetweenDevicesView.swift` and `UI/PeerRequestCard.swift`
-  show them.
+- Several Macs: the app shows one Mac at a time, the one the device chip at the top of
+  Threads and Needs You names (`UI/DevicePicker.swift`; `selectedHostId`, saved on the
+  phone), because a message has to name the Mac it goes to. Threads, Needs You, the dock's
+  badge, and a new thread all follow it; the chip's dot says another Mac has something
+  waiting, and its sheet lists every Mac (`Model/Fleet.swift`). A device's glyph and color
+  come from `Model/DeviceIcon.swift`, the Mac's `defaultDeviceIcon`; icons the user picks
+  on a Mac do not reach the phone. Asks between Macs (`peerAsks`, `resolvePeerAsk`) are
+  loaded per Mac and joined by id in `Model/PeerAsks.swift`; `UI/BetweenDevicesView.swift`
+  and `UI/PeerRequestCard.swift` show them.
+- Single-thread Macs: a Mac that runs one conversation (its Settings → Features) says so
+  in its snapshot (`singleThread`) and with a `conversation-mode` event; the phone has no
+  switch of its own and shows each Mac the way it runs. Such a Mac's Threads tab is
+  `UI/SingleConversationView.swift`: its inbox and latest threads merged in time order
+  (`Model/MergedConversation.swift`, as `router/single-thread.ts` on the desktop), a wavy
+  divider between threads, the message router's question as buttons, and one message field
+  above the dock, which then has no +. Messages go to the inbox (`createThread` without a
+  project returns it).
 
 ## Resizable layout (iPhone Duo, iPad)
 

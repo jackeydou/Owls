@@ -108,6 +108,56 @@ final class RemoteParsingTests: XCTestCase {
     guard case .other = HostEvent.decode(Data(#"{"type":"connection","connection":{}}"#.utf8)) else { return XCTFail("other") }
   }
 
+  @MainActor
+  func testConversationModeAndInboxDecode() throws {
+    guard case .conversationMode(let single) = HostEvent.decode(Data(#"{"type":"conversation-mode","singleThread":true}"#.utf8)) else {
+      return XCTFail("conversation-mode event")
+    }
+    XCTAssertTrue(single)
+    let router = #"{"id":"r1","deviceId":"m1","title":null,"projectId":null,"status":"idle","itemCount":0,"preview":null,"error":null,"unknownBatches":[],"archivedAt":null,"createdAt":"2026-12-16T00:00:00.000Z","updatedAt":"2026-12-16T00:00:00.000Z","inbox":true}"#
+    guard case .router(let inbox) = HostEvent.decode(Data(#"{"type":"router","router":\#(router)}"#.utf8)) else { return XCTFail("router event") }
+    XCTAssertTrue(inbox.isInbox)
+    let store = HostStore(deviceId: "m1")
+    store.apply(.router(inbox))
+    XCTAssertEqual(store.inbox?.id, "r1")
+    XCTAssertTrue(store.threads.isEmpty, "the inbox is not a thread on the list")
+    store.apply(.conversationMode(singleThread: true))
+    XCTAssertTrue(store.singleThread)
+  }
+
+  func testMergedConversationOrdersByTimeAndDropsMirrors() throws {
+    func router(_ id: String, inbox: Bool = false, created: String) -> Router {
+      let json = #"{"id":"\#(id)","deviceId":"m1","title":null,"projectId":null,"status":"idle","itemCount":2,"preview":null,"error":null,"unknownBatches":[],"archivedAt":null,"createdAt":"\#(created)","updatedAt":"\#(created)","inbox":\#(inbox)}"#
+      return try! JSONDecoder().decode(Router.self, from: Data(json.utf8))
+    }
+    func entry(_ id: String, _ position: Int, kind: String = "user", at: String?, extra: String = "") -> ThreadItem {
+      let time = at.map { #","at":"\#($0)""# } ?? ""
+      let json = #"{"item":{"id":"\#(id)","kind":"\#(kind)","status":"completed","text":"x","detail":""\#(time)\#(extra)},"position":\#(position)}"#
+      return try! JSONDecoder().decode(ThreadItem.self, from: Data(json.utf8))
+    }
+    let inbox = router("in", inbox: true, created: "2026-12-16T01:00:00Z")
+    let thread = router("t1", created: "2026-12-16T01:00:01Z")
+    let items: [String: [ThreadItem]] = [
+      "in": [
+        entry("a", 0, at: "2026-12-16T01:00:00Z"),
+        entry("q", 1, kind: "assistant", at: "2026-12-16T01:00:05Z", extra: #","choices":["web-app","api"]"#),
+        entry("b", 2, at: "2026-12-16T01:00:09Z")
+      ],
+      "t1": [
+        entry("m", 0, at: "2026-12-16T01:00:02Z", extra: #","mirror":true"#),
+        entry("c", 1, kind: "assistant", at: "2026-12-16T01:00:03Z"),
+        entry("d", 2, kind: "assistant", at: nil)
+      ]
+    ]
+    let threads = MergedConversation.threads([thread, inbox], hostId: "m1")
+    XCTAssertEqual(threads.map(\.id), ["in", "t1"])
+    let segments = MergedConversation.segments(threads, items: items)
+    XCTAssertEqual(segments.map { $0.items.map(\.item.id) }, [["a"], ["c", "d"], ["q", "b"]])
+    XCTAssertEqual(segments.map(\.last), [false, true, true])
+    XCTAssertNil(MergedConversation.openQuestion(items["in"]), "answered: a message came after the question")
+    XCTAssertEqual(MergedConversation.openQuestion(Array(items["in"]!.prefix(2)))?.choices, ["web-app", "api"])
+  }
+
   func testTimelineGroupsDispatchesAndSteps() {
     func entry(_ position: Int, _ kind: String, workerId: String? = nil, text: String = "x") -> ThreadItem {
       let json = """

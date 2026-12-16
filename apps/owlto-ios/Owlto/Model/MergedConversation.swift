@@ -1,0 +1,80 @@
+import Foundation
+
+/// A single-thread Mac's conversation as the phone shows it: every thread's items in one list
+/// by the time each appeared, cut into runs per thread. `router/single-thread.ts` on the
+/// desktop does the same.
+enum MergedConversation {
+  /// Threads the merged list loads besides the inbox, most recent first. Fewer than the
+  /// desktop's 30: each one is a request over a link that may be the relay.
+  static let threadLimit = 20
+
+  /// A run of one thread's items with nothing from another thread between them.
+  struct Segment: Identifiable, Equatable {
+    let router: Router
+    let items: [ThreadItem]
+    /// When its first item appeared.
+    let at: String
+    /// The thread's last run in the list, where its failure shows.
+    var last = false
+
+    var id: String { "\(router.id):\(items.first?.item.id ?? "")" }
+  }
+
+  /// The Mac's threads the list shows: its inbox first, then its latest threads that have
+  /// anything in them. A thread the Mac knows but another device runs is left out.
+  static func threads(_ routers: [Router], hostId: String) -> [Router] {
+    let inbox = routers.first(where: \.isInbox)
+    let others = routers
+      .filter { !$0.isInbox && $0.itemCount > 0 && $0.archivedAt == nil && ($0.deviceId == nil || $0.deviceId == hostId) }
+      .sorted { ($0.updatedAt, $0.id) > ($1.updatedAt, $1.id) }
+      .prefix(threadLimit)
+    return (inbox.map { [$0] } ?? []) + others
+  }
+
+  /// Every thread's items in time order, cut into runs per thread. An item from before items
+  /// kept a time takes the time of the one before it, or its thread's start. A `mirror` item
+  /// repeats words the inbox already shows, so it is left out.
+  static func segments(_ threads: [Router], items: [String: [ThreadItem]]) -> [Segment] {
+    var all: [(router: Router, entry: ThreadItem, at: String, order: Int)] = []
+    for router in threads {
+      var previous = router.createdAt
+      for entry in items[router.id] ?? [] {
+        let at = entry.item.at ?? previous
+        previous = at
+        if entry.item.mirror == true { continue }
+        all.append((router, entry, at, all.count))
+      }
+    }
+    all.sort { ($0.at, $0.order) < ($1.at, $1.order) }
+    var runs: [(router: Router, items: [ThreadItem], at: String)] = []
+    for next in all {
+      if let lastRun = runs.last, lastRun.router.id == next.router.id {
+        runs[runs.count - 1].items.append(next.entry)
+      } else {
+        runs.append((next.router, [next.entry], next.at))
+      }
+    }
+    var segments = runs.map { Segment(router: $0.router, items: $0.items, at: $0.at) }
+    var seen: Set<String> = []
+    for index in segments.indices.reversed() where !seen.contains(segments[index].router.id) {
+      seen.insert(segments[index].router.id)
+      segments[index].last = true
+    }
+    return segments
+  }
+
+  /// The message router's question the user has not answered yet.
+  static func openQuestion(_ items: [ThreadItem]?) -> Item? {
+    guard let last = (items ?? []).last(where: { $0.item.mirror != true })?.item else { return nil }
+    return last.kind == .assistant && !(last.choices ?? []).isEmpty ? last : nil
+  }
+
+  /// The start of a thread's latest user message, to name it where no title shows.
+  static func quote(_ items: [ThreadItem]?, limit: Int = 40) -> String? {
+    guard let last = items?.last(where: { $0.item.kind == .user && !$0.item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+      return nil
+    }
+    let text = last.item.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    return text.count > limit ? String(text.prefix(limit)) + "…" : text
+  }
+}

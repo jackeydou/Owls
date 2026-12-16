@@ -152,8 +152,9 @@ final class DeviceStore {
   private static let deviceIdKey = "remote.deviceId"
   private static let hostsKey = "remote.hosts"
   private static let keyAccount = "remote.identity"
-  private static let threadDevicesKey = "threads.devices"
-  private static let newThreadDeviceKey = "threads.newThreadDevice"
+  private static let currentDeviceKey = "threads.device"
+  /// Where a phone that filtered the list kept the Macs it showed, before it showed one.
+  private static let legacyThreadDevicesKey = "threads.devices"
 
   init(defaults: UserDefaults = .standard, keychainService: String = "app.owlto.mobile.remote") {
     self.defaults = defaults
@@ -205,16 +206,17 @@ final class DeviceStore {
     defaults.set(try? JSONEncoder().encode(hosts), forKey: Self.hostsKey)
   }
 
-  /// The Macs the thread list shows, as the user filtered it: nil for all of them.
-  var threadDevices: [String]? {
-    get { defaults.stringArray(forKey: Self.threadDevicesKey) }
-    set { defaults.set(newValue, forKey: Self.threadDevicesKey) }
-  }
-
-  /// The Mac the last new thread started on, where the next one starts by default.
-  var newThreadDevice: String? {
-    get { defaults.string(forKey: Self.newThreadDeviceKey) }
-    set { defaults.set(newValue, forKey: Self.newThreadDeviceKey) }
+  /// The Mac the app shows and sends to. A phone that filtered the list to one Mac before
+  /// starts on that Mac.
+  var currentDevice: String? {
+    get {
+      defaults.string(forKey: Self.currentDeviceKey)
+        ?? defaults.stringArray(forKey: Self.legacyThreadDevicesKey).flatMap { $0.count == 1 ? $0.first : nil }
+    }
+    set {
+      defaults.set(newValue, forKey: Self.currentDeviceKey)
+      defaults.removeObject(forKey: Self.legacyThreadDevicesKey)
+    }
   }
 
   private func baseQuery() -> [String: Any] {

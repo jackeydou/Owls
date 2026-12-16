@@ -104,16 +104,6 @@
         }
       }
     },
-    "%@ · Offline": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · 离线"
-          }
-        }
-      }
-    },
     "%@, %@": {
       "shouldTranslate": false
     },
@@ -143,12 +133,12 @@
         }
       }
     },
-    "%lld offline": {
+    "%lld owls at work": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 台离线"
+            "value": "%lld 只猫头鹰在工作"
           }
         }
       }
@@ -249,16 +239,6 @@
         }
       }
     },
-    "All devices": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全部设备"
-          }
-        }
-      }
-    },
     "All owls": {
       "localizations": {
         "zh-Hans": {
@@ -275,6 +255,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许"
+          }
+        }
+      }
+    },
+    "Another thread, %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一个 thread，%@"
           }
         }
       }
@@ -499,12 +489,32 @@
         }
       }
     },
+    "Connect another Mac": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接另一台 Mac"
+          }
+        }
+      }
+    },
     "Connect your Mac": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "连接你的 Mac"
+          }
+        }
+      }
+    },
+    "Connecting": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接中"
           }
         }
       }
@@ -719,6 +729,16 @@
         }
       }
     },
+    "Each message goes to the thread it belongs to. When it is not clear which, you are asked first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每条消息会进到它所属的 thread。不确定是哪个时，会先问你。"
+          }
+        }
+      }
+    },
     "Earlier": {
       "localizations": {
         "zh-Hans": {
@@ -825,6 +845,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件"
+          }
+        }
+      }
+    },
+    "Finding the thread for this message…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在为这条消息找对应的 thread…"
           }
         }
       }
@@ -999,6 +1029,16 @@
         }
       }
     },
+    "Message %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给 %@ 发消息…"
+          }
+        }
+      }
+    },
     "Message from %@": {
       "localizations": {
         "zh-Hans": {
@@ -1136,6 +1176,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "新对话"
+          }
+        }
+      }
+    },
+    "New thread on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上新建 thread"
           }
         }
       }
@@ -1280,6 +1330,16 @@
         }
       }
     },
+    "Offline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离线"
+          }
+        }
+      }
+    },
     "Offline · %@": {
       "localizations": {
         "zh-Hans": {
@@ -1306,6 +1366,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Mac 上打开 Owlto → 设置 → 设备，点「添加设备」。"
+          }
+        }
+      }
+    },
+    "Online": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在线"
           }
         }
       }
@@ -1914,6 +1984,16 @@
         }
       }
     },
+    "Send": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送"
+          }
+        }
+      }
+    },
     "Send to the Router": {
       "localizations": {
         "zh-Hans": {
@@ -2004,6 +2084,16 @@
         }
       }
     },
+    "Shows every owl": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示所有猫头鹰"
+          }
+        }
+      }
+    },
     "Shows the steps": {
       "localizations": {
         "zh-Hans": {
@@ -2040,16 +2130,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "标准"
-          }
-        }
-      }
-    },
-    "Start on which device": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在哪台设备上开始"
           }
         }
       }
@@ -2140,6 +2220,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "风格"
+          }
+        }
+      }
+    },
+    "Switch devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换设备"
           }
         }
       }
@@ -2670,16 +2760,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的回答"
-          }
-        }
-      }
-    },
-    "^[%lld device](inflect: true)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 台设备"
           }
         }
       }

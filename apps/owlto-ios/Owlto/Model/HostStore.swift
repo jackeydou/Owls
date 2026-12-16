@@ -16,6 +16,9 @@ final class HostStore {
   private(set) var threadItems: [String: [ThreadItem]] = [:]
   /// This Mac's open and recent asks with other Macs; empty from a Mac that predates them.
   private(set) var asks: [PeerAskSummary] = []
+  /// Whether this Mac runs one conversation: the phone then shows its threads merged, the
+  /// way the Mac does.
+  private(set) var singleThread = false
 
   init(deviceId: String) {
     self.deviceId = deviceId
@@ -26,6 +29,7 @@ final class HostStore {
     workers = snapshot.workers
     sessions = Dictionary(snapshot.sessions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     projects = snapshot.projects
+    singleThread = snapshot.singleThread ?? false
     loaded = true
   }
 
@@ -73,6 +77,8 @@ final class HostStore {
       sessions[session.id] = session
     case .sessionRemoved(let id):
       sessions[id] = nil
+    case .conversationMode(let single):
+      singleThread = single
     case .other:
       break
     }
@@ -80,10 +86,14 @@ final class HostStore {
 
   // MARK: Derived views
 
-  /// Threads on the sidebar: not archived, newest activity first.
+  /// Threads on the sidebar: not archived, newest activity first. The single-thread inbox is
+  /// not one of them: it only carries messages to the message router.
   var threads: [Router] {
-    routers.filter { $0.archivedAt == nil }.sorted { $0.updatedAt > $1.updatedAt }
+    routers.filter { $0.archivedAt == nil && !$0.isInbox }.sorted { $0.updatedAt > $1.updatedAt }
   }
+
+  /// The single-thread inbox, once the Mac made one.
+  var inbox: Router? { routers.first(where: \.isInbox) }
 
   func router(_ id: String) -> Router? { routers.first { $0.id == id } }
   func worker(_ id: String) -> Worker? { workers.first { $0.id == id } }
