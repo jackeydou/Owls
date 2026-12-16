@@ -25,7 +25,9 @@ export const featuresEn = {
   'singleThread.devices': 'Devices',
   'singleThread.thisDevice': 'This Mac',
   'singleThread.newOn': 'New thread on {{device}}',
-  'singleThread.routing': 'Finding the thread for this message…'
+  'singleThread.routing': 'Finding the thread for this message…',
+  'singleThread.send': 'Send',
+  'singleThread.placeholder': 'Ask anything. Each message goes to the thread it belongs to.'
 }
 
 export const featuresZh: Record<keyof typeof featuresEn, string> = {
@@ -54,5 +56,7 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'singleThread.devices': '设备',
   'singleThread.thisDevice': '这台 Mac',
   'singleThread.newOn': '在 {{device}} 上新建 thread',
-  'singleThread.routing': '正在为这条消息找对应的 thread…'
+  'singleThread.routing': '正在为这条消息找对应的 thread…',
+  'singleThread.send': '发送',
+  'singleThread.placeholder': '想做什么都可以说，每条消息会进到它所属的 thread'
 }

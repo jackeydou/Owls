@@ -73,3 +73,42 @@
 .router-device-row > img {
   flex-shrink: 0;
 }
+
+/*
+ * Single-thread mode's message box: pinned under the conversation, in the thread's text
+ * column. Files on the left; the agent and model new threads start on, then Send, on the
+ * right, inside the box.
+ */
+.inbox-composer {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 810px;
+  margin: 0 auto;
+  padding: 0 36px 16px;
+}
+.inbox-composer .owlto-composer {
+  padding: 14px 14px 10px;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.06);
+}
+.inbox-composer .owlto-composer .router-draft-input {
+  min-height: 44px;
+}
+.inbox-composer .router-mentions {
+  left: 36px;
+}
+.inbox-composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+}
+.inbox-composer-tools .thread-agent-bar {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.inbox-composer .owlto-send {
+  border-radius: 50%;
+}

@@ -7,6 +7,7 @@ import { useViewingRemote, useViewingStore } from '../remote/viewing'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
+import { InboxComposer } from './InboxComposer'
 import { RequestTray } from './RequestTray'
 import { RouterSetupNotice, RouterStarting, useRouterSetup, useStartingAgent } from './RouterSetup'
 import {
@@ -26,8 +27,6 @@ import {
   threadQuote
 } from './single-thread'
 import { useRouterStore } from './store'
-import { ThreadBar } from './ThreadAgentBar'
-import { ThreadEditor } from './ThreadEditor'
 import { ThreadRow } from './ThreadRow'
 import { TimelineFrame } from './TimelineFrame'
 import './single-thread.css'
@@ -161,14 +160,6 @@ export function MergedChat() {
                 <RouterSetupNotice need={setup} />
               ) : null}
               <RequestTray routerId={null} />
-              {inbox ? (
-                <ThreadEditor
-                  key={draftKey}
-                  draftKey={draftKey}
-                  router={inbox}
-                  attachments={attachments}
-                />
-              ) : null}
             </div>
           }
         >
@@ -203,7 +194,14 @@ export function MergedChat() {
             </ThreadRow>
           ) : null}
         </TimelineFrame>
-        <ThreadBar router={undefined} />
+        {inbox ? (
+          <InboxComposer
+            key={draftKey}
+            inbox={inbox}
+            draftKey={draftKey}
+            attachments={attachments}
+          />
+        ) : null}
       </div>
     </main>
   )

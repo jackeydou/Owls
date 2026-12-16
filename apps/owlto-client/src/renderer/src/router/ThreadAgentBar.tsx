@@ -92,7 +92,7 @@ function LockedAgent({ engine, model }: { engine: RouterEngineId; model: string 
   )
 }
 
-function AgentPicker() {
+export function AgentPicker() {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
   const save = useAppStore((s) => s.saveSettings)
