@@ -22,29 +22,39 @@ struct SingleConversationView: View {
   @State private var madeInbox: String?
   /// How many threads the list holds besides the inbox; scrolling near the top adds a page.
   @State private var limit = MergedConversation.page
+  /// How many of them the list draws: a page joins only once all its threads have loaded,
+  /// so the list grows once instead of thread by thread.
+  @State private var shownLimit = MergedConversation.page
   /// The row that was on top when older threads were asked for, kept in place as they load.
   @State private var keepRow: String?
+  /// The first page is drawn. The scroll view starts over then, so it opens at the end of
+  /// the real conversation rather than of the loading spinner.
+  @State private var ready = false
 
   private var store: HostStore? { hub.stores[hostId] }
 
   var body: some View {
     let (threads, more) = MergedConversation.threads(store?.routers ?? [], hostId: hostId, limit: limit)
     let items = store?.threadItems ?? [:]
+    // Only threads whose items are here: one that joins (the router just started it) shows
+    // once it has loaded, not as an empty run first.
+    let shown = MergedConversation.threads(store?.routers ?? [], hostId: hostId, limit: shownLimit).threads
+      .filter { items[$0.id] != nil }
     // The first threads show together once all have loaded, so the list does not grow row by
     // row under the user; older ones loaded later join the rows already there.
     let rows: [MergedRow] = loading && keepRow == nil
       ? []
-      : MergedRow.build(MergedConversation.segments(threads, items: items), inbox: store?.inbox, items: items)
+      : MergedRow.build(MergedConversation.segments(shown, items: items), inbox: store?.inbox, items: items)
     let working = threads.filter { !$0.isInbox && $0.isRunning }
     let routing = store?.inbox?.isRunning == true
     ScrollViewReader { proxy in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 18) {
+        ConversationStack {
           if more && !rows.isEmpty {
             // Reaching the top brings in the next page of older threads.
             ProgressView()
               .frame(maxWidth: .infinity)
-              .onAppear {
+              .onScrolledIntoView {
                 guard !loading, keepRow == nil else { return }
                 keepRow = rows.first?.id
                 loading = true
@@ -67,8 +77,15 @@ struct SingleConversationView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
+        // A plain stack is as wide as its widest row (a fixed-size status pill at the largest
+        // text sizes can pass the screen's edge); the column keeps the screen's width and any
+        // overflow runs off the trailing edge, as it does in a lazy stack.
+        .containerRelativeFrame(.horizontal, alignment: .leading)
+        .clipped()
       }
       .scrollDismissesKeyboard(.interactively)
+      .opensAtEnd()
+      .id(ready)
       .onChange(of: FollowKey(rows: rows, working: working.count, routing: routing)) {
         if atBottom && keepRow == nil { proxy.scrollTo("bottom", anchor: .bottom) }
       }
@@ -77,6 +94,8 @@ struct SingleConversationView: View {
         if let keepRow { proxy.scrollTo(keepRow, anchor: .top) }
       }
       .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+      .jumpToLatest($atBottom, proxy: proxy)
+      .dismissesKeyboardOnTap()
       // The first load done: open at the end.
       .onChange(of: loading) { _, now in
         guard !now, keepRow == nil else { return }
@@ -90,16 +109,32 @@ struct SingleConversationView: View {
     .toolbar(.hidden, for: .navigationBar)
     .withoutSystemTabBar()
     .dock { composer }
-    // Loads again when a thread joins the list, such as one the router just started.
-    .task(id: threads.map(\.id)) {
-      for router in threads where items[router.id] == nil {
-        do {
-          try await hub.openThread(hostId, router.id)
-        } catch {
-          self.error = describe(error)
+    // Loads again when a thread joins the list, such as one the router just started, and
+    // once the Mac's snapshot is in: the tab can open from the mode the phone remembered,
+    // before the Mac has listed any thread.
+    .task(id: threads.map(\.id) + [store?.loaded == true ? "loaded" : "waiting"]) {
+      guard store?.loaded == true else { return }
+      // The page's threads load side by side; the list draws them together once all are in.
+      let missing = threads.filter { items[$0.id] == nil }.map(\.id)
+      let failure = await withTaskGroup(of: Error?.self) { group in
+        for routerId in missing {
+          group.addTask { @MainActor in
+            do {
+              try await hub.openThread(hostId, routerId)
+              return nil
+            } catch {
+              return error
+            }
+          }
         }
+        var first: Error?
+        for await error in group where first == nil { first = error }
+        return first
       }
+      if let failure { error = describe(failure) }
+      shownLimit = limit
       loading = false
+      ready = true
       if keepRow != nil {
         // Lets the last rows lay out before the list lets go of the row it kept in place.
         try? await Task.sleep(nanoseconds: 300_000_000)
@@ -483,6 +518,52 @@ private extension View {
       }
     } else {
       self
+    }
+  }
+}
+
+private extension View {
+  /// Opens a scroll view at the end of its content instead of scrolling there after the
+  /// first draw. Only the first offset: growth later leaves the reader where they are.
+  @ViewBuilder
+  func opensAtEnd() -> some View {
+    if #available(iOS 18.0, *) {
+      defaultScrollAnchor(.bottom, for: .initialOffset)
+    } else {
+      self
+    }
+  }
+}
+
+/// The conversation's column. From iOS 18 a plain stack: every row is laid out, so opening at
+/// the end or jumping there lands exactly on the last rows. A lazy stack guesses the height of
+/// rows it has not drawn (on a phone, three to four times too tall) and shows blank space at
+/// the guessed end until the list is scrolled. Pages are small (`MergedConversation.page`
+/// threads each), so drawing them all is cheap. Before iOS 18 there is no scroll visibility
+/// to page by, so the lazy stack stays.
+private struct ConversationStack<Content: View>: View {
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    if #available(iOS 18.0, *) {
+      VStack(alignment: .leading, spacing: 18) { content }
+    } else {
+      LazyVStack(alignment: .leading, spacing: 18) { content }
+    }
+  }
+}
+
+private extension View {
+  /// Runs `action` when the view scrolls onto the screen. In a plain stack `onAppear` fires
+  /// for every row at once, so from iOS 18 this reads scroll visibility instead.
+  @ViewBuilder
+  func onScrolledIntoView(_ action: @escaping () -> Void) -> some View {
+    if #available(iOS 18.0, *) {
+      onScrollVisibilityChange(threshold: 0.01) { visible in
+        if visible { action() }
+      }
+    } else {
+      onAppear(perform: action)
     }
   }
 }

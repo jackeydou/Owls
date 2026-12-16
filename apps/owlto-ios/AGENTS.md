@@ -57,7 +57,7 @@ default).
   page carries its own header (`PageHeader`, and on Threads and Needs You the device chip, `DeviceHead`) and the
   dock (`Dock.swift`, added with `.dock()`, or `.dock { … }` for a message field above it;
   icons only, each with its name as the accessibility label; it sinks partly into the home
-  indicator's strip and stands on a blurred `BottomBackdrop` down to the screen edge), so a pushed page covers the dock with its
+  indicator's strip and on iOS 26 and later stands in a `safeAreaBar`, so the page blurs and fades under it with the system scroll edge effect; earlier systems get the frosted `BottomBackdrop`), so a pushed page covers the dock with its
   own bottom bar; do not show or hide the dock from page lifecycle events. Every page
   inside the tab view needs `.withoutSystemTabBar()`; `owltoDestinations()` adds it.
   Settings (`SettingsView.swift`: devices, style, theme) is a sheet opened by
@@ -74,12 +74,15 @@ default).
   and `UI/PeerRequestCard.swift` show them.
 - Single-thread Macs: a Mac that runs one conversation (its Settings → Features) says so
   in its snapshot (`singleThread`) and with a `conversation-mode` event; the phone has no
-  switch of its own and shows each Mac the way it runs. Such a Mac's Threads tab is
-  `UI/SingleConversationView.swift`: its inbox and latest 10 threads (10 more each time the
-  list nears its top) merged in time order
+  switch of its own and shows each Mac the way it runs. The phone keeps the last mode
+  each Mac reported (`ConversationModeCache` in `Model/HostStore.swift`), so the tab opens
+  in that layout before the snapshot arrives. Such a Mac's Threads tab is
+  `UI/SingleConversationView.swift`: its inbox and latest 5 threads (5 more each time the
+  list nears its top, loaded side by side and drawn together once all are in) merged in time order
   (`Model/MergedConversation.swift`, as `router/single-thread.ts` on the desktop), a wavy
   divider between threads, the message router's question as buttons, and one message field
-  above the dock, which then has no +. Messages go to the inbox (`createThread` without a
+  above the dock, with no + (`NewButton`, which elsewhere floats at the bottom right above
+  the dock). Messages go to the inbox (`createThread` without a
   project returns it).
 
 ## Resizable layout (iPhone Duo, iPad)

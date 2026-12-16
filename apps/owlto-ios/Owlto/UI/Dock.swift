@@ -54,19 +54,45 @@ private struct DockInset<Accessory: View>: ViewModifier {
   let hidden: Bool
   let accessory: Accessory
   @Environment(\.sideDock) private var sideDock
+  /// The keyboard is up. The dock then stays at the bottom of the screen under it, as a tab
+  /// bar does, and only the accessory (a message field) rides on top of the keyboard.
+  @State private var keyboardUp = false
 
   func body(content: Content) -> some View {
-    let showsDock = !hidden && !sideDock
+    let showsDock = !hidden && !sideDock && !keyboardUp
     GeometryReader { proxy in
-      content.safeAreaInset(edge: .bottom, spacing: 0) {
-        VStack(spacing: 0) {
-          accessory
-          if showsDock { Dock() }
-        }
-        // The dock sinks into the home indicator's strip instead of standing on top of it.
-        .padding(.bottom, showsDock ? -Self.tuck(proxy.safeAreaInsets.bottom) : 0)
-        .background { BottomBackdrop() }
+      let bar = VStack(spacing: 0) {
+        accessory
+        if showsDock { Dock() }
       }
+      // The dock sinks into the home indicator's strip instead of standing on top of it.
+      .padding(.bottom, showsDock ? -Self.tuck(proxy.safeAreaInsets.bottom) : 0)
+      // The round button for a new thread or note floats at the bottom right, just above the
+      // dock, outside the bar: an overlay inside the bar's safe area ends where the bar starts.
+      let page = content.overlay(alignment: .bottomTrailing) {
+        if showsDock {
+          NewButton()
+            .padding(.trailing, 16)
+            .padding(.bottom, 12)
+        }
+      }
+      if #available(iOS 26.0, *) {
+        // The system's scroll edge effect: the page blurs and fades progressively under the
+        // bar, with no band of its own, as the system's own bars do.
+        page
+          .safeAreaBar(edge: .bottom, spacing: 0) { bar }
+          .scrollEdgeEffectStyle(.soft, for: .bottom)
+      } else {
+        page.safeAreaInset(edge: .bottom, spacing: 0) {
+          bar.background { BottomBackdrop() }
+        }
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+      withAnimation(.easeOut(duration: 0.25)) { keyboardUp = true }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+      withAnimation(.easeOut(duration: 0.25)) { keyboardUp = false }
     }
   }
 
@@ -78,19 +104,36 @@ private struct DockInset<Accessory: View>: ViewModifier {
   }
 }
 
-/// A blurred backdrop for what stands at the bottom of a page, down through the bottom safe
-/// area, so the page scrolling under it is not readable there. Its top edge fades in.
+/// Before iOS 26, which has no scroll edge effect: a frosted-glass backdrop for what stands
+/// at the bottom of a page, one even layer from a
+/// little above what it holds down through the bottom safe area: the page scrolling under it
+/// shows through as blurred color, not as readable text. SwiftUI's materials carry a gray
+/// tint that reads as a gray band on a white page, so this uses UIKit's plain light or dark
+/// blur, with a little of the page's own color over it (the Doodle skin's paper is cream).
 struct BottomBackdrop: View {
+  /// How far above its content the backdrop begins.
+  static let lead: CGFloat = 12
+  @Environment(\.colorScheme) private var colorScheme
+
   var body: some View {
-    Rectangle()
-      .fill(.thickMaterial)
-      .mask {
-        VStack(spacing: 0) {
-          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
-          Color.black
-        }
-      }
+    Blur(style: colorScheme == .dark ? .dark : .light)
+      .overlay(Theme.background.opacity(0.3))
+      .padding(.top, -Self.lead)
       .ignoresSafeArea(.container, edges: .bottom)
+      .allowsHitTesting(false)
+  }
+}
+
+/// A UIKit blur of what lies behind the view.
+private struct Blur: UIViewRepresentable {
+  let style: UIBlurEffect.Style
+
+  func makeUIView(context: Context) -> UIVisualEffectView {
+    UIVisualEffectView(effect: UIBlurEffect(style: style))
+  }
+
+  func updateUIView(_ view: UIVisualEffectView, context: Context) {
+    view.effect = UIBlurEffect(style: style)
   }
 }
 
@@ -117,13 +160,12 @@ private struct SideDockHost: ViewModifier {
   }
 }
 
-/// The places and one round button for a new thread or note, in place of the system tab bar: a
-/// row of icons centered at the bottom of each tab's first page, the current one on a
-/// background of its own and no pill around them, with the button at the right,
-/// or, with `vertical`, a full-size column for the system's bar at the side, which also
-/// carries Settings. The places are icons only; Notes is one of them only while it is
-/// switched on in Settings. A Mac that runs one conversation has no new thread: its message
-/// field stands above the pill instead.
+/// The places, in place of the system tab bar: a row of icons centered at the bottom of each
+/// tab's first page, the current one on a background of its own and no pill around them, or,
+/// with `vertical`, a full-size column for the system's bar at the side, which also carries
+/// Settings and the new thread or note button (`NewButton`; beside the bottom row it floats
+/// above it instead). The places are icons only; Notes is one of them only while it is
+/// switched on in Settings.
 struct Dock: View {
   var vertical = false
   @Environment(AppNav.self) private var nav
@@ -134,7 +176,7 @@ struct Dock: View {
     if vertical {
       VStack(spacing: 10) {
         SettingsButton(always: true)
-        if showsNew { newButton }
+        NewButton(vertical: true)
         VStack(spacing: 4) { items }
           .padding(4)
           .owlCard(Theme.card, radius: 26, stroke: Theme.border.opacity(0.6))
@@ -144,19 +186,10 @@ struct Dock: View {
       // No shared pill: the places stand on the bottom bar's blur, only the current one with
       // a background of its own.
       HStack(spacing: 20) { items }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .trailing) {
-          if showsNew { newButton }
-        }
         .frame(maxWidth: 460, minHeight: 48)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
     }
-  }
-
-  /// A new note on Notes; a new thread elsewhere, unless the Mac runs one conversation.
-  private var showsNew: Bool {
-    nav.tab == .notes || !(hub.selectedHost.map { hub.isSingleThread($0.deviceId) } ?? false)
   }
 
   @ViewBuilder
@@ -175,7 +208,9 @@ struct Dock: View {
         .font(.system(size: vertical ? 17 : 18, weight: .semibold))
         .foregroundStyle(selected ? Theme.foreground : Theme.secondary)
         .frame(minWidth: vertical ? 44 : 64, minHeight: vertical ? 44 : 40)
-        .background(selected ? Theme.raised : .clear, in: Capsule())
+        // Beside the bottom row the current place takes the light gray of the page's chips; in
+        // the side column it is raised off the column's own card.
+        .background(selected ? (vertical ? Theme.raised : Theme.card) : .clear, in: Capsule())
         .shadow(color: .black.opacity(selected && vertical ? 0.1 : 0), radius: 2, y: 1)
         .overlay(alignment: .topTrailing) {
           if badge > 0 { count(badge).offset(x: vertical ? 3 : -4, y: vertical ? -1 : -4) }
@@ -196,8 +231,25 @@ struct Dock: View {
       .frame(minWidth: 18, minHeight: 18)
       .background(Theme.moon, in: Capsule())
   }
+}
 
-  private var newButton: some View {
+/// The round button for a new note on Notes, or a new thread elsewhere unless the Mac runs
+/// one conversation. Beside the bottom dock it floats at the bottom right above it; in the
+/// side column it stands in the dock.
+struct NewButton: View {
+  var vertical = false
+  @Environment(AppNav.self) private var nav
+  @Environment(RemoteHub.self) private var hub
+
+  var body: some View {
+    if shows { button }
+  }
+
+  private var shows: Bool {
+    nav.tab == .notes || !(hub.selectedHost.map { hub.isSingleThread($0.deviceId) } ?? false)
+  }
+
+  private var button: some View {
     let note = nav.tab == .notes
     return Button {
       if note {
@@ -211,12 +263,12 @@ struct Dock: View {
         if nav.creatingThread {
           ProgressView().tint(Theme.onPrimary)
         } else {
-          Image(systemName: "plus").font(.system(size: vertical ? 20 : 18, weight: .bold))
+          Image(systemName: "plus").font(.system(size: vertical ? 20 : 22, weight: .bold))
         }
       }
       .foregroundStyle(Theme.onPrimary)
-      .frame(width: vertical ? 52 : 48, height: vertical ? 52 : 48)
-      .owlCard(Theme.primary, radius: vertical ? 26 : 24)
+      .frame(width: vertical ? 52 : 56, height: vertical ? 52 : 56)
+      .owlCard(Theme.primary, radius: vertical ? 26 : 28, shadow: vertical ? 3 : 8)
     }
     .buttonStyle(PressStyle())
     .disabled(nav.creatingThread || (!note && hub.selectedHost == nil))

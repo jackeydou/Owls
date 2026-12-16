@@ -6,7 +6,7 @@ import Foundation
 enum MergedConversation {
   /// Threads the merged list loads besides the inbox, most recent first, and how many more
   /// it loads each time the user scrolls near the top, as on the desktop.
-  static let page = 10
+  static let page = 5
 
   /// A run of one thread's items with nothing from another thread between them.
   struct Segment: Identifiable, Equatable {
