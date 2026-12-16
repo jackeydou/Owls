@@ -2,6 +2,10 @@
 export const featuresEn = {
   'features.title': 'Features',
   'features.beta': 'Beta',
+  'features.conversation': 'Conversation',
+  'features.singleThread': 'Single thread',
+  'features.singleThreadHelp':
+    'Write everything in one conversation per device. A message router puts each message in the right thread, or asks you when it cannot tell. Threads show as one list, split by a wavy line, and get no AI titles. It uses the agent and model picked for thread titles.',
   'features.memoryPage': 'Show the Memory page',
   'features.memoryPageHelp':
     'Adds Memory to Settings, where you can see and edit what Owlto remembers. Memory works either way.',
@@ -17,12 +21,19 @@ export const featuresEn = {
     'Ask the Router for a small app, such as an English grammar helper, and use it in its own window. Adds the Apps project and a Mini apps tab in the right sidebar. Apps can use AI on your agent after you allow it.',
   'features.miniappSkill': 'Mini app skill',
   'features.miniappSkillOpen': 'View',
-  'features.miniappSkillMissing': 'Could not read the mini app skill.'
+  'features.miniappSkillMissing': 'Could not read the mini app skill.',
+  'singleThread.devices': 'Devices',
+  'singleThread.thisDevice': 'This Mac',
+  'singleThread.routing': 'Finding the thread for this message…'
 }
 
 export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'features.title': '功能',
   'features.beta': 'Beta',
+  'features.conversation': '对话',
+  'features.singleThread': '单 thread 模式',
+  'features.singleThreadHelp':
+    '每台设备只有一个对话。消息路由 agent 会把每条消息放进对的 thread，判断不了时先问你。所有 thread 合成一个列表，用波浪线分开，不再用 AI 生成标题。它使用 Thread 标题里选的 agent 和模型。',
   'features.memoryPage': '显示记忆页面',
   'features.memoryPageHelp':
     '在设置里加上「记忆」，可以查看和编辑 Owlto 记住的内容。关闭时记忆照常工作。',
@@ -38,5 +49,8 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
     '让 Router 帮你做一个小应用，比如英语语法助手，并在单独的窗口里使用。打开后会出现 Apps 项目和右侧栏的「小应用」标签。经你允许后，小应用可以通过你的 agent 使用 AI。',
   'features.miniappSkill': '小应用技能',
   'features.miniappSkillOpen': '查看',
-  'features.miniappSkillMissing': '读不到小应用技能。'
+  'features.miniappSkillMissing': '读不到小应用技能。',
+  'singleThread.devices': '设备',
+  'singleThread.thisDevice': '这台 Mac',
+  'singleThread.routing': '正在为这条消息找对应的 thread…'
 }

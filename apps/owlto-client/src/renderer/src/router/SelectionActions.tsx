@@ -133,7 +133,8 @@ function SelectionToolbar({
           void navigator.clipboard.writeText(text).then(() => setCopied(true))
         }}
       />
-      {remote ? null : (
+      {/* The single-thread list mixes threads, so the selection's thread is not the inbox. */}
+      {remote || router.inbox ? null : (
         <>
           <IconButton
             size="sm"

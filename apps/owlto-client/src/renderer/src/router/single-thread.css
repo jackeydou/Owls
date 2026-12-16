@@ -1,0 +1,55 @@
+/* Single-thread mode: the merged conversation and the Devices sidebar. */
+
+.router-thread-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 14px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.router-thread-divider svg {
+  flex: 1;
+  height: 8px;
+  min-width: 0;
+}
+.router-thread-divider path {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.router-thread-divider time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.router-question-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.router-working-quote {
+  overflow: hidden;
+  max-width: 320px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.router-routing {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+
+.router-sidebar-single {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.router-device-row > svg,
+.router-device-row > img {
+  flex-shrink: 0;
+}

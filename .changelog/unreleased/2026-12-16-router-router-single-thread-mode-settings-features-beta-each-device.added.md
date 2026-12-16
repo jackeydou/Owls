@@ -1,0 +1,1 @@
+- Router: single-thread mode (Settings → Features, Beta). Each device has one conversation; a message router agent places every message in the right thread or asks first, threads show as one list split by wavy lines, and the left sidebar lists Devices and Projects.

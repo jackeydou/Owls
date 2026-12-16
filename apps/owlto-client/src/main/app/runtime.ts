@@ -157,6 +157,12 @@ export {
   routerInstructions
 } from '@owlto/sdk/core/router/engines/factory.js'
 export { OwltoEngine } from '@owlto/sdk/core/router/engines/owlto.js'
+export {
+  InboxRouter,
+  inboxThreads,
+  parseDecision,
+  parseSummary
+} from '@owlto/sdk/core/router/inbox-router.js'
 export { projectInstructions, ROUTER_PROMPT_VERSION } from '@owlto/sdk/core/router/prompt.js'
 export {
   cardsText,

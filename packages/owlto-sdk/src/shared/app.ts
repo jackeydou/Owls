@@ -234,7 +234,16 @@ export const itemSchema = z.object({
    * On a worker session's `user` item: `user` when the user wrote it in the worker
    * panel. Without it, the Router sent the message.
    */
-  author: z.literal('user').optional()
+  author: z.literal('user').optional(),
+  /** When the item first appeared, so the single-thread view can merge threads in time order. */
+  at: z.string().optional(),
+  /** On the message router's question: answers the user can pick instead of typing one. */
+  choices: z.array(z.string()).optional(),
+  /**
+   * On a `user` item the message router delivered after a question: the same words already
+   * show in the device's inbox, so the merged list leaves this copy out.
+   */
+  mirror: z.literal(true).optional()
 })
 export const questionSchema = z.object({
   id: z.string(),
@@ -343,13 +352,19 @@ export const featureSettingsSchema = z.object({
   /** Notes: the Notes page and tab, saving to notes, and the agents' note tools and folder. */
   notes: z.boolean().catch(false),
   /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
-  miniapps: z.boolean().catch(true)
+  miniapps: z.boolean().catch(true),
+  /**
+   * Single thread: the user writes to one conversation per device; the message router
+   * places each message in a thread, and the threads show as one merged list.
+   */
+  singleThread: z.boolean().catch(false)
 })
 export type FeatureSettings = z.infer<typeof featureSettingsSchema>
 export const defaultFeatureSettings: FeatureSettings = {
   memoryPage: false,
   notes: false,
-  miniapps: true
+  miniapps: true,
+  singleThread: false
 }
 /** Features still being tried out; each is off until the user turns it on. */
 export const experimentsSettingsSchema = z.object({
@@ -608,6 +623,11 @@ export const routerSchema = z.object({
   archivedAt: z.string().nullable().default(null),
   /** When the user pinned it, or null. Pinned threads sit in their own sidebar section. */
   pinnedAt: z.string().nullable().default(null),
+  /**
+   * The device's single-thread inbox: messages sent here go to the message router, which
+   * places each in a thread. It holds only the router's questions; no Router runs in it.
+   */
+  inbox: z.boolean().default(false),
   createdAt: z.string(),
   updatedAt: z.string()
 })

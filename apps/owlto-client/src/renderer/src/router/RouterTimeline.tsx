@@ -1,5 +1,5 @@
 import { pickedAgents } from '@owlto/sdk/shared/agents'
-import type { Router, SessionItem } from '@owlto/sdk/shared/app'
+import type { Router, SessionItem, ThreadItem } from '@owlto/sdk/shared/app'
 import type { CardRef } from '@owlto/sdk/shared/cards'
 import type { FileBase } from '@owlto/sdk/shared/file-preview'
 import { ActionButton } from '@renderer/components/ui/action-button'
@@ -12,7 +12,7 @@ import {
   LoaderIcon,
   StopIcon
 } from '@renderer/components/ui/icons'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConversationItem } from '../app/Conversation'
 import { failureMessage } from '../app/failures'
@@ -29,16 +29,16 @@ import { MessageAttachments } from './DraftAttachments'
 import { HandoffMessage } from './HandoffMessage'
 import { PeerMessage } from './PeerMessage'
 import { isSetupFailure } from './RouterSetup'
-import { SelectionActions } from './SelectionActions'
 import { useRouterStore } from './store'
 import { ThreadRow, ThreadTurn } from './ThreadRow'
+import { TimelineFrame } from './TimelineFrame'
 import { UserText } from './UserText'
 import { RouterIdContext, WorkerLink, workerMarkdown } from './WorkerLink'
 
-type Entry = { id: string; item: SessionItem } | { id: string; workerIds: string[] }
+export type Entry = { id: string; item: SessionItem } | { id: string; workerIds: string[] }
 
 /** Hides tool calls and folds the worker items between them into one dispatch group. */
-function entriesOf(items: SessionItem[]): Entry[] {
+export function entriesOf(items: SessionItem[]): Entry[] {
   const entries: Entry[] = []
   for (const item of items) {
     if (item.kind === 'tool') continue
@@ -60,11 +60,11 @@ function turnsOf(entries: Entry[]): Entry[][] {
   }
   return turns
 }
-const speakerOf = (entry: Entry) =>
+export const speakerOf = (entry: Entry) =>
   'item' in entry && (entry.item.kind === 'user' || entry.item.kind === 'forward')
     ? 'user'
     : 'router'
-const canForward = (item: SessionItem) =>
+export const canForward = (item: SessionItem) =>
   ['user', 'assistant', 'forward'].includes(item.kind) &&
   item.status !== 'running' &&
   Boolean(item.text)
@@ -214,36 +214,193 @@ function UserMessage({ item }: { item: SessionItem }) {
     </>
   )
 }
-/** Room left above the editor when it is scrolled to the top. */
-const TAIL_GAP = 16
-/** How close to the natural end still counts as following the thread. */
-const FOLLOW_SLACK = 120
-
-/**
- * The spacer below the thread is sized so the editor's top can reach the top of the view,
- * pushing the history out of sight. The "natural end" is the scroll position where the
- * editor's bottom meets the view's bottom; anything past it is spacer.
- */
-function naturalEnd(scroller: HTMLElement, spacer: HTMLElement) {
-  return Math.max(0, scroller.scrollHeight - scroller.clientHeight - spacer.offsetHeight)
-}
-function sizeSpacer(scroller: HTMLElement, content: HTMLElement, spacer: HTMLElement) {
-  const editor = content.querySelector<HTMLElement>('.router-editor')
-  if (!editor) {
-    spacer.style.height = '0px'
-    return
-  }
-  const below = content.getBoundingClientRect().bottom - editor.getBoundingClientRect().top
-  spacer.style.height = `${Math.max(0, Math.round(scroller.clientHeight - below - TAIL_GAP))}px`
+/** The message router's open question: its answers as buttons, each sent as the reply. */
+function QuestionChoices({
+  choices,
+  choose
+}: {
+  choices: string[]
+  choose: (choice: string) => Promise<unknown>
+}) {
+  return (
+    <div className="router-question-choices">
+      {choices.map((choice) => (
+        <ActionButton key={choice} size="sm" variant="outline" onAction={() => choose(choice)}>
+          {choice}
+        </ActionButton>
+      ))}
+    </div>
+  )
 }
 
-/** A focused editor under the rest; a click on the page's blank space lands there. */
-function focusEditor(scroller: HTMLElement) {
-  if (!window.getSelection()?.isCollapsed) return
-  scroller
-    .querySelector<HTMLElement>('.router-editor .router-draft-input')
-    ?.focus({ preventScroll: true })
+/** One thread's entries as turns: each speaker's run of rows under one avatar. */
+export function ThreadTurns({
+  router,
+  entries,
+  items,
+  single = false,
+  question
+}: {
+  router: Router | undefined
+  entries: Entry[]
+  /** The thread's loaded items, where a hand-off finds the message it sends. */
+  items: ThreadItem[] | undefined
+  /** Single-thread mode offers no actions on a thread, such as forwarding. */
+  single?: boolean
+  /** The message router's question the user can still answer with a button. */
+  question?: { itemId: string; choose: (choice: string) => Promise<unknown> }
+}) {
+  const { t } = useTranslation()
+  const turns = useMemo(() => turnsOf(entries), [entries])
+  const threadId = router?.id ?? null
+  const fileBase = useMemo<FileBase>(
+    () => (threadId ? { kind: 'thread', routerId: threadId } : { kind: 'none' }),
+    [threadId]
+  )
+  return (
+    <RouterIdContext.Provider value={threadId}>
+      <FileBaseContext.Provider value={fileBase}>
+        {turns.map((turn) => (
+          // One avatar leads the turn; a Router turn folds as one block between user messages.
+          <ThreadTurn key={turn[0].id} foldable={speakerOf(turn[0]) === 'router'}>
+            {turn.map((entry, index) => {
+              const speaker = speakerOf(entry)
+              const forward =
+                router && 'item' in entry && canForward(entry.item) ? (
+                  <>
+                    {single ? null : <ForwardAction item={entry.item} router={router} />}
+                    <SaveCardAction
+                      source={{ kind: 'item', routerId: router.id, itemId: entry.item.id }}
+                      text={entry.item.text}
+                      projectId={router.projectId}
+                    />
+                  </>
+                ) : null
+              return (
+                <ThreadRow key={entry.id} entryId={entry.id} speaker={speaker} follows={index > 0}>
+                  {'workerIds' in entry ? (
+                    <DispatchGroup workerIds={entry.workerIds} />
+                  ) : entry.item.kind === 'forward' ? (
+                    <ForwardedMessage item={entry.item} />
+                  ) : entry.item.kind === 'peer' ? (
+                    <PeerMessage item={entry.item} />
+                  ) : entry.item.kind === 'handoff' ? (
+                    <HandoffMessage
+                      item={entry.item}
+                      source={sourceOf(items, entry.item.handoff?.itemId)}
+                    />
+                  ) : entry.item.kind === 'user' && entry.item.automation ? (
+                    <AutomationRun item={entry.item} />
+                  ) : entry.item.kind === 'user' && entry.item.github ? (
+                    <GitHubActivity item={entry.item} />
+                  ) : entry.item.kind === 'user' && entry.item.workerId ? (
+                    <DirectedMessage item={entry.item} />
+                  ) : entry.item.kind === 'user' &&
+                    !entry.item.chips?.length &&
+                    pickedAgents(entry.item).length ? (
+                    <PickedAgentMessage item={entry.item} />
+                  ) : entry.item.kind === 'user' && entry.item.attachments?.length ? (
+                    <UserMessage item={entry.item} />
+                  ) : entry.item.kind === 'user' ? (
+                    <UserText text={entry.item.text} chips={entry.item.chips} />
+                  ) : (
+                    <ConversationItem
+                      item={entry.item}
+                      agent={t('router.agent')}
+                      speaker="router"
+                      markdown={workerMarkdown}
+                      actions={forward}
+                    />
+                  )}
+                  {'item' in entry &&
+                  entry.item.choices?.length &&
+                  question?.itemId === entry.id ? (
+                    <QuestionChoices choices={entry.item.choices} choose={question.choose} />
+                  ) : null}
+                  {'item' in entry && attachedCards(entry.item).length ? (
+                    <MessageCards cards={attachedCards(entry.item)} />
+                  ) : null}
+                  {/* A reply has its own action row (Copy); everything else gets one here. */}
+                  {forward && 'item' in entry && entry.item.kind !== 'assistant' ? (
+                    <div className="owlto-message-actions">
+                      <div className="owlto-message-actions-group">{forward}</div>
+                    </div>
+                  ) : null}
+                </ThreadRow>
+              )
+            })}
+          </ThreadTurn>
+        ))}
+      </FileBaseContext.Provider>
+    </RouterIdContext.Provider>
+  )
 }
+
+/** The Router at work in a thread, with Stop; `quote` names the thread in a merged list. */
+export function RouterWorking({ router, quote }: { router: Router; quote?: string | null }) {
+  const { t } = useTranslation()
+  const interrupt = useRouterStore((s) => s.interrupt)
+  return (
+    <ThreadRow speaker="router" working>
+      <div className="router-working" role="status">
+        <WorkingDots speaker="router" />
+        {quote ? <span className="router-working-quote">{quote}</span> : null}
+        <span className="sr-only">{t('router.working')}</span>
+        <ActionButton
+          size="custom"
+          variant="outline"
+          className="router-working-stop"
+          icon={<StopIcon size={11} />}
+          aria-label={t('router.stop')}
+          onAction={() => interrupt(router.id)}
+        >
+          {t('router.stopShort')}
+        </ActionButton>
+      </div>
+    </ThreadRow>
+  )
+}
+
+/** Batches that may not have reached the model, and the thread's error. */
+export function ThreadProblems({ router }: { router: Router }) {
+  const { t } = useTranslation()
+  const resolveBatch = useRouterStore((s) => s.resolveBatch)
+  return (
+    <>
+      {router.unknownBatches.map((batch) => (
+        <div className="owlto-inline-error router-unknown-batch" role="alert" key={batch.id}>
+          <AlertCircleIcon size={17} />
+          <span>{t('router.unknownBatch', { count: batch.events })}</span>
+          <ActionButton
+            size="sm"
+            variant="outline"
+            onAction={() => resolveBatch(router.id, batch.id, 'retry')}
+          >
+            {t('router.retryBatch')}
+          </ActionButton>
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            onAction={() => resolveBatch(router.id, batch.id, 'ignore')}
+          >
+            {t('router.ignoreBatch')}
+          </ActionButton>
+        </div>
+      ))}
+      {router.error && !isSetupFailure(router.error) ? (
+        <div className="owlto-inline-error" role="alert">
+          <AlertCircleIcon size={17} />
+          <span>{failureMessage(router.error)}</span>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+/** The user's latest message among the entries. */
+export const lastUserEntry = (entries: Entry[]) =>
+  entries.findLast((entry) => speakerOf(entry) === 'user')?.id
+
 export function RouterTimeline({
   router,
   editor
@@ -254,15 +411,12 @@ export function RouterTimeline({
   editor: ReactNode
 }) {
   const { t } = useTranslation()
-  const resolveBatch = useRouterStore((s) => s.resolveBatch)
-  const interrupt = useRouterStore((s) => s.interrupt)
   const threadItems = useRouterStore((s) => (router ? s.items[router.id] : undefined))
   const loaded = useRouterStore((s) => (router ? s.itemsLoaded[router.id] : true))
   const entries = useMemo(
     () => entriesOf((threadItems ?? []).map((entry) => entry.item)),
     [threadItems]
   )
-  const turns = useMemo(() => turnsOf(entries), [entries])
   const itemOf = useCallback(
     (entryId: string) => {
       const entry = entries.find((e) => e.id === entryId)
@@ -270,240 +424,47 @@ export function RouterTimeline({
     },
     [entries]
   )
-  const scroll = useRef<HTMLDivElement>(null)
-  const content = useRef<HTMLDivElement>(null)
-  const spacer = useRef<HTMLDivElement>(null)
-  const nearBottom = useRef(true)
-  /** Set while a smooth scroll to a just-sent message runs, so following does not cut it off. */
-  const pinning = useRef(false)
   const running = router?.status === 'running'
   const dreaming = useDreaming(router?.id)
   const locked = useDreamLocked(router?.id)
   const notice = useDreamingStore((s) => (s.notice?.threadId === router?.id ? s.notice : null))
-  // Watches the size, not the entries: streaming, the tray, and the draft all grow the thread.
-  // Following keeps the editor in view: past the natural end (history scrolled away) the view
-  // stays put while a reply grows above the editor, until the editor reaches the bottom.
-  useEffect(() => {
-    const scroller = scroll.current
-    const body = content.current
-    const tail = spacer.current
-    if (!scroller || !body || !tail) return
-    const observer = new ResizeObserver(() => {
-      sizeSpacer(scroller, body, tail)
-      if (!nearBottom.current || pinning.current) return
-      const end = naturalEnd(scroller, tail)
-      if (scroller.scrollTop < end) scroller.scrollTop = end
-    })
-    observer.observe(body)
-    observer.observe(scroller)
-    return () => observer.disconnect()
-  }, [])
-  // A message the user just sent moves to the top, so the reply has the whole view below it.
-  const routerId = router?.id
-  const lastUser = [...entries].reverse().find((entry) => speakerOf(entry) === 'user')?.id
-  const seen = useRef<{ routerId: string | undefined; lastUser: string | undefined } | null>(null)
-  useLayoutEffect(() => {
-    const previous = seen.current
-    seen.current = loaded ? { routerId, lastUser } : null
-    const scroller = scroll.current
-    const tail = spacer.current
-    if (!previous || previous.routerId !== routerId || !lastUser || previous.lastUser === lastUser)
-      return
-    const row = scroller?.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(lastUser)}"]`)
-    if (!scroller || !tail || !content.current || !row) return
-    sizeSpacer(scroller, content.current, tail)
-    const top =
-      scroller.scrollTop +
-      row.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top -
-      TAIL_GAP
-    pinning.current = true
-    nearBottom.current = true
-    const done = () => {
-      pinning.current = false
-      scroller.removeEventListener('scrollend', done)
-    }
-    scroller.addEventListener('scrollend', done)
-    scroller.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' })
-    // No scroll happens when the row is already in place, so no scrollend either.
-    const fallback = window.setTimeout(done, 1000)
-    return () => {
-      window.clearTimeout(fallback)
-      done()
-    }
-  }, [routerId, lastUser, loaded])
-  const threadId = router?.id ?? null
-  const fileBase = useMemo<FileBase>(
-    () => (threadId ? { kind: 'thread', routerId: threadId } : { kind: 'none' }),
-    [threadId]
-  )
   return (
     <RouterIdContext.Provider value={router?.id ?? null}>
-      <FileBaseContext.Provider value={fileBase}>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer shortcut; Tab reaches the editor. */}
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut; Tab reaches the editor. */}
-        <div
-          className="owlto-conversation-scroll"
-          ref={scroll}
-          onScroll={() => {
-            const el = scroll.current
-            if (el && spacer.current)
-              nearBottom.current = el.scrollTop >= naturalEnd(el, spacer.current) - FOLLOW_SLACK
-          }}
-          onClick={(event) => {
-            if (
-              event.target === scroll.current ||
-              event.target === content.current ||
-              event.target === spacer.current
-            )
-              focusEditor(event.currentTarget)
-          }}
-        >
-          <div className="owlto-conversation" ref={content}>
-            {router?.itemCount && !loaded ? (
-              <div className="owlto-working" role="status">
-                <LoaderIcon size={15} className="animate-spin" />
-                {t('thread.loading')}
-              </div>
-            ) : null}
-            {turns.map((turn) => (
-              // One avatar leads the turn; a Router turn folds as one block between user messages.
-              <ThreadTurn key={turn[0].id} foldable={speakerOf(turn[0]) === 'router'}>
-                {turn.map((entry, index) => {
-                  const speaker = speakerOf(entry)
-                  const forward =
-                    router && 'item' in entry && canForward(entry.item) ? (
-                      <>
-                        <ForwardAction item={entry.item} router={router} />
-                        <SaveCardAction
-                          source={{ kind: 'item', routerId: router.id, itemId: entry.item.id }}
-                          text={entry.item.text}
-                          projectId={router.projectId}
-                        />
-                      </>
-                    ) : null
-                  return (
-                    <ThreadRow
-                      key={entry.id}
-                      entryId={entry.id}
-                      speaker={speaker}
-                      follows={index > 0}
-                    >
-                      {'workerIds' in entry ? (
-                        <DispatchGroup workerIds={entry.workerIds} />
-                      ) : entry.item.kind === 'forward' ? (
-                        <ForwardedMessage item={entry.item} />
-                      ) : entry.item.kind === 'peer' ? (
-                        <PeerMessage item={entry.item} />
-                      ) : entry.item.kind === 'handoff' ? (
-                        <HandoffMessage
-                          item={entry.item}
-                          source={sourceOf(threadItems, entry.item.handoff?.itemId)}
-                        />
-                      ) : entry.item.kind === 'user' && entry.item.automation ? (
-                        <AutomationRun item={entry.item} />
-                      ) : entry.item.kind === 'user' && entry.item.github ? (
-                        <GitHubActivity item={entry.item} />
-                      ) : entry.item.kind === 'user' && entry.item.workerId ? (
-                        <DirectedMessage item={entry.item} />
-                      ) : entry.item.kind === 'user' &&
-                        !entry.item.chips?.length &&
-                        pickedAgents(entry.item).length ? (
-                        <PickedAgentMessage item={entry.item} />
-                      ) : entry.item.kind === 'user' && entry.item.attachments?.length ? (
-                        <UserMessage item={entry.item} />
-                      ) : entry.item.kind === 'user' ? (
-                        <UserText text={entry.item.text} chips={entry.item.chips} />
-                      ) : (
-                        <ConversationItem
-                          item={entry.item}
-                          agent={t('router.agent')}
-                          speaker="router"
-                          markdown={workerMarkdown}
-                          actions={forward}
-                        />
-                      )}
-                      {'item' in entry && attachedCards(entry.item).length ? (
-                        <MessageCards cards={attachedCards(entry.item)} />
-                      ) : null}
-                      {/* A reply has its own action row (Copy); everything else gets one here. */}
-                      {forward && 'item' in entry && entry.item.kind !== 'assistant' ? (
-                        <div className="owlto-message-actions">
-                          <div className="owlto-message-actions-group">{forward}</div>
-                        </div>
-                      ) : null}
-                    </ThreadRow>
-                  )
-                })}
-              </ThreadTurn>
-            ))}
-            {router && running ? (
-              <ThreadRow speaker="router" working>
-                <div className="router-working" role="status">
-                  <WorkingDots speaker="router" />
-                  <span className="sr-only">{t('router.working')}</span>
-                  <ActionButton
-                    size="custom"
-                    variant="outline"
-                    className="router-working-stop"
-                    icon={<StopIcon size={11} />}
-                    aria-label={t('router.stop')}
-                    onAction={() => interrupt(router.id)}
-                  >
-                    {t('router.stopShort')}
-                  </ActionButton>
-                </div>
-              </ThreadRow>
-            ) : null}
-            {router && (dreaming || locked) && !running ? (
-              <ThreadRow speaker="dreaming">
-                <div className="owlto-working router-dreaming" role="status">
-                  {t(locked ? 'thread.dreamingLocked' : 'thread.dreaming')}
-                </div>
-              </ThreadRow>
-            ) : notice ? (
-              <ThreadRow speaker="dreaming">
-                <div className="owlto-working router-dreaming" role="status">
-                  {notice.kind === 'nothing'
-                    ? t('thread.dreamNothing')
-                    : notice.run
-                      ? t('thread.dreamFailedReason', { reason: runReason(notice.run, t) })
-                      : t('thread.dreamFailed')}
-                </div>
-              </ThreadRow>
-            ) : null}
-            {router?.unknownBatches.map((batch) => (
-              <div className="owlto-inline-error router-unknown-batch" role="alert" key={batch.id}>
-                <AlertCircleIcon size={17} />
-                <span>{t('router.unknownBatch', { count: batch.events })}</span>
-                <ActionButton
-                  size="sm"
-                  variant="outline"
-                  onAction={() => resolveBatch(router.id, batch.id, 'retry')}
-                >
-                  {t('router.retryBatch')}
-                </ActionButton>
-                <ActionButton
-                  size="sm"
-                  variant="ghost"
-                  onAction={() => resolveBatch(router.id, batch.id, 'ignore')}
-                >
-                  {t('router.ignoreBatch')}
-                </ActionButton>
-              </div>
-            ))}
-            {router?.error && !isSetupFailure(router.error) ? (
-              <div className="owlto-inline-error" role="alert">
-                <AlertCircleIcon size={17} />
-                <span>{failureMessage(router.error)}</span>
-              </div>
-            ) : null}
-            {editor}
+      <TimelineFrame
+        scope={router?.id}
+        lastUser={lastUserEntry(entries)}
+        loaded={Boolean(loaded)}
+        router={router}
+        itemOf={itemOf}
+        editor={editor}
+      >
+        {router?.itemCount && !loaded ? (
+          <div className="owlto-working" role="status">
+            <LoaderIcon size={15} className="animate-spin" />
+            {t('thread.loading')}
           </div>
-          <div className="router-tail-space" ref={spacer} aria-hidden="true" />
-        </div>
-        <SelectionActions scroller={scroll} router={router} itemOf={itemOf} />
-      </FileBaseContext.Provider>
+        ) : null}
+        <ThreadTurns router={router} entries={entries} items={threadItems} />
+        {router && running ? <RouterWorking router={router} /> : null}
+        {router && (dreaming || locked) && !running ? (
+          <ThreadRow speaker="dreaming">
+            <div className="owlto-working router-dreaming" role="status">
+              {t(locked ? 'thread.dreamingLocked' : 'thread.dreaming')}
+            </div>
+          </ThreadRow>
+        ) : notice ? (
+          <ThreadRow speaker="dreaming">
+            <div className="owlto-working router-dreaming" role="status">
+              {notice.kind === 'nothing'
+                ? t('thread.dreamNothing')
+                : notice.run
+                  ? t('thread.dreamFailedReason', { reason: runReason(notice.run, t) })
+                  : t('thread.dreamFailed')}
+            </div>
+          </ThreadRow>
+        ) : null}
+        {router ? <ThreadProblems router={router} /> : null}
+      </TimelineFrame>
     </RouterIdContext.Provider>
   )
 }

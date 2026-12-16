@@ -27,6 +27,7 @@ import { MiniappsPane } from '../miniapps/MiniappsPane'
 import { SimulatorPane } from '../simulator/SimulatorPane'
 import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
+import { useSingleThread } from './single-thread'
 import { useRouterStore } from './store'
 import { WorkerDetail } from './WorkerDetail'
 
@@ -145,8 +146,11 @@ export function RightSidebar() {
   // A saved Mini apps tab falls back to Projects while Mini apps are off.
   const notesOn = useAppStore((s) => s.settings.features.notes)
   // Saved tabs of features turned off fall back to Projects.
-  const shown =
+  const saved =
     (tab === 'miniapps' && !miniapps) || (tab === 'cards' && !notesOn) ? 'projects' : tab
+  // Single-thread mode lists projects in the left sidebar, so its tabs start at Files.
+  const single = useSingleThread()
+  const shown = single && saved === 'projects' ? 'files' : saved
   const panel = worker ? null : openCardId && notesOn ? 'cards' : shown
   // One width for every tab and an open worker, so switching never resizes the sidebar.
   const { width, handle } = usePaneWidth('right', 'left')
@@ -155,13 +159,15 @@ export function RightSidebar() {
     <aside className="router-projects" style={{ width }} aria-label={t('router.rightSidebar')}>
       <header className="router-projects-head">
         <nav className="router-right-tabs" aria-label={t('router.rightSidebar')}>
-          <PanelTab
-            panel="projects"
-            current={panel}
-            icon={
-              panel === 'projects' ? <FolderOpenTiltIcon size={18} /> : <FolderIcon size={18} />
-            }
-          />
+          {single ? null : (
+            <PanelTab
+              panel="projects"
+              current={panel}
+              icon={
+                panel === 'projects' ? <FolderOpenTiltIcon size={18} /> : <FolderIcon size={18} />
+              }
+            />
+          )}
           {notesOn ? (
             <PanelTab panel="cards" current={panel} icon={<CardsIcon size={18} />} />
           ) : null}

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { type AgentProvider, providerSchema, workerBrowserEnabled } from '../../shared/agents.js'
 import type {
   AppEvent,
@@ -9,7 +10,7 @@ import type {
   ThreadItem
 } from '../../shared/app.js'
 import { type Automation, scheduleFromInput } from '../../shared/automations.js'
-import type { AttachedCard, Card } from '../../shared/cards.js'
+import { type AttachedCard, attachedCardSchema, type Card } from '../../shared/cards.js'
 import type { TaskPreview } from '../../shared/file-preview.js'
 import type { AgentPullRequest } from '../../shared/github.js'
 import type { ProjectGitRefs } from '../../shared/projects.js'
@@ -31,7 +32,7 @@ import type {
   WorkerReport,
   WorkerStatus
 } from '../../shared/router.js'
-import { isAcpRouterEngine } from '../../shared/router.js'
+import { isAcpRouterEngine, sendRouterSchema } from '../../shared/router.js'
 import { cleanThreadTitle, THREAD_TITLE_LIMIT } from '../../shared/thread-titles.js'
 import { totalTokens, type UsageEntry } from '../../shared/usage-stats.js'
 import type { AttachmentFile } from '../app/attachments.js'
@@ -62,6 +63,7 @@ import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
 import type { EngineFactory } from './engines/factory.js'
 import { builtinRouterModels, catalog, OWLTO_PROVIDERS } from './engines/owlto-models.js'
 import { type InboxEvent, type InboxEventBody, isQuietEvent } from './events.js'
+import { type InboxRouter, inboxThreads, type PendingInbox } from './inbox-router.js'
 import type { RouterPeers } from './peer-tools.js'
 import { ROUTER_PROMPT_VERSION } from './prompt.js'
 import { cardsText, renderBatch, renderProjects, renderState } from './render.js'
@@ -139,6 +141,24 @@ const savedFiles = (files: { path: string }[] | undefined) =>
 const cardRefs = (cards: AttachedCard[]) =>
   cards.length ? { cards: cards.map(({ id, title }) => ({ id, title })) } : {}
 
+/** Threads the message router chooses among, most recent first. */
+const INBOX_THREADS = 12
+/** Without a decision, a message stays in the latest thread only if it changed this recently. */
+const INBOX_QUIET_MS = 30 * 60 * 1000
+const clipLine = (text: string) =>
+  Array.from(text.replace(/\s+/g, ' ').trim()).slice(0, 120).join('')
+
+/** The message a pending question held back, as it was sent. */
+function pendingSend(
+  pending: PendingInbox
+): { input: SendRouterMessage; cards: AttachedCard[] } | null {
+  const { cards, ...rest } = pending.input
+  const input = sendRouterSchema.safeParse(rest)
+  if (!input.success) return null
+  const parsed = z.array(attachedCardSchema).safeParse(cards ?? [])
+  return { input: input.data, cards: parsed.success ? parsed.data : [] }
+}
+
 /** A short thread title: the first line with text, on one line. */
 function titleOf(text: string): string {
   const line = text.split('\n').find((l) => l.trim()) ?? text
@@ -193,6 +213,11 @@ export class RouterService implements TurnProfiles {
   private readonly readingDevices = new Set<string>()
   /** Writes new threads' titles; without it a thread keeps its first message's first line. */
   private titles: ThreadTitles | null = null
+  /** Places single-thread inbox messages in threads. */
+  private inboxRouter: InboxRouter | null = null
+  /** Inbox messages being placed, one after another, and how many are queued. */
+  private routing: Promise<void> = Promise.resolve()
+  private placing = 0
   /**
    * New threads still showing their first line, by id. While `summarizing`, a title the
    * Router's own agent names is kept for when no summary comes; after that, it is used.
@@ -228,6 +253,8 @@ export class RouterService implements TurnProfiles {
       const unknownBatches = unknown
         .filter((b) => b.routerId === router.id)
         .map((b) => ({ id: b.id, events: b.eventSeqs.length, createdAt: b.createdAt }))
+      // The inbox runs no Router; a message it was placing when the app stopped stays shown there.
+      if (router.inbox && router.status === 'running') router.status = 'idle'
       const interrupted = router.status === 'running'
       if (!interrupted && !unknownBatches.length && !router.unknownBatches.length) continue
       router.unknownBatches = unknownBatches
@@ -311,6 +338,7 @@ export class RouterService implements TurnProfiles {
       unknownBatches: [],
       archivedAt: null,
       pinnedAt: null,
+      inbox: false,
       createdAt: now,
       updatedAt: now
     }
@@ -337,9 +365,24 @@ export class RouterService implements TurnProfiles {
       cards.length ? JSON.stringify([input.text, cards.map((c) => c.id)]) : input.text
     )
     if (!accepted) return
+    if (router.inbox) return this.receive(router, input, cards)
+    return this.deliver(router, input, cards)
+  }
+
+  /**
+   * Puts an accepted message in a thread. `mirror` marks a copy whose words already show in
+   * the device's inbox, so the single-thread list shows them once.
+   */
+  private async deliver(
+    router: Router,
+    input: SendRouterMessage,
+    cards: AttachedCard[],
+    mirror = false
+  ): Promise<void> {
     // Writing in an archived thread brings it back to the sidebar.
     router.archivedAt = null
-    if (input.workerId) return this.sendToWorker(router, input, input.workerId, cards)
+    const copy = mirror ? { mirror: true as const } : {}
+    if (input.workerId) return this.sendToWorker(router, input, input.workerId, cards, copy)
     // Callers inside main may leave out the schema's default.
     const attachments = input.attachments ?? []
     // The agents and workers the user named with `@`, kept on the item and the event alike.
@@ -351,7 +394,8 @@ export class RouterService implements TurnProfiles {
     }
     if (router.title === null) {
       router.title = titleOf(input.text || attachments.map((a) => a.name).join(', '))
-      if (input.text.trim()) {
+      // Single-thread mode shows no thread titles, so its tokens go to the message router.
+      if (input.text.trim() && !this.singleThread()) {
         this.pendingTitles.set(router.id, {
           fallback: router.title,
           summarizing: true,
@@ -370,7 +414,8 @@ export class RouterService implements TurnProfiles {
       ...cardRefs(cards),
       ...(attachments.length ? { attachments } : {}),
       ...picks,
-      ...(input.chips?.length ? { chips: input.chips } : {})
+      ...(input.chips?.length ? { chips: input.chips } : {}),
+      ...copy
     })
     const body: InboxEventBody = {
       kind: 'user_message',
@@ -404,7 +449,8 @@ export class RouterService implements TurnProfiles {
     router: Router,
     input: SendRouterMessage,
     workerId: string,
-    cards: AttachedCard[]
+    cards: AttachedCard[],
+    copy: { mirror?: true } = {}
   ): Promise<void> {
     const text = cards.length ? `${cardsText(cards)}\n\n${input.text}` : input.text
     // Callers inside main may leave out the schema's default.
@@ -432,7 +478,8 @@ export class RouterService implements TurnProfiles {
       workerId,
       ...cardRefs(cards),
       ...(attachments.length ? { attachments } : {}),
-      ...(input.chips?.length ? { chips: input.chips } : {})
+      ...(input.chips?.length ? { chips: input.chips } : {}),
+      ...copy
     })
     const body: InboxEventBody = {
       kind: 'user_message',
@@ -443,6 +490,152 @@ export class RouterService implements TurnProfiles {
       ...(attachments.length ? { files: attachments.map((a) => a.name) } : {})
     }
     this.add(router.id, input.commandId, body, false)
+  }
+
+  /** Whether the user writes to one conversation per device (Settings → Features). */
+  singleThread(): boolean {
+    return this.host.settings().features.singleThread
+  }
+
+  /** This device's single-thread inbox, made on first use. */
+  inbox(): Router {
+    for (const router of this.routers.values())
+      if (router.inbox && this.local(router)) return router
+    const router = this.createThread({ projectId: null })
+    router.inbox = true
+    this.changed(router)
+    return router
+  }
+
+  /** The message router that places inbox messages; without it they follow the fallback rule. */
+  attachInbox(inboxRouter: InboxRouter): void {
+    this.inboxRouter = inboxRouter
+  }
+
+  /**
+   * A message sent to the inbox shows there at once; the message router then places it in a
+   * thread in the background, one message at a time so a question and its answer pair up.
+   */
+  private receive(inbox: Router, input: SendRouterMessage, cards: AttachedCard[]): void {
+    const attachments = input.attachments ?? []
+    const item: SessionItem = {
+      id: input.commandId,
+      kind: 'user',
+      status: 'completed',
+      text: input.text,
+      detail: '',
+      turnId: null,
+      ...cardRefs(cards),
+      ...(attachments.length ? { attachments } : {}),
+      ...(input.chips?.length ? { chips: input.chips } : {})
+    }
+    this.put(inbox, item)
+    inbox.status = 'running'
+    this.changed(inbox)
+    this.placing++
+    this.routing = this.routing
+      .then(() => this.route(inbox, input, cards, item))
+      .catch((error) => {
+        console.warn('[inbox] could not place a message:', (error as Error).message)
+        this.put(inbox, {
+          id: crypto.randomUUID(),
+          kind: 'assistant',
+          status: 'failed',
+          text: error instanceof Error ? error.message : String(error),
+          detail: '',
+          turnId: null
+        })
+      })
+      .finally(() => {
+        // The inbox shows the router at work until the last queued message is placed.
+        if (--this.placing || this.closed) return
+        inbox.status = 'idle'
+        this.changed(inbox)
+      })
+  }
+
+  private async route(
+    inbox: Router,
+    input: SendRouterMessage,
+    cards: AttachedCard[],
+    item: SessionItem
+  ): Promise<void> {
+    if (this.closed) return
+    const router = this.inboxRouter
+    // A message to a worker, or naming workers of one thread, needs no model call.
+    const named = input.workerId ? [input.workerId] : (input.mentions ?? [])
+    const owners = new Set(named.map((id) => this.pool.get(id)?.routerId))
+    const owner = owners.size === 1 ? this.routers.get([...owners][0] ?? '') : undefined
+    if (owner && this.local(owner) && !owner.inbox) {
+      this.put(inbox, { ...item, mirror: true })
+      await router?.record(`"${clipLine(input.text)}" → ${owner.id} (named worker)`)
+      return this.deliver(owner, input, cards)
+    }
+    const threads = [...this.routers.values()]
+      .filter((r) => this.local(r) && !r.inbox && !r.archivedAt && r.itemCount > 0)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
+      .slice(0, INBOX_THREADS)
+    const pending = (await router?.pending()) ?? null
+    const decision =
+      threads.length || pending
+        ? ((await router?.decide({
+            message: input.text,
+            threads: inboxThreads(
+              threads,
+              (r) => this.log(r).after(-1),
+              (r) => this.pool.list(r.id),
+              (id) => this.host.projects().find((p) => p.id === id)?.name ?? null
+            ),
+            pending
+          })) ?? null)
+        : ({ action: 'new' } as const)
+    if (this.closed) return
+    if (decision?.action === 'ask') {
+      this.put(inbox, {
+        id: crypto.randomUUID(),
+        kind: 'assistant',
+        status: 'completed',
+        text: decision.question,
+        detail: '',
+        turnId: null,
+        ...(decision.options.length ? { choices: decision.options } : {})
+      })
+      const first = pending ?? {
+        commandId: input.commandId,
+        text: input.text,
+        at: new Date().toISOString(),
+        input: { ...input, cards }
+      }
+      await router?.setPending({ ...first, question: decision.question })
+      await router?.record(`"${clipLine(first.text)}" asked: ${clipLine(decision.question)}`)
+      return
+    }
+    let target: Router | undefined
+    if (decision?.action === 'forward') target = this.routers.get(decision.threadId)
+    // No agent, a timeout, or a bad reply: the thread in use stays, unless it went quiet.
+    if (!decision) {
+      const recent = threads[0]
+      const quiet = !recent || Date.now() - Date.parse(recent.updatedAt) > INBOX_QUIET_MS
+      target = quiet ? undefined : recent
+    }
+    target ??= this.createThread({ projectId: null })
+    const how = decision?.action ?? 'fallback'
+    if (pending) {
+      // The answer settled the question: the first message goes on, with the answer when it adds words.
+      await router?.setPending(null)
+      const asked = pendingSend(pending)
+      if (asked) {
+        const picked = this.log(inbox)
+          .after(-1)
+          .some((e) => e.item.choices?.some((c) => c.trim() === input.text.trim()))
+        const text = picked ? asked.input.text : `${asked.input.text}\n\n${input.text}`.trim()
+        await router?.record(`"${clipLine(asked.input.text)}" answered → ${target.id} (${how})`)
+        return this.deliver(target, { ...asked.input, text }, asked.cards, true)
+      }
+    }
+    this.put(inbox, { ...item, mirror: true })
+    await router?.record(`"${clipLine(input.text)}" → ${target.id} (${how})`)
+    return this.deliver(target, input, cards)
   }
 
   /**

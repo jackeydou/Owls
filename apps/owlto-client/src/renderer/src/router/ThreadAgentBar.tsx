@@ -9,6 +9,7 @@ import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
 import { NewThreadDevice } from '../remote/NewThreadDevice'
 import { useViewingRemote } from '../remote/viewing'
+import { useSingleThread } from './single-thread'
 import './thread-agent-bar.css'
 
 type EngineAgent = Exclude<RouterEngineId, 'owlto'>
@@ -47,12 +48,14 @@ function useEngineLabels(engine: RouterEngineId, model: string | null) {
  */
 export function ThreadBar({ router }: { router: Router | undefined }) {
   const { t } = useTranslation()
+  const single = useSingleThread()
   return (
     <div className="thread-bar">
       {/* biome-ignore lint/a11y/useSemanticElements: a labelled toolbar of menu buttons, not a form fieldset. */}
       <div className="thread-bar-pill" role="group" aria-label={t('threadAgent.label')}>
         <ThreadAgent router={router} />
-        <NewThreadDevice router={router} />
+        {/* In single-thread mode the Devices list in the sidebar picks the device. */}
+        {single ? null : <NewThreadDevice router={router} />}
       </div>
     </div>
   )

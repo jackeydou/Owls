@@ -5,14 +5,14 @@ import { useAppStore } from '../app/store'
 import { byAge, openRequests, workerTitle } from './activity'
 import { useRouterStore } from './store'
 
-/** Requests from this Router's workers, oldest worker first. */
-function useWorkerRequests(routerId: string) {
+/** Requests from this Router's workers, or every thread's with null, oldest worker first. */
+function useWorkerRequests(routerId: string | null) {
   const sessions = useAppStore((s) => s.sessions)
   const workers = useRouterStore((s) => s.workers)
   return useMemo(
     () =>
       workers
-        .filter((w) => w.routerId === routerId && w.status !== 'removed')
+        .filter((w) => (routerId === null || w.routerId === routerId) && w.status !== 'removed')
         .sort(byAge)
         .flatMap((worker) => {
           const session = sessions.find((s) => s.id === worker.sessionId)
@@ -22,7 +22,7 @@ function useWorkerRequests(routerId: string) {
   )
 }
 /** Sits above the composer, so a request is never buried under the conversation. */
-export function RequestTray({ routerId }: { routerId: string }) {
+export function RequestTray({ routerId }: { routerId: string | null }) {
   const { t } = useTranslation()
   const requests = useWorkerRequests(routerId)
   const showPanel = useRouterStore((s) => s.showPanel)

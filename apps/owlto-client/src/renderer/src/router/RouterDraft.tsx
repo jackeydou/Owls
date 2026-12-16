@@ -152,7 +152,8 @@ function useMentions(
       ? workers
           .filter(
             (w) =>
-              w.routerId === router.id &&
+              // The single-thread inbox reaches every thread's workers.
+              (router.inbox || w.routerId === router.id) &&
               w.status !== 'removed' &&
               (workerTitle(w).toLocaleLowerCase().includes(needle) || w.id.includes(needle))
           )

@@ -55,6 +55,12 @@ import {
   type EngineDeps,
   ephemeralEngineFactory
 } from '../router/engines/factory.js'
+import {
+  INBOX_ROUTER_INSTRUCTIONS,
+  INBOX_ROUTER_PROMPT_VERSION,
+  INBOX_SUMMARY_INSTRUCTIONS,
+  InboxRouter
+} from '../router/inbox-router.js'
 import { RouterService } from '../router/service.js'
 import { RouterStore } from '../router/store.js'
 import { TaskArtifacts } from '../router/task-artifacts.js'
@@ -91,6 +97,8 @@ export type CoreHomes = {
   memoryDreaming: string
   miniappAi: string
   threadTitles: string
+  /** The single-thread message router's own folder: its notes, daily summaries, and log. */
+  inboxRouter: string
   analyticsIdentity: string
 }
 
@@ -317,11 +325,31 @@ export function createOwltoCore(platform: CorePlatform) {
       recordUsage
     })
   )
+  const inboxEngine = (instructions: string, tag: string) =>
+    ephemeralEngineFactory(
+      { ...engineDeps, cwd: folder(homes.inboxRouter) },
+      {
+        instructions,
+        promptVersion: INBOX_ROUTER_PROMPT_VERSION,
+        tag,
+        replaceBase: true
+      }
+    )
+  const inboxRouter = new InboxRouter({
+    engine: inboxEngine(INBOX_ROUTER_INSTRUCTIONS, 'inbox'),
+    summaryEngine: inboxEngine(INBOX_SUMMARY_INSTRUCTIONS, 'inbox-notes'),
+    settings: () => settings().titles,
+    folder: homes.inboxRouter,
+    recordUsage
+  })
+  threads.attachInbox(inboxRouter)
   threads.attachArtifacts(new TaskArtifacts(platform.dataRoot, homes.taskArtifacts))
+  // The inbox holds only the message router's questions; Dreaming reads the threads.
+  const workThreads = () => threads.snapshot().routers.filter((r) => !r.inbox)
   host.attachAutomations(automations)
   const dreaming = new DreamingRunner({
     memory,
-    threads: () => threads.snapshot().routers,
+    threads: workThreads,
     items: (id) => routerStore.items(id),
     reports: (id, after) => routerStore.eventsAfter(id, after, 'worker_report'),
     worker: (id) => threads.worker(id),
@@ -333,7 +361,7 @@ export function createOwltoCore(platform: CorePlatform) {
     recordUsage
   })
   triggers = new DreamingTriggers({
-    threads: () => threads.snapshot().routers,
+    threads: workThreads,
     workers: () => threads.snapshot().workers,
     schedule: (id) => dreaming.schedule(id)
   })
@@ -584,6 +612,7 @@ export function createOwltoCore(platform: CorePlatform) {
       void shellPath.then(() => host.connectAtStartup())
       // After startup recovery, so a run missed while the app was closed reaches a ready Router.
       const recovered = threads.recovered.then(() => {
+        inboxRouter.start()
         automations.start()
         watcher.start()
       })
@@ -593,6 +622,7 @@ export function createOwltoCore(platform: CorePlatform) {
     close(): void {
       peerService.close()
       remoteService.close()
+      inboxRouter.close()
       host.close()
       codexRouter.close()
       routerTools.close()
