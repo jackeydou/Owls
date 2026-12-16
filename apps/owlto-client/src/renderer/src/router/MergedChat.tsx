@@ -19,6 +19,7 @@ import {
   ThreadTurns
 } from './RouterTimeline'
 import {
+  dividers,
   MERGED_PAGE,
   mergedThreads,
   mergeThreads,
@@ -110,6 +111,7 @@ export function MergedChat() {
   }, [loaded, scopeKey])
   const shown = ready === scopeKey
   const segments = useMemo(() => mergeThreads(threads, items), [threads, items])
+  const divided = useMemo(() => dividers(segments), [segments])
   const entries = useMemo(
     () => segments.map((segment) => ({ segment, entries: entriesOf(segment.items) })),
     [segments]
@@ -174,7 +176,7 @@ export function MergedChat() {
               key={segment.key}
               segment={segment}
               rows={rows}
-              divider={index > 0}
+              divider={divided[index] ?? false}
               question={
                 question && segment.router.id === inbox?.id
                   ? { itemId: question.id, choose }

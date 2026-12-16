@@ -109,6 +109,22 @@ export function mergeThreads(threads: Router[], items: Record<string, ThreadItem
   return segments
 }
 
+/**
+ * Which runs start with a divider: a run of another thread than the last one shown. The
+ * inbox holds a message only until the message router places it, and its questions, so it
+ * never starts with one and does not count as a thread: a message that ends up in the
+ * thread already in view shows no divider coming and going.
+ */
+export function dividers(segments: Segment[]): boolean[] {
+  let shown: string | null = null
+  return segments.map((segment) => {
+    if (segment.router.inbox) return false
+    const divider = shown !== null && shown !== segment.router.id
+    shown = segment.router.id
+    return divider
+  })
+}
+
 /** The message router's question the user has not answered yet: its item id. */
 export function openQuestion(items: ThreadItem[] | undefined): SessionItem | null {
   const list = (items ?? []).map((entry) => entry.item)

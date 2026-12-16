@@ -63,6 +63,19 @@ enum MergedConversation {
     return segments
   }
 
+  /// Which runs start with a divider: a run of another thread than the last one shown. The
+  /// inbox holds a message only until the message router places it, and its questions, so it
+  /// never starts with one and does not count as a thread: a message that ends up in the
+  /// thread already in view shows no divider coming and going.
+  static func dividers(_ segments: [Segment]) -> [Bool] {
+    var shown: String?
+    return segments.map { segment in
+      if segment.router.isInbox { return false }
+      defer { shown = segment.router.id }
+      return shown != nil && shown != segment.router.id
+    }
+  }
+
   /// The message router's question the user has not answered yet.
   static func openQuestion(_ items: [ThreadItem]?) -> Item? {
     guard let last = (items ?? []).last(where: { $0.item.mirror != true })?.item else { return nil }

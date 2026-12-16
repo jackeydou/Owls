@@ -280,8 +280,9 @@ struct MergedRow: Identifiable {
   static func build(_ segments: [MergedConversation.Segment], inbox: Router?, items: [String: [ThreadItem]]) -> [MergedRow] {
     let question = inbox.flatMap { MergedConversation.openQuestion(items[$0.id]) }
     var rows: [MergedRow] = []
+    let divided = MergedConversation.dividers(segments)
     for (index, segment) in segments.enumerated() {
-      if index > 0 { rows.append(MergedRow(id: "divider-\(segment.id)", kind: .divider(at: segment.at))) }
+      if divided[index] { rows.append(MergedRow(id: "divider-\(segment.id)", kind: .divider(at: segment.at))) }
       let entries = TimelineEntry.build(segment.items)
       for (position, entry) in entries.enumerated() {
         let follows = position > 0 && entries[position - 1].continuesRouterTurn

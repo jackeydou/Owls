@@ -158,6 +158,7 @@ final class RemoteParsingTests: XCTestCase {
     let segments = MergedConversation.segments(threads, items: items)
     XCTAssertEqual(segments.map { $0.items.map(\.item.id) }, [["a"], ["c", "d"], ["q", "b"]])
     XCTAssertEqual(segments.map(\.last), [false, true, true])
+    XCTAssertEqual(MergedConversation.dividers(segments), [false, false, false], "the inbox draws no divider")
     XCTAssertNil(MergedConversation.openQuestion(items["in"]), "answered: a message came after the question")
     XCTAssertEqual(MergedConversation.openQuestion(Array(items["in"]!.prefix(2)))?.choices, ["web-app", "api"])
   }
