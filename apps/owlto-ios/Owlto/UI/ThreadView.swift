@@ -394,7 +394,7 @@ struct DispatchRow: View {
 }
 
 /// A vertical line down the leading edge, for the dashed flight path beside dispatched workers.
-private struct DashedRail: Shape {
+struct DashedRail: Shape {
   func path(in rect: CGRect) -> Path {
     var path = Path()
     path.move(to: CGPoint(x: rect.midX, y: rect.minY))
