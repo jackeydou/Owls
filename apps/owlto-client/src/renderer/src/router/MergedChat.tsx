@@ -187,11 +187,11 @@ export function MergedChat() {
           {(shown ? working : []).map((router) => (
             <RouterWorking key={router.id} router={router} quote={threadQuote(items[router.id])} />
           ))}
-          {shown && inbox?.status === 'running' ? (
+          {/* The message router at work looks like any Router at work: dots in a bubble. */}
+          {shown && inbox?.status === 'running' && !working.length ? (
             <ThreadRow speaker="router" working>
-              <div className="router-working" role="status">
+              <div className="router-working" role="status" aria-label={t('router.working')}>
                 <WorkingDots speaker="router" />
-                <span className="router-routing">{t('singleThread.routing')}</span>
               </div>
             </ThreadRow>
           ) : null}

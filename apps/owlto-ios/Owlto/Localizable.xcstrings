@@ -849,16 +849,6 @@
         }
       }
     },
-    "Finding the thread for this message…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在为这条消息找对应的 thread…"
-          }
-        }
-      }
-    },
     "From": {
       "localizations": {
         "zh-Hans": {

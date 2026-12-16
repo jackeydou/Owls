@@ -62,7 +62,7 @@ struct SingleConversationView: View {
           ForEach(rows.isEmpty ? [Router]() : working) { router in
             workingRow(quote: MergedConversation.quote(items[router.id]))
           }
-          if routing && !rows.isEmpty { routingRow }
+          if routing && !rows.isEmpty && working.isEmpty { routingRow }
           Color.clear.frame(height: 1).id("bottom").followingBottom($atBottom)
         }
         .padding(.horizontal, 16)
@@ -193,15 +193,15 @@ struct SingleConversationView: View {
     .accessibilityValue(Text(verbatim: quote ?? ""))
   }
 
-  /// The message router placing the user's message.
+  /// The message router placing the user's message, drawn as any Router at work.
   private var routingRow: some View {
     HStack(spacing: 10) {
       OwlAvatar(speaker: .router, working: true, size: 28)
       WorkingDots(speaker: .router)
-      Text("Finding the thread for this message…").font(.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
       Spacer(minLength: 0)
     }
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text("Router is working…"))
   }
 
   private func addQuote(_ text: String) {
