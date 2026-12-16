@@ -209,6 +209,7 @@ test('the router keeps its log, pending question, and daily notes in its folder'
     engine,
     summaryEngine: engine,
     settings: () => ({ summarize: true, provider: null, claudeModel: null, codexModel: null }),
+    threadEngine: () => 'claude-code',
     folder,
     now: () => now
   })

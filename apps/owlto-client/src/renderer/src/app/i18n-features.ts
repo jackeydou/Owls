@@ -5,7 +5,7 @@ export const featuresEn = {
   'features.conversation': 'Conversation',
   'features.singleThread': 'Single thread',
   'features.singleThreadHelp':
-    'Write everything in one conversation per device. A message router puts each message in the right thread, or asks you when it cannot tell. Threads show as one list, split by a wavy line, and get no AI titles. It uses the agent and model picked for thread titles.',
+    'Write everything in one conversation per device. A message router puts each message in the right thread, or asks you when it cannot tell. Threads show as one list, split by a wavy line, and get no AI titles. Pick its agent and model in Settings → Agents → Message router.',
   'features.memoryPage': 'Show the Memory page',
   'features.memoryPageHelp':
     'Adds Memory to Settings, where you can see and edit what Owlto remembers. Memory works either way.',
@@ -33,7 +33,7 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'features.conversation': '对话',
   'features.singleThread': '单 thread 模式',
   'features.singleThreadHelp':
-    '每台设备只有一个对话。消息路由 agent 会把每条消息放进对的 thread，判断不了时先问你。所有 thread 合成一个列表，用波浪线分开，不再用 AI 生成标题。它使用 Thread 标题里选的 agent 和模型。',
+    '每台设备只有一个对话。消息路由 agent 会把每条消息放进对的 thread，判断不了时先问你。所有 thread 合成一个列表，用波浪线分开，不再用 AI 生成标题。它的 agent 和模型在 设置 → Agents → 消息路由 里选。',
   'features.memoryPage': '显示记忆页面',
   'features.memoryPageHelp':
     '在设置里加上「记忆」，可以查看和编辑 Owlto 记住的内容。关闭时记忆照常工作。',

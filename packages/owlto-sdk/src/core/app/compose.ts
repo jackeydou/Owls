@@ -339,6 +339,7 @@ export function createOwltoCore(platform: CorePlatform) {
     engine: inboxEngine(INBOX_ROUTER_INSTRUCTIONS, 'inbox'),
     summaryEngine: inboxEngine(INBOX_SUMMARY_INSTRUCTIONS, 'inbox-notes'),
     settings: () => settings().titles,
+    threadEngine: () => settings().router.engine,
     folder: homes.inboxRouter,
     recordUsage
   })

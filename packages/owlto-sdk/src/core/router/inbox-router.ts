@@ -212,6 +212,8 @@ export type InboxRouterDeps = {
   summaryEngine: EphemeralEngineFactory
   /** The agent and model are the user's pick for thread titles. */
   settings: () => ThreadTitleSettings
+  /** The agent new threads run on; the router follows it when no agent is picked. */
+  threadEngine: () => string
   /** The router's own folder: MEMORY.md, summaries/, log/, pending.json. */
   folder: string
   recordUsage?: (entry: UsageEntry) => void
@@ -263,8 +265,8 @@ export class InboxRouter {
   }
 
   private agents(): { provider: MemoryProvider; model: string | null }[] {
-    // The router has no thread of its own, so the picked agent goes first, then Claude Code.
-    return titleAgents(this.deps.settings(), 'claude-code')
+    // The picked agent first, else the one new threads run on, then the other.
+    return titleAgents(this.deps.settings(), this.deps.threadEngine())
   }
 
   private async prompt(request: RoutingRequest): Promise<string> {

@@ -5,15 +5,36 @@ import { AgentModelRows } from '../app/AgentModelRows'
 import { SettingRow } from '../app/SettingRow'
 import { useAppStore } from '../app/store'
 
-/** Whether new threads get a summarized title, and which agent and model write it. */
+/**
+ * Whether new threads get a summarized title, and which agent and model write it. In
+ * single-thread mode threads get no titles, and the same agent and model run the message router.
+ */
 export function ThreadTitleSection() {
   const { t } = useTranslation()
   const titles = useAppStore((s) => s.settings.titles)
+  const single = useAppStore((s) => s.settings.features.singleThread)
   const saveSettings = useAppStore((s) => s.saveSettings)
   const save = (next: Partial<ThreadTitleSettings>) => {
     const settings = useAppStore.getState().settings
     void saveSettings({ ...settings, titles: { ...settings.titles, ...next } })
   }
+  if (single)
+    return (
+      <>
+        <h3 className="owlto-settings-heading">{t('threadTitles.routerHeading')}</h3>
+        <AgentModelRows
+          id="thread-titles"
+          value={titles}
+          onChange={save}
+          labels={{
+            provider: t('threadTitles.provider'),
+            providerDefault: 'threadTitles.routerProviderDefault',
+            providerHelp: t('threadTitles.routerHelp'),
+            model: t('threadTitles.model')
+          }}
+        />
+      </>
+    )
   return (
     <>
       <h3 className="owlto-settings-heading">{t('threadTitles.heading')}</h3>
