@@ -43,13 +43,9 @@ function ThreadDivider({ at }: { at: string }) {
   }).format(date)
   return (
     <div className="router-thread-divider">
-      <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 120 8">
-        <path d="M0 4 Q 7.5 0 15 4 T 30 4 T 45 4 T 60 4 T 75 4 T 90 4 T 105 4 T 120 4" />
-      </svg>
+      <span className="router-thread-wave" aria-hidden="true" />
       <time dateTime={at}>{label}</time>
-      <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 120 8">
-        <path d="M0 4 Q 7.5 0 15 4 T 30 4 T 45 4 T 60 4 T 75 4 T 90 4 T 105 4 T 120 4" />
-      </svg>
+      <span className="router-thread-wave" aria-hidden="true" />
     </div>
   )
 }

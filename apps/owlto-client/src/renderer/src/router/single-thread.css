@@ -8,16 +8,15 @@
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-2xs);
 }
-.router-thread-divider svg {
+/* A tight wave of fixed size, repeated: it stays dense however wide the line is. */
+.router-thread-wave {
   flex: 1;
-  height: 8px;
   min-width: 0;
-}
-.router-thread-divider path {
-  fill: none;
-  stroke: var(--color-border);
-  stroke-width: 1.4;
-  vector-effect: non-scaling-stroke;
+  height: 6px;
+  background: var(--color-border);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6'%3E%3Cpath d='M0 3 Q2 0.6 4 3 T8 3' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E")
+    repeat-x left center / 8px 6px;
 }
 .router-thread-divider time {
   flex-shrink: 0;
