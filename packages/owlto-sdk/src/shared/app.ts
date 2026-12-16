@@ -725,6 +725,8 @@ export type OpenWorkerTarget = {
 export const folderTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('workspace') }),
   z.object({ kind: z.literal('apps') }),
+  /** The single-thread message router's notes: MEMORY.md, daily summaries, its log. */
+  z.object({ kind: z.literal('inboxRouter') }),
   z.object({ kind: z.literal('project'), projectId: z.string().min(1).max(200) })
 ])
 export type FolderTarget = z.infer<typeof folderTargetSchema>
@@ -781,6 +783,8 @@ export interface OwltoAPI {
   chooseProjectsFolder(): Promise<Reply<string | null>>
   /** Where workers run tasks that belong to no project. */
   workspaceFolder(): Promise<Reply<string>>
+  /** The single-thread message router's folder; null when this host has no Router. */
+  inboxRouterFolder(): Promise<Reply<string | null>>
   /** Opens the folder picker and saves the workspace folder; null when canceled. */
   selectWorkspaceFolder(): Promise<Reply<AppSettings | null>>
   /** Goes back to the default workspace folder. */

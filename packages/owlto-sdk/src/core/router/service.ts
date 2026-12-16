@@ -507,6 +507,11 @@ export class RouterService implements TurnProfiles {
     return router
   }
 
+  /** Where the message router keeps its notes; null without one. */
+  inboxFolder(): string | null {
+    return this.inboxRouter?.folder ?? null
+  }
+
   /** The message router that places inbox messages; without it they follow the fallback rule. */
   attachInbox(inboxRouter: InboxRouter): void {
     this.inboxRouter = inboxRouter

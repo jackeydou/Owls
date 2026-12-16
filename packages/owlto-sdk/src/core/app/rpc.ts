@@ -291,6 +291,7 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
     return ui.pickFolder(host.projectsFolder())
   })
   handle('workspace-folder', () => host.workspaceFolder())
+  handle('inbox-router-folder', () => host.inboxRouterFolder())
   handle('select-workspace-folder', async () => {
     const folder = await ui.pickFolder(host.workspaceFolder())
     return folder ? host.setWorkspaceFolder(folder) : null

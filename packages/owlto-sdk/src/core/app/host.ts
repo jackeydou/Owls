@@ -660,12 +660,22 @@ export class OwltoHost {
   folderFor(target: FolderTarget): string {
     if (target.kind === 'workspace') return this.workspaceFolder()
     if (target.kind === 'apps') return this.appsFolder()
+    if (target.kind === 'inboxRouter') {
+      const folder = this.inboxRouterFolder()
+      if (!folder) throw new OwltoError('request_unavailable', 'The message router is not running.')
+      // The router writes its notes on first use; the folder opens before that too.
+      mkdirSync(folder, { recursive: true })
+      return folder
+    }
     const project = this.codex.snapshot().projects.find((p) => p.id === target.projectId)
     if (!project) throw new OwltoError('request_unavailable', 'That project no longer exists.')
     return project.path
   }
   projectsFolder(): string {
     return this.projectsHome
+  }
+  inboxRouterFolder(): string | null {
+    return this.router?.inboxFolder() ?? null
   }
   /** Where workers run tasks that belong to no project: the user's pick, else the default. */
   workspaceFolder(): string {

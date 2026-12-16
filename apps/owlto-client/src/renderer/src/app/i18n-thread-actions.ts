@@ -17,7 +17,10 @@ export const threadActionsEn = {
   'threadTitles.routerHeading': 'Message router',
   'threadTitles.routerHelp':
     'Single thread is on, so threads get no AI titles. This agent and model decide which thread each message goes to, and ask you when they cannot tell.',
-  'threadTitles.routerProviderDefault': 'Same as new threads ({{agent}})'
+  'threadTitles.routerProviderDefault': 'Same as new threads ({{agent}})',
+  'threadTitles.routerFolder': 'Router notes',
+  'threadTitles.routerFolderHelp':
+    'MEMORY.md, a summary for each day, and the routing log. Click to open the folder.'
 }
 
 export const threadActionsZh: Record<keyof typeof threadActionsEn, string> = {
@@ -38,5 +41,7 @@ export const threadActionsZh: Record<keyof typeof threadActionsEn, string> = {
   'threadTitles.routerHeading': '消息路由',
   'threadTitles.routerHelp':
     '已开启单 thread 模式，thread 不再生成 AI 标题。这里的 agent 和模型负责判断每条消息该放进哪个 thread，判断不了时会先问你。',
-  'threadTitles.routerProviderDefault': '跟随新 thread 的 agent（{{agent}}）'
+  'threadTitles.routerProviderDefault': '跟随新 thread 的 agent（{{agent}}）',
+  'threadTitles.routerFolder': '路由笔记',
+  'threadTitles.routerFolderHelp': 'MEMORY.md、每天的总结和路由日志。点击打开文件夹。'
 }

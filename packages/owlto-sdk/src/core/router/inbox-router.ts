@@ -232,6 +232,11 @@ export class InboxRouter {
 
   constructor(private readonly deps: InboxRouterDeps) {}
 
+  /** MEMORY.md, summaries/, log/, and pending.json live here. */
+  get folder(): string {
+    return this.deps.folder
+  }
+
   private now(): Date {
     return this.deps.now?.() ?? new Date()
   }

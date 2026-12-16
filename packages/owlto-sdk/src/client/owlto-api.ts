@@ -52,6 +52,7 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
     projectsFolder: () => t.invoke('owlto:projects-folder'),
     chooseProjectsFolder: () => t.invoke('owlto:choose-projects-folder'),
     workspaceFolder: () => t.invoke('owlto:workspace-folder'),
+    inboxRouterFolder: () => t.invoke('owlto:inbox-router-folder'),
     selectWorkspaceFolder: () => t.invoke('owlto:select-workspace-folder'),
     resetWorkspaceFolder: () => t.invoke('owlto:reset-workspace-folder'),
     appsFolder: () => t.invoke('owlto:apps-folder'),

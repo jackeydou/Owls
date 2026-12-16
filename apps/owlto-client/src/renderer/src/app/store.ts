@@ -197,6 +197,8 @@ type State = {
   /** Opens a folder Settings shows in the file manager; failures become the error toast. */
   revealFolder(target: FolderTarget): Promise<void>
   workspaceFolder(): Promise<string | null>
+  /** The single-thread message router's notes folder; null when unavailable. */
+  inboxRouterFolder(): Promise<string | null>
   /** Picks and saves another workspace folder; resolves to whether one was saved. */
   selectWorkspaceFolder(): Promise<boolean>
   resetWorkspaceFolder(): Promise<void>
@@ -689,6 +691,7 @@ export const useAppStore = create<State>((set, get) => {
       await action(() => window.owlto.revealFolder(target))
     },
     workspaceFolder: async () => (await action(() => window.owlto.workspaceFolder())) ?? null,
+    inboxRouterFolder: async () => (await action(() => window.owlto.inboxRouterFolder())) ?? null,
     selectWorkspaceFolder: async () => {
       const settings = await action(() => window.owlto.selectWorkspaceFolder())
       if (settings) set({ settings })
