@@ -65,6 +65,24 @@ owlto threads | read <id> | send <id> "…" | watch
 owlto call <method> '<json>'         # any method the Web UI uses
 ```
 
+### Single-thread mode
+
+With single-thread mode on (Settings → Features in the Web UI, or `owlto mode
+single`), the server keeps one conversation: a message router puts each message
+in the right thread, starts a new one, or asks which one you mean. The Web UI
+shows the merged conversation, as on the Mac.
+
+```sh
+owlto mode single | threads          # show or set the mode
+owlto say "Fix the login bug"        # prints the thread it went to, or the router's question
+owlto say 2                          # answer the router's question with its second choice
+owlto conversation [--threads <n>]   # the latest threads in time order, ~~~ at each switch
+```
+
+In single-thread mode `owlto new` without `--project` works like `owlto say`.
+The router's notes (MEMORY.md, daily summaries, routing log) are in
+`<data root>/inbox-router/`.
+
 ## Browser
 
 Workers get the same `browser` tool as on the Mac, backed by headless Chromium.

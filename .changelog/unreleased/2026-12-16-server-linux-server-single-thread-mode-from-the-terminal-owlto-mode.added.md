@@ -1,0 +1,1 @@
+- Linux server: single-thread mode from the terminal: `owlto mode`, `owlto say` (shows the thread the message router picked, or its question) and `owlto conversation`. (#353)

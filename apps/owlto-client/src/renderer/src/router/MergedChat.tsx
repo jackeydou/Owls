@@ -1,4 +1,13 @@
 import type { Router } from '@owlto/sdk/shared/app'
+import {
+  dividers,
+  MERGED_PAGE,
+  mergedThreads,
+  mergeThreads,
+  openQuestion,
+  type Segment,
+  threadQuote
+} from '@owlto/sdk/shared/conversation'
 import { LoaderIcon } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,15 +27,6 @@ import {
   ThreadProblems,
   ThreadTurns
 } from './RouterTimeline'
-import {
-  dividers,
-  MERGED_PAGE,
-  mergedThreads,
-  mergeThreads,
-  openQuestion,
-  type Segment,
-  threadQuote
-} from './single-thread'
 import { useRouterStore } from './store'
 import { ThreadRow } from './ThreadRow'
 import { TimelineFrame } from './TimelineFrame'
