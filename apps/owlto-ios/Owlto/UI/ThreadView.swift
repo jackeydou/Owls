@@ -7,7 +7,6 @@ struct ThreadView: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(\.dismiss) private var dismiss
   @Environment(\.leaveThread) private var leaveThread
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var draft = ""
   @State private var attachments: [PendingAttachment] = []
   @State private var quotes: [DraftQuote] = []
@@ -65,25 +64,8 @@ struct ThreadView: View {
         if atBottom { proxy.scrollTo("bottom", anchor: .bottom) }
       }
       .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
-      .overlay(alignment: .bottom) {
-        if !atBottom {
-          Button {
-            atBottom = true
-            if reduceMotion {
-              proxy.scrollTo("bottom", anchor: .bottom)
-            } else {
-              withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("bottom", anchor: .bottom) }
-            }
-          } label: {
-            RoundIcon(systemName: "arrow.down", size: 36, iconSize: 13)
-              .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
-          }
-          .accessibilityLabel(Text("Jump to latest"))
-          .padding(.bottom, 10)
-          .transition(.opacity)
-        }
-      }
-      .animation(.easeOut(duration: 0.15), value: atBottom)
+      .jumpToLatest($atBottom, proxy: proxy)
+      .dismissesKeyboardOnTap()
     }
     // The composer is content, not a toolbar: it stays horizontal at the bottom of the content
     // area even where the system moves the bars into a vertical column.
@@ -512,5 +494,79 @@ private struct StopPill: View {
     .padding(.horizontal, 9)
     .background(doodle ? Theme.elevated : .clear, in: Capsule())
     .overlay(Capsule().strokeBorder(Theme.border, lineWidth: doodle ? 1.5 : 1))
+  }
+}
+
+extension View {
+  /// A round button at the bottom of a message list, shown while its end (the row with id
+  /// "bottom") is off screen, that scrolls back there and follows the list again. Apply it
+  /// to the `ScrollView` itself.
+  @ViewBuilder
+  func jumpToLatest(_ atBottom: Binding<Bool>, proxy: ScrollViewProxy) -> some View {
+    if #available(iOS 18.0, *) {
+      modifier(JumpToLatestByEdge(atBottom: atBottom, proxy: proxy))
+    } else {
+      modifier(JumpToLatest(atBottom: atBottom) { proxy.scrollTo("bottom", anchor: .bottom) })
+    }
+  }
+}
+
+extension View {
+  /// A tap anywhere in the view puts the keyboard away, alongside whatever the tap does.
+  func dismissesKeyboardOnTap() -> some View {
+    simultaneousGesture(TapGesture().onEnded {
+      UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    })
+  }
+}
+
+/// Jumps by the scroll view's bottom edge rather than to a row: in a long lazy list,
+/// `ScrollViewProxy.scrollTo` aims at estimated row heights and can stop short of the end.
+/// The jump is not animated: an animated scroll across rows that are not laid out yet lands
+/// on blank space until the list is touched again. Once the last rows have laid out, the
+/// list settles on its end row.
+@available(iOS 18.0, *)
+private struct JumpToLatestByEdge: ViewModifier {
+  @Binding var atBottom: Bool
+  let proxy: ScrollViewProxy
+  @State private var position = ScrollPosition()
+
+  func body(content: Content) -> some View {
+    content
+      .scrollPosition($position)
+      .modifier(JumpToLatest(atBottom: $atBottom) {
+        position.scrollTo(edge: .bottom)
+        Task { @MainActor in
+          await Task.yield()
+          proxy.scrollTo("bottom", anchor: .bottom)
+        }
+      })
+  }
+}
+
+private struct JumpToLatest: ViewModifier {
+  @Binding var atBottom: Bool
+  /// Jumps to the end.
+  let scroll: () -> Void
+
+  func body(content: Content) -> some View {
+    content
+      .overlay(alignment: .bottom) {
+        if !atBottom {
+          Button {
+            atBottom = true
+            scroll()
+          } label: {
+            RoundIcon(systemName: "arrow.down", size: 36, iconSize: 13)
+              .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+              .contentShape(Circle())
+          }
+          .buttonStyle(PressStyle())
+          .accessibilityLabel(Text("Jump to latest"))
+          .padding(.bottom, 10)
+          .transition(.opacity)
+        }
+      }
+      .animation(.easeOut(duration: 0.15), value: atBottom)
   }
 }

@@ -194,6 +194,7 @@ final class RemoteHub {
     hosts.removeAll { $0.deviceId == deviceId }
     deviceStore.save(hosts)
     stores[deviceId] = nil
+    ConversationModeCache.save(false, for: deviceId)
     status[deviceId] = nil
     paths[deviceId] = nil
     lastError[deviceId] = nil

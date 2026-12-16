@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 /// One paired Mac's state as this phone last saw it: the snapshot it sent on connect, kept
-/// current by its events. Nothing here is saved; the Mac keeps all data.
+/// current by its events. Nothing here is saved, the Mac keeps all data, except whether it
+/// runs one conversation (`ConversationModeCache`), so the app opens in that layout.
 @MainActor
 @Observable
 final class HostStore {
@@ -17,11 +18,16 @@ final class HostStore {
   /// This Mac's open and recent asks with other Macs; empty from a Mac that predates them.
   private(set) var asks: [PeerAskSummary] = []
   /// Whether this Mac runs one conversation: the phone then shows its threads merged, the
-  /// way the Mac does.
-  private(set) var singleThread = false
+  /// way the Mac does. Starts from what the phone last saw, until the Mac says again.
+  private(set) var singleThread: Bool {
+    didSet {
+      if singleThread != oldValue { ConversationModeCache.save(singleThread, for: deviceId) }
+    }
+  }
 
   init(deviceId: String) {
     self.deviceId = deviceId
+    singleThread = ConversationModeCache.load(deviceId)
   }
 
   func load(_ snapshot: HostSnapshot) {
@@ -182,5 +188,25 @@ enum AttentionItem: Identifiable, Hashable {
     case .batch(_, _, let batch): return batch.createdAt
     case .peerAsk(_, let ask): return ask.updatedAt
     }
+  }
+}
+
+/// The last conversation mode each paired Mac reported, kept on the phone so the Threads tab
+/// opens in the right layout instead of switching once the Mac's snapshot arrives.
+enum ConversationModeCache {
+  private static let key = "singleThreadHosts"
+
+  static func load(_ deviceId: String) -> Bool {
+    ids.contains(deviceId)
+  }
+
+  static func save(_ singleThread: Bool, for deviceId: String) {
+    var ids = ids
+    if singleThread { ids.insert(deviceId) } else { ids.remove(deviceId) }
+    UserDefaults.standard.set(ids.sorted(), forKey: key)
+  }
+
+  private static var ids: Set<String> {
+    Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
   }
 }
