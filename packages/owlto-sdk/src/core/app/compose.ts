@@ -591,6 +591,8 @@ export function createOwltoCore(platform: CorePlatform) {
           if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
             peerService.settingsChanged()
           if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
+          if (saved.features.singleThread !== previous.features.singleThread)
+            emit({ type: 'conversation-mode', singleThread: saved.features.singleThread })
           analytics?.settingsChanged(saved, previous)
           deps.settingsSaved(saved, previous)
         }

@@ -14,6 +14,11 @@ export type DeviceThreads = {
   projects: Project[]
   /** The device's open and recent asks with linked Macs; empty from a host that predates them. */
   asks: PeerAskSummary[]
+  /**
+   * Whether the device runs one conversation (single-thread mode); its conversation shows the
+   * way it runs it. False from a host that predates the mode. This Mac reads its own settings.
+   */
+  singleThread: boolean
 }
 
 const newerThread = (list: Router[], next: Router): Router[] => {
@@ -33,6 +38,10 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
     return { ...threads, routers: newerThread(threads.routers, event.router) }
   if (event.type === 'worker')
     return { ...threads, workers: newerWorker(threads.workers, event.worker) }
+  if (event.type === 'conversation-mode')
+    return threads.singleThread === event.singleThread
+      ? threads
+      : { ...threads, singleThread: event.singleThread }
   if (event.type === 'thread-removed')
     return {
       ...threads,
@@ -43,13 +52,14 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
 }
 
 export function fromSnapshot(
-  snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects'>
+  snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects'> & { singleThread?: boolean }
 ): DeviceThreads {
   return {
     routers: snapshot.routers,
     workers: snapshot.workers,
     projects: snapshot.projects,
-    asks: []
+    asks: [],
+    singleThread: snapshot.singleThread ?? false
   }
 }
 

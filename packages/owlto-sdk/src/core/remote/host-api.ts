@@ -12,8 +12,8 @@ export function remoteHostApi(
 ): RemoteHostApi {
   return {
     snapshot: () => {
-      const { settings: _settings, github: _github, ...rest } = host.snapshot()
-      return rest
+      const { settings, github: _github, ...rest } = host.snapshot()
+      return { ...rest, singleThread: settings.features.singleThread }
     },
     threadItems: (input) => host.threadItems(input),
     createThread: (input) => host.createThread(input),

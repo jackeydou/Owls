@@ -14,7 +14,7 @@ import { MergedChat } from './MergedChat'
 import { RequestTray } from './RequestTray'
 import { RouterSetupNotice, RouterStarting, useRouterSetup, useStartingAgent } from './RouterSetup'
 import { RouterTimeline } from './RouterTimeline'
-import { useSingleThread } from './single-thread'
+import { useViewedSingleThread } from './single-thread'
 import { useRouterStore } from './store'
 import { ThreadBar } from './ThreadAgentBar'
 import { ThreadEditor } from './ThreadEditor'
@@ -45,9 +45,12 @@ function DreamButton({ router }: { router: Router }) {
     />
   )
 }
-/** The home screen: the device's one conversation in single-thread mode, else one thread. */
+/**
+ * The home screen: the device's one conversation when it runs in single-thread mode, else one
+ * thread. It follows the device the window shows, not this Mac's own mode.
+ */
 export function RouterChat() {
-  return useSingleThread() ? <MergedChat /> : <ThreadChat />
+  return useViewedSingleThread() ? <MergedChat /> : <ThreadChat />
 }
 
 /** One thread with its Router, or a new thread's first line. */

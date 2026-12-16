@@ -529,6 +529,8 @@ export const useAppStore = create<State>((set, get) => {
         set((state) => ({ sessions: state.sessions.filter((s) => s.id !== event.sessionId) }))
         return
       }
+      // This Mac reads its own mode from settings; the fleet keeps each paired device's.
+      if (event.type === 'conversation-mode') return
       set((state) => ({
         sessions: [event.session, ...state.sessions.filter((s) => s.id !== event.session.id)].sort(
           (a, b) => b.updatedAt.localeCompare(a.updatedAt)

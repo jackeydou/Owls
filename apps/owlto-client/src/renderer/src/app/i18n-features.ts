@@ -24,6 +24,7 @@ export const featuresEn = {
   'features.miniappSkillMissing': 'Could not read the mini app skill.',
   'singleThread.devices': 'Devices',
   'singleThread.thisDevice': 'This Mac',
+  'singleThread.newOn': 'New thread on {{device}}',
   'singleThread.routing': 'Finding the thread for this message…'
 }
 
@@ -52,5 +53,6 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'features.miniappSkillMissing': '读不到小应用技能。',
   'singleThread.devices': '设备',
   'singleThread.thisDevice': '这台 Mac',
+  'singleThread.newOn': '在 {{device}} 上新建 thread',
   'singleThread.routing': '正在为这条消息找对应的 thread…'
 }

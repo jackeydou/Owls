@@ -321,7 +321,13 @@ export type RemoteOverview = {
  * The host's state as a client shows it. Settings and the GitHub account stay on each
  * device: the client keeps its own.
  */
-export type RemoteSnapshot = Omit<AppSnapshot, 'settings' | 'github'>
+export type RemoteSnapshot = Omit<AppSnapshot, 'settings' | 'github'> & {
+  /**
+   * Whether the host runs one conversation (single-thread mode), so a client shows it the way
+   * the host does. Missing from an older host, which only has threads.
+   */
+  singleThread?: boolean
+}
 
 /** A file a client sends to the host to attach to a worker message: base64 in JSON. */
 export const remoteStageAttachmentSchema = z

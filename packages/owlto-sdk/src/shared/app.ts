@@ -715,6 +715,11 @@ export type AppEvent =
   | { type: 'worker-github'; workerId: string; status: WorkerGitHubStatus }
   /** The profile changed outside the settings page, e.g. to the GitHub avatar. */
   | { type: 'profile'; profile: Profile }
+  /**
+   * The device turned single-thread mode on or off. Other devices show its conversation the
+   * way it runs it; its own window reads the setting instead.
+   */
+  | { type: 'conversation-mode'; singleThread: boolean }
 /** A worker a notification points at; `routerId` is null for a session that is not a worker. */
 export type OpenWorkerTarget = {
   sessionId: string
