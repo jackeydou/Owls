@@ -28,7 +28,13 @@ extension View {
   /// so a page pushed over it (a thread, a worker, a note) covers it with its own bottom bar,
   /// and beside a split view's detail it stays under the list.
   func dock(hidden: Bool = false) -> some View {
-    modifier(DockInset(hidden: hidden))
+    modifier(DockInset(hidden: hidden, accessory: EmptyView()))
+  }
+
+  /// The dock with `accessory`, such as a message field, standing right above it. Both share
+  /// one blurred backdrop, so the page never shows through between them or under the dock.
+  func dock<Accessory: View>(hidden: Bool = false, @ViewBuilder above accessory: () -> Accessory) -> some View {
+    modifier(DockInset(hidden: hidden, accessory: accessory()))
   }
 
   /// For the root of the tabs: where the system keeps its bars in a column at the side (an
@@ -44,14 +50,47 @@ extension View {
   }
 }
 
-private struct DockInset: ViewModifier {
+private struct DockInset<Accessory: View>: ViewModifier {
   let hidden: Bool
+  let accessory: Accessory
   @Environment(\.sideDock) private var sideDock
 
   func body(content: Content) -> some View {
-    content.safeAreaInset(edge: .bottom, spacing: 0) {
-      if !hidden && !sideDock { Dock() }
+    let showsDock = !hidden && !sideDock
+    GeometryReader { proxy in
+      content.safeAreaInset(edge: .bottom, spacing: 0) {
+        VStack(spacing: 0) {
+          accessory
+          if showsDock { Dock() }
+        }
+        // The dock sinks into the home indicator's strip instead of standing on top of it.
+        .padding(.bottom, showsDock ? -Self.tuck(proxy.safeAreaInsets.bottom) : 0)
+        .background { BottomBackdrop() }
+      }
     }
+  }
+
+  /// How far the dock reaches into the bottom safe area: what is left keeps it clear of the
+  /// home indicator. None while the keyboard is up (the inset is then the keyboard's height)
+  /// or where the screen has no home indicator.
+  private static func tuck(_ inset: CGFloat) -> CGFloat {
+    inset > 0 && inset < 60 ? max(0, inset - 18) : 0
+  }
+}
+
+/// A blurred backdrop for what stands at the bottom of a page, down through the bottom safe
+/// area, so the page scrolling under it is not readable there. Its top edge fades in.
+struct BottomBackdrop: View {
+  var body: some View {
+    Rectangle()
+      .fill(.thickMaterial)
+      .mask {
+        VStack(spacing: 0) {
+          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
+          Color.black
+        }
+      }
+      .ignoresSafeArea(.container, edges: .bottom)
   }
 }
 

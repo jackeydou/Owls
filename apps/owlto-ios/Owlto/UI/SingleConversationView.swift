@@ -85,12 +85,11 @@ struct SingleConversationView: View {
       }
     }
     .safeAreaInset(edge: .top, spacing: 0) { head }
-    .safeAreaInset(edge: .bottom, spacing: 0) { composer }
     .background(Theme.background)
     .navigationTitle("Threads")
     .toolbar(.hidden, for: .navigationBar)
     .withoutSystemTabBar()
-    .dock()
+    .dock { composer }
     // Loads again when a thread joins the list, such as one the router just started.
     .task(id: threads.map(\.id)) {
       for router in threads where items[router.id] == nil {

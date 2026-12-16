@@ -55,8 +55,9 @@ default).
   from the same SVG path data as `apps/owlto-client/resources/owl-avatars`.
 - Navigation: `RootView` is a `TabView` with the system tab bar hidden. Each tab's first
   page carries its own header (`PageHeader`, and on Threads and Needs You the device chip, `DeviceHead`) and the
-  dock (`Dock.swift`, added with `.dock()`; icons only, each with its name as the
-  accessibility label), so a pushed page covers the dock with its
+  dock (`Dock.swift`, added with `.dock()`, or `.dock { … }` for a message field above it;
+  icons only, each with its name as the accessibility label; it sinks partly into the home
+  indicator's strip and stands on a blurred `BottomBackdrop` down to the screen edge), so a pushed page covers the dock with its
   own bottom bar; do not show or hide the dock from page lifecycle events. Every page
   inside the tab view needs `.withoutSystemTabBar()`; `owltoDestinations()` adds it.
   Settings (`SettingsView.swift`: devices, style, theme) is a sheet opened by
