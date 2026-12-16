@@ -118,7 +118,8 @@ private struct SideDockHost: ViewModifier {
 }
 
 /// The places and one round button for a new thread or note, in place of the system tab bar: a
-/// small pill centered at the bottom of each tab's first page with the button at the right,
+/// row of icons centered at the bottom of each tab's first page, the current one on a
+/// background of its own and no pill around them, with the button at the right,
 /// or, with `vertical`, a full-size column for the system's bar at the side, which also
 /// carries Settings. The places are icons only; Notes is one of them only while it is
 /// switched on in Settings. A Mac that runs one conversation has no new thread: its message
@@ -140,9 +141,9 @@ struct Dock: View {
       }
       .padding(.bottom, 8)
     } else {
-      HStack(spacing: 2) { items }
-        .padding(4)
-        .owlCard(Theme.card, radius: 20, stroke: Theme.border.opacity(0.6))
+      // No shared pill: the places stand on the bottom bar's blur, only the current one with
+      // a background of its own.
+      HStack(spacing: 20) { items }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .trailing) {
           if showsNew { newButton }
@@ -171,13 +172,13 @@ struct Dock: View {
       nav.tab = tab
     } label: {
       Image(systemName: systemImage)
-        .font(.system(size: vertical ? 17 : 15, weight: .semibold))
+        .font(.system(size: vertical ? 17 : 18, weight: .semibold))
         .foregroundStyle(selected ? Theme.foreground : Theme.secondary)
-        .frame(minWidth: vertical ? 44 : 52, minHeight: vertical ? 44 : 32)
+        .frame(minWidth: vertical ? 44 : 64, minHeight: vertical ? 44 : 40)
         .background(selected ? Theme.raised : .clear, in: Capsule())
-        .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
+        .shadow(color: .black.opacity(selected && vertical ? 0.1 : 0), radius: 2, y: 1)
         .overlay(alignment: .topTrailing) {
-          if badge > 0 { count(badge).offset(x: vertical ? 3 : 4, y: vertical ? -1 : -6) }
+          if badge > 0 { count(badge).offset(x: vertical ? 3 : -4, y: vertical ? -1 : -4) }
         }
         .contentShape(Capsule())
     }

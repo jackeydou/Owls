@@ -1,1 +1,1 @@
-- iOS: the bottom dock sits closer to the screen edge, and the dock and message field stand on a blurred bar instead of a see-through one. (#350)
+- iOS: the bottom dock sits closer to the screen edge, drops its shared pill (only the current tab has a background), and the dock and message field stand on a blurred bar instead of a see-through one. (#350)
