@@ -18,6 +18,7 @@ import {
   ThreadTurns
 } from './RouterTimeline'
 import {
+  MERGED_PAGE,
   mergedThreads,
   mergeThreads,
   openQuestion,
@@ -86,7 +87,15 @@ export function MergedChat() {
   const itemsLoaded = useRouterStore((s) => s.itemsLoaded)
   const loadItems = useRouterStore((s) => s.loadItems)
   const send = useRouterStore((s) => s.send)
-  const threads = useMemo(() => mergedThreads(routers, inbox), [routers, inbox])
+  const device = useViewingStore((s) => s.deviceId)
+  // Starts with the latest threads; scrolling near the top brings in older ones.
+  const [limit, setLimit] = useState(MERGED_PAGE)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another device starts over.
+  useEffect(() => setLimit(MERGED_PAGE), [device])
+  const { threads, more } = useMemo(
+    () => mergedThreads(routers, inbox, limit),
+    [routers, inbox, limit]
+  )
   const threadIds = threads.map((r) => r.id).join(' ')
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads when the set of threads changes.
   useEffect(() => {
@@ -118,7 +127,11 @@ export function MergedChat() {
   const remote = useViewingRemote()
   const drop = useFileDrop(remote ? null : attachments.add)
   const working = threads.filter((r) => !r.inbox && r.status === 'running')
-  const device = useViewingStore((s) => s.deviceId)
+  const older = useCallback(() => {
+    if (!more || !loaded) return false
+    setLimit((value) => value + MERGED_PAGE)
+    return true
+  }, [more, loaded])
   return (
     <main className="owlto-chat router-chat router-merged" {...drop.handlers}>
       {drop.over ? <FileDropOverlay /> : null}
@@ -130,6 +143,7 @@ export function MergedChat() {
           loaded={loaded}
           router={inbox}
           itemOf={itemOf}
+          onNearTop={older}
           editor={
             <div className="router-editor-lock">
               {starting ? (

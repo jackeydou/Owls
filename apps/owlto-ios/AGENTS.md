@@ -74,7 +74,8 @@ default).
 - Single-thread Macs: a Mac that runs one conversation (its Settings → Features) says so
   in its snapshot (`singleThread`) and with a `conversation-mode` event; the phone has no
   switch of its own and shows each Mac the way it runs. Such a Mac's Threads tab is
-  `UI/SingleConversationView.swift`: its inbox and latest threads merged in time order
+  `UI/SingleConversationView.swift`: its inbox and latest 10 threads (10 more each time the
+  list nears its top) merged in time order
   (`Model/MergedConversation.swift`, as `router/single-thread.ts` on the desktop), a wavy
   divider between threads, the message router's question as buttons, and one message field
   above the dock, which then has no +. Messages go to the inbox (`createThread` without a

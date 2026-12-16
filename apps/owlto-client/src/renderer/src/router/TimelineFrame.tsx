@@ -6,6 +6,10 @@ import { SelectionActions } from './SelectionActions'
 const TAIL_GAP = 16
 /** How close to the natural end still counts as following the thread. */
 const FOLLOW_SLACK = 120
+/** How close to the top asks for older rows. */
+const TOP_SLACK = 400
+/** How long the view holds its place while older rows load in above it. */
+const HOLD_MS = 2000
 
 /**
  * The spacer below the thread is sized so the editor's top can reach the top of the view,
@@ -44,6 +48,7 @@ export function TimelineFrame({
   loaded,
   router,
   itemOf,
+  onNearTop,
   editor,
   children
 }: {
@@ -55,6 +60,11 @@ export function TimelineFrame({
   /** Where selection tools quote to. */
   router: Router | undefined
   itemOf: (entryId: string) => SessionItem | null
+  /**
+   * Called when the user scrolls near the top; true when older rows will load in above, so
+   * the view holds its place for them.
+   */
+  onNearTop?: () => boolean
   editor: ReactNode
   children: ReactNode
 }) {
@@ -64,6 +74,11 @@ export function TimelineFrame({
   const nearBottom = useRef(true)
   /** Set while a smooth scroll to a just-sent message runs, so following does not cut it off. */
   const pinning = useRef(false)
+  /**
+   * While older rows load in above, the distance from the view's top to the bottom of the
+   * content, so rows growing above leave what the user reads in place.
+   */
+  const hold = useRef<{ fromBottom: number; until: number } | null>(null)
   // Watches the size, not the entries: streaming, the tray, and the draft all grow the thread.
   // Following keeps the editor in view: past the natural end (history scrolled away) the view
   // stays put while a reply grows above the editor, until the editor reaches the bottom.
@@ -74,6 +89,12 @@ export function TimelineFrame({
     if (!scroller || !body || !tail) return
     const observer = new ResizeObserver(() => {
       sizeSpacer(scroller, body, tail)
+      const held = hold.current
+      if (held && Date.now() < held.until) {
+        scroller.scrollTop = scroller.scrollHeight - held.fromBottom
+        return
+      }
+      hold.current = null
       if (!nearBottom.current || pinning.current) return
       const end = naturalEnd(scroller, tail)
       if (scroller.scrollTop < end) scroller.scrollTop = end
@@ -121,9 +142,16 @@ export function TimelineFrame({
         ref={scroll}
         onScroll={() => {
           const el = scroll.current
-          if (el && spacer.current)
-            nearBottom.current = el.scrollTop >= naturalEnd(el, spacer.current) - FOLLOW_SLACK
+          if (!el || !spacer.current) return
+          nearBottom.current = el.scrollTop >= naturalEnd(el, spacer.current) - FOLLOW_SLACK
+          const fromBottom = el.scrollHeight - el.scrollTop
+          if (hold.current && Date.now() < hold.current.until) {
+            hold.current.fromBottom = fromBottom
+          } else if (onNearTop && el.scrollTop < TOP_SLACK && onNearTop()) {
+            hold.current = { fromBottom, until: Date.now() + HOLD_MS }
+          }
         }}
+        style={onNearTop ? { overflowAnchor: 'none' } : undefined}
         onClick={(event) => {
           if (
             event.target === scroll.current ||

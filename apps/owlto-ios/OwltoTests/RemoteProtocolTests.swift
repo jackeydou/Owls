@@ -149,8 +149,12 @@ final class RemoteParsingTests: XCTestCase {
         entry("d", 2, kind: "assistant", at: nil)
       ]
     ]
-    let threads = MergedConversation.threads([thread, inbox], hostId: "m1")
+    let (threads, more) = MergedConversation.threads([thread, inbox], hostId: "m1")
     XCTAssertEqual(threads.map(\.id), ["in", "t1"])
+    XCTAssertFalse(more)
+    let first = MergedConversation.threads([thread, inbox], hostId: "m1", limit: 0)
+    XCTAssertEqual(first.threads.map(\.id), ["in"], "the inbox always shows")
+    XCTAssertTrue(first.more)
     let segments = MergedConversation.segments(threads, items: items)
     XCTAssertEqual(segments.map { $0.items.map(\.item.id) }, [["a"], ["c", "d"], ["q", "b"]])
     XCTAssertEqual(segments.map(\.last), [false, true, true])

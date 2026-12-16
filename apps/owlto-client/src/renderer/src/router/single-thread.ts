@@ -27,13 +27,19 @@ export function useViewedSingleThread(): boolean {
   return useDeviceSingleThread(useViewingStore((s) => s.deviceId))
 }
 
-/** Threads the merged list loads besides the inbox, most recent first. */
-export const MERGED_THREADS = 30
+/**
+ * Threads the merged list loads besides the inbox, most recent first, and how many more it
+ * loads each time the user scrolls near the top.
+ */
+export const MERGED_PAGE = 10
 
-/** The device's threads the merged list shows: its inbox and its latest threads. */
-export function mergedThreads(routers: Router[], inbox: Router | undefined): Router[] {
+/**
+ * The device's threads the merged list can show besides the inbox: those with anything in
+ * them, most recent first.
+ */
+function mergeable(routers: Router[], inbox: Router | undefined): Router[] {
   const deviceId = inbox?.deviceId
-  const threads = routers
+  return routers
     .filter(
       (r) =>
         r.id !== inbox?.id &&
@@ -43,8 +49,20 @@ export function mergedThreads(routers: Router[], inbox: Router | undefined): Rou
         (!deviceId || r.deviceId === deviceId)
     )
     .sort(byRecent)
-    .slice(0, MERGED_THREADS)
-  return inbox ? [inbox, ...threads] : threads
+}
+
+/**
+ * The device's threads the merged list shows: its inbox and its `limit` latest threads, and
+ * whether older ones are left out.
+ */
+export function mergedThreads(
+  routers: Router[],
+  inbox: Router | undefined,
+  limit: number
+): { threads: Router[]; more: boolean } {
+  const all = mergeable(routers, inbox)
+  const threads = all.slice(0, limit)
+  return { threads: inbox ? [inbox, ...threads] : threads, more: all.length > limit }
 }
 
 /** A run of one thread's items with nothing from another thread between them. */

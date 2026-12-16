@@ -4,9 +4,9 @@ import Foundation
 /// by the time each appeared, cut into runs per thread. `router/single-thread.ts` on the
 /// desktop does the same.
 enum MergedConversation {
-  /// Threads the merged list loads besides the inbox, most recent first. Fewer than the
-  /// desktop's 30: each one is a request over a link that may be the relay.
-  static let threadLimit = 10
+  /// Threads the merged list loads besides the inbox, most recent first, and how many more
+  /// it loads each time the user scrolls near the top, as on the desktop.
+  static let page = 10
 
   /// A run of one thread's items with nothing from another thread between them.
   struct Segment: Identifiable, Equatable {
@@ -20,15 +20,15 @@ enum MergedConversation {
     var id: String { "\(router.id):\(items.first?.item.id ?? "")" }
   }
 
-  /// The Mac's threads the list shows: its inbox first, then its latest threads that have
-  /// anything in them. A thread the Mac knows but another device runs is left out.
-  static func threads(_ routers: [Router], hostId: String) -> [Router] {
+  /// The Mac's threads the list shows: its inbox first, then its `limit` latest threads that
+  /// have anything in them, and whether older ones are left out. A thread the Mac knows but
+  /// another device runs is left out.
+  static func threads(_ routers: [Router], hostId: String, limit: Int = page) -> (threads: [Router], more: Bool) {
     let inbox = routers.first(where: \.isInbox)
     let others = routers
       .filter { !$0.isInbox && $0.itemCount > 0 && $0.archivedAt == nil && ($0.deviceId == nil || $0.deviceId == hostId) }
       .sorted { ($0.updatedAt, $0.id) > ($1.updatedAt, $1.id) }
-      .prefix(threadLimit)
-    return (inbox.map { [$0] } ?? []) + others
+    return ((inbox.map { [$0] } ?? []) + others.prefix(limit), others.count > limit)
   }
 
   /// Every thread's items in time order, cut into runs per thread. An item from before items

@@ -20,11 +20,15 @@ struct SingleConversationView: View {
   @State private var notice: String?
   /// The inbox the first message made, until the Mac's event lists it.
   @State private var madeInbox: String?
+  /// How many threads the list holds besides the inbox; scrolling near the top adds a page.
+  @State private var limit = MergedConversation.page
+  /// The row that was on top when older threads were asked for, kept in place as they load.
+  @State private var keepRow: String?
 
   private var store: HostStore? { hub.stores[hostId] }
 
   var body: some View {
-    let threads = MergedConversation.threads(store?.routers ?? [], hostId: hostId)
+    let (threads, more) = MergedConversation.threads(store?.routers ?? [], hostId: hostId, limit: limit)
     let items = store?.threadItems ?? [:]
     let rows = MergedRow.build(MergedConversation.segments(threads, items: items), inbox: store?.inbox, items: items)
     let working = threads.filter { !$0.isInbox && $0.isRunning }
@@ -32,13 +36,24 @@ struct SingleConversationView: View {
     ScrollViewReader { proxy in
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 18) {
+          if more && !rows.isEmpty {
+            // Reaching the top brings in the next page of older threads.
+            ProgressView()
+              .frame(maxWidth: .infinity)
+              .onAppear {
+                guard !loading, keepRow == nil else { return }
+                keepRow = rows.first?.id
+                loading = true
+                limit += MergedConversation.page
+              }
+          }
           if loading && rows.isEmpty {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
           } else if rows.isEmpty {
             EmptyState(title: "Say what you need", message: "Each message goes to the thread it belongs to. When it is not clear which, you are asked first.")
           }
           ForEach(rows) { row in
-            self.row(row)
+            self.row(row).id(row.id)
           }
           ForEach(working) { router in
             workingRow(quote: MergedConversation.quote(items[router.id]))
@@ -51,7 +66,11 @@ struct SingleConversationView: View {
       }
       .scrollDismissesKeyboard(.interactively)
       .onChange(of: FollowKey(rows: rows, working: working.count, routing: routing)) {
-        if atBottom { proxy.scrollTo("bottom", anchor: .bottom) }
+        if atBottom && keepRow == nil { proxy.scrollTo("bottom", anchor: .bottom) }
+      }
+      // Older threads grow the list above what the user reads; it stays where it was.
+      .onChange(of: rows.count) {
+        if let keepRow { proxy.scrollTo(keepRow, anchor: .top) }
       }
       .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
     }
@@ -72,6 +91,11 @@ struct SingleConversationView: View {
         }
       }
       loading = false
+      if keepRow != nil {
+        // Lets the last rows lay out before the list lets go of the row it kept in place.
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        keepRow = nil
+      }
     }
     .onDisappear {
       for router in threads { hub.closeThread(hostId, router.id) }
