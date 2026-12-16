@@ -1,1 +1,0 @@
-- Server: each release now carries Linux tarballs (x64, arm64) of the Owlto server, built and smoke-tested by a new Release server workflow.

@@ -11,6 +11,28 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1500-beta.1
+
+### Highlights
+
+- Single-thread mode (Beta, in Settings → Features): each device keeps one conversation and a message router agent files every message into the right thread. The Router also knows which projects and mini apps live on your other Macs, and the iOS app shows one Mac at a time.
+
+### Changes
+
+- Router: single-thread mode (Settings → Features, Beta). Each device has one conversation; a message router agent places every message in the right thread or asks first, threads show as one list split by wavy lines, and the left sidebar lists Devices and Projects. Each device shares its mode with your other devices, and its conversation shows the way it runs it: a device in single-thread mode is one conversation, a device that keeps threads lists them with a + to start one there. (#346)
+
+- Router: knows which projects and mini apps live on your other Macs and no longer sends a worker for a project that is on another one; with Router collaboration on, it shows a Send to <Mac> button that moves the message there. (#340)
+
+- iOS: the app shows one Mac at a time, picked from a device button at the top of Threads and Needs You, so every message names the Mac it goes to; the device list marks a Mac with something waiting, and a Mac that keeps threads has a + and its latest threads there. A Mac in single-thread mode shows as one conversation, the way it runs on the Mac, with the router's questions as buttons and the message field above a smaller dock. (#346)
+
+- Workers: prompted to stop the temporary services they started before reporting back, close the browser pages they finished with, and explain which services are still running. (#341)
+
+- Server: each release now carries Linux tarballs (x64, arm64) of the Owlto server, built and smoke-tested by a new Release server workflow. (#342, #343)
+
+### Fixes
+
+- Browser: the panel stays open when its last tab closes, and New tab takes focus. Owlto closes idle worker tabs after 30 minutes and keeps tabs you’re holding open. Worker browser calls recover after a dropped connection and can use pages again after idle cleanup. (#341)
+
 ## 2026.12.1300
 
 ### Highlights
