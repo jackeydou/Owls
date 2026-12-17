@@ -43,7 +43,7 @@ export function modeUpdate(settings: AppSettings, mode: ThreadMode): unknown {
 
 /** This server's conversation, or null when single-thread mode is off or nothing was sent yet. */
 export function localInbox(snapshot: AppSnapshot, deviceId: string): Router | null {
-  return snapshot.routers.find((r) => r.inbox && r.deviceId === deviceId) ?? null
+  return snapshot.routers.find((r) => r.inbox && !r.channel && r.deviceId === deviceId) ?? null
 }
 
 const time = (at: string) =>

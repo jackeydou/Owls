@@ -39,6 +39,7 @@ import {
 } from '../../shared/projects.js'
 import {
   archiveThreadSchema,
+  createChannelSchema,
   createThreadSchema,
   forwardSchema,
   owltoProviderSchema,
@@ -49,6 +50,7 @@ import {
   sendRouterSchema,
   setRouterKeySchema,
   threadItemsSchema,
+  updateChannelSchema,
   workerActionSchema
 } from '../../shared/router.js'
 import type { UpdateSnapshot } from '../../shared/updates.js'
@@ -165,6 +167,8 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   handle('router-archive', (input) => host.archiveThread(archiveThreadSchema.parse(input)))
   handle('router-rename', (input) => host.renameThread(renameThreadSchema.parse(input)))
   handle('router-pin', (input) => host.pinThread(pinThreadSchema.parse(input)))
+  handle('channel-create', (input) => host.createChannel(createChannelSchema.parse(input)))
+  handle('channel-update', (input) => host.updateChannel(updateChannelSchema.parse(input)))
   handle('router-delete', async (input) => {
     const routerId = z.string().uuid().parse(input)
     const chinese = host.snapshot().settings.language === 'zh-CN'

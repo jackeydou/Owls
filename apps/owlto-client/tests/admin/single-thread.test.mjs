@@ -244,3 +244,125 @@ test('the router keeps its log, pending question, and daily notes in its folder'
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+/** The main inbox's fake router, with one more fake router per channel. */
+function withChannels(setup, channelDecisions = []) {
+  const channels = new Map()
+  setup.inboxRouter.channel = (id) => {
+    if (!channels.has(id)) channels.set(id, fakeInboxRouter(channelDecisions))
+    return channels.get(id)
+  }
+  return channels
+}
+
+async function writeTo(service, inboxId, text) {
+  await service.send({ routerId: inboxId, commandId: crypto.randomUUID(), text })
+  await waitFor(
+    () => service.snapshot().routers.find((r) => r.id === inboxId).status === 'idle',
+    'routing'
+  )
+}
+
+test('a new channel starts its first thread, whose Router asks what it is for', async () => {
+  const setup = single([])
+  const { service, engine } = setup
+  const channels = withChannels(setup)
+  const channel = service.createChannel({ name: 'Weekly report', locale: 'zh-CN' })
+  assert.equal(channel.inbox, true)
+  assert.deepEqual(channel.channel, { name: 'Weekly report', instructions: null })
+  assert.notEqual(service.inbox().id, channel.id, 'the main inbox is not the channel')
+  await waitFor(() => engine.runs.length === 1, 'the setup thread runs its Router')
+  const first = service.snapshot().routers.find((r) => r.channelId === channel.id)
+  assert.ok(first, 'the first thread belongs to the channel')
+  assert.match(engine.runs[0].text, /channel_created/)
+  assert.match(engine.runs[0].text, /language zh-CN/)
+  assert.match(engine.runs[0].text, /<channel name="Weekly report">/)
+  assert.ok(engine.tools.some((t) => t.name === 'update_channel_instructions'))
+
+  // The Router saves what the user agreed on, and does not read it again next batch.
+  engine.onRun = async (_input, tools) => {
+    const update = tools.find((t) => t.name === 'update_channel_instructions')
+    await update.execute({ instructions: 'Write a weekly PR summary.' })
+    engine.onRun = null
+  }
+  // Until the channel has instructions, its messages answer the setup thread without a model call.
+  await writeTo(service, channel.id, 'Summarize my PRs every Friday')
+  assert.deepEqual(
+    userItems(service, first.id).map((i) => i.text),
+    ['Summarize my PRs every Friday']
+  )
+  assert.equal(channels.get(channel.id)?.asked.length ?? 0, 0)
+  await waitFor(() => engine.runs.length === 2, 'the answer reaches the Router')
+  await waitFor(
+    () =>
+      service.snapshot().routers.find((r) => r.id === channel.id).channel.instructions ===
+      'Write a weekly PR summary.',
+    'instructions saved'
+  )
+  await waitFor(
+    () => service.snapshot().routers.find((r) => r.id === first.id).status === 'idle',
+    'idle'
+  )
+  await service.send({ routerId: first.id, commandId: crypto.randomUUID(), text: 'thanks' })
+  await waitFor(() => engine.runs.length === 3, 'third batch')
+  assert.doesNotMatch(engine.runs[2].text, /<channel/, 'unchanged instructions are not repeated')
+  service.close()
+})
+
+test('channel messages go to its own threads, with its instructions', async () => {
+  const setup = single([])
+  const { service, engine, write } = setup
+  withChannels(setup, [{ action: 'new' }])
+  await write('main conversation work')
+  const mainThread = service.snapshot().routers.find((r) => !r.inbox && r.itemCount)
+  const channel = service.createChannel({ name: 'Docs' })
+  await waitFor(() => engine.runs.length === 2, 'setup batch')
+  service.updateChannel({ routerId: channel.id, instructions: 'Docs only, in English.' })
+  await writeTo(service, channel.id, 'Rewrite the README intro')
+  const threads = service
+    .snapshot()
+    .routers.filter((r) => r.channelId === channel.id && r.itemCount)
+  const fresh = threads.find((r) =>
+    userItems(service, r.id).some((i) => i.text.startsWith('Rewrite'))
+  )
+  assert.ok(fresh, 'the router started a new thread in the channel')
+  assert.notEqual(fresh.id, mainThread.id)
+  await waitFor(() => engine.runs.length === 3, 'the channel thread runs')
+  assert.match(engine.runs[2].text, /Docs only, in English\./)
+  assert.equal(mainThread.channelId, null)
+  service.close()
+})
+
+test('the merged list keeps channels and the main conversation apart', () => {
+  const { mergedThreads, channelsOf } = require('../../out/main/app/runtime.js')
+  const base = {
+    deviceId: 'd',
+    itemCount: 1,
+    archivedAt: null,
+    createdAt: '2026-12-17T00:00:00Z',
+    updatedAt: '2026-12-17T00:00:00Z'
+  }
+  const main = { ...base, id: 'main', inbox: true, channel: null, channelId: null }
+  const docs = {
+    ...base,
+    id: 'docs',
+    inbox: true,
+    channel: { name: 'Docs', instructions: null },
+    channelId: null
+  }
+  const a = { ...base, id: 'a', inbox: false, channel: null, channelId: null }
+  const b = { ...base, id: 'b', inbox: false, channel: null, channelId: 'docs' }
+  const routers = [main, docs, a, b]
+  assert.deepEqual(
+    mergedThreads(routers, main, 10).threads.map((r) => r.id),
+    ['main', 'a']
+  )
+  assert.deepEqual(
+    mergedThreads(routers, docs, 10).threads.map((r) => r.id),
+    ['docs', 'b']
+  )
+  assert.deepEqual(
+    channelsOf(routers).map((r) => r.id),
+    ['docs']
+  )
+})

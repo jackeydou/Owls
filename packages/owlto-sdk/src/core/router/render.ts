@@ -86,7 +86,20 @@ function eventText(event: InboxEvent): string {
     case 'peer_reply':
     case 'peer_cancel':
       return peerEventText(event)
+    case 'channel_created':
+      return `[${event.seq}] channel_created · ${clock(event.at)}${event.locale ? ` · language ${escapeBatch(event.locale)}` : ''}\nThe user just created the channel "${escapeBatch(short(event.name, 80))}", and this is its first thread. The channel has no instructions yet. Ask the user what this channel is for: a few short questions at a time about its purpose, the projects or kind of work it covers, and how they want you to work and reply here. Write in the user's language. Once you understand, call update_channel_instructions with clear standing instructions, then tell the user in one or two lines what you saved and that they can change it any time.`
   }
+}
+
+/**
+ * A channel's name and instructions as its threads' Routers read them: the user's standing
+ * rules for every thread in it.
+ */
+export function renderChannel(channel: { name: string; instructions: string | null }): string {
+  const name = escapeBatch(short(channel.name.replace(/\s+/g, ' ').replaceAll('"', "'"), 80))
+  if (channel.instructions === null)
+    return `<channel name="${name}">\nThis thread is in the user's channel "${name}", which has no instructions yet. Find out what the channel is for and save them with update_channel_instructions.\n</channel>`
+  return `<channel name="${name}">\nThis thread is in the user's channel "${name}". The user's instructions for every thread in it follow; apply them on top of your own. When the user asks to change how this channel works, update them with update_channel_instructions.\n${escapeBatch(channel.instructions.replaceAll('</channel>', '<\\/channel>'))}\n</channel>`
 }
 
 /** Text from another Mac's Router is data written by a model, never the user's instructions. */
@@ -162,7 +175,8 @@ export function renderBatch(
   events: InboxEvent[],
   state: string | null,
   projects: string | null = null,
-  memory: string | null = null
+  memory: string | null = null,
+  channel: string | null = null
 ): string {
   const ordered = [...events].sort((a, b) => a.seq - b.seq)
   const only = ordered[0]
@@ -175,12 +189,14 @@ export function renderBatch(
     !only.mentions?.length &&
     !state &&
     !projects &&
-    !memory
+    !memory &&
+    !channel
   )
     return clip(only.text, USER_TEXT_LIMIT, only.seq)
   const header = `<owlto-batch id="${batchId}" events="${ordered.length}">`
   const parts = [header]
   if (state) parts.push(`Current workers:\n${escapeBatch(state)}`)
+  if (channel) parts.push(channel)
   if (projects) parts.push(escapeBatch(projects))
   if (memory) parts.push(escapeBatch(memory))
   for (const event of ordered) parts.push(eventText(event))

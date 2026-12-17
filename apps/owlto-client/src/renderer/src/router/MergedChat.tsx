@@ -1,6 +1,7 @@
 import type { Router } from '@owlto/sdk/shared/app'
 import {
   dividers,
+  isMainInbox,
   MERGED_PAGE,
   mergedThreads,
   mergeThreads,
@@ -12,6 +13,7 @@ import { LoaderIcon } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WorkingDots } from '../app/WorkingDots'
+import { ChannelHeading } from './Channels'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
@@ -55,7 +57,7 @@ function useInbox(): Router | undefined {
   const routers = useRouterStore((s) => s.routers)
   const createThread = useRouterStore((s) => s.createThread)
   const [madeId, setMadeId] = useState<string | null>(null)
-  const inbox = routers.find((r) => r.inbox) ?? routers.find((r) => r.id === madeId)
+  const inbox = routers.find(isMainInbox) ?? routers.find((r) => r.id === madeId)
   const missing = !inbox
   useEffect(() => {
     if (!missing) return
@@ -74,11 +76,13 @@ function useInbox(): Router | undefined {
 /**
  * Single-thread mode: one conversation for this Mac. Every thread's messages show in one
  * list in time order, a wavy line where it moves to another thread, and whatever the user
- * writes goes to the message router, which places it in a thread or asks first.
+ * writes goes to the message router, which places it in a thread or asks first. A channel
+ * works the same way with its own threads, whose Routers also read its instructions.
  */
-export function MergedChat() {
+export function MergedChat({ channel = null }: { channel?: Router | null }) {
   const { t } = useTranslation()
-  const inbox = useInbox()
+  const main = useInbox()
+  const inbox = channel ?? main
   const routers = useRouterStore((s) => s.routers)
   const items = useRouterStore((s) => s.items)
   const itemsLoaded = useRouterStore((s) => s.itemsLoaded)
@@ -135,7 +139,9 @@ export function MergedChat() {
   return (
     <main className="owlto-chat router-chat router-merged" {...drop.handlers}>
       {drop.over ? <FileDropOverlay /> : null}
-      <header className="owlto-topbar router-topbar" />
+      <header className="owlto-topbar router-topbar">
+        {channel ? <ChannelHeading channel={channel} /> : null}
+      </header>
       <div className="owlto-conversation-column">
         <TimelineFrame
           scope="merged"
@@ -194,6 +200,11 @@ export function MergedChat() {
             inbox={inbox}
             draftKey={draftKey}
             attachments={attachments}
+            placeholder={
+              channel?.channel
+                ? t('channels.placeholder', { name: channel.channel.name })
+                : undefined
+            }
           />
         ) : null}
       </div>

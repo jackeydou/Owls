@@ -196,6 +196,8 @@ export type RoutingRequest = {
   message: string
   threads: InboxThread[]
   pending: PendingInbox | null
+  /** Set when the message was written in a channel: the threads are that channel's. */
+  channel?: { name: string; instructions: string | null }
 }
 
 /** Local calendar day, as the log and summary file names use it. */
@@ -229,12 +231,25 @@ export class InboxRouter {
   private timer: ReturnType<typeof setTimeout> | null = null
   private maintaining: Promise<void> | null = null
   private closed = false
+  /** Each channel's own router: same agent, its own notes, log, and pending question. */
+  private readonly channels = new Map<string, InboxRouter>()
 
   constructor(private readonly deps: InboxRouterDeps) {}
 
   /** MEMORY.md, summaries/, log/, and pending.json live here. */
   get folder(): string {
     return this.deps.folder
+  }
+
+  /** The router of one channel, by its inbox id, keeping its notes in channels/<id>. */
+  channel(id: string): InboxRouter {
+    let found = this.channels.get(id)
+    if (!found) {
+      found = new InboxRouter({ ...this.deps, folder: join(this.deps.folder, 'channels', id) })
+      this.channels.set(id, found)
+      if (this.timer) found.start()
+    }
+    return found
   }
 
   private now(): Date {
@@ -291,6 +306,12 @@ export class InboxRouter {
       `## Today's routing log\n${log ? log.split('\n').slice(-30).join('\n') : '(empty)'}`,
       `## Threads\n${renderThreads(request.threads)}`
     ]
+    if (request.channel)
+      parts.splice(
+        1,
+        0,
+        `## Channel\nThe user wrote in their channel "${clip(request.channel.name, 80)}"; the threads are this channel's.${request.channel.instructions ? `\nWhat the channel is for:\n${Array.from(request.channel.instructions).slice(0, MEMORY_LIMIT).join('')}` : ''}`
+      )
     if (request.pending)
       parts.push(
         `## Pending question\nThe user earlier wrote: ${clip(request.pending.text, 1000)}\nYou asked: ${request.pending.question}`
@@ -336,6 +357,7 @@ export class InboxRouter {
   /** Writes missing summaries for the last days and updates MEMORY.md, every hour. */
   start(): void {
     if (this.timer || this.closed) return
+    for (const channel of this.channels.values()) channel.start()
     const tick = (ms: number) => {
       this.timer = setTimeout(() => {
         void this.maintain().finally(() => {
@@ -347,6 +369,7 @@ export class InboxRouter {
     tick(MAINTAIN_FIRST_MS)
   }
   close(): void {
+    for (const channel of this.channels.values()) channel.close()
     this.closed = true
     if (this.timer) clearTimeout(this.timer)
     this.timer = null

@@ -260,7 +260,8 @@ const routerProject = (projectId: string | null): string | null =>
 function latestThread(routers: Router[], projectId?: string): Router | null {
   const threads = projectId
     ? routers.filter((r) => r.projectId === routerProject(projectId))
-    : routers
+    : // Single-thread mode opens on the main conversation, not a channel.
+      routers.filter((r) => !r.channel)
   return [...threads].sort(byRecent)[0] ?? null
 }
 let connectionEvents = 0

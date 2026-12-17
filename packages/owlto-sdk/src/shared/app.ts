@@ -70,7 +70,9 @@ import {
 import type { RemoteAPI } from './remote.js'
 import {
   type ArchiveThread,
+  type CreateChannel,
   type CreateThread,
+  channelSchema,
   type ForwardMessage,
   type PendingMessageAction,
   type PinThread,
@@ -85,6 +87,7 @@ import {
   type SendRouterMessage,
   type SetRouterKey,
   type ThreadItemsRequest,
+  type UpdateChannel,
   unknownBatchSchema,
   type WorkerAction
 } from './router.js'
@@ -640,6 +643,15 @@ export const routerSchema = z.object({
    * places each in a thread. It holds only the router's questions; no Router runs in it.
    */
   inbox: z.boolean().default(false),
+  /**
+   * On an inbox: the channel it is, with the user's name and instructions for it. Null on the
+   * device's own inbox, which is the main conversation.
+   */
+  channel: channelSchema.nullable().default(null),
+  /** On a thread: the channel inbox whose message router started it; null outside channels. */
+  channelId: z.string().nullable().default(null),
+  /** The channel instructions this Router last read, so a batch repeats them only after a change. */
+  channelShown: z.string().nullable().default(null),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -847,6 +859,10 @@ export interface OwltoAPI {
   /** Sets the thread's title as the user typed it. */
   renameThread(input: RenameThread): Promise<Reply<void>>
   pinThread(input: PinThread): Promise<Reply<void>>
+  /** Starts a single-thread channel; its Router asks the user what it is for. */
+  createChannel(input: CreateChannel): Promise<Reply<Router>>
+  /** Renames a channel or replaces its instructions as the user wrote them. */
+  updateChannel(input: UpdateChannel): Promise<Reply<Router>>
   /** Asks the user to confirm, then deletes the thread; resolves true once it is gone. */
   deleteThread(routerId: string): Promise<Reply<boolean>>
   resolveBatch(input: ResolveBatch): Promise<Reply<void>>

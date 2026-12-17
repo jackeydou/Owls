@@ -26,7 +26,7 @@ enum MergedConversation {
   static func threads(_ routers: [Router], hostId: String, limit: Int = page) -> (threads: [Router], more: Bool) {
     let inbox = routers.first(where: \.isInbox)
     let others = routers
-      .filter { !$0.isInbox && $0.itemCount > 0 && $0.archivedAt == nil && ($0.deviceId == nil || $0.deviceId == hostId) }
+      .filter { !$0.isInbox && !$0.isChannel && $0.channelId == nil && $0.itemCount > 0 && $0.archivedAt == nil && ($0.deviceId == nil || $0.deviceId == hostId) }
       .sorted { ($0.updatedAt, $0.id) > ($1.updatedAt, $1.id) }
     return ((inbox.map { [$0] } ?? []) + others.prefix(limit), others.count > limit)
   }

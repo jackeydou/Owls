@@ -25,7 +25,22 @@ export const featuresEn = {
   'singleThread.conversation': 'Conversation',
   'singleThread.send': 'Send',
   'singleThread.toBottom': 'Scroll to bottom',
-  'singleThread.placeholder': 'Ask anything. Each message goes to the thread it belongs to.'
+  'singleThread.placeholder': 'Ask anything. Each message goes to the thread it belongs to.',
+  'channels.title': 'Channels',
+  'channels.new': 'New channel',
+  'channels.name': 'Channel name',
+  'channels.namePlaceholder': 'e.g. Weekly report',
+  'channels.create': 'Create',
+  'channels.creating': 'Creating…',
+  'channels.cancel': 'Cancel',
+  'channels.instructions': 'Instructions',
+  'channels.instructionsOf': 'Instructions for #{{name}}',
+  'channels.instructionsPlaceholder':
+    'What this channel is for and how Owlto should work in it. Leave empty and Owlto asks you in the channel.',
+  'channels.instructionsUnset': 'Not set yet',
+  'channels.save': 'Save',
+  'channels.saving': 'Saving…',
+  'channels.placeholder': 'Message #{{name}}'
 }
 
 export const featuresZh: Record<keyof typeof featuresEn, string> = {
@@ -54,5 +69,20 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'singleThread.conversation': '对话',
   'singleThread.send': '发送',
   'singleThread.toBottom': '回到底部',
-  'singleThread.placeholder': '想做什么都可以说，每条消息会进到它所属的 thread'
+  'singleThread.placeholder': '想做什么都可以说，每条消息会进到它所属的 thread',
+  'channels.title': '频道',
+  'channels.new': '新建频道',
+  'channels.name': '频道名称',
+  'channels.namePlaceholder': '例如：周报',
+  'channels.create': '创建',
+  'channels.creating': '正在创建…',
+  'channels.cancel': '取消',
+  'channels.instructions': '指令',
+  'channels.instructionsOf': '#{{name}} 的指令',
+  'channels.instructionsPlaceholder':
+    '这个频道用来做什么，Owlto 在这里应该怎么工作。留空的话 Owlto 会在频道里问你。',
+  'channels.instructionsUnset': '还没有设置',
+  'channels.save': '保存',
+  'channels.saving': '正在保存…',
+  'channels.placeholder': '发消息到 #{{name}}'
 }

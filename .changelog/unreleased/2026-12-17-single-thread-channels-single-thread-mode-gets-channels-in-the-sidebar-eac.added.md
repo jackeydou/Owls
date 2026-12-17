@@ -1,0 +1,1 @@
+- Channels: single-thread mode gets # channels in the sidebar, each with its own instructions that its Router asks you about when created; edit them by hand or ask Owlto to change them. (#363)

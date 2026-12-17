@@ -79,6 +79,8 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
     archiveThread: (input) => t.invoke('owlto:router-archive', input),
     renameThread: (input) => t.invoke('owlto:router-rename', input),
     pinThread: (input) => t.invoke('owlto:router-pin', input),
+    createChannel: (input) => t.invoke('owlto:channel-create', input),
+    updateChannel: (input) => t.invoke('owlto:channel-update', input),
     resolveBatch: (input) => t.invoke('owlto:router-resolve-batch', input),
     discardWorktree: (input) => t.invoke('owlto:router-discard-worktree', input),
     stopWorker: (input) => t.invoke('owlto:router-stop-worker', input),

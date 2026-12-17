@@ -167,6 +167,7 @@ export { projectInstructions, ROUTER_PROMPT_VERSION } from '@owlto/sdk/core/rout
 export {
   cardsText,
   renderBatch,
+  renderChannel,
   renderProjects,
   renderState,
   trimContext
@@ -212,6 +213,7 @@ export {
 } from '@owlto/sdk/shared/app.js'
 export { nextAutomationRun, scheduleFromInput } from '@owlto/sdk/shared/automations.js'
 export { browserSettingsSchema, siteHost, siteRuleFor } from '@owlto/sdk/shared/browser-panel.js'
+export { channelsOf, mergedThreads } from '@owlto/sdk/shared/conversation.js'
 export { commandReceiptSchema, deviceCommandSchema } from '@owlto/sdk/shared/device.js'
 export { defaultDeviceIcon } from '@owlto/sdk/shared/device-icons.js'
 export { faviconHost } from '@owlto/sdk/shared/favicons.js'
