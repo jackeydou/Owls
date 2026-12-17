@@ -44,7 +44,7 @@ export const CODEX_REPORT_TOOL_NAME = 'owlto_report'
 /** The MCP server name; Claude Code shows the tool as `mcp__owlto__report`. */
 export const REPORT_SERVER_NAME = 'owlto'
 export const REPORT_TOOL_DESCRIPTION =
-  'Report to the Owlto Router, the coordinator that gave you this task. Call it once when you finish, with status done, blocked, or needs_input. On a long task you may also call it with status progress to say how far you are; that does not end your turn.'
+  'Report to the Owlto Router, the coordinator that gave you this task. Call it once when you finish, with status done, blocked, or needs_input. On a long task you may also call it with status progress to say how far you are; that does not end your turn. Keep each report precise and short: lead with the outcome, then only what the coordinator needs to act on, such as what changed, what is left, or what the user must decide. Do not paste logs, diffs, file contents, or long explanations into it. When the result truly needs long content, such as a detailed report, review, or plan, save it as a Markdown (.md) file and list that file as a file artifact, so the user can open it in Owlto and read it there.'
 
 /**
  * Longest note artifact the report tool takes. A note is one sentence for the
@@ -64,7 +64,9 @@ export const REPORT_TOOL_SCHEMA = z
     summary: z
       .string()
       .max(WORKER_SUMMARY_LIMIT)
-      .describe('For the coordinator, in at most a few sentences, about this task only.'),
+      .describe(
+        'For the coordinator, about this task only: the outcome first, in at most a few short sentences. Leave out logs, diffs, and step-by-step detail; put long content in a Markdown file listed as a file artifact.'
+      ),
     artifacts: z
       .array(
         z.union([

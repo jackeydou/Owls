@@ -23,6 +23,9 @@ project, so they never mix with the project's own HTML files.
   a report says about a folder is taken as a trust root.
 - The worker's instructions name the folder (`previewInstructions` in
   `packages/owlto-sdk/src/core/router/prompt.ts`) and ask for one subfolder per preview.
+  They also ask the worker to save long write-ups (a detailed report, review,
+  or plan) there as Markdown files reported as file artifacts, so the report
+  summary itself stays short.
 - The agent may write there without asking: Codex gets it as a sandbox
   writable root, Claude Code as an additional directory, and Cursor and
   Antigravity accept edits inside it (`TurnProfile.writable`). For Cursor and
