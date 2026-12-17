@@ -5,30 +5,30 @@ import {
   resolveAssistant
 } from '@owlto/sdk/shared/assistant'
 import { cn } from '@renderer/lib/utils'
-import duoCream from '../../../../resources/assistant-avatars/duo-cream.svg'
-import duoNight from '../../../../resources/assistant-avatars/duo-night.svg'
-import duoWhite from '../../../../resources/assistant-avatars/duo-white.svg'
-import leanCream from '../../../../resources/assistant-avatars/lean-cream.svg'
-import leanNight from '../../../../resources/assistant-avatars/lean-night.svg'
-import leanWhite from '../../../../resources/assistant-avatars/lean-white.svg'
-import trioCream from '../../../../resources/assistant-avatars/trio-cream.svg'
-import trioNight from '../../../../resources/assistant-avatars/trio-night.svg'
-import trioWhite from '../../../../resources/assistant-avatars/trio-white.svg'
+import barn from '../../../../resources/assistant-avatars/barn.svg'
+import burrowing from '../../../../resources/assistant-avatars/burrowing.svg'
+import horned from '../../../../resources/assistant-avatars/horned.svg'
+import little from '../../../../resources/assistant-avatars/little.svg'
+import longEared from '../../../../resources/assistant-avatars/long-eared.svg'
+import scops from '../../../../resources/assistant-avatars/scops.svg'
+import snowy from '../../../../resources/assistant-avatars/snowy.svg'
+import spectacled from '../../../../resources/assistant-avatars/spectacled.svg'
+import tawny from '../../../../resources/assistant-avatars/tawny.svg'
 import { useAppStore } from '../app/store'
 import { useFleetStore } from './fleet'
 import { useRemoteStore } from './store'
 import './assistant.css'
 
 const AVATARS: Record<AssistantAvatarId, string> = {
-  'lean-cream': leanCream,
-  'lean-night': leanNight,
-  'lean-white': leanWhite,
-  'duo-cream': duoCream,
-  'duo-night': duoNight,
-  'duo-white': duoWhite,
-  'trio-cream': trioCream,
-  'trio-night': trioNight,
-  'trio-white': trioWhite
+  snowy: snowy,
+  barn: barn,
+  horned: horned,
+  'long-eared': longEared,
+  burrowing: burrowing,
+  little: little,
+  tawny: tawny,
+  scops: scops,
+  spectacled: spectacled
 }
 
 /** This Mac's name before the remote overview has loaded. */

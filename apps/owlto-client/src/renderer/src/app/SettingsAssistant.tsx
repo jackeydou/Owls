@@ -79,7 +79,7 @@ export function LocalAssistantSettings() {
                   type="radio"
                   name="owlto-assistant-avatar"
                   className="sr-only"
-                  aria-label={t(`appLogo.${avatar}`)}
+                  aria-label={t(`assistant.avatar.${avatar}`)}
                   checked={assistant.avatar === avatar}
                   onChange={() => save({ avatar })}
                 />

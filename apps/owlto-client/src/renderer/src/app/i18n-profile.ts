@@ -18,7 +18,16 @@ export const profileEn = {
   'assistant.name': 'Name',
   'assistant.nameHelp': 'Shown in conversations on all your devices.',
   'assistant.another': 'Pick another',
-  'assistant.avatar': 'Avatar'
+  'assistant.avatar': 'Avatar',
+  'assistant.avatar.snowy': 'Snowy owl',
+  'assistant.avatar.barn': 'Barn owl',
+  'assistant.avatar.horned': 'Great horned owl',
+  'assistant.avatar.long-eared': 'Long-eared owl',
+  'assistant.avatar.burrowing': 'Burrowing owl',
+  'assistant.avatar.little': 'Little owl',
+  'assistant.avatar.tawny': 'Tawny owl',
+  'assistant.avatar.scops': 'Scops owl',
+  'assistant.avatar.spectacled': 'Spectacled owl'
 }
 
 export const profileZh: Record<keyof typeof profileEn, string> = {
@@ -40,5 +49,14 @@ export const profileZh: Record<keyof typeof profileEn, string> = {
   'assistant.name': '名字',
   'assistant.nameHelp': '在你所有设备的对话里显示。',
   'assistant.another': '换一个',
-  'assistant.avatar': '头像'
+  'assistant.avatar': '头像',
+  'assistant.avatar.snowy': '雪鸮',
+  'assistant.avatar.barn': '仓鸮',
+  'assistant.avatar.horned': '美洲雕鸮',
+  'assistant.avatar.long-eared': '长耳鸮',
+  'assistant.avatar.burrowing': '穴小鸮',
+  'assistant.avatar.little': '纵纹腹小鸮',
+  'assistant.avatar.tawny': '灰林鸮',
+  'assistant.avatar.scops': '角鸮',
+  'assistant.avatar.spectacled': '眼镜鸮'
 }
