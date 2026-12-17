@@ -5,12 +5,22 @@ import {
   randomAssistantName
 } from '@owlto/sdk/shared/assistant'
 import { Button } from '@renderer/components/ui/button'
+import type { TFunction } from 'i18next'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AssistantAvatar, assistantAvatarSrc, useLocalAssistant } from '../remote/assistant'
 import { DraftText } from './DraftText'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
+
+/** "Barn owl, winking": an avatar id is `<owl>-<expression>`. */
+function avatarLabel(t: TFunction, avatar: string): string {
+  const cut = avatar.indexOf('-')
+  return t('assistant.avatarLabel', {
+    owl: t(`assistant.owl.${avatar.slice(0, cut)}`),
+    expression: t(`assistant.expression.${avatar.slice(cut + 1)}`)
+  })
+}
 
 /** Saves a change to this device's assistant, keeping the rest of the settings. */
 function useSaveAssistant(): (change: Partial<AssistantSettings>) => void {
@@ -79,7 +89,7 @@ export function LocalAssistantSettings() {
                   type="radio"
                   name="owlto-assistant-avatar"
                   className="sr-only"
-                  aria-label={t(`assistant.avatar.${avatar}`)}
+                  aria-label={avatarLabel(t, avatar)}
                   checked={assistant.avatar === avatar}
                   onChange={() => save({ avatar })}
                 />

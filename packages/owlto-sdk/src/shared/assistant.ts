@@ -3,18 +3,22 @@ import { z } from 'zod'
 /**
  * Each device that runs Owlto is one assistant: the user talks to it by name, and it only
  * works on what lives on that device. The device stays in the picture as where it runs.
- * The avatars are owls of nine species, drawn in the app's doodle style.
+ * An avatar is one of four doodle owls with one of three expressions, each on its own
+ * background color.
  */
 export const ASSISTANT_AVATARS = [
-  'snowy',
-  'barn',
-  'horned',
-  'long-eared',
-  'burrowing',
-  'little',
-  'tawny',
-  'scops',
-  'spectacled'
+  'router-open',
+  'router-wink',
+  'router-happy',
+  'barn-open',
+  'barn-wink',
+  'barn-happy',
+  'snowy-open',
+  'snowy-wink',
+  'snowy-happy',
+  'scops-open',
+  'scops-wink',
+  'scops-happy'
 ] as const
 export type AssistantAvatar = (typeof ASSISTANT_AVATARS)[number]
 export const assistantAvatarSchema = z.enum(ASSISTANT_AVATARS)

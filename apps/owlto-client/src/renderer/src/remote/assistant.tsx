@@ -5,30 +5,36 @@ import {
   resolveAssistant
 } from '@owlto/sdk/shared/assistant'
 import { cn } from '@renderer/lib/utils'
-import barn from '../../../../resources/assistant-avatars/barn.svg'
-import burrowing from '../../../../resources/assistant-avatars/burrowing.svg'
-import horned from '../../../../resources/assistant-avatars/horned.svg'
-import little from '../../../../resources/assistant-avatars/little.svg'
-import longEared from '../../../../resources/assistant-avatars/long-eared.svg'
-import scops from '../../../../resources/assistant-avatars/scops.svg'
-import snowy from '../../../../resources/assistant-avatars/snowy.svg'
-import spectacled from '../../../../resources/assistant-avatars/spectacled.svg'
-import tawny from '../../../../resources/assistant-avatars/tawny.svg'
+import barnHappy from '../../../../resources/assistant-avatars/barn-happy.svg'
+import barnOpen from '../../../../resources/assistant-avatars/barn-open.svg'
+import barnWink from '../../../../resources/assistant-avatars/barn-wink.svg'
+import routerHappy from '../../../../resources/assistant-avatars/router-happy.svg'
+import routerOpen from '../../../../resources/assistant-avatars/router-open.svg'
+import routerWink from '../../../../resources/assistant-avatars/router-wink.svg'
+import scopsHappy from '../../../../resources/assistant-avatars/scops-happy.svg'
+import scopsOpen from '../../../../resources/assistant-avatars/scops-open.svg'
+import scopsWink from '../../../../resources/assistant-avatars/scops-wink.svg'
+import snowyHappy from '../../../../resources/assistant-avatars/snowy-happy.svg'
+import snowyOpen from '../../../../resources/assistant-avatars/snowy-open.svg'
+import snowyWink from '../../../../resources/assistant-avatars/snowy-wink.svg'
 import { useAppStore } from '../app/store'
 import { useFleetStore } from './fleet'
 import { useRemoteStore } from './store'
 import './assistant.css'
 
 const AVATARS: Record<AssistantAvatarId, string> = {
-  snowy: snowy,
-  barn: barn,
-  horned: horned,
-  'long-eared': longEared,
-  burrowing: burrowing,
-  little: little,
-  tawny: tawny,
-  scops: scops,
-  spectacled: spectacled
+  'router-open': routerOpen,
+  'router-wink': routerWink,
+  'router-happy': routerHappy,
+  'barn-open': barnOpen,
+  'barn-wink': barnWink,
+  'barn-happy': barnHappy,
+  'snowy-open': snowyOpen,
+  'snowy-wink': snowyWink,
+  'snowy-happy': snowyHappy,
+  'scops-open': scopsOpen,
+  'scops-wink': scopsWink,
+  'scops-happy': scopsHappy
 }
 
 /** This Mac's name before the remote overview has loaded. */

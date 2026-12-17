@@ -66,7 +66,7 @@ test('a Mac with a named assistant is listed and handed off by that name', async
     ...MAC_B,
     contents: {
       ...MAC_B.contents,
-      assistant: { name: 'Miso', avatar: 'scops', deviceName: 'iMac' }
+      assistant: { name: 'Miso', avatar: 'scops-wink', deviceName: 'iMac' }
     }
   }
   h.service.attachDevices(devices([named], true))
@@ -88,7 +88,7 @@ test("the Router speaks as this device's assistant", async () => {
   const { engine, factory } = scriptedEngine()
   const h = harness([], {
     factory,
-    host: { assistant: { name: 'Pip', avatar: 'barn', deviceName: 'MacBook Pro' } }
+    host: { assistant: { name: 'Pip', avatar: 'barn-open', deviceName: 'MacBook Pro' } }
   })
   send(h.service, h.router, 'hello')
   await waitFor(() => engine.runs.length === 1, 'first batch')
