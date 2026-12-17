@@ -1,0 +1,1 @@
+- iOS: in single-thread mode the message field empties after sending again. (#354)
