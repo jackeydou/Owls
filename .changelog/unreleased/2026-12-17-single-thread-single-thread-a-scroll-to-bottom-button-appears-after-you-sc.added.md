@@ -1,1 +1,0 @@
-- Single thread: a scroll-to-bottom button appears after you scroll up the conversation.

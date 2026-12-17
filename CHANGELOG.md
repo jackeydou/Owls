@@ -11,6 +11,28 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1600-beta.1
+
+### Highlights
+
+- Each Mac or Linux server now has its own named owl assistant, the Router and workers can look up notes with list_notes and read_note, and the Linux server CLI gets single-thread mode.
+
+### Changes
+
+- Linux server: single-thread mode from the terminal: `owlto mode`, `owlto say` (shows the thread the message router picked, or its question) and `owlto conversation`. (#353)
+
+- Notes: the Router and workers can find notes with list_notes (by tag or words) and read a whole note and its files with read_note, so they no longer need to open the notes folder, which macOS can block in iCloud Drive. (#357)
+
+- Devices: each Mac or Linux server now has its own assistant with a name and owl avatar, shown in conversations, the sidebar, the map, and hand-off cards; set it in Settings → General. (#356)
+
+- Single thread: a scroll-to-bottom button appears after you scroll up the conversation. (#358)
+
+### Fixes
+
+- iOS: in single-thread mode the message field empties after sending again. (#354)
+
+- Projects list: the gear and fold buttons now line up vertically with the project's status dot. (#355)
+
 ## 2026.12.1500-beta.2
 
 ### Highlights

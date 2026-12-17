@@ -1,0 +1,1 @@
+- Projects list: the gear and fold buttons now line up vertically with the project's status dot. (#355)
