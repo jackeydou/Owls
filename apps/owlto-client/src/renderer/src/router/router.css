@@ -309,7 +309,8 @@ div.router-project:hover {
   display: grid;
   place-items: center;
   position: absolute;
-  top: 4px;
+  /* (32px row - 20px button) / 2: level with the status dot and the name. */
+  top: 6px;
   right: 5px;
   width: 20px;
   height: 20px;
@@ -319,7 +320,7 @@ div.router-project:hover {
 /* A project's settings stay out of sight until the row is pointed at or focused. */
 .router-project-settings {
   position: absolute;
-  top: 4px;
+  top: 6px;
   right: 5px;
   width: 20px;
   height: 20px;
