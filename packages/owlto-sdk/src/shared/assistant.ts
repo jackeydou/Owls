@@ -3,25 +3,29 @@ import { z } from 'zod'
 /**
  * Each device that runs Owlto is one assistant: the user talks to it by name, and it only
  * works on what lives on that device. The device stays in the picture as where it runs.
- * An avatar is one of four doodle owls with one of three expressions, each on its own
- * background color.
+ * Its avatar is one of four doodle owls on a background color, each picked by the user.
  */
-export const ASSISTANT_AVATARS = [
-  'router-open',
-  'router-wink',
-  'router-happy',
-  'barn-open',
-  'barn-wink',
-  'barn-happy',
-  'snowy-open',
-  'snowy-wink',
-  'snowy-happy',
-  'scops-open',
-  'scops-wink',
-  'scops-happy'
-] as const
-export type AssistantAvatar = (typeof ASSISTANT_AVATARS)[number]
-export const assistantAvatarSchema = z.enum(ASSISTANT_AVATARS)
+export const ASSISTANT_OWLS = ['router', 'barn', 'snowy', 'scops'] as const
+export type AssistantOwl = (typeof ASSISTANT_OWLS)[number]
+export const assistantOwlSchema = z.enum(ASSISTANT_OWLS)
+
+/** The avatar background colors, from the app's own avatar palette. */
+export const ASSISTANT_COLORS = {
+  gray: '#8E96A3',
+  blue: '#7C8CFF',
+  sky: '#6CC4FF',
+  green: '#2FAE8F',
+  mint: '#5FB3A1',
+  yellow: '#F2B544',
+  butter: '#FFD66B',
+  coral: '#E8785A',
+  pink: '#FF9DB8',
+  lavender: '#CFC8F2',
+  navy: '#1F2A44'
+} as const
+export type AssistantColor = keyof typeof ASSISTANT_COLORS
+const COLOR_IDS = Object.keys(ASSISTANT_COLORS) as [AssistantColor, ...AssistantColor[]]
+export const assistantColorSchema = z.enum(COLOR_IDS)
 
 export const ASSISTANT_NAME_LIMIT = 20
 
@@ -85,26 +89,29 @@ export type AssistantLanguage = keyof typeof NAMES
 export const assistantNameSchema = z.string().trim().min(1).max(ASSISTANT_NAME_LIMIT)
 
 /**
- * This device's assistant as the user set it. A missing name or avatar takes the default:
+ * This device's assistant as the user set it. A missing name, owl, or color takes the default:
  * `defaultName` `device` shows the device's own name, which keeps a device that had no
  * assistant before looking as it did; `random` picks from the built-in names, for new installs.
  */
 export const assistantSettingsSchema = z.object({
   name: assistantNameSchema.nullable(),
-  avatar: assistantAvatarSchema.nullable(),
+  owl: assistantOwlSchema.nullable(),
+  color: assistantColorSchema.nullable(),
   defaultName: z.enum(['device', 'random'])
 })
 export type AssistantSettings = z.infer<typeof assistantSettingsSchema>
 export const defaultAssistantSettings: AssistantSettings = {
   name: null,
-  avatar: null,
+  owl: null,
+  color: null,
   defaultName: 'device'
 }
 
 /** A device's assistant as everyone sees it, with the device it runs on. */
 export const assistantIdentitySchema = z.object({
   name: z.string().max(100),
-  avatar: assistantAvatarSchema,
+  owl: assistantOwlSchema,
+  color: assistantColorSchema,
   deviceName: z.string().max(100)
 })
 export type AssistantIdentity = z.infer<typeof assistantIdentitySchema>
@@ -119,9 +126,12 @@ function hashIndex(key: string, size: number): number {
   return (hash >>> 0) % size
 }
 
-/** The avatar of an assistant the user did not pick one for, the same on every device. */
-export function defaultAssistantAvatar(key: string): AssistantAvatar {
-  return ASSISTANT_AVATARS[hashIndex(key, ASSISTANT_AVATARS.length)]
+/** The owl and color of an assistant the user did not pick them for, the same on every device. */
+export function defaultAssistantLook(key: string): { owl: AssistantOwl; color: AssistantColor } {
+  return {
+    owl: ASSISTANT_OWLS[hashIndex(key, ASSISTANT_OWLS.length)],
+    color: COLOR_IDS[hashIndex(`color:${key}`, COLOR_IDS.length)]
+  }
 }
 
 /** The built-in name a device gets before the user names its assistant. */
@@ -150,9 +160,11 @@ export function resolveAssistant(
   const name =
     settings.name ??
     (settings.defaultName === 'random' ? defaultAssistantName(deviceId, language) : deviceName)
+  const look = defaultAssistantLook(deviceId)
   return {
     name,
-    avatar: settings.avatar ?? defaultAssistantAvatar(deviceId),
+    owl: settings.owl ?? look.owl,
+    color: settings.color ?? look.color,
     deviceName
   }
 }
@@ -162,5 +174,5 @@ export function resolveAssistant(
  * known only from the relay account: its device name and default avatar.
  */
 export function fallbackAssistant(deviceId: string, deviceName: string): AssistantIdentity {
-  return { name: deviceName, avatar: defaultAssistantAvatar(deviceId), deviceName }
+  return { name: deviceName, ...defaultAssistantLook(deviceId), deviceName }
 }

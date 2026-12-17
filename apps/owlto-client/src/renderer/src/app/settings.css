@@ -1540,3 +1540,10 @@ button.owlto-workspace-folder-name:hover {
   border-radius: 50%;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08);
 }
+.owlto-assistant-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}

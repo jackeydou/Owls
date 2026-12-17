@@ -1,41 +1,21 @@
 import {
-  type AssistantAvatar as AssistantAvatarId,
+  ASSISTANT_COLORS,
   type AssistantIdentity,
+  type AssistantOwl,
   fallbackAssistant,
   resolveAssistant
 } from '@owlto/sdk/shared/assistant'
 import { cn } from '@renderer/lib/utils'
-import barnHappy from '../../../../resources/assistant-avatars/barn-happy.svg'
-import barnOpen from '../../../../resources/assistant-avatars/barn-open.svg'
-import barnWink from '../../../../resources/assistant-avatars/barn-wink.svg'
-import routerHappy from '../../../../resources/assistant-avatars/router-happy.svg'
-import routerOpen from '../../../../resources/assistant-avatars/router-open.svg'
-import routerWink from '../../../../resources/assistant-avatars/router-wink.svg'
-import scopsHappy from '../../../../resources/assistant-avatars/scops-happy.svg'
-import scopsOpen from '../../../../resources/assistant-avatars/scops-open.svg'
-import scopsWink from '../../../../resources/assistant-avatars/scops-wink.svg'
-import snowyHappy from '../../../../resources/assistant-avatars/snowy-happy.svg'
-import snowyOpen from '../../../../resources/assistant-avatars/snowy-open.svg'
-import snowyWink from '../../../../resources/assistant-avatars/snowy-wink.svg'
+import barn from '../../../../resources/assistant-avatars/barn.svg'
+import router from '../../../../resources/assistant-avatars/router.svg'
+import scops from '../../../../resources/assistant-avatars/scops.svg'
+import snowy from '../../../../resources/assistant-avatars/snowy.svg'
 import { useAppStore } from '../app/store'
 import { useFleetStore } from './fleet'
 import { useRemoteStore } from './store'
 import './assistant.css'
 
-const AVATARS: Record<AssistantAvatarId, string> = {
-  'router-open': routerOpen,
-  'router-wink': routerWink,
-  'router-happy': routerHappy,
-  'barn-open': barnOpen,
-  'barn-wink': barnWink,
-  'barn-happy': barnHappy,
-  'snowy-open': snowyOpen,
-  'snowy-wink': snowyWink,
-  'snowy-happy': snowyHappy,
-  'scops-open': scopsOpen,
-  'scops-wink': scopsWink,
-  'scops-happy': scopsHappy
-}
+const OWLS: Record<AssistantOwl, string> = { router, barn, snowy, scops }
 
 /** This Mac's name before the remote overview has loaded. */
 const LOCAL_FALLBACK_NAME = 'Mac'
@@ -71,14 +51,14 @@ export function useAssistant(deviceId: string | null): AssistantIdentity {
   return told ?? fallbackAssistant(deviceId, name ?? deviceId)
 }
 
-/** An assistant's avatar. Decorative unless given a label; the name usually sits beside it. */
+/** An assistant's avatar: its owl on its color. Decorative unless given a label; the name usually sits beside it. */
 export function AssistantAvatar({
   assistant,
   size = 28,
   label,
   className
 }: {
-  assistant: Pick<AssistantIdentity, 'avatar'>
+  assistant: Pick<AssistantIdentity, 'owl' | 'color'>
   size?: number
   label?: string
   className?: string
@@ -86,9 +66,10 @@ export function AssistantAvatar({
   return (
     <img
       className={cn('owl-assistant-avatar', className)}
-      src={AVATARS[assistant.avatar]}
+      src={OWLS[assistant.owl]}
       width={size}
       height={size}
+      style={{ backgroundColor: ASSISTANT_COLORS[assistant.color] }}
       alt={label ?? ''}
       aria-hidden={label ? undefined : true}
       draggable={false}
@@ -96,7 +77,7 @@ export function AssistantAvatar({
   )
 }
 
-/** The avatar picture for an avatar id, for pickers that draw their own buttons. */
-export function assistantAvatarSrc(avatar: AssistantAvatarId): string {
-  return AVATARS[avatar]
+/** An owl's picture, drawn on a clear background, for pickers that draw their own buttons. */
+export function assistantOwlSrc(owl: AssistantOwl): string {
+  return OWLS[owl]
 }
