@@ -46,9 +46,17 @@ import {
   workerAutomationTools
 } from '../automations/tools.js'
 import { browserHandoffTool, browserTool, type WorkerBrowser } from '../browser/tool.js'
-import type { AgentNoteEdit, AgentNoteInput, CapturedContent } from '../cards/service.js'
+import type {
+  AgentNoteEdit,
+  AgentNoteInput,
+  AgentNoteQuery,
+  AgentNoteRead,
+  AgentNoteSummary,
+  CapturedContent
+} from '../cards/service.js'
 import {
   type EditNoteInput,
+  type ReadNoteInput,
   routerNoteTools,
   type SaveNoteInput,
   workerNoteTools
@@ -99,6 +107,8 @@ export type { TurnOutcome, TurnProfile, TurnProfiles, WorkerHost } from './worke
 
 /** Where agents save notes; the app passes its CardService. */
 export type AgentNotes = {
+  listForAgent(input: AgentNoteQuery): { total: number; notes: AgentNoteSummary[] }
+  readForAgent(id: string, files?: string[]): AgentNoteRead
   addFromAgent(input: AgentNoteInput): Card
   editFromAgent(input: AgentNoteEdit): Card
   /** The folder holding the note files, which workers may read. */
@@ -1187,6 +1197,31 @@ export class RouterService implements TurnProfiles {
     }
   }
 
+  /** The notes an agent asked to list. */
+  private listNotes(input: AgentNoteQuery) {
+    const notes = this.activeNotes()
+    if (!notes) throw new Error('Notes are not available.')
+    try {
+      return notes.listForAgent(input)
+    } catch (error) {
+      // File system errors carry local paths, which stay out of the model's view.
+      throw new Error(
+        error instanceof OwltoError ? error.message : 'The notes could not be listed.'
+      )
+    }
+  }
+
+  /** The note an agent asked to read. */
+  private readNote(input: ReadNoteInput) {
+    const notes = this.activeNotes()
+    if (!notes) throw new Error('Notes are not available.')
+    try {
+      return notes.readForAgent(input.noteId, input.files)
+    } catch (error) {
+      throw new Error(error instanceof OwltoError ? error.message : 'The note could not be read.')
+    }
+  }
+
   /** Changes a note an agent asked to edit. */
   private editNote(input: EditNoteInput) {
     const notes = this.activeNotes()
@@ -1227,6 +1262,8 @@ export class RouterService implements TurnProfiles {
     const notes =
       this.activeNotes() && router
         ? workerNoteTools({
+            list: (input) => this.listNotes(input),
+            read: (input) => this.readNote(input),
             save: (input) =>
               this.saveNote(input, { router, projectId: worker.projectId, workerId: worker.id }),
             edit: (input) => this.editNote(input)
@@ -1722,6 +1759,10 @@ export class RouterService implements TurnProfiles {
         ...this.routerAutomationTools(router),
         ...(notes
           ? routerNoteTools({
+              list: (input) =>
+                toolFailure(() => this.listNotes(input), 'The notes could not be listed.'),
+              read: (input) =>
+                toolFailure(() => this.readNote(input), 'The note could not be read.'),
               save: (input) =>
                 toolFailure(
                   () =>

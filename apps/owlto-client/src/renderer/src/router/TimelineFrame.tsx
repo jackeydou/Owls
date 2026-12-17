@@ -1,5 +1,7 @@
 import type { Router, SessionItem } from '@owlto/sdk/shared/app'
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
+import { IconButton } from '@renderer/components/ui/icon-button'
+import { ArrowDownIcon } from '@renderer/components/ui/icons'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SelectionActions } from './SelectionActions'
 
 /** Room left above the editor when it is scrolled to the top. */
@@ -10,6 +12,8 @@ const FOLLOW_SLACK = 120
 const TOP_SLACK = 400
 /** How long the view holds its place while older rows load in above it. */
 const HOLD_MS = 2000
+/** How far above the natural end the view must be before the jump-to-end button shows. */
+const JUMP_SLACK = 240
 
 /**
  * The spacer below the thread is sized so the editor's top can reach the top of the view,
@@ -50,6 +54,7 @@ export function TimelineFrame({
   itemOf,
   onNearTop,
   startAtEnd = false,
+  jumpLabel,
   editor,
   children
 }: {
@@ -68,6 +73,8 @@ export function TimelineFrame({
   onNearTop?: () => boolean
   /** Opens a new scope at its end once it has loaded, for rows that arrive all at once. */
   startAtEnd?: boolean
+  /** Shows a button that scrolls back to the end while the user reads further up. */
+  jumpLabel?: string
   editor: ReactNode
   children: ReactNode
 }) {
@@ -75,6 +82,7 @@ export function TimelineFrame({
   const content = useRef<HTMLDivElement>(null)
   const spacer = useRef<HTMLDivElement>(null)
   const nearBottom = useRef(true)
+  const [away, setAway] = useState(false)
   /** Set while a smooth scroll to a just-sent message runs, so following does not cut it off. */
   const pinning = useRef(false)
   /**
@@ -158,7 +166,9 @@ export function TimelineFrame({
         onScroll={() => {
           const el = scroll.current
           if (!el || !spacer.current) return
-          nearBottom.current = el.scrollTop >= naturalEnd(el, spacer.current) - FOLLOW_SLACK
+          const end = naturalEnd(el, spacer.current)
+          nearBottom.current = el.scrollTop >= end - FOLLOW_SLACK
+          if (jumpLabel) setAway(el.scrollTop < end - JUMP_SLACK)
           const fromBottom = el.scrollHeight - el.scrollTop
           if (hold.current && Date.now() < hold.current.until) {
             hold.current.fromBottom = fromBottom
@@ -182,6 +192,26 @@ export function TimelineFrame({
         </div>
         <div className="router-tail-space" ref={spacer} aria-hidden="true" />
       </div>
+      {jumpLabel && away ? (
+        // Zero height after the scroller: the button floats just above whatever comes next.
+        <div className="owlto-jump-end-anchor">
+          <IconButton
+            className="owlto-jump-end"
+            variant="outline"
+            icon={<ArrowDownIcon size={16} />}
+            label={jumpLabel}
+            tooltip={jumpLabel}
+            onClick={() => {
+              const scroller = scroll.current
+              const tail = spacer.current
+              if (!scroller || !tail) return
+              nearBottom.current = true
+              setAway(false)
+              scroller.scrollTo({ top: naturalEnd(scroller, tail), behavior: 'smooth' })
+            }}
+          />
+        </div>
+      ) : null}
       <SelectionActions scroller={scroll} router={router} itemOf={itemOf} />
     </>
   )

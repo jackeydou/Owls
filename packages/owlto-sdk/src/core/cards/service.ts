@@ -16,7 +16,12 @@ import {
   type cardSaveSchema
 } from '../../shared/cards.js'
 import { OwltoError } from '../app/errors.js'
-import { checkNoteAssetFiles, type NoteAssetFile, NoteAssets } from './note-assets.js'
+import {
+  checkNoteAssetFiles,
+  type NoteAssetEntry,
+  type NoteAssetFile,
+  NoteAssets
+} from './note-assets.js'
 import type { CardStore, DeleteTarget } from './store.js'
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
@@ -47,6 +52,42 @@ export type AgentNoteEdit = {
   /** Files to write into the note's assets folder, replacing ones of the same path. */
   files?: NoteAssetFile[]
 }
+
+/** What an agent asks list_notes for; every filter given must match. */
+export type AgentNoteQuery = {
+  /** A tag the note must carry, compared without case. */
+  tag?: string
+  /** Words that must each appear in the note's title, tags, or body, compared without case. */
+  query?: string
+  /** Most notes to return. */
+  limit: number
+}
+/** A note as list_notes shows it: no body. */
+export type AgentNoteSummary = {
+  noteId: string
+  title: string
+  tags: string[]
+  created: string
+  updated: string
+}
+/** A whole note as read_note shows it, with the files beside it. */
+export type AgentNoteRead = AgentNoteSummary & {
+  body: string
+  /** The note's own files, such as a page a `::html` line shows. */
+  files: NoteAssetEntry[]
+  /** More files exist than are listed. */
+  filesTruncated?: true
+  /** The text of the files asked for, in the order asked. */
+  contents?: { path: string; content: string; truncated?: true }[]
+}
+
+const summary = (card: Card): AgentNoteSummary => ({
+  noteId: card.id,
+  title: card.title,
+  tags: card.tags,
+  created: card.createdAt,
+  updated: card.updatedAt
+})
 
 /** A refusal names one kind of problem; the first kind found here is the one reported. */
 const REFUSAL_ORDER: CardRemoveRefusal[] = ['missing', 'not_downloaded', 'changed']
@@ -89,8 +130,9 @@ const missingBoard = () => new OwltoError('request_unavailable', 'This board no 
 
 /**
  * The user's notes (cards internally) and boards. Notes are Markdown files; see
- * `CardStore`. Agents read a note only when the user attaches it to a message,
- * as a frozen copy.
+ * `CardStore`. Agents find and read notes through list_notes and read_note, which read
+ * the folder in this process (the app holds the iCloud folder's access; a worker's shell
+ * may not), and see a frozen copy of a note the user attaches to a message.
  */
 export class CardService {
   constructor(
@@ -273,6 +315,48 @@ export class CardService {
       this.deps.changed()
     }
     return updated
+  }
+  /** Notes for an agent's list_notes: newest change first, filtered, cut at `limit`. */
+  listForAgent(input: AgentNoteQuery): { total: number; notes: AgentNoteSummary[] } {
+    const tag = input.tag?.trim().toLocaleLowerCase()
+    const words = (input.query ?? '').toLocaleLowerCase().split(/\s+/).filter(Boolean)
+    let cards: Card[]
+    try {
+      cards = this.deps.store.cards().filter((card) => card.status === 'active')
+    } catch (error) {
+      throw withoutPaths(error)
+    }
+    const matched = cards.filter((card) => {
+      if (tag && !card.tags.some((t) => t.toLocaleLowerCase() === tag)) return false
+      if (!words.length) return true
+      const text = [card.title, ...card.tags, card.body].join('\n').toLocaleLowerCase()
+      return words.every((word) => text.includes(word))
+    })
+    return { total: matched.length, notes: matched.slice(0, input.limit).map(summary) }
+  }
+  /** A whole note for an agent's read_note, with its files listed and those asked for read. */
+  readForAgent(id: string, paths: string[] = []): AgentNoteRead {
+    try {
+      const card = this.liveCard(id)
+      const listed = this.assets.list(card.id)
+      const contents = [...new Set(paths)].map((path) => {
+        const file = this.assets.read(card.id, path)
+        return {
+          path,
+          content: file.content,
+          ...(file.truncated ? { truncated: true as const } : {})
+        }
+      })
+      return {
+        ...summary(card),
+        body: card.body,
+        files: listed.files,
+        ...(listed.truncated ? { filesTruncated: true as const } : {}),
+        ...(contents.length ? { contents } : {})
+      }
+    } catch (error) {
+      throw withoutPaths(error)
+    }
   }
   /**
    * Moves notes' files to the Trash and takes the notes off every board.
