@@ -151,6 +151,7 @@ export function MergedChat() {
           lastUser={lastUserEntry(flat)}
           loaded={loaded && shown}
           startAtEnd
+          jumpLabel={t('singleThread.toBottom')}
           router={inbox}
           itemOf={itemOf}
           onNearTop={older}
