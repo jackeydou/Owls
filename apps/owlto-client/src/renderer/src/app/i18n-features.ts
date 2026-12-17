@@ -34,6 +34,11 @@ export const featuresEn = {
   'channels.creating': 'Creating…',
   'channels.cancel': 'Cancel',
   'channels.instructions': 'Instructions',
+  'channels.more': 'More actions for #{{name}}',
+  'channels.moreTip': 'More',
+  'channels.rename': 'Rename channel',
+  'channels.archive': 'Archive',
+  'channels.delete': 'Delete',
   'channels.instructionsOf': 'Instructions for #{{name}}',
   'channels.instructionsPlaceholder':
     'What this channel is for and how Owlto should work in it. Leave empty and Owlto asks you in the channel.',
@@ -78,6 +83,11 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'channels.creating': '正在创建…',
   'channels.cancel': '取消',
   'channels.instructions': '指令',
+  'channels.more': '#{{name}} 的更多操作',
+  'channels.moreTip': '更多',
+  'channels.rename': '重命名频道',
+  'channels.archive': '归档',
+  'channels.delete': '删除',
   'channels.instructionsOf': '#{{name}} 的指令',
   'channels.instructionsPlaceholder':
     '这个频道用来做什么，Owlto 在这里应该怎么工作。留空的话 Owlto 会在频道里问你。',

@@ -14,11 +14,18 @@
 .router-channel-heading strong svg {
   color: var(--color-muted-foreground);
 }
-.router-channel-instructions-button {
-  flex-shrink: 0;
-  gap: 6px;
+.router-channel-heading {
+  align-items: center;
+  gap: 4px;
+}
+.router-channel-heading .thread-title-editor {
+  flex: 1;
+  max-width: 360px;
+  height: 30px;
 }
 .router-channel-unset {
+  margin-left: auto;
+  padding-left: 12px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-2xs);
 }
@@ -56,3 +63,4 @@
   border-color: var(--owl-field-focus-border);
   box-shadow: var(--owl-field-focus-shadow);
 }
+

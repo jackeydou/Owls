@@ -45,7 +45,9 @@ export function liveLine(session?: Session): LiveLine | null {
 /** Most recently active first. */
 export const byRecent = (a: Router, b: Router) =>
   b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)
-export const threadTitle = (thread: Router, untitled: string) => thread.title ?? untitled
+/** A channel shows as `#name` wherever threads are listed, such as Settings → Archives. */
+export const threadTitle = (thread: Router, untitled: string) =>
+  thread.channel ? `#${thread.channel.name}` : (thread.title ?? untitled)
 /** The label for a thread with no message yet. */
 export function useThreadTitle(): string {
   return useTranslation().t('thread.untitled')

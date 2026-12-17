@@ -366,3 +366,27 @@ test('the merged list keeps channels and the main conversation apart', () => {
     ['docs']
   )
 })
+
+test('deleting a channel removes its threads too, and waits while one works', async () => {
+  const setup = single([])
+  const { service, engine } = setup
+  withChannels(setup)
+  engine.hold = true
+  const channel = service.createChannel({ name: 'Scratch' })
+  await waitFor(() => engine.runs.length === 1, 'setup batch')
+  assert.throws(() => service.deleteThread(channel.id), /still working/)
+  engine.release()
+  const first = service.snapshot().routers.find((r) => r.channelId === channel.id)
+  await waitFor(
+    () => service.snapshot().routers.find((r) => r.id === first.id).status === 'idle',
+    'idle'
+  )
+  service.deleteThread(channel.id)
+  const left = service.snapshot().routers
+  assert.equal(
+    left.some((r) => r.id === channel.id || r.channelId === channel.id),
+    false
+  )
+  assert.ok(service.inbox(), 'the main inbox stays')
+  service.close()
+})

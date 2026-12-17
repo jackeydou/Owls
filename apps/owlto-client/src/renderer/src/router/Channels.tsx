@@ -4,12 +4,29 @@ import { CHANNEL_INSTRUCTIONS_LIMIT, CHANNEL_NAME_LIMIT } from '@owlto/sdk/share
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { HashIcon, PlusIcon, ScrollTextIcon } from '@renderer/components/ui/icons'
-import { useId, useMemo, useState } from 'react'
+import {
+  ArchiveIcon,
+  EllipsisIcon,
+  HashIcon,
+  PencilIcon,
+  PlusIcon,
+  ScrollTextIcon,
+  TrashIcon
+} from '@renderer/components/ui/icons'
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger
+} from '@renderer/components/ui/menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
+import { useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { type FleetThreadState, threadState } from '../remote/fleet'
 import { useRouterStore } from './store'
+import { ThreadTitleEditor } from './ThreadTitleEditor'
 import './channels.css'
 
 /** This Mac's channels, in the order they were created. */
@@ -143,55 +160,124 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** The channel's name in the top bar, with the button that opens its instructions. */
+/**
+ * The channel's name in the top bar, with a More button whose menu renames, edits the
+ * instructions, archives, or deletes it.
+ */
 export function ChannelHeading({ channel }: { channel: Router }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const updateChannel = useRouterStore((s) => s.updateChannel)
+  const archive = useRouterStore((s) => s.archive)
+  const deleteThread = useRouterStore((s) => s.deleteThread)
   const name = channel.channel?.name ?? ''
   const unset = channel.channel?.instructions === null
+  // A menu item that opens a field or dialog keeps focus there instead of on the button.
+  const keepFocus = useRef(false)
   return (
-    <>
-      <div className="router-thread-heading router-channel-heading">
-        <strong>
+    <div className="router-thread-heading router-channel-heading">
+      {renaming ? (
+        <ThreadTitleEditor
+          thread={channel}
+          onClose={() => setRenaming(false)}
+          name={{
+            value: name,
+            limit: CHANNEL_NAME_LIMIT,
+            save: (value) => updateChannel(channel.id, { name: value })
+          }}
+        />
+      ) : (
+        <strong onDoubleClick={() => setRenaming(true)}>
           <HashIcon size={16} />
           {name}
         </strong>
-      </div>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="router-channel-instructions-button"
-        aria-haspopup="dialog"
-        onClick={() => setEditing(true)}
-      >
-        <ScrollTextIcon size={15} aria-hidden />
-        {t('channels.instructions')}
-        {unset ? (
-          <span className="router-channel-unset">{t('channels.instructionsUnset')}</span>
-        ) : null}
-      </Button>
+      )}
+      {renaming ? null : (
+        <Menu modal={false}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <MenuTrigger asChild>
+                <IconButton
+                  size="sm"
+                  className="router-channel-more"
+                  label={t('channels.more', { name })}
+                  icon={<EllipsisIcon size={16} />}
+                />
+              </MenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('channels.moreTip')}</TooltipContent>
+          </Tooltip>
+          <MenuContent
+            align="start"
+            className="min-w-[184px]"
+            onCloseAutoFocus={(event) => {
+              if (keepFocus.current) event.preventDefault()
+              keepFocus.current = false
+            }}
+          >
+            <MenuItem
+              onSelect={() => {
+                keepFocus.current = true
+                setRenaming(true)
+              }}
+            >
+              <PencilIcon size={15} />
+              {t('channels.rename')}
+            </MenuItem>
+            <MenuItem
+              onSelect={() => {
+                keepFocus.current = true
+                setEditing(true)
+              }}
+            >
+              <ScrollTextIcon size={15} />
+              {t('channels.instructions')}
+              {unset ? (
+                <span className="router-channel-unset">{t('channels.instructionsUnset')}</span>
+              ) : null}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              onSelect={async () => {
+                if (await archive(channel.id, true)) useAppStore.getState().newThread()
+              }}
+            >
+              <ArchiveIcon size={15} />
+              {t('channels.archive')}
+            </MenuItem>
+            <MenuItem
+              // Deleting cannot be undone, so the item reads as a warning.
+              className="text-(--owl-bad) [&_svg]:text-(--owl-bad)"
+              onSelect={() => void deleteThread(channel.id)}
+            >
+              <TrashIcon size={15} />
+              {t('channels.delete')}
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      )}
       {editing ? (
         <ChannelInstructionsDialog channel={channel} onClose={() => setEditing(false)} />
       ) : null}
-    </>
+    </div>
   )
 }
 
-/** The channel's name and instructions as the user edits them by hand. */
+/** The channel's instructions as the user edits them by hand. */
 function ChannelInstructionsDialog({ channel, onClose }: { channel: Router; onClose: () => void }) {
   const { t } = useTranslation()
   const titleId = useId()
   const updateChannel = useRouterStore((s) => s.updateChannel)
-  const [name, setName] = useState(channel.channel?.name ?? '')
   const [text, setText] = useState(channel.channel?.instructions ?? '')
   const [busy, setBusy] = useState(false)
   const close = () => {
     if (!busy) onClose()
   }
   async function submit() {
-    if (!name.trim() || busy) return
+    if (busy) return
     setBusy(true)
-    const saved = await updateChannel(channel.id, { name: name.trim(), instructions: text.trim() })
+    const saved = await updateChannel(channel.id, { instructions: text.trim() })
     setBusy(false)
     if (saved) onClose()
   }
@@ -208,19 +294,6 @@ function ChannelInstructionsDialog({ channel, onClose }: { channel: Router; onCl
         }}
       >
         <h2 id={titleId}>{t('channels.instructionsOf', { name: channel.channel?.name ?? '' })}</h2>
-        <div className="router-channel-name">
-          <HashIcon size={16} />
-          <input
-            className="router-input"
-            spellCheck={false}
-            autoComplete="off"
-            aria-label={t('channels.name')}
-            maxLength={CHANNEL_NAME_LIMIT}
-            value={name}
-            disabled={busy}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
         <textarea
           className="router-channel-textarea"
           autoFocus
@@ -236,7 +309,7 @@ function ChannelInstructionsDialog({ channel, onClose }: { channel: Router; onCl
           <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={close}>
             {t('channels.cancel')}
           </Button>
-          <Button type="submit" size="sm" disabled={!name.trim()} pending={busy}>
+          <Button type="submit" size="sm" pending={busy}>
             {t(busy ? 'channels.saving' : 'channels.save')}
           </Button>
         </footer>

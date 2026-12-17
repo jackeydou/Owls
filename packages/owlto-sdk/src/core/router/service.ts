@@ -953,9 +953,25 @@ export class RouterService implements TurnProfiles {
    */
   deleteThread(routerId: string): void {
     const router = this.ownRouter(routerId)
-    const busy = this.pool.list(router.id).some((w) => w.status === 'queued' || activeWorker(w))
-    if (router.status === 'running' || this.active.has(router.id) || busy)
-      throw new OwltoError('thread_busy', 'This thread is still working.')
+    // A channel goes with all its threads, and only once none of them is working.
+    const members = router.channel
+      ? [...this.routers.values()].filter((r) => r.channelId === router.id && this.local(r))
+      : []
+    for (const thread of [router, ...members]) {
+      const busy = this.pool.list(thread.id).some((w) => w.status === 'queued' || activeWorker(w))
+      if (thread.status === 'running' || this.active.has(thread.id) || busy)
+        throw new OwltoError(
+          'thread_busy',
+          router.channel
+            ? 'A thread in this channel is still working.'
+            : 'This thread is still working.'
+        )
+    }
+    for (const thread of members) this.removeThread(thread)
+    this.removeThread(router)
+  }
+
+  private removeThread(router: Router): void {
     const workerIds = this.pool.dropThread(router.id)
     this.pendingTitles.delete(router.id)
     this.engines.get(router.id)?.engine.abort()
