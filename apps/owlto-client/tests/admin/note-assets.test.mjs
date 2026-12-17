@@ -248,6 +248,36 @@ test('edit_note files replace or add files without touching the body, and count 
   assert.throws(() => service.editFromAgent({ id: card.id, files: [] }), /at least one/)
 })
 
+test("read_note lists a note's files and reads the text ones asked for, never through a symlink", (t) => {
+  const { dir, notes, service } = setup(t)
+  const card = agentNote(service, [
+    { path: 'chart.html', content: '<p>v1</p>' },
+    { path: 'lib/app.js', content: 'x'.repeat(100_010) }
+  ])
+  const folder = join(notes, 'assets', card.id)
+  writeFileSync(join(folder, 'photo.png'), 'png')
+  writeFileSync(join(folder, '.hidden.txt'), 'no')
+  const read = service.readForAgent(card.id, ['chart.html', 'lib/app.js'])
+  assert.deepEqual(read.files, [
+    { path: 'chart.html', bytes: 9 },
+    { path: 'lib/app.js', bytes: 100_010 },
+    { path: 'photo.png', bytes: 3 }
+  ])
+  assert.deepEqual(read.contents[0], { path: 'chart.html', content: '<p>v1</p>' })
+  assert.equal(read.contents[1].content.length, 100_000)
+  assert.equal(read.contents[1].truncated, true)
+  assert.throws(() => service.readForAgent(card.id, ['photo.png']), /not a text file/)
+  assert.throws(() => service.readForAgent(card.id, ['missing.html']), /has no file/)
+  assert.throws(() => service.readForAgent(card.id, ['../x.html']), /plain relative path/)
+  assert.throws(() => service.readForAgent(card.id, ['lib']), /must be|not a text|has no file/)
+
+  const elsewhere = join(dir, 'secret.txt')
+  writeFileSync(elsewhere, 'secret')
+  symlinkSync(elsewhere, join(folder, 'link.txt'))
+  assert.throws(() => service.readForAgent(card.id, ['link.txt']), /has no file/)
+  assert.ok(!service.readForAgent(card.id).files.some((f) => f.path === 'link.txt'))
+})
+
 test('deleting a note moves its assets folder to the Trash with it', async (t) => {
   const { notes, service, trashed } = setup(t)
   const card = agentNote(service, [{ path: 'chart.html', content: 'x' }])

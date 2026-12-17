@@ -1,0 +1,1 @@
+- Notes: the Router and workers can find notes with list_notes (by tag or words) and read a whole note and its files with read_note, so they no longer need to open the notes folder, which macOS can block in iCloud Drive. (#356)

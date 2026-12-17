@@ -250,6 +250,20 @@ function app() {
   fake.turns.profiles = router
   const notes = []
   router.attachNotes({
+    listForAgent: (input) => {
+      const found = notes.filter((n) => !input.tag || n.tags.includes(input.tag))
+      return {
+        total: found.length,
+        notes: found.slice(0, input.limit).map((n) => ({ noteId: n.id, title: n.title }))
+      }
+    },
+    readForAgent: (id, files) => {
+      const note = notes.find((n) => n.id === id)
+      if (!note) throw new OwltoError('request_unavailable', 'This note no longer exists.')
+      if (note.title === 'Unreadable')
+        throw new Error('EACCES: /Users/me/Owlto/Notes/Unreadable.md')
+      return { noteId: note.id, title: note.title, body: note.body, files: [], asked: files }
+    },
     addFromAgent: (input) => {
       if (input.title === 'Broken') throw new Error('EACCES: /Users/me/Owlto/Notes/Broken.md')
       const note = { id: `c_${notes.length}`, ...input, tags: [...input.tags].sort() }
@@ -457,6 +471,8 @@ test('a worker schedules its own follow-up, and a user automation opens its own 
       'delete_automation',
       'edit_note',
       'list_automations',
+      'list_notes',
+      'read_note',
       'save_note',
       'update_automation'
     ]
@@ -629,7 +645,8 @@ test('with Notes off, the Router and workers get no note tools or notes folder',
   router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
   await waitFor(() => runs.length === 1, 'the first batch')
   const names = tools().map((t) => t.name)
-  assert.ok(!names.includes('save_note') && !names.includes('edit_note'), names.join(', '))
+  for (const name of ['save_note', 'edit_note', 'list_notes', 'read_note'])
+    assert.ok(!names.includes(name), names.join(', '))
 
   const dispatched = JSON.parse(
     await tools()
@@ -640,7 +657,42 @@ test('with Notes off, the Router and workers get no note tools or notes folder',
   const profile = router.profile(router.worker(dispatched.workerId).sessionId)
   assert.doesNotMatch(profile.instructions, /Notes are Markdown files/)
   const workerNames = profile.tools.map((t) => t.name)
-  assert.ok(!workerNames.includes('save_note') && !workerNames.includes('edit_note'))
+  for (const name of ['save_note', 'edit_note', 'list_notes', 'read_note'])
+    assert.ok(!workerNames.includes(name), workerNames.join(', '))
+})
+
+test('the Router and workers list and read notes', async () => {
+  const { router, runs, fake, tools } = app()
+  const thread = router.createThread({ projectId: null })
+  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
+  await waitFor(() => runs.length === 1, 'the first batch')
+  const tool = (name) => tools().find((t) => t.name === name)
+  await tool('save_note').execute({ title: 'Trip', body: 'Pack.', tags: ['travel'] })
+  await tool('save_note').execute({ title: 'Unreadable', body: 'x' })
+  const listed = JSON.parse(await tool('list_notes').execute({ tag: 'travel' }))
+  assert.deepEqual(listed, { total: 1, notes: [{ noteId: 'c_0', title: 'Trip' }] })
+  const all = JSON.parse(await tool('list_notes').execute({}))
+  assert.equal(all.total, 2, 'the limit defaults when left out')
+  await assert.rejects(tool('list_notes').execute({ limit: 0 }), { code: 'invalid_request' })
+  const read = JSON.parse(await tool('read_note').execute({ noteId: 'c_0', files: ['a.html'] }))
+  assert.equal(read.body, 'Pack.')
+  assert.deepEqual(read.asked, ['a.html'])
+  await assert.rejects(tool('read_note').execute({ noteId: 'c_9' }), {
+    message: 'This note no longer exists.'
+  })
+  await assert.rejects(tool('read_note').execute({ noteId: 'c_1' }), {
+    message: 'The note could not be read.'
+  })
+
+  const dispatched = JSON.parse(await tool('dispatch_task').execute({ goal: 'Research' }))
+  await waitFor(() => fake.sent.length === 1, 'the worker turn')
+  const profile = router.profile(router.worker(dispatched.workerId).sessionId)
+  assert.match(profile.instructions, /find them with list_notes/)
+  const workerRead = profile.tools.find((t) => t.name === 'read_note').call({ noteId: 'c_0' })
+  assert.equal(workerRead.ok, true, workerRead.text)
+  assert.equal(JSON.parse(workerRead.text).body, 'Pack.')
+  const workerList = profile.tools.find((t) => t.name === 'list_notes').call({ query: 'x' })
+  assert.equal(workerList.ok, true, workerList.text)
 })
 
 test('the Router and workers edit notes with edit_note', async () => {
