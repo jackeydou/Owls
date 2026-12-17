@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
-import { DeviceGlyphIcon, useDeviceIcon } from '../remote/device-icon'
+import { AssistantAvatar, useAssistant } from '../remote/assistant'
 import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from '../router/AddProjectMenu'
 import { isWaitingOnUser, isWorking, projectHue } from '../router/activity'
@@ -186,11 +186,14 @@ function GroupGrid({ group }: { group: ProjectGroup }) {
 /** A device's heading on the page in fleet mode: its glyph and name, and whether it is offline. */
 function DeviceHeading({ group }: { group: ProjectGroup }) {
   const { t } = useTranslation()
-  const icon = useDeviceIcon({ deviceId: group.device, key: group.device ?? '', kind: 'mac' })
-  const name = group.owner === null ? t('remote.thisMacNamed', { name: group.name }) : group.name
+  const assistant = useAssistant(group.owner)
+  const name =
+    assistant.name === assistant.deviceName
+      ? assistant.name
+      : t('remote.assistantOn', { name: assistant.name, device: assistant.deviceName })
   return (
     <h2 className="projects-device" data-offline={!group.online || undefined}>
-      <DeviceGlyphIcon icon={icon} size={16} />
+      <AssistantAvatar assistant={assistant} size={18} />
       <span>{name}</span>
       {group.online ? null : <em>{t('remote.status.offline')}</em>}
     </h2>

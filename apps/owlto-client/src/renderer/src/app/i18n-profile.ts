@@ -1,4 +1,4 @@
-/** Copy for the profile settings page. */
+/** Copy for the profile and this device's assistant in Settings → General. */
 export const profileEn = {
   'profile.title': 'Profile',
   'profile.name': 'Name',
@@ -11,7 +11,14 @@ export const profileEn = {
   'profile.useGitHub': 'Use GitHub avatar',
   'profile.reset': 'Use default owl',
   'profile.uploadFailed': 'Owlto could not read this image. Try a PNG, JPEG, WebP, or GIF.',
-  'errors.avatar_unavailable': 'Could not get your GitHub avatar. Try again later.'
+  'errors.avatar_unavailable': 'Could not get your GitHub avatar. Try again later.',
+  'assistant.title': 'Assistant on this device',
+  'assistant.thisDevice': '{{device}} · This device',
+  'assistant.thisDeviceOnly': 'This device',
+  'assistant.name': 'Name',
+  'assistant.nameHelp': 'Shown in conversations on all your devices.',
+  'assistant.another': 'Pick another',
+  'assistant.avatar': 'Avatar'
 }
 
 export const profileZh: Record<keyof typeof profileEn, string> = {
@@ -26,5 +33,12 @@ export const profileZh: Record<keyof typeof profileEn, string> = {
   'profile.useGitHub': '使用 GitHub 头像',
   'profile.reset': '使用默认猫头鹰',
   'profile.uploadFailed': 'Owlto 无法读取这张图片，请试试 PNG、JPEG、WebP 或 GIF。',
-  'errors.avatar_unavailable': '无法获取 GitHub 头像，请稍后再试。'
+  'errors.avatar_unavailable': '无法获取 GitHub 头像，请稍后再试。',
+  'assistant.title': '本机助手',
+  'assistant.thisDevice': '{{device}} · 本机',
+  'assistant.thisDeviceOnly': '本机',
+  'assistant.name': '名字',
+  'assistant.nameHelp': '在你所有设备的对话里显示。',
+  'assistant.another': '换一个',
+  'assistant.avatar': '头像'
 }

@@ -1,0 +1,1 @@
+- Devices: each Mac or Linux server now has its own assistant with a name and owl avatar, shown in conversations, the sidebar, the map, and hand-off cards; set it in Settings → General. (#PR)

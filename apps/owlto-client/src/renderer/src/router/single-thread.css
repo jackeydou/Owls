@@ -108,3 +108,26 @@
 .inbox-composer .owlto-send {
   border-radius: 50%;
 }
+/* An assistant row: its name, and the device it runs on when that differs. */
+.router-device-names {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.router-device-names > span,
+.router-device-names > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.router-device-names > small {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.router-device-row:has(.router-device-names > small) {
+  height: auto;
+  min-height: 44px;
+  padding-block: 4px;
+}

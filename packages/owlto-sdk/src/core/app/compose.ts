@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk/core'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
+import { type AssistantIdentity, resolveAssistant } from '../../shared/assistant.js'
 import { DEVICE_LIST_LIMIT, DEVICE_TEXT_LIMIT } from '../../shared/devices.js'
 import type { MiniappAppearance } from '../../shared/miniapps.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
@@ -45,7 +46,7 @@ import { PeerService } from '../remote/peer-service.js'
 import { PeerStore } from '../remote/peer-store.js'
 import { dialRelay, dropRelayItem, lookupRendezvous } from '../remote/relay.js'
 import { tcpListen } from '../remote/server.js'
-import { RemoteService, type RemoteServiceDeps } from '../remote/service.js'
+import { localDeviceName, RemoteService, type RemoteServiceDeps } from '../remote/service.js'
 import { RemoteStore } from '../remote/store.js'
 import { RouterCredentials, type SecretCipher } from '../router/credentials.js'
 import { CodexRouterServer } from '../router/engines/codex.js'
@@ -404,6 +405,16 @@ export function createOwltoCore(platform: CorePlatform) {
     changed: (value) => emit({ type: 'profile', profile: value })
   })
   host.attachProfile(profile)
+  const assistant = (): AssistantIdentity => {
+    const settings = store.settings()
+    return resolveAssistant(
+      settings.assistant,
+      store.deviceId,
+      localDeviceName(),
+      settings.language
+    )
+  }
+  host.attachAssistant(assistant)
   const github: GitHubAuth = new GitHubAuth(routerStore, platform.cipher, (account) => {
     emit({ type: 'github-account', account })
     if (account.status !== 'pending') workerGitHub.refresh()
@@ -491,6 +502,7 @@ export function createOwltoCore(platform: CorePlatform) {
     },
     peerLinks: () => peers?.links() ?? [],
     directory: () => ({
+      assistant: assistant(),
       projects: store
         .projects()
         .filter((project) => !project.fixed)
@@ -593,6 +605,11 @@ export function createOwltoCore(platform: CorePlatform) {
           if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
           if (saved.features.singleThread !== previous.features.singleThread)
             emit({ type: 'conversation-mode', singleThread: saved.features.singleThread })
+          if (
+            JSON.stringify(saved.assistant) !== JSON.stringify(previous.assistant) ||
+            saved.language !== previous.language
+          )
+            emit({ type: 'assistant', assistant: assistant() })
           analytics?.settingsChanged(saved, previous)
           deps.settingsSaved(saved, previous)
         }

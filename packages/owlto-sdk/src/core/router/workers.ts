@@ -12,6 +12,7 @@ import type {
   Session,
   TurnInput
 } from '../../shared/app.js'
+import type { AssistantIdentity } from '../../shared/assistant.js'
 import type { Attachment } from '../../shared/attachments.js'
 import { defaultProjectSettings, type ProjectSettings } from '../../shared/projects.js'
 import {
@@ -191,6 +192,8 @@ export type WorkerHost = {
   /** Where workers run tasks that belong to no project; created when missing. */
   workspace(): string
   settings(): AppSettings
+  /** This device's assistant, whose name the Router answers by; null when it is not known. */
+  assistant?(): AssistantIdentity | null
   providerReady(provider: AgentProvider): boolean
   /** The models the agent offers now; empty while it is not connected. */
   agentModels(provider: AgentProvider): AgentModel[]

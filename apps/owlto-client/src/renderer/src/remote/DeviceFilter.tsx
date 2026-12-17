@@ -1,9 +1,9 @@
 import { CheckIcon } from '@renderer/components/ui/icons'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/ui/menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { type CSSProperties, type MouseEvent, useMemo } from 'react'
+import { type MouseEvent, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DeviceGlyphIcon, deviceColorVar, useDeviceIcon } from './device-icon'
+import { AssistantAvatar, useAssistant } from './assistant'
 import { type FleetThread, type FleetThreadState, setDeviceFilter, useDeviceFilter } from './fleet'
 import { useRemoteStore } from './store'
 import './device-filter.css'
@@ -129,8 +129,8 @@ function FilterButton({
   onToggle: (event: MouseEvent) => void
 }) {
   const { t } = useTranslation()
-  const icon = useDeviceIcon({ deviceId: device.id, key: device.id, kind: 'mac' })
-  const name = thisMac ? t('remote.thisMacNamed', { name: device.name }) : device.name
+  const assistant = useAssistant(device.id)
+  const name = thisMac ? t('remote.thisMacNamed', { name: assistant.name }) : assistant.name
   const state = !device.online
     ? t('remote.status.offline')
     : device.activity === 'wait'
@@ -148,10 +148,10 @@ function FilterButton({
           aria-pressed={pressed}
           aria-label={label}
           data-offline={!device.online || undefined}
-          style={{ '--owl-c': deviceColorVar(icon.color) } as CSSProperties}
+          data-muted={(filtering && !pressed) || undefined}
           onClick={onToggle}
         >
-          <DeviceGlyphIcon icon={icon} size={15} muted={filtering && !pressed} />
+          <AssistantAvatar assistant={assistant} size={18} />
           {device.activity ? (
             <i className={`device-filter-dot ${device.activity}`} aria-hidden />
           ) : null}
@@ -163,11 +163,11 @@ function FilterButton({
 }
 
 function HiddenDevice({ device }: { device: FilterDevice }) {
-  const icon = useDeviceIcon({ deviceId: device.id, key: device.id, kind: 'mac' })
+  const assistant = useAssistant(device.id)
   return (
     <>
-      <DeviceGlyphIcon icon={icon} size={14} />
-      <span className="min-w-0 flex-1 truncate">{device.name}</span>
+      <AssistantAvatar assistant={assistant} size={16} />
+      <span className="min-w-0 flex-1 truncate">{assistant.name}</span>
     </>
   )
 }

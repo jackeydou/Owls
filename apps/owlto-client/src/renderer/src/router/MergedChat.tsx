@@ -189,7 +189,7 @@ export function MergedChat() {
           ))}
           {/* The message router at work looks like any Router at work: dots in a bubble. */}
           {shown && inbox?.status === 'running' && !working.length ? (
-            <ThreadRow speaker="router" working>
+            <ThreadRow speaker="router">
               <div className="router-working" role="status" aria-label={t('router.working')}>
                 <WorkingDots speaker="router" />
               </div>

@@ -1,10 +1,10 @@
 import { pickedAgents } from '@owlto/sdk/shared/agents'
 import type { SessionItem } from '@owlto/sdk/shared/app'
 import { ActionButton } from '@renderer/components/ui/action-button'
-import { LaptopIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import { UIError } from '../app/failures'
 import { useAppStore } from '../app/store'
+import { AssistantAvatar, useAssistant } from '../remote/assistant'
 import { backendFor } from '../remote/backend'
 import { useRemoteStore } from '../remote/store'
 import { viewingDevice } from '../remote/viewing'
@@ -31,6 +31,9 @@ export function HandoffMessage({
     const device = overview.devices.find((d) => d.deviceId === handoff.deviceId)
     return device ? (device.status === 'online' ? 'online' : 'offline') : 'unknown'
   })
+  // The card names the device's assistant; items saved before assistants carry the device name.
+  const assistant = useAssistant(handoff?.deviceId ?? null)
+  const name = status === 'unknown' ? (handoff?.name ?? '') : assistant.name
   const target =
     status === 'unknown' || !handoff
       ? undefined
@@ -57,8 +60,8 @@ export function HandoffMessage({
   return (
     <blockquote className="router-forwarded router-peer">
       <span className="router-peer-head">
-        <LaptopIcon size={14} aria-hidden />
-        {t('handoff.title', { name: handoff.name })}
+        {status === 'unknown' ? null : <AssistantAvatar assistant={assistant} size={16} />}
+        {t('handoff.title', { name })}
         {target && !target.online ? (
           <span className="router-peer-status">· {t('handoff.offline')}</span>
         ) : null}
@@ -74,11 +77,11 @@ export function HandoffMessage({
             doneLabel={t('handoff.sent')}
             onAction={send}
           >
-            {t('handoff.send', { name: handoff.name })}
+            {t('handoff.send', { name })}
           </ActionButton>
         </div>
       ) : (
-        <p>{t('handoff.unknown', { name: handoff.name })}</p>
+        <p>{t('handoff.unknown', { name })}</p>
       )}
     </blockquote>
   )

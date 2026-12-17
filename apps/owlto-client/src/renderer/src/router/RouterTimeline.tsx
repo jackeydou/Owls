@@ -341,7 +341,7 @@ export function RouterWorking({ router, quote }: { router: Router; quote?: strin
   const { t } = useTranslation()
   const interrupt = useRouterStore((s) => s.interrupt)
   return (
-    <ThreadRow speaker="router" working>
+    <ThreadRow speaker="router">
       <div className="router-working" role="status">
         <WorkingDots speaker="router" />
         {quote ? <span className="router-working-quote">{quote}</span> : null}

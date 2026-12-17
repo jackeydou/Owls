@@ -27,7 +27,12 @@ const about = (text: string) => {
 export function renderDevices(devices: DirectoryDevice[], handoff: boolean): string | null {
   if (!devices.length) return null
   const lines = devices.map((device) => {
-    const head = `- ${oneLine(device.name)} · ${device.deviceId} · ${device.online ? 'online' : 'offline'}`
+    const assistant = device.contents?.assistant
+    const who =
+      assistant && assistant.name !== device.name
+        ? `${oneLine(assistant.name)} (on ${oneLine(device.name)})`
+        : oneLine(device.name)
+    const head = `- ${who} · ${device.deviceId} · ${device.online ? 'online' : 'offline'}`
     if (!device.contents) return `${head}: its projects and mini apps are not known yet`
     const projects = [...device.contents.projects]
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -42,7 +47,7 @@ export function renderDevices(devices: DirectoryDevice[], handoff: boolean): str
     ? 'When a message is about a project or mini app that is not on this Mac but is on one of these, do not dispatch a worker for it: workers run on this Mac and cannot reach the other one. Call suggest_device with that Mac, which shows the user a button that sends the message there, and tell the user in one line where it lives.'
     : 'When a message is about a project or mini app that is not on this Mac but is on one of these, do not dispatch a worker for it: workers run on this Mac and cannot reach the other one. Tell the user which Mac has it, so they can send the message there.'
   return escapeBatch(
-    `The user's other Macs. Each runs its own Router, projects, mini apps, and workers:\n${lines.join('\n')}\n${rule}`
+    `The user's other Macs, each with its own assistant by name. Each runs its own Router, projects, mini apps, and workers; call another Mac by its assistant's name when you mention it to the user:\n${lines.join('\n')}\n${rule}`
   )
 }
 
@@ -53,7 +58,7 @@ export const suggestDeviceInput = z
       .trim()
       .min(1)
       .max(100)
-      .describe("The Mac, by the id or name in the user's other Macs list."),
+      .describe("The Mac, by the id, name, or assistant's name in the user's other Macs list."),
     reason: z
       .string()
       .trim()

@@ -3,8 +3,10 @@ import { IconButton } from '@renderer/components/ui/icon-button'
 import { ChevronDownIcon, CollapseAllIcon, ExpandAllIcon } from '@renderer/components/ui/icons'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DreamingOwl, OwlAvatar, WakingOwl } from '../app/OwlAvatar'
+import { DreamingOwl, WakingOwl } from '../app/OwlAvatar'
 import { UserAvatar } from '../app/UserAvatar'
+import { AssistantAvatar, useAssistant } from '../remote/assistant'
+import { useViewingStore } from '../remote/viewing'
 
 /** `dreaming` is the memory agent, shown at the end of a thread while it reads it. */
 export type ThreadSpeaker = 'router' | 'user' | 'dreaming'
@@ -85,14 +87,11 @@ export function ThreadRow({
   speaker,
   follows = false,
   entryId,
-  working = false,
   starting = false,
   children
 }: {
   speaker: ThreadSpeaker
   follows?: boolean
-  /** The Router's turn is still running: its owl types away, shown even after its own rows. */
-  working?: boolean
   /** The agent the Router runs on is still coming up: its owl wakes inside a loading ring. */
   starting?: boolean
   /** Lets the timeline find a row, e.g. to bring a just-sent message to the top. */
@@ -106,7 +105,7 @@ export function ThreadRow({
           {follows ? null : speaker === 'router' && starting ? (
             <WakingOwl />
           ) : speaker === 'router' ? (
-            <OwlAvatar speaker="router" working={working} />
+            <ViewedAssistantAvatar />
           ) : speaker === 'dreaming' ? (
             <DreamingOwl />
           ) : (
@@ -117,6 +116,12 @@ export function ThreadRow({
       <div className="router-row-body">{children}</div>
     </div>
   )
+}
+
+/** The assistant of the device whose thread this is: the Router speaks as it. */
+function ViewedAssistantAvatar() {
+  const deviceId = useViewingStore((s) => s.deviceId)
+  return <AssistantAvatar assistant={useAssistant(deviceId)} size={24} />
 }
 
 /**
