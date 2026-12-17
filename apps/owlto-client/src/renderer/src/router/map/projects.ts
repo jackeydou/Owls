@@ -8,7 +8,6 @@ import { useAppStore } from '../../app/store'
 import { useWorkspaceStore } from '../../app/workspace'
 import { useDeviceFilter, useFleetMode, useFleetStore } from '../../remote/fleet'
 import { useRemoteStore } from '../../remote/store'
-import { useViewingStore } from '../../remote/viewing'
 import { byRecent } from '../activity'
 import { threadHome, useWorkerHomes } from '../homes'
 import { useRouterStore } from '../store'
@@ -65,7 +64,7 @@ export function useWorkerProjects(): WorkerProject[] {
 
 /**
  * What the map draws. With paired devices it is every device's projects under that device's
- * hub, in the thread list's device filter: the viewed device from its live stores, the
+ * hub, in the device filter: this Mac from its live stores, the
  * others from the fleet. Other devices' workers count by project only, since the Workspace
  * folder that places the rest is known for this Mac alone.
  */
@@ -74,7 +73,6 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
   const fleet = useFleetMode()
   const viewed = useWorkerProjects()
   const overview = useRemoteStore((s) => s.overview)
-  const viewing = useViewingStore((s) => s.deviceId)
   const local = useFleetStore((s) => s.local)
   const remote = useFleetStore((s) => s.remote)
   const filter = useDeviceFilter()
@@ -82,7 +80,6 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
   const workspaceName = t('workspace.name')
   return useMemo(() => {
     if (!fleet || !overview) return { projects: viewed, devices: null }
-    const viewedId = viewing ?? overview.deviceId
     const devices: MapDevice[] = [
       { id: overview.deviceId, online: true },
       ...[...overview.devices]
@@ -92,7 +89,7 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
     const seen = new Set<string>()
     const projects = devices.flatMap((device) => {
       const list =
-        device.id === viewedId
+        device.id === overview.deviceId
           ? viewed.map((p) => ({ ...p, device: device.id }))
           : fromFleet(device.id, device.id === overview.deviceId ? local : remote[device.id])
       // A worker belongs to one device; a copy another device knows of is drawn once.
@@ -118,5 +115,5 @@ export function useMapProjects(): { projects: WorkerProject[]; devices: MapDevic
         workspaceName
       )
     }
-  }, [fleet, overview, viewing, viewed, local, remote, filter, root, workspaceName])
+  }, [fleet, overview, viewed, local, remote, filter, root, workspaceName])
 }

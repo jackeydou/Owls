@@ -74,8 +74,12 @@
   border-radius: inherit;
   text-align: start;
 }
-.projects-card-main:active {
+.projects-card-main:active:not(:disabled) {
   transform: scale(0.995);
+}
+/* Another device's project: shown, not opened here. */
+.projects-card-main:disabled {
+  cursor: default;
 }
 .projects-card-head {
   display: flex;

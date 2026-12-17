@@ -19,7 +19,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
 import { useCardsStore } from '../cards/store'
-import { useViewingRemote } from '../remote/viewing'
 import { byRelevance, projectHue, workerTitle } from './activity'
 import type { DraftAttachments } from './DraftAttachments'
 import { DraftMarkdown } from './draft-markdown'
@@ -267,15 +266,11 @@ export function useRouterDraft({
   const namedCards = mentioned.filter((m) => m.kind === 'card').map((m) => m.id)
   const cardCount = new Set([...cards.map((c) => c.id), ...namedCards]).size
   const query = dismissed || !trigger ? null : trigger.query
-  // Notes stay on this Mac, so another device's Router is not offered them.
-  const remote = useViewingRemote()
-  // Another device's Router dispatches on the agents connected there, which this Mac cannot see.
   const agents = useAgentChoices(router?.projectId ?? projectId)
-  const options = useMentions(router, query, cards, remote ? [] : agents).filter(
+  const options = useMentions(router, query, cards, agents).filter(
     (option) =>
       // A worker panel already addresses its worker.
       !(target && (option.kind === 'worker' || option.kind === 'agent')) &&
-      !(remote && option.kind === 'card') &&
       !(option.kind === 'card' && cardCount >= ATTACHED_CARD_LIMIT) &&
       !mentioned.some((m) => `${m.kind}:${m.id}` === optionKey(option))
   )
@@ -283,7 +278,7 @@ export function useRouterDraft({
   const keyDown = useRef<(event: KeyboardEvent) => boolean>(() => false)
   const takeFiles = useRef<(files: File[]) => boolean>(() => false)
   takeFiles.current = (files) => {
-    if (!attachments || !files.length || remote) return false
+    if (!attachments || !files.length) return false
     attachments.add(files)
     return true
   }

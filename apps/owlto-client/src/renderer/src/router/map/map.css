@@ -514,6 +514,11 @@
   pointer-events: auto;
   -webkit-app-region: no-drag;
 }
+/* Over the canvas the device filter needs a ground of its own. */
+.map-hud .device-filter {
+  background: var(--color-card);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
 .map-hud-space {
   flex: 1;
   pointer-events: none;

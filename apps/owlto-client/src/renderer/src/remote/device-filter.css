@@ -1,11 +1,10 @@
-/* The thread list's device filter: "All", then one button per device. Pressed devices are raised
+/* The map's device filter: "All", then one button per device. Pressed devices are raised
    with a line in their color; while filtering, the others go grey. */
 .device-filter {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 2px;
-  margin: 0 0 8px;
   padding: 3px;
   border-radius: var(--owl-radius-sm);
   background: color-mix(in srgb, var(--color-foreground) 4%, transparent);

@@ -11,7 +11,10 @@ export type MapAsk = {
   status: PeerAskStatus
   from: string
   to: string
-  /** The thread that shows the ask, on its device: the receiver's when known. */
+  /**
+   * The thread that shows the ask, on its device: `home`'s side when it has one, else the
+   * receiver's when known.
+   */
   thread: { device: string; routerId: string }
 }
 /** How long a settled ask stays on the map. */
@@ -29,6 +32,8 @@ export function mapAsks(input: {
   asks: readonly DeviceAsk[]
   /** A thread's default project on its device (null for none), or undefined when unknown. */
   threadProject(device: string, routerId: string): string | null | undefined
+  /** The device whose own thread an ask should open when it is one of the two sides. */
+  home?: string
   now: Date
 }): MapAsk[] {
   const nodes = new Map(input.map.nodes.map((n) => [n.id, n]))
@@ -71,9 +76,12 @@ export function mapAsks(input: {
       status: latest.status,
       from,
       to,
-      thread: received
-        ? { device: receiver, routerId: received.ask.routerId }
-        : { device: asker, routerId: known.ask.routerId }
+      thread:
+        out && out.device === input.home && received?.device !== input.home
+          ? { device: asker, routerId: out.ask.routerId }
+          : received
+            ? { device: receiver, routerId: received.ask.routerId }
+            : { device: asker, routerId: known.ask.routerId }
     })
   }
   return drawn

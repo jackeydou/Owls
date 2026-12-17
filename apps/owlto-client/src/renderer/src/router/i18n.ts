@@ -38,6 +38,7 @@ export const routerEn = {
   'handoff.title': 'For {{name}}',
   'handoff.send': 'Hand off to {{name}}',
   'handoff.sent': 'Sent',
+  'handoff.handedOff': 'Handed off to {{name}}. Follow it on that Mac.',
   'handoff.offline': 'offline',
   'handoff.attachments': 'Attachments are not sent; add them again there.',
   'handoff.unknown':
@@ -451,6 +452,7 @@ export const routerZh: Record<keyof typeof routerEn, string> = {
   'handoff.title': '{{name}} 来处理',
   'handoff.send': '转给{{name}}',
   'handoff.sent': '已发送',
+  'handoff.handedOff': '已转给{{name}}，在那台 Mac 上继续。',
   'handoff.offline': '离线',
   'handoff.attachments': '附件不会一起发送，需要在那边重新添加。',
   'handoff.unknown': '这台设备连不到{{name}}，请在那台设备上打开 Owlto 自己发送。',

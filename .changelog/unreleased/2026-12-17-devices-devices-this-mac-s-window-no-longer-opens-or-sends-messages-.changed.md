@@ -1,0 +1,1 @@
+- Devices: this Mac's window no longer opens or sends messages into another Mac's Router; the sidebar lists only this Mac's threads, other Macs' projects and workers on the map and in Projects are view-only, and Router hand-offs deliver without switching the window. (#PR)

@@ -5,7 +5,6 @@ import type {
   AgentProvider,
   AppEvent,
   AppSettings,
-  AppSnapshot,
   ClaudeConnection,
   CodexConnection,
   Failure,
@@ -45,8 +44,6 @@ import { defaultThreadTitleSettings } from '@owlto/sdk/shared/thread-titles'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { create } from 'zustand'
 import { useCardsStore } from '../cards/store'
-import { backend } from '../remote/backend'
-import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
 import { zoomBetweenViews } from '../router/motion'
 import { useRouterStore } from '../router/store'
@@ -155,11 +152,9 @@ type State = {
   claude: ClaudeConnection
   cursor: AcpAgentConnection
   antigravity: AcpAgentConnection
-  /** Loads the shown device's state; `fresh` also opens its latest thread, as on a switch. */
-  initialize(options?: { fresh: boolean }): Promise<void>
+  /** Loads this Mac's state and, on the first load, opens its latest thread. */
+  initialize(): Promise<void>
   event(event: AppEvent): void
-  /** Shows a paired device's Router (Remote Router), or this Mac's with null. */
-  viewDevice(deviceId: string | null): Promise<void>
   showSettings(tab?: SettingsTab): void
   /** Opens Settings on one agent's tab of the Agents page. */
   showAgentSettings(provider: AgentProvider): void
@@ -283,19 +278,8 @@ export const useAppStore = create<State>((set, get) => {
       return undefined
     }
   }
-  /**
-   * Notes, automations, pull requests, and Settings belong to this Mac, so
-   * opening them while another device's Router is shown switches back first.
-   */
-  function onThisMac() {
-    if (viewingDevice()) void get().viewDevice(null)
-  }
-  /**
-   * Lists a new or existing project and opens a new thread in it. Projects are added on this
-   * Mac, so a window showing another device switches back first.
-   */
-  async function openProject(project: Project) {
-    if (viewingDevice()) await get().viewDevice(null)
+  /** Lists a new or existing project and opens a new thread in it. */
+  function openProject(project: Project) {
     set((state) => ({
       projects: [...state.projects.filter((p) => p.id !== project.id), project].sort((a, b) =>
         a.name.localeCompare(b.name)
@@ -308,7 +292,7 @@ export const useAppStore = create<State>((set, get) => {
   }
   async function addProject(fn: () => Promise<Reply<Project>>): Promise<Failure | null> {
     try {
-      await openProject(unwrap(await fn()))
+      openProject(unwrap(await fn()))
       return null
     } catch (error) {
       return uiFailure(error)
@@ -404,42 +388,30 @@ export const useAppStore = create<State>((set, get) => {
       models: [],
       error: null
     },
-    initialize: async (options) => {
+    initialize: async () => {
       const version = connectionEvents
       const claudeVersion = claudeEvents
       const cursorVersion = cursorEvents
       const antigravityVersion = antigravityEvents
       const gitHubVersion = gitHubEvents
-      const device = viewingDevice()
-      const fresh = options?.fresh ?? false
-      const snapshot = await action(() => backend().snapshot())
-      // The user switched devices while this one was loading; the newer load wins.
-      if (viewingDevice() !== device) return
+      const snapshot = await action(() => window.owlto.snapshot())
       if (!snapshot) {
-        // An unreachable device shows nothing rather than the last device's threads.
-        if (fresh) {
-          set({ loaded: true, projects: [], sessions: [], threadId: null })
-        } else set({ loaded: true })
+        set({ loaded: true })
         return
       }
       useRouterStore.getState().hydrate(snapshot.routers, snapshot.workers)
       const latest = latestThread(snapshot.routers)
-      // Settings and the GitHub account always stay this Mac's own.
-      const own = 'settings' in snapshot ? (snapshot as AppSnapshot) : null
       set((state) => ({
         loaded: true,
-        ...(own?.openGuide && !state.loaded && state.view === 'chat' && !latest
+        ...(snapshot.openGuide && !state.loaded && state.view === 'chat' && !latest
           ? { view: 'guide' as const }
           : {}),
         projects: snapshot.projects,
-        settings: own ? own.settings : state.settings,
+        settings: snapshot.settings,
         // Waits for the first load: a repeated one must not leave a new thread's draft.
-        threadId: state.loaded && !fresh ? state.threadId : (latest?.id ?? null),
+        threadId: state.loaded ? state.threadId : (latest?.id ?? null),
         routerProjectId:
-          (fresh ? null : state.routerProjectId) ??
-          latest?.projectId ??
-          snapshot.projects[0]?.id ??
-          null,
+          state.routerProjectId ?? latest?.projectId ?? snapshot.projects[0]?.id ?? null,
         sessions: snapshot.sessions.map((s) => {
           const live = state.sessions.find((existing) => existing.id === s.id)
           return live && live.updatedAt >= s.updatedAt ? live : s
@@ -447,24 +419,10 @@ export const useAppStore = create<State>((set, get) => {
         connection: version === connectionEvents ? snapshot.connection : state.connection,
         claude: claudeVersion === claudeEvents ? snapshot.claude : state.claude,
         cursor: cursorVersion === cursorEvents ? snapshot.cursor : state.cursor,
-        // A paired Mac on an older Owlto sends no Antigravity connection.
         antigravity:
-          antigravityVersion === antigravityEvents
-            ? (snapshot.antigravity ?? state.antigravity)
-            : state.antigravity,
-        github: own && gitHubVersion === gitHubEvents ? own.github : state.github
+          antigravityVersion === antigravityEvents ? snapshot.antigravity : state.antigravity,
+        github: gitHubVersion === gitHubEvents ? snapshot.github : state.github
       }))
-    },
-    viewDevice: async (deviceId) => {
-      if (viewingDevice() === deviceId) return
-      useViewingStore.setState({ deviceId })
-      useRouterStore.getState().clearDevice()
-      set((state) => ({
-        view: state.view === 'map' ? 'map' : 'chat',
-        threadId: null,
-        error: null
-      }))
-      await get().initialize({ fresh: true })
     },
     event: (event) => {
       if (event.type === 'connection') {
@@ -555,7 +513,6 @@ export const useAppStore = create<State>((set, get) => {
       await action(() => window.owlto.gitHubSignOut())
     },
     showGuide: () => {
-      onThisMac()
       const { view, lastView } = get()
       const previous = view === 'settings' ? lastView : view
       set({
@@ -584,7 +541,6 @@ export const useAppStore = create<State>((set, get) => {
       return Boolean(saved)
     },
     showSettings: (tab) => {
-      onThisMac()
       set((state) => ({
         view: 'settings',
         lastView: state.view === 'settings' ? state.lastView : state.view,
@@ -593,7 +549,6 @@ export const useAppStore = create<State>((set, get) => {
       }))
     },
     showAgentSettings: (provider) => {
-      onThisMac()
       set((state) => ({
         view: 'settings',
         lastView: state.view === 'settings' ? state.lastView : state.view,
@@ -603,7 +558,6 @@ export const useAppStore = create<State>((set, get) => {
       }))
     },
     showDevToolsSettings: (tab) => {
-      onThisMac()
       set((state) => ({
         view: 'settings',
         lastView: state.view === 'settings' ? state.lastView : state.view,
@@ -613,7 +567,6 @@ export const useAppStore = create<State>((set, get) => {
       }))
     },
     showProjectSettings: (projectId, page = 'general') => {
-      onThisMac()
       // The Apps project's settings live under Features → Mini apps.
       const apps = get().projects.some((p) => p.id === projectId && p.fixed === 'apps')
       if (apps) {
@@ -668,7 +621,6 @@ export const useAppStore = create<State>((set, get) => {
       else show()
     },
     showCards: () => {
-      onThisMac()
       set({ view: 'cards', error: null })
     },
     // Lists every device's projects, so it keeps whichever device the window shows.
@@ -676,7 +628,6 @@ export const useAppStore = create<State>((set, get) => {
       set({ view: 'projects', error: null })
     },
     showAutomations: () => {
-      onThisMac()
       set({ view: 'automations', error: null })
     },
     focusProject: (projectId) => set({ routerProjectId: routerProject(projectId) }),
@@ -883,7 +834,7 @@ export const useAppStore = create<State>((set, get) => {
       return Boolean(saved)
     },
     respond: async (input) => {
-      await action(() => backend().respond(input))
+      await action(() => window.owlto.respond(input))
     }
   }
 })

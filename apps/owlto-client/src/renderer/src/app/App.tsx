@@ -1,11 +1,8 @@
-import { isRemoteEvent } from '@owlto/sdk/shared/remote'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { AlertCircleIcon, LoaderIcon, XIcon } from '@renderer/components/ui/icons'
 import i18next from 'i18next'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { onViewedReconnect } from '../remote/viewed-reconnect'
-import { viewingDevice } from '../remote/viewing'
 import { OpenWorkerFromNotification } from '../router/OpenWorkerFromNotification'
 import { RouterShell } from '../router/RouterShell'
 import { UpdateNotice } from '../updates/UpdateNotice'
@@ -18,22 +15,9 @@ export default function App() {
   const { t } = useTranslation()
   const { loaded, settings, error, initialize, event, clearError } = useAppStore()
   useEffect(() => {
-    // While another device's Router is shown, its events replace this Mac's Router events.
-    const offLocal = window.owlto.onEvent((appEvent) => {
-      if (!viewingDevice() || !isRemoteEvent(appEvent)) event(appEvent)
-    })
-    const offRemote = window.owlto.remote.onEvent((envelope) => {
-      if (viewingDevice() === envelope.deviceId) event(envelope.event)
-    })
-    const offChanged = window.owlto.remote.onChanged(
-      onViewedReconnect(viewingDevice, () => void initialize())
-    )
+    const off = window.owlto.onEvent(event)
     void initialize()
-    return () => {
-      offLocal()
-      offRemote()
-      offChanged()
-    }
+    return off
   }, [initialize, event])
   useEffect(() => {
     void i18next.changeLanguage(settings.language)

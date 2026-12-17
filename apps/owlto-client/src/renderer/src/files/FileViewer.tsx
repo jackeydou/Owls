@@ -28,7 +28,6 @@ import { CodeView } from './CodeView'
 import { FileMarkdown } from './FileMarkdown'
 import { type FileTab, useFilesStore } from './store'
 import './files.css'
-import { useViewingRemote } from '../remote/viewing'
 
 const MARKDOWN = /\.(md|mdx|markdown)$/i
 
@@ -42,13 +41,13 @@ type PreviewSwitch = { kind: 'page'; url: string; title: string } | { kind: 'svg
 
 /**
  * How a worker's reported preview can be shown: an HTML page rendered on this Mac, or an
- * SVG image with its source beside it. Every other file, an HTML preview viewed from
- * another device, and a preview past its size limit get no switch.
+ * SVG image with its source beside it. Every other file and a preview past its size limit
+ * get no switch.
  */
-function previewSwitch(preview: FilePreview | null, remote: boolean): PreviewSwitch | null {
+function previewSwitch(preview: FilePreview | null): PreviewSwitch | null {
   const task = preview?.taskPreview
   if (!preview || !task || task.view.kind !== 'render') return null
-  if (task.format === 'html' && preview.body.kind === 'text' && !remote)
+  if (task.format === 'html' && preview.body.kind === 'text')
     return { kind: 'page', url: task.view.url, title: task.title }
   if (task.format === 'image' && preview.body.kind === 'image' && preview.body.source)
     return { kind: 'svg' }
@@ -117,9 +116,7 @@ function FileMenu({
   useEffect(() => {
     if (apps === null) void loadOpenInApps()
   }, [apps, loadOpenInApps])
-  // The file is on the other device, so this Mac's apps cannot open it.
-  const remote = useViewingRemote()
-  const choices = remote ? [] : fileApps(apps ?? [])
+  const choices = fileApps(apps ?? [])
   const open = (app: OpenInApp) => {
     if (app.kind === 'editor' && app.id !== settings.openInApp)
       void saveSettings({ ...settings, openInApp: app.id })
@@ -379,8 +376,6 @@ export function FileViewerPane() {
   const activeId = useFilesStore((s) => s.activeId)
   const [sourceIds, setSourceIds] = useState<ReadonlySet<number>>(new Set())
   const tab = tabs.find((t) => t.id === activeId) ?? null
-  const remote = useViewingRemote()
-
   if (!tab)
     return (
       <section className="router-right-pane file-viewer" aria-label={t('router.panel.files')}>
@@ -393,7 +388,7 @@ export function FileViewerPane() {
 
   const preview = tab.preview?.status === 'ok' ? tab.preview.preview : null
   const markdown = preview?.body.kind === 'text' && MARKDOWN.test(preview.name)
-  const task = previewSwitch(preview, remote)
+  const task = previewSwitch(preview)
   const tooLarge =
     preview?.taskPreview?.view.kind === 'too_large' ? preview.taskPreview.view.limitBytes : null
   const source = sourceIds.has(tab.id)
@@ -429,9 +424,6 @@ export function FileViewerPane() {
           />
         ) : null}
       </div>
-      {preview?.taskPreview?.format === 'html' && remote && tooLarge === null ? (
-        <p className="file-viewer-note">{t('files.previewRemote')}</p>
-      ) : null}
       {tooLarge !== null ? (
         <p className="file-viewer-note" role="status">
           {t('files.previewTooLarge', { size: formatSize(tooLarge) })}

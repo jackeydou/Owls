@@ -36,7 +36,6 @@ import { WorkerConversation } from './WorkerConversation'
 import { WorkerGitHub } from './WorkerGitHub'
 import { WorkerModel } from './WorkerModel'
 import './worker-detail.css'
-import { useViewingRemote } from '../remote/viewing'
 
 /** The bar's padding and gaps, the back button, and the least room the title and its change counts keep. */
 const HEADER_RESERVE = 14 + 8 + 32 + 200
@@ -77,13 +76,11 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
     (s) => s.projects.find((p) => p.id === worker.projectId)?.path ?? session?.cwd ?? ''
   )
   const { stopWorker, removeWorker, showPanel, startForward } = useRouterStore()
-  // Folders, notes, forwarding, and removing stay with the device that runs the worker.
-  const remote = useViewingRemote()
   const openInApps = useRouterStore((s) => s.openInApps)
   const loadOpenInApps = useRouterStore((s) => s.loadOpenInApps)
   useEffect(() => {
-    if (openInApps === null && !remote) void loadOpenInApps()
-  }, [openInApps, loadOpenInApps, remote])
+    if (openInApps === null) void loadOpenInApps()
+  }, [openInApps, loadOpenInApps])
   const { report } = worker
   const [view, setView] = useState<'conversation' | 'changes'>('conversation')
   const diff = session?.diff ?? ''
@@ -99,13 +96,13 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
   // In order of importance: whatever the bar has no room for moves into More from the end.
   const actions: OverflowAction[] = []
   const openable = !(worker.workspace.kind === 'worktree' && worker.workspace.state === 'released')
-  if (!remote && openable && openInApps?.length)
+  if (openable && openInApps?.length)
     actions.push({
       id: 'open-in',
       bar: <OpenInButton worker={worker} />,
       menu: <OpenInMenuItems worker={worker} />
     })
-  if (browserTab && !remote)
+  if (browserTab)
     actions.push({
       id: 'browser',
       bar: (
@@ -145,7 +142,7 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
         </MenuItem>
       )
     })
-  else if (!remote)
+  else
     actions.push({
       id: 'remove',
       bar: (
@@ -164,7 +161,7 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
         </MenuItem>
       )
     })
-  if (report && !remote) {
+  if (report) {
     const forward = () =>
       startForward({ source: workerSource, preview: report.summary, projectId: worker.projectId })
     actions.push(

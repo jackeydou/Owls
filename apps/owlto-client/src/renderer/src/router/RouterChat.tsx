@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useDreamingStore, useDreamLocked } from '../memory/dreaming'
-import { useViewingRemote } from '../remote/viewing'
 import { threadTitle, useThreadTitle } from './activity'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
@@ -14,7 +13,7 @@ import { MergedChat } from './MergedChat'
 import { RequestTray } from './RequestTray'
 import { RouterSetupNotice, RouterStarting, useRouterSetup, useStartingAgent } from './RouterSetup'
 import { RouterTimeline } from './RouterTimeline'
-import { useViewedSingleThread } from './single-thread'
+import { useSingleThread } from './single-thread'
 import { useRouterStore } from './store'
 import { ThreadBar } from './ThreadAgentBar'
 import { ThreadEditor } from './ThreadEditor'
@@ -46,11 +45,10 @@ function DreamButton({ router }: { router: Router }) {
   )
 }
 /**
- * The home screen: the device's one conversation when it runs in single-thread mode, else one
- * thread. It follows the device the window shows, not this Mac's own mode.
+ * The home screen: this Mac's one conversation in single-thread mode, else one thread.
  */
 export function RouterChat() {
-  return useViewedSingleThread() ? <MergedChat /> : <ThreadChat />
+  return useSingleThread() ? <MergedChat /> : <ThreadChat />
 }
 
 /** One thread with its Router, or a new thread's first line. */
@@ -74,9 +72,8 @@ function ThreadChat() {
   // Each thread keeps its own unsent draft, files included, as does the new thread's line.
   const draftKey = threadDraftKey(router?.id)
   const attachments = useDraftAttachments(draftKey)
-  // Files stay on this Mac, and a thread in Dreaming takes no input.
-  const remote = useViewingRemote()
-  const drop = useFileDrop(remote || locked ? null : attachments.add)
+  // A thread in Dreaming takes no input.
+  const drop = useFileDrop(locked ? null : attachments.add)
   return (
     <main className="owlto-chat router-chat" {...drop.handlers}>
       {drop.over ? <FileDropOverlay /> : null}

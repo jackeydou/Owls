@@ -9,8 +9,6 @@ import type {
 } from '@owlto/sdk/shared/remote'
 import { create } from 'zustand'
 import { UIError, uiFailure } from '../app/failures'
-import { useAppStore } from '../app/store'
-import { viewingDevice } from './viewing'
 
 type RemoteState = {
   overview: RemoteOverview | null
@@ -87,7 +85,6 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
       }
     },
     removeDevice: async (deviceId) => {
-      if (viewingDevice() === deviceId) await useAppStore.getState().viewDevice(null)
       await update(() => window.owlto.remote.removeDevice(deviceId))
     },
     setClientAllowed: (deviceId, allowed) =>

@@ -205,6 +205,7 @@ html[data-platform="darwin"] {
   box-shadow: inset 0 0 0 1.5px var(--owl-c);
 }
 .router-thread > i,
+.router-sidebar-action > i,
 .router-project > i {
   flex-shrink: 0;
   width: 7px;
@@ -212,21 +213,14 @@ html[data-platform="darwin"] {
   border-radius: 50%;
 }
 .router-thread > i.run,
+.router-sidebar-action > i.run,
 .router-project > i.run {
   background: var(--owl-run);
 }
 .router-thread > i.wait,
+.router-sidebar-action > i.wait,
 .router-project > i.wait {
   background: var(--owl-wait);
-}
-/* With paired devices, a fixed column at the row's end shows the device a thread runs on;
-   this Mac's threads leave it empty, so other devices' threads stand out. */
-.router-thread > .router-thread-device {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 16px;
-  height: 16px;
 }
 /* The right-click menu opens at a zero-size point placed where the pointer was. */
 .thread-menu-anchor {
@@ -396,8 +390,12 @@ div.router-project:hover {
   font-size: var(--owl-text-xs);
   text-align: left;
 }
-.router-sidebar-worker:hover {
+.router-sidebar-worker:hover:not(:disabled) {
   background: var(--color-sidebar-hover);
+}
+/* Another device's worker: shown, not opened here. */
+.router-sidebar-worker:disabled {
+  cursor: default;
 }
 .router-sidebar-worker[aria-current="true"] {
   background: var(--color-sidebar-active);

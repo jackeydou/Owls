@@ -4,7 +4,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { type MouseEvent, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AssistantAvatar, useAssistant } from './assistant'
-import { type FleetThread, type FleetThreadState, setDeviceFilter, useDeviceFilter } from './fleet'
+import {
+  type DeviceThreads,
+  type FleetThreadState,
+  setDeviceFilter,
+  threadState,
+  useDeviceFilter,
+  useFleetStore
+} from './fleet'
 import { useRemoteStore } from './store'
 import './device-filter.css'
 
@@ -18,18 +25,24 @@ type FilterDevice = {
   activity: FleetThreadState
 }
 
-/** Picks the one, several, or all devices whose threads the list shows. */
-export function DeviceFilter({ threads }: { threads: FleetThread[] }) {
+/** The busiest state among a device's threads. */
+function activityOf(threads: DeviceThreads | null | undefined): FleetThreadState {
+  if (!threads) return null
+  const states = threads.routers.map((router) => threadState(router, threads.workers))
+  return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
+}
+
+/** Picks the one, several, or all devices whose projects the map and Projects lists show. */
+export function DeviceFilter() {
   const { t } = useTranslation()
   const overview = useRemoteStore((s) => s.overview)
+  const local = useFleetStore((s) => s.local)
+  const remote = useFleetStore((s) => s.remote)
   const filter = useDeviceFilter()
   const setFilter = setDeviceFilter
   const devices = useMemo<FilterDevice[]>(() => {
     if (!overview) return []
-    const activity = (owner: string | null): FleetThreadState => {
-      const states = threads.filter((x) => x.owner === owner).map((x) => x.state)
-      return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
-    }
+    const activity = (owner: string | null) => activityOf(owner ? remote[owner] : local)
     const others = [...overview.devices]
       .sort((a, b) => a.name.localeCompare(b.name) || a.deviceId.localeCompare(b.deviceId))
       .map((d) => ({
@@ -42,7 +55,7 @@ export function DeviceFilter({ threads }: { threads: FleetThread[] }) {
       { id: overview.deviceId, name: overview.deviceName, online: true, activity: activity(null) },
       ...others
     ]
-  }, [overview, threads])
+  }, [overview, local, remote])
   if (!overview || devices.length < 2) return null
   // Busy devices stay in reach when there are more than fit.
   const rank = (d: FilterDevice) => (d.activity === 'wait' ? 0 : d.activity === 'run' ? 1 : 2)

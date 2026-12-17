@@ -8,7 +8,6 @@ import { isWaitingOnUser, isWorking } from '../router/activity'
 import { useRemoteRouterEnabled } from './enabled'
 import { applyFleetEvent, type DeviceThreads, fromSnapshot, replayEvents } from './fleet-threads'
 import { useRemoteStore, watchRemote } from './store'
-import { viewingDevice } from './viewing'
 
 export type { DeviceThreads } from './fleet-threads'
 export { applyFleetEvent }
@@ -25,7 +24,7 @@ export const useFleetStore = create<FleetState>(() => ({
 }))
 
 /**
- * The devices the thread list and the map show, as saved in settings: null for all, else
+ * The devices the map and the Projects lists show, as saved in settings: null for all, else
  * device ids, this Mac by its own. A device no longer paired drops out; with none left, all show.
  */
 export function useDeviceFilter(): string[] | null {
@@ -38,7 +37,7 @@ export function useDeviceFilter(): string[] | null {
     return shown.length ? shown : null
   }, [stored, overview])
 }
-/** Saves the devices the thread list and the map show: null or empty for all. */
+/** Saves the devices the map and the Projects lists show: null or empty for all. */
 export function setDeviceFilter(deviceIds: string[] | null): void {
   useAppStore.getState().setThreadDevices(deviceIds)
 }
@@ -55,57 +54,12 @@ export function touchesAsks(threads: DeviceThreads, event: AppEvent): boolean {
 /** Coalesces a burst of ask-touching events into one reload per device. */
 const ASK_RELOAD_MS = 400
 
-/** What a thread shows in the list: running, waiting on the user, or quiet. */
+/** What a thread shows: running, waiting on the user, or quiet. */
 export type FleetThreadState = 'run' | 'wait' | null
 export function threadState(router: Router, workers: RouterWorker[]): FleetThreadState {
   const own = workers.filter((w) => w.routerId === router.id && w.status !== 'removed')
   if (own.some(isWaitingOnUser)) return 'wait'
   return router.status === 'running' || own.some(isWorking) ? 'run' : null
-}
-
-/** One thread in the merged list, with the device that runs it. */
-export type FleetThread = {
-  router: Router
-  /** The device that runs the thread: null for this Mac, else a paired device's id. */
-  owner: string | null
-  state: FleetThreadState
-}
-
-/**
- * All devices' threads as one list. A thread can be known to several devices; the copy from
- * the device that runs it wins. Threads of a device this Mac does not drive stay with the
- * device they came from.
- */
-export function mergeFleet(
-  localId: string | null,
-  local: DeviceThreads | null,
-  remote: Record<string, DeviceThreads>
-): FleetThread[] {
-  const sources: { source: string | null; threads: DeviceThreads }[] = []
-  if (local) sources.push({ source: null, threads: local })
-  for (const deviceId of Object.keys(remote).sort())
-    sources.push({ source: deviceId, threads: remote[deviceId] })
-  const ownerOf = (router: Router, source: string | null): string | null => {
-    if (router.deviceId === localId) return null
-    if (router.deviceId in remote) return router.deviceId
-    return source
-  }
-  const byId = new Map<string, FleetThread & { fromOwner: boolean }>()
-  for (const { source, threads } of sources)
-    for (const router of threads.routers) {
-      const owner = ownerOf(router, source)
-      const fromOwner = owner === source
-      const known = byId.get(router.id)
-      if (known && (known.fromOwner || !fromOwner)) continue
-      byId.set(router.id, { router, owner, state: threadState(router, threads.workers), fromOwner })
-    }
-  return [...byId.values()].map(({ router, owner, state }) => ({ router, owner, state }))
-}
-
-/** The device ids the filter counts: this Mac's own id stands for `owner === null`. */
-export function inFilter(filter: string[] | null, owner: string | null, localId: string | null) {
-  if (!filter) return true
-  return filter.includes(owner ?? localId ?? '')
 }
 
 /**
@@ -220,16 +174,11 @@ function start(): () => void {
     const next = applyFleetEvent(local, event)
     if (next !== local) useFleetStore.setState({ local: next })
   })
-  // No event carries projects; they change on the device the window shows, in the app store.
+  // No event carries projects; this Mac's change in the app store.
   const offProjects = useAppStore.subscribe((state, prev) => {
     if (state.projects === prev.projects || !state.loaded) return
-    const deviceId = viewingDevice()
     const projects = state.projects
-    useFleetStore.setState((fleet) => {
-      if (!deviceId) return fleet.local ? { local: { ...fleet.local, projects } } : {}
-      const threads = fleet.remote[deviceId]
-      return threads ? { remote: { ...fleet.remote, [deviceId]: { ...threads, projects } } } : {}
-    })
+    useFleetStore.setState((fleet) => (fleet.local ? { local: { ...fleet.local, projects } } : {}))
   })
   const offRemote = window.owlto.remote.onEvent(({ deviceId, event }) => {
     loading.get(deviceId)?.push(event)

@@ -13,9 +13,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../app/store'
+import { DeviceFilter } from '../../remote/DeviceFilter'
 import { deviceColorVar } from '../../remote/device-icon'
 import { useRemoteStore } from '../../remote/store'
-import { useViewingStore, viewingDevice } from '../../remote/viewing'
 import { isWaitingOnUser, isWorking, openRequests, projectHue } from '../activity'
 import { threadHome } from '../homes'
 import { RouterComposer } from '../RouterComposer'
@@ -67,12 +67,12 @@ export function MapView() {
   const camera = useCamera(stage, world, zoomLabel)
   const { projects, devices } = useMapProjects()
   const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
-  const viewing = useViewingStore((s) => s.deviceId)
-  // The device the stores hold, by hub id; null without hubs.
-  const viewedHub = devices ? (viewing ?? localId) : null
-  const onViewed = useCallback(
-    (node: MapNode) => !devices || node.device === null || node.device === viewedHub,
-    [devices, viewedHub]
+  // This Mac's hub id; null without hubs.
+  const localHub = devices ? localId : null
+  // Another device's projects and workers are only shown; they open on that device.
+  const onThisMac = useCallback(
+    (node: MapNode) => !devices || node.device === null || node.device === localHub,
+    [devices, localHub]
   )
   const now = useMinuteClock()
   // A focus on no project is a focus on the Workspace.
@@ -120,12 +120,10 @@ export function MapView() {
   useMapMotion(map, projects, world)
   const byId = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map])
   const asks = useMapAsks(map, devices, now)
+  // An ask opens its thread when the thread is on this Mac.
   const openAsk = useCallback(
-    async (ask: MapAsk) => {
-      const { viewDevice, showThread } = useAppStore.getState()
-      const owner = ask.thread.device === localId ? null : ask.thread.device
-      if (viewingDevice() !== owner) await viewDevice(owner)
-      showThread(ask.thread.routerId)
+    (ask: MapAsk) => {
+      if (ask.thread.device === localId) useAppStore.getState().showThread(ask.thread.routerId)
     },
     [localId]
   )
@@ -164,7 +162,7 @@ export function MapView() {
     [byKey, deviceIcons, localId]
   )
   const select = useCallback(
-    async (node: MapNode) => {
+    (node: MapNode) => {
       if (node.kind === 'root') {
         showPanel(null)
         camera.reset()
@@ -174,11 +172,7 @@ export function MapView() {
       if (node.kind === 'device') return
       if (node.kind === 'done') return toggleDone(projectKey(node.projectId, node.device))
       if (node.kind === 'day') return toggleDay(projectKey(node.projectId, node.device), node.day)
-      // Another device's project or worker opens once the window shows that device.
-      if (node.device !== null) {
-        const owner = node.device === localId ? null : node.device
-        if (viewingDevice() !== owner) await useAppStore.getState().viewDevice(owner)
-      }
+      if (!onThisMac(node)) return
       if (node.kind === 'project') {
         focusProject(node.projectId)
         showPanel(null)
@@ -192,16 +186,18 @@ export function MapView() {
         camera.reveal(boxOf(node), 0)
       }
     },
-    [camera, focusProject, localId, showPanel, toggleDay, toggleDone]
+    [camera, focusProject, onThisMac, showPanel, toggleDay, toggleDone]
   )
   const nextWaiting = useCallback(() => {
-    const waiting = map.nodes.filter((n) => n.kind === 'worker' && isWaitingOnUser(n.worker))
+    const waiting = map.nodes.filter(
+      (n) => n.kind === 'worker' && isWaitingOnUser(n.worker) && onThisMac(n)
+    )
     if (!waiting.length) return
     const index = waiting.findIndex((n) => n.id === selectedWorker)
     const next = waiting[(index + 1) % waiting.length]
-    void select(next)
+    select(next)
     camera.focus(boxOf(next), 0)
-  }, [camera, map, select, selectedWorker])
+  }, [camera, map, onThisMac, select, selectedWorker])
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       const target = event.target as Element
@@ -232,23 +228,27 @@ export function MapView() {
         camera.reveal(boxOf(best), 0)
       } else if (event.key === 'Enter') {
         const node = active ? byId.get(active) : undefined
-        if (node?.kind === 'project' && onViewed(node)) showChat(node.projectId)
-        else if (node) void select(node)
+        if (node?.kind === 'project' && onThisMac(node)) showChat(node.projectId)
+        else if (node) select(node)
       } else if (event.key.toLowerCase() === 'f') camera.reset()
       else if (event.key.toLowerCase() === 'n') nextWaiting()
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [byId, camera, map, nextWaiting, onViewed, select, showChat])
+  }, [byId, camera, map, nextWaiting, onThisMac, select, showChat])
   const nodeAt = (target: EventTarget) => {
     const id = (target as Element).closest<HTMLElement>('[data-node]')?.dataset.node
     return id ? byId.get(id) : undefined
   }
   const workers = projects.flatMap((p) => p.workers).filter((w) => w.status !== 'removed')
-  const waiting = workers.filter(isWaitingOnUser).length
+  // Only this Mac's waiting workers can be answered here.
+  const waiting = projects
+    .filter((p) => !localHub || p.device === localHub)
+    .flatMap((p) => p.workers)
+    .filter(isWaitingOnUser).length
   const working = workers.filter(isWorking).length
   const focusProjectData = projects.find(
-    (p) => p.id === projectId && (!viewedHub || p.device === viewedHub)
+    (p) => p.id === projectId && (!localHub || p.device === localHub)
   )
   const target = workers.find((w) => w.id === selectedWorker) ?? null
   const targetProject = target ? projects.find((p) => p.workers.includes(target)) : focusProjectData
@@ -271,11 +271,11 @@ export function MapView() {
             onClick={(event) => {
               if ((event.target as Element).closest('button')) return
               const node = nodeAt(event.target)
-              if (node) void select(node)
+              if (node) select(node)
             }}
             onDoubleClick={(event) => {
               const node = nodeAt(event.target)
-              if (node?.kind === 'project' && onViewed(node)) showChat(node.projectId)
+              if (node?.kind === 'project' && onThisMac(node)) showChat(node.projectId)
             }}
             onPointerOver={(event) => setHover(nodeAt(event.target)?.id ?? null)}
             onPointerLeave={() => setHover(null)}
@@ -295,7 +295,7 @@ export function MapView() {
                     ? node.id === selectedWorker
                     : node.kind === 'project' &&
                       node.projectId === projectId &&
-                      onViewed(node) &&
+                      onThisMac(node) &&
                       !selectedWorker
                 }
                 dim={Boolean(lit && !lit.has(node.id))}
@@ -303,7 +303,7 @@ export function MapView() {
               />
             ))}
           </div>
-          <MapAskChips asks={asks} nodes={byId} onOpen={(ask) => void openAsk(ask)} />
+          <MapAskChips asks={asks} nodes={byId} onOpen={openAsk} />
         </div>
       </div>
       <header className="map-hud">
@@ -325,6 +325,7 @@ export function MapView() {
             <kbd className="map-back-kbd">⌘ J</kbd>
           </TooltipContent>
         </Tooltip>
+        {devices ? <DeviceFilter /> : null}
         <span className="map-hud-summary">{t('map.summaryAgents', { count: working })}</span>
         {waiting ? (
           <Button size="sm" variant="outline" className="map-waiting" onClick={nextWaiting}>
