@@ -366,12 +366,19 @@ export function useWorkspaceRefresh() {
   }, [refresh])
 }
 /**
- * The right-hand sidebar's projects list: the Workspace, then each project, with their
- * workers. With paired devices it follows the map: one group per device in the device filter.
+ * A projects list: the Workspace, then each project, with their workers. With paired devices
+ * the right sidebar's list follows the map, one group per device in the device filter; the
+ * left sidebar's list (`localOnly`) shows this Mac alone.
  */
-export function ProjectsPane({ foldedByDefault = false }: { foldedByDefault?: boolean }) {
+export function ProjectsPane({
+  foldedByDefault = false,
+  localOnly = false
+}: {
+  foldedByDefault?: boolean
+  localOnly?: boolean
+}) {
   const { t } = useTranslation()
-  const groups = useProjectGroups()
+  const groups = useProjectGroups(localOnly)
   useWorkspaceRefresh()
   return (
     <FoldedByDefault.Provider value={foldedByDefault}>

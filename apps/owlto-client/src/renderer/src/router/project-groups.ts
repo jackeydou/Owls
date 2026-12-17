@@ -37,8 +37,9 @@ export function appsFirst(projects: Project[]): Project[] {
   return [...projects].sort((a, b) => Number(b.fixed === 'apps') - Number(a.fixed === 'apps'))
 }
 
-export function useProjectGroups(): ProjectGroup[] {
-  const fleet = useFleetMode()
+/** `localOnly` keeps the list to this Mac even with paired devices (the left sidebar's list). */
+export function useProjectGroups(localOnly = false): ProjectGroup[] {
+  const fleet = useFleetMode() && !localOnly
   const overview = useRemoteStore((s) => s.overview)
   const filter = useDeviceFilter()
   const projects = useAppStore((s) => s.projects)

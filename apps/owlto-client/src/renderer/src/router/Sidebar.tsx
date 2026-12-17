@@ -268,7 +268,7 @@ export function Sidebar() {
       </button>
       {single ? (
         <div className="router-sidebar-threads router-sidebar-single owlto-scrollbar-none">
-          <ProjectsPane foldedByDefault />
+          <ProjectsPane foldedByDefault localOnly />
         </div>
       ) : (
         <div className="router-sidebar-threads owlto-scrollbar-none">
