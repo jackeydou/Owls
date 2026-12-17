@@ -12,7 +12,6 @@ import { LoaderIcon } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WorkingDots } from '../app/WorkingDots'
-import { useViewingRemote, useViewingStore } from '../remote/viewing'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
@@ -51,31 +50,29 @@ function ThreadDivider({ at }: { at: string }) {
   )
 }
 
-/** The device's inbox: the thread its messages are sent to, made when first needed. */
+/** This Mac's inbox: the thread its messages are sent to, made when first needed. */
 function useInbox(): Router | undefined {
   const routers = useRouterStore((s) => s.routers)
   const createThread = useRouterStore((s) => s.createThread)
-  const device = useViewingStore((s) => s.deviceId)
   const [madeId, setMadeId] = useState<string | null>(null)
   const inbox = routers.find((r) => r.inbox) ?? routers.find((r) => r.id === madeId)
   const missing = !inbox
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another device has its own inbox.
   useEffect(() => {
     if (!missing) return
     let live = true
-    // A thread without a project is the inbox once the device runs in single-thread mode.
+    // A thread without a project is the inbox once this Mac runs in single-thread mode.
     void createThread(null).then((router) => {
       if (live && router) setMadeId(router.id)
     })
     return () => {
       live = false
     }
-  }, [missing, createThread, device])
+  }, [missing, createThread])
   return inbox
 }
 
 /**
- * Single-thread mode: one conversation for the device. Every thread's messages show in one
+ * Single-thread mode: one conversation for this Mac. Every thread's messages show in one
  * list in time order, a wavy line where it moves to another thread, and whatever the user
  * writes goes to the message router, which places it in a thread or asks first.
  */
@@ -87,11 +84,8 @@ export function MergedChat() {
   const itemsLoaded = useRouterStore((s) => s.itemsLoaded)
   const loadItems = useRouterStore((s) => s.loadItems)
   const send = useRouterStore((s) => s.send)
-  const device = useViewingStore((s) => s.deviceId)
   // Starts with the latest threads; scrolling near the top brings in older ones.
   const [limit, setLimit] = useState(MERGED_PAGE)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another device starts over.
-  useEffect(() => setLimit(MERGED_PAGE), [device])
   const { threads, more } = useMemo(
     () => mergedThreads(routers, inbox, limit),
     [routers, inbox, limit]
@@ -104,12 +98,10 @@ export function MergedChat() {
   const loaded = threads.every((r) => itemsLoaded[r.id])
   // The first threads show together once all have loaded, so the list does not grow row by
   // row under the user; older ones loaded later join the rows already there.
-  const [ready, setReady] = useState<string | null>(null)
-  const scopeKey = `merged:${device ?? 'local'}`
+  const [shown, setShown] = useState(false)
   useEffect(() => {
-    if (loaded) setReady(scopeKey)
-  }, [loaded, scopeKey])
-  const shown = ready === scopeKey
+    if (loaded) setShown(true)
+  }, [loaded])
   const segments = useMemo(() => mergeThreads(threads, items), [threads, items])
   const divided = useMemo(() => dividers(segments), [segments])
   const entries = useMemo(
@@ -133,8 +125,7 @@ export function MergedChat() {
   const starting = useStartingAgent(setup)
   const draftKey = threadDraftKey(inbox?.id)
   const attachments = useDraftAttachments(draftKey)
-  const remote = useViewingRemote()
-  const drop = useFileDrop(remote ? null : attachments.add)
+  const drop = useFileDrop(attachments.add)
   const working = threads.filter((r) => !r.inbox && r.status === 'running')
   const older = useCallback(() => {
     if (!more || !loaded) return false
@@ -147,7 +138,7 @@ export function MergedChat() {
       <header className="owlto-topbar router-topbar" />
       <div className="owlto-conversation-column">
         <TimelineFrame
-          scope={scopeKey}
+          scope="merged"
           lastUser={lastUserEntry(flat)}
           loaded={loaded && shown}
           startAtEnd

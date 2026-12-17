@@ -29,15 +29,12 @@ export function useThreadMenu() {
 
 export function ThreadMenu({
   thread,
-  owner,
   point,
   row,
   onClose,
   onRename
 }: {
   thread: Router
-  /** The device that runs the thread: null for this Mac. */
-  owner: string | null
   point: Point | null
   /** The row the menu opened from, which gets focus back when it closes. */
   row: { current: HTMLElement | null }
@@ -81,7 +78,7 @@ export function ThreadMenu({
           pointer.current = false
         }}
       >
-        <MenuItem onSelect={() => void pin(thread.id, !pinned, owner)}>
+        <MenuItem onSelect={() => void pin(thread.id, !pinned)}>
           {pinned ? <PinOffIcon size={15} /> : <PinIcon size={15} />}
           {t(pinned ? 'threadActions.unpin' : 'threadActions.pin')}
         </MenuItem>
@@ -99,7 +96,7 @@ export function ThreadMenu({
             const open = useAppStore.getState()
             const current = open.view === 'chat' && open.threadId === thread.id
             // Archiving the open thread starts a new one in its place.
-            if ((await archive(thread.id, true, owner)) && current) open.newThread()
+            if ((await archive(thread.id, true)) && current) open.newThread()
           }}
         >
           <ArchiveIcon size={15} />

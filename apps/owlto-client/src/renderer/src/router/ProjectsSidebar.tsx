@@ -18,7 +18,6 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { AssistantAvatar, useAssistant } from '../remote/assistant'
-import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from './AddProjectMenu'
 import { isWaitingOnUser, isWorking, projectHue, workerState, workerTitle } from './activity'
 import { ProjectIcon } from './ProjectIcon'
@@ -27,10 +26,8 @@ import { useRouterStore } from './store'
 import { WorkerAvatar } from './WorkerLink'
 import { WorkspaceIcon } from './WorkspaceIcon'
 
-/** Opens a worker on the device that runs it, switching the window there first. */
-async function openWorker(worker: RouterWorker, home: string, owner: string | null) {
-  const { viewDevice } = useAppStore.getState()
-  if (viewingDevice() !== owner) await viewDevice(owner)
+/** Opens one of this Mac's workers. */
+function openWorker(worker: RouterWorker, home: string) {
   const { view, showThread, focusProject } = useAppStore.getState()
   // The conversation follows the worker; the map stays where it is.
   if (view === 'chat') showThread(worker.routerId)
@@ -69,7 +66,9 @@ function WorkerRow({
               state: t(`workerState.${workerState(worker)}`)
             })}
             aria-current={current || undefined}
-            onClick={() => void openWorker(worker, home, owner)}
+            // Another device's workers are only shown; they open on that device.
+            disabled={owner !== null}
+            onClick={() => openWorker(worker, home)}
           >
             <WorkerAvatar worker={worker} />
             <span>{title}</span>
@@ -367,12 +366,19 @@ export function useWorkspaceRefresh() {
   }, [refresh])
 }
 /**
- * The right-hand sidebar's projects list: the Workspace, then each project, with their
- * workers. With paired devices it follows the map: one group per device in the device filter.
+ * A projects list: the Workspace, then each project, with their workers. With paired devices
+ * the right sidebar's list follows the map, one group per device in the device filter; the
+ * left sidebar's list (`localOnly`) shows this Mac alone.
  */
-export function ProjectsPane({ foldedByDefault = false }: { foldedByDefault?: boolean }) {
+export function ProjectsPane({
+  foldedByDefault = false,
+  localOnly = false
+}: {
+  foldedByDefault?: boolean
+  localOnly?: boolean
+}) {
   const { t } = useTranslation()
-  const groups = useProjectGroups()
+  const groups = useProjectGroups(localOnly)
   useWorkspaceRefresh()
   return (
     <FoldedByDefault.Provider value={foldedByDefault}>

@@ -5,23 +5,20 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFleetStore } from '../../remote/fleet'
 import { useRemoteStore } from '../../remote/store'
-import { useViewingStore } from '../../remote/viewing'
 import { useRouterStore } from '../store'
 
 /**
  * The asks between the devices on the map: each device's own record of the asks it sent and
- * received, paired up. A thread's project comes from the viewed device's live store, else
- * from the fleet.
+ * received, paired up. A thread's project comes from this Mac's live store, else from the
+ * fleet.
  */
 export function useMapAsks(map: WorkerMap, devices: MapDevice[] | null, now: number): MapAsk[] {
   const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
-  const viewing = useViewingStore((s) => s.deviceId)
   const local = useFleetStore((s) => s.local)
   const remote = useFleetStore((s) => s.remote)
   const routers = useRouterStore((s) => s.routers)
   return useMemo(() => {
     if (!devices || !localId) return []
-    const viewed = viewing ?? localId
     const threadsOf = (device: string) => (device === localId ? local : remote[device])
     const asks: DeviceAsk[] = devices.flatMap(
       (d) => threadsOf(d.id)?.asks.map((ask) => ({ device: d.id, ask })) ?? []
@@ -30,13 +27,14 @@ export function useMapAsks(map: WorkerMap, devices: MapDevice[] | null, now: num
       map,
       asks,
       threadProject: (device, routerId) => {
-        const list = device === viewed ? routers : (threadsOf(device)?.routers ?? [])
+        const list = device === localId ? routers : (threadsOf(device)?.routers ?? [])
         const router = list.find((r) => r.id === routerId)
         return router ? router.projectId : undefined
       },
+      home: localId,
       now: new Date(now)
     })
-  }, [map, devices, localId, viewing, local, remote, routers, now])
+  }, [map, devices, localId, local, remote, routers, now])
 }
 
 /** How an ask's arc and chip read: on its way or at work, waiting on someone, or settled. */

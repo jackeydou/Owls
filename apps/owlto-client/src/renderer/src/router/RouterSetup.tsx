@@ -9,7 +9,6 @@ import { Button } from '@renderer/components/ui/button'
 import { SettingsIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import { agentConnection, isAgentReady, isAgentStarting, useAppStore } from '../app/store'
-import { useViewingRemote } from '../remote/viewing'
 import { ThreadRow } from './ThreadRow'
 
 const SETUP_FAILURES = [
@@ -49,9 +48,6 @@ export function useRouterSetup(router?: Router): RouterSetupNeed | null {
   const cursor = useAppStore((s) => s.cursor)
   const antigravity = useAppStore((s) => s.antigravity)
   const connection = useAppStore((s) => s.connection)
-  // A paired device's Router runs on that device's settings, which stay there.
-  const remote = useViewingRemote()
-  if (remote) return null
   const ready = (provider: AgentProvider) =>
     isAgentReady(agentConnection({ claude, cursor, antigravity, connection }, provider))
   // A thread keeps the agent it started on; a new one runs on the agent picked for it.

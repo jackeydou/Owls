@@ -23,7 +23,6 @@ import { MessageCards, SaveCardAction } from '../cards/CardActions'
 import { FileBaseContext } from '../files/FileLink'
 import { useDreaming, useDreamingStore, useDreamLocked } from '../memory/dreaming'
 import { runReason } from '../memory/SettingsMemory'
-import { useViewingRemote } from '../remote/viewing'
 import { DispatchGroup } from './DispatchGroup'
 import { MessageAttachments } from './DraftAttachments'
 import { HandoffMessage } from './HandoffMessage'
@@ -95,7 +94,6 @@ function ForwardedMessage({ item }: { item: SessionItem }) {
 function ForwardAction({ item, router }: { item: SessionItem; router: Router }) {
   const { t } = useTranslation()
   const startForward = useRouterStore((s) => s.startForward)
-  if (useViewingRemote()) return null
   return (
     <IconButton
       size="sm"

@@ -16,10 +16,6 @@ import { create } from 'zustand'
 import { UIError, uiFailure } from '../app/failures'
 import { backend, backendFor } from '../remote/backend'
 
-/** The device's backend: the shown one when `owner` is omitted, else that device's. */
-const on = (owner: string | null | undefined) =>
-  owner === undefined ? backend() : backendFor(owner)
-
 function unwrap<T>(reply: Reply<T>): T {
   if (!reply.ok) throw new UIError(reply.error)
   return reply.value
@@ -75,8 +71,6 @@ type State = {
    */
   foldedProjects: ReadonlySet<string>
   hydrate(routers: Router[], workers: RouterWorker[]): void
-  /** Forgets the shown device's threads and workers before another device's load. */
-  clearDevice(): void
   router(router: Router): void
   /** Drops a deleted thread, its items, and its workers. */
   removeThread(routerId: string, workerIds: string[]): void
@@ -104,20 +98,16 @@ type State = {
   ): Promise<boolean>
   interrupt(routerId: string): Promise<void>
   /** Resolves true once the thread is archived or back in the sidebar. */
-  /**
-   * Archive, rename, and pin act on the device the window shows, or on `owner` when given:
-   * the device that runs the thread, null for this Mac, as the merged thread list knows it.
-   */
-  archive(routerId: string, archived: boolean, owner?: string | null): Promise<boolean>
+  archive(routerId: string, archived: boolean): Promise<boolean>
   /** Resolves true once the thread carries the new title. */
-  rename(routerId: string, title: string, owner?: string | null): Promise<boolean>
-  pin(routerId: string, pinned: boolean, owner?: string | null): Promise<boolean>
+  rename(routerId: string, title: string): Promise<boolean>
+  pin(routerId: string, pinned: boolean): Promise<boolean>
   /** Resolves true once the user confirmed and the thread is deleted. */
   deleteThread(routerId: string): Promise<boolean>
   resolveBatch(routerId: string, batchId: string, decision: 'retry' | 'ignore'): Promise<void>
   stopWorker(routerId: string, workerId: string): Promise<void>
   /** Marks a failed or blocked worker as handled; the row folding away shows that it worked. */
-  /** Resolves on the device the window shows, or on `device` (null is this Mac) when given. */
+  /** Resolves on this Mac, or on `device` (a paired device that runs the worker) when given. */
   resolveWorker(routerId: string, workerId: string, device?: string | null): Promise<void>
   /** Sends a pending message now; the row leaving the queue shows that it went. */
   steerPending(input: PendingMessageAction): Promise<void>
@@ -205,17 +195,6 @@ export const useRouterStore = create<State>((set, get) => {
         routers: routers.reduce(newerThread, state.routers),
         workers: workers.reduce(newer, state.workers)
       })),
-    clearDevice: () =>
-      set({
-        routers: [],
-        workers: [],
-        items: {},
-        itemsLoaded: {},
-        gitHub: {},
-        panel: null,
-        sending: false,
-        error: null
-      }),
     router: (router) => set((state) => ({ routers: newerThread(state.routers, router) })),
     removeThread: (routerId, workerIds) =>
       set((state) => {
@@ -314,30 +293,30 @@ export const useRouterStore = create<State>((set, get) => {
         set({ sending: false })
       }
     },
-    archive: async (routerId, archived, owner) => {
+    archive: async (routerId, archived) => {
       try {
         set({ error: null })
-        unwrap(await on(owner).archiveThread({ routerId, archived }))
+        unwrap(await backend().archiveThread({ routerId, archived }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
         return false
       }
     },
-    rename: async (routerId, title, owner) => {
+    rename: async (routerId, title) => {
       try {
         set({ error: null })
-        unwrap(await on(owner).renameThread({ routerId, title }))
+        unwrap(await backend().renameThread({ routerId, title }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
         return false
       }
     },
-    pin: async (routerId, pinned, owner) => {
+    pin: async (routerId, pinned) => {
       try {
         set({ error: null })
-        unwrap(await on(owner).pinThread({ routerId, pinned }))
+        unwrap(await backend().pinThread({ routerId, pinned }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
@@ -382,7 +361,7 @@ export const useRouterStore = create<State>((set, get) => {
       await action(() => backend().stopWorker({ routerId, workerId }))
     },
     resolveWorker: async (routerId, workerId, device) => {
-      const target = device === undefined ? backend() : backendFor(device)
+      const target = device ? backendFor(device) : backend()
       await action(() => target.resolveWorker({ routerId, workerId }))
     },
     steerPending: async (input) => {

@@ -1,4 +1,4 @@
-/* Single-thread mode: the merged conversation and the Devices sidebar. */
+/* Single-thread mode: the merged conversation and its sidebar. */
 
 .router-thread-divider {
   display: flex;
@@ -44,32 +44,6 @@
   flex-direction: column;
   gap: 12px;
 }
-/* A device that keeps threads: its row, a + at the end, and its threads under it. */
-.router-device-line {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.router-device-line > .router-device-row {
-  flex: 1;
-  min-width: 0;
-}
-.router-device-line > .router-device-new {
-  position: absolute;
-  right: 4px;
-  color: var(--color-muted-foreground);
-}
-.router-device-line:has(> .router-device-new) > .router-device-row {
-  padding-right: 40px;
-}
-.router-device-threads > .router-thread {
-  padding-left: 32px;
-}
-.router-device-row > svg,
-.router-device-row > img {
-  flex-shrink: 0;
-}
-
 /*
  * Single-thread mode's message box: pinned under the conversation, in the thread's text
  * column. Files on the left; the agent and model new threads start on, then Send, on the
@@ -108,30 +82,6 @@
 .inbox-composer .owlto-send {
   border-radius: 50%;
 }
-/* An assistant row: its name, and the device it runs on when that differs. */
-.router-device-names {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  line-height: 1.25;
-}
-.router-device-names > span,
-.router-device-names > small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.router-device-names > small {
-  color: var(--color-muted-foreground);
-  font-size: 12px;
-}
-.router-device-row:has(.router-device-names > small) {
-  height: auto;
-  min-height: 44px;
-  padding-block: 4px;
-}
-
 /* Back to the end of the conversation, floating over its bottom while the user reads above. */
 .owlto-jump-end-anchor {
   position: relative;

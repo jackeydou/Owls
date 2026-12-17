@@ -7,9 +7,6 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
-import { NewThreadDevice } from '../remote/NewThreadDevice'
-import { useViewingRemote } from '../remote/viewing'
-import { useSingleThread, useViewedSingleThread } from './single-thread'
 import './thread-agent-bar.css'
 
 type EngineAgent = Exclude<RouterEngineId, 'owlto'>
@@ -42,32 +39,23 @@ function useEngineLabels(engine: RouterEngineId, model: string | null) {
 
 /**
  * Pinned to the bottom of the thread page, outside its scrolling: what the thread runs on.
- * A new thread picks its Router's agent and model, and its device when Macs are paired;
- * the agent pick becomes the next new thread's default. Once the thread exists they are
+ * A new thread picks its Router's agent and model; the agent pick becomes the next new thread's default. Once the thread exists they are
  * fixed and only shown.
  */
 export function ThreadBar({ router }: { router: Router | undefined }) {
   const { t } = useTranslation()
-  // The device list in this Mac's sidebar picks the device, and a device that runs one
-  // conversation has no new thread to place.
-  const viewedSingle = useViewedSingleThread()
-  const single = useSingleThread() || viewedSingle
   return (
     <div className="thread-bar">
       {/* biome-ignore lint/a11y/useSemanticElements: a labelled toolbar of menu buttons, not a form fieldset. */}
       <div className="thread-bar-pill" role="group" aria-label={t('threadAgent.label')}>
         <ThreadAgent router={router} />
-        {single ? null : <NewThreadDevice router={router} />}
       </div>
     </div>
   )
 }
 
 function ThreadAgent({ router }: { router: Router | undefined }) {
-  const remote = useViewingRemote()
   if (router) return <LockedAgent engine={router.engine} model={router.model} />
-  // A paired device's agents are not visible here; its new threads take its own default.
-  if (remote) return null
   return <AgentPicker />
 }
 

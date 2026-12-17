@@ -60,7 +60,7 @@ export const remoteEn = {
   'remote.detail.towardThisMac': 'Toward this Mac',
   'remote.detail.allowed': 'Can use this Mac',
   'remote.detail.allowedHelp':
-    'From its own home page it can see this Mac’s threads, send messages, and answer approvals.',
+    'Its Overview and Projects show this Mac’s projects and workers, and its Router can hand messages off to this Mac.',
   'remote.detail.allowedHelpPhone':
     'The phone can see this Mac’s threads, send messages, and approve workers.',
   'remote.detail.notPairedBack':
@@ -287,8 +287,6 @@ export const remoteEn = {
   'remote.map.editAssistant': 'Edit assistant…',
   'remote.map.offline': 'Offline: last known work',
   'remote.map.askLabel': 'Ask: {{title}} ({{status}}). Open its thread',
-  'remote.newThread.on': 'Handled by {{name}}',
-  'remote.newThread.choose': 'Handled by {{name}}. Choose another assistant',
   'remote.assistantOn': '{{name}} ({{device}})',
   'remote.icon.change': 'Change icon…',
   'remote.icon.changeFor': 'Change the icon of {{name}}',
@@ -384,7 +382,8 @@ export const remoteZh: Record<keyof typeof remoteEn, string> = {
   'remote.detail.sameAccount': '同一账号 @{{login}}',
   'remote.detail.towardThisMac': '它对这台 Mac',
   'remote.detail.allowed': '能使用这台 Mac',
-  'remote.detail.allowedHelp': '它能在自己的首页看这台 Mac 的线程、发消息、审批。',
+  'remote.detail.allowedHelp':
+    '它的全景图和项目页能看到这台 Mac 的项目和 Worker，它的 Router 也能把消息转给这台。',
   'remote.detail.allowedHelpPhone': '手机能看这台 Mac 的线程、发消息、审批 worker。',
   'remote.detail.notPairedBack':
     '它还没有配对到这台 Mac。在 添加设备 → 同一网络里的 Mac 再配对一次。',
@@ -595,8 +594,6 @@ export const remoteZh: Record<keyof typeof remoteEn, string> = {
   'remote.map.editAssistant': '编辑助手…',
   'remote.map.offline': '离线：上次所知的工作',
   'remote.map.askLabel': '请求：{{title}}（{{status}}）。打开它的线程',
-  'remote.newThread.on': '由 {{name}} 处理',
-  'remote.newThread.choose': '由 {{name}} 处理。选择其他助手',
   'remote.assistantOn': '{{name}}（{{device}}）',
   'remote.icon.change': '更改图标…',
   'remote.icon.changeFor': '更改 {{name}} 的图标',

@@ -22,9 +22,7 @@ export const featuresEn = {
   'features.miniappSkill': 'Mini app skill',
   'features.miniappSkillOpen': 'View',
   'features.miniappSkillMissing': 'Could not read the mini app skill.',
-  'singleThread.assistants': 'Assistants',
-  'singleThread.thisDevice': 'This Mac',
-  'singleThread.newOn': 'New thread on {{device}}',
+  'singleThread.conversation': 'Conversation',
   'singleThread.send': 'Send',
   'singleThread.toBottom': 'Scroll to bottom',
   'singleThread.placeholder': 'Ask anything. Each message goes to the thread it belongs to.'
@@ -53,9 +51,7 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'features.miniappSkill': '小应用技能',
   'features.miniappSkillOpen': '查看',
   'features.miniappSkillMissing': '读不到小应用技能。',
-  'singleThread.assistants': '助手',
-  'singleThread.thisDevice': '这台 Mac',
-  'singleThread.newOn': '在 {{device}} 上新建 thread',
+  'singleThread.conversation': '对话',
   'singleThread.send': '发送',
   'singleThread.toBottom': '回到底部',
   'singleThread.placeholder': '想做什么都可以说，每条消息会进到它所属的 thread'
