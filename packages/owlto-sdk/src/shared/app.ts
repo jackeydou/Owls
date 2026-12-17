@@ -11,6 +11,11 @@ import {
 import type { FeatureFlagKey, FeatureFlagValue } from './analytics.js'
 import type { AppStoreAPI } from './app-store.js'
 import {
+  type AssistantIdentity,
+  assistantSettingsSchema,
+  defaultAssistantSettings
+} from './assistant.js'
+import {
   type Attachment,
   type AttachmentPreview,
   attachmentSchema,
@@ -531,7 +536,14 @@ export const settingsSchema = z.object({
    * The icon the user picked for each device, this Mac included, by device id; a device
    * without one gets `defaultDeviceIcon`. Added later, so older rows have none.
    */
-  deviceIcons: z.record(deviceIdSchema, deviceIconSchema).catch({}).default({})
+  deviceIcons: z.record(deviceIdSchema, deviceIconSchema).catch({}).default({}),
+  /**
+   * This device's assistant: the name and avatar other devices and the Router know it by.
+   * Added later, so older rows keep the device name until the user names it.
+   */
+  assistant: assistantSettingsSchema
+    .catch(defaultAssistantSettings)
+    .default(defaultAssistantSettings)
 })
 /**
  * Rows from before `connectedAgents` remembered the opposite, the agents the user
@@ -696,6 +708,8 @@ export type AppSnapshot = {
   routers: Router[]
   workers: RouterWorker[]
   github: GitHubAccount
+  /** This device's assistant, as other devices show it. Missing from an older host. */
+  assistant?: AssistantIdentity
 }
 export type AppEvent =
   | { type: 'initial-router'; engine: AgentProvider }
@@ -720,6 +734,8 @@ export type AppEvent =
    * way it runs it; its own window reads the setting instead.
    */
   | { type: 'conversation-mode'; singleThread: boolean }
+  /** The device's assistant got a new name or avatar, or the device a new name. */
+  | { type: 'assistant'; assistant: AssistantIdentity }
 /** A worker a notification points at; `routerId` is null for a session that is not a worker. */
 export type OpenWorkerTarget = {
   sessionId: string

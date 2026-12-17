@@ -99,6 +99,7 @@ export function fakeHost(overrides = {}) {
       settings: () => settings,
       providerReady: (provider) => (overrides.ready ?? ['codex', 'claude-code']).includes(provider),
       agentModels: (provider) => overrides.models?.[provider] ?? [],
+      assistant: () => overrides.assistant ?? null,
       createSession: (input, worker) => {
         const session = { id: crypto.randomUUID(), ...input, worker: worker ?? null }
         created.push(session)

@@ -27,6 +27,7 @@ import {
   defaultLayoutSettings,
   paneWidthBounds
 } from '@owlto/sdk/shared/app'
+import { defaultAssistantSettings } from '@owlto/sdk/shared/assistant'
 import { defaultBrowserSettings } from '@owlto/sdk/shared/browser-panel'
 import type { GitHubAccount } from '@owlto/sdk/shared/github'
 import { defaultMemorySettings } from '@owlto/sdk/shared/memory'
@@ -368,7 +369,8 @@ export const useAppStore = create<State>((set, get) => {
       browserDownloadsPath: null,
       notesLocation: 'local',
       simulator: defaultSimulatorSettings,
-      deviceIcons: {}
+      deviceIcons: {},
+      assistant: defaultAssistantSettings
     },
     connection: {
       status: 'disconnected',
@@ -530,7 +532,7 @@ export const useAppStore = create<State>((set, get) => {
         return
       }
       // This Mac reads its own mode from settings; the fleet keeps each paired device's.
-      if (event.type === 'conversation-mode') return
+      if (event.type === 'conversation-mode' || event.type === 'assistant') return
       set((state) => ({
         sessions: [event.session, ...state.sessions.filter((s) => s.id !== event.session.id)].sort(
           (a, b) => b.updatedAt.localeCompare(a.updatedAt)
@@ -863,6 +865,7 @@ export const useAppStore = create<State>((set, get) => {
           browser: settings.browser,
           simulator: settings.simulator,
           deviceIcons: settings.deviceIcons,
+          assistant: settings.assistant,
           agentTiers: settings.agentTiers
         })
       )

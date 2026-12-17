@@ -20,6 +20,7 @@ import type {
   ThreadItem,
   TurnInput
 } from '../../shared/app.js'
+import type { AssistantIdentity } from '../../shared/assistant.js'
 import type { Attachment, AttachmentPreview, StageAttachment } from '../../shared/attachments.js'
 import type { Automation, AutomationEnable, AutomationSave } from '../../shared/automations.js'
 import type {
@@ -128,6 +129,7 @@ export class OwltoHost {
   private cards: CardService | null = null
   private automations: AutomationService | null = null
   private profile: UserProfile | null = null
+  private assistantOf: (() => AssistantIdentity) | null = null
   private ledger: UsageLedger | null = null
   /** The default Apps folder, set by `attachApps`. */
   private appsHome: string | null = null
@@ -217,6 +219,14 @@ export class OwltoHost {
       throw new OwltoError('router_unavailable', 'Automations are not available.')
     return this.automations
   }
+  /** How this device's assistant is worked out: its settings, its id, and its name. */
+  attachAssistant(assistant: () => AssistantIdentity): void {
+    this.assistantOf = assistant
+  }
+  /** This device's assistant; null before the app attaches it, such as in tests. */
+  assistant(): AssistantIdentity | null {
+    return this.assistantOf?.() ?? null
+  }
   attachProfile(profile: UserProfile): void {
     this.profile = profile
   }
@@ -244,6 +254,7 @@ export class OwltoHost {
         return folder
       },
       settings: () => this.codex.snapshot().settings,
+      assistant: () => this.assistant(),
       providerReady: (provider: AgentProvider) => {
         const connection = this.runtimes[provider].connectionState()
         return connection.status === 'ready' && connection.account.kind !== 'signed-out'
@@ -273,7 +284,8 @@ export class OwltoHost {
       cursor: this.cursor.connectionState(),
       antigravity: this.antigravity.connectionState(),
       github: this.github?.auth.account() ?? { status: 'signed-out', failure: null },
-      ...router
+      ...router,
+      ...(this.assistantOf ? { assistant: this.assistantOf() } : {})
     }
   }
   codexConnection(): CodexConnection {

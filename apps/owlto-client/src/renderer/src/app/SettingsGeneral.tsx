@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { UpdatesSettings } from '../updates/SettingsUpdates'
 import { AppLogoSetting } from './AppLogoSetting'
 import { SettingRow } from './SettingRow'
+import { LocalAssistantSettings } from './SettingsAssistant'
 import { ProfileSettings } from './SettingsProfile'
 import { useAppStore } from './store'
 
@@ -112,7 +113,7 @@ function RequestNotificationsRow() {
   )
 }
 
-/** The user's profile, how the app looks, and its updates, one after another. */
+/** The user's profile, this device's assistant, how the app looks, and its updates, one after another. */
 export function GeneralSettingsPane() {
   const skipped = useAppStore((s) => s.settings.onboarding === 'skipped')
   const hidden = useAppStore((s) => s.settings.guide.hidden)
@@ -125,6 +126,8 @@ export function GeneralSettingsPane() {
       <h2>{t('general.title')}</h2>
       <h3 className="owlto-settings-heading">{t('profile.title')}</h3>
       <ProfileSettings />
+      <h3 className="owlto-settings-heading">{t('assistant.title')}</h3>
+      <LocalAssistantSettings />
       <h3 className="owlto-settings-heading">{t('appearance')}</h3>
       <AppearanceSettings />
       <SettingRow label={t('guide.title')}>

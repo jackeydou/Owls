@@ -59,6 +59,43 @@ test('with collaboration on, suggest_device puts a send-it-there card in the thr
   h.service.close()
 })
 
+test('a Mac with a named assistant is listed and handed off by that name', async () => {
+  const { engine, factory } = scriptedEngine()
+  const h = harness([], { factory })
+  const named = {
+    ...MAC_B,
+    contents: {
+      ...MAC_B.contents,
+      assistant: { name: 'Miso', owl: 'scops', color: 'navy', deviceName: 'iMac' }
+    }
+  }
+  h.service.attachDevices(devices([named], true))
+  let result = null
+  engine.onRun = async (_input, tools) => {
+    const tool = tools.find((t) => t.name === 'suggest_device')
+    result = JSON.parse(await tool.execute({ device: 'miso', reason: 'Owlto website is there.' }))
+  }
+  send(h.service, h.router, 'Fix the Owlto website footer')
+  await waitFor(() => engine.runs.length === 1 && result, 'first batch')
+  assert.match(engine.runs[0].text, /- Miso \(on iMac\) · device-b · online/)
+  assert.deepEqual(result, { shown: true, device: 'Miso' })
+  const handoff = h.current().items.find((item) => item.kind === 'handoff')
+  assert.equal(handoff.handoff.name, 'Miso')
+  h.service.close()
+})
+
+test("the Router speaks as this device's assistant", async () => {
+  const { engine, factory } = scriptedEngine()
+  const h = harness([], {
+    factory,
+    host: { assistant: { name: 'Pip', owl: 'barn', color: 'coral', deviceName: 'MacBook Pro' } }
+  })
+  send(h.service, h.router, 'hello')
+  await waitFor(() => engine.runs.length === 1, 'first batch')
+  assert.match(engine.runs[0].text, /You are Pip, the user's assistant on the device MacBook Pro\./)
+  h.service.close()
+})
+
 test('suggest_device refuses a Mac that is not in the list', async () => {
   const { engine, factory } = scriptedEngine()
   const h = harness([], { factory })

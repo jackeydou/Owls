@@ -16,8 +16,8 @@ import { useTranslation } from 'react-i18next'
 import { DreamingOwl } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { useDreaming } from '../memory/dreaming'
+import { AssistantAvatar, useAssistant } from '../remote/assistant'
 import { DeviceFilter } from '../remote/DeviceFilter'
-import { DeviceGlyphIcon, useDeviceIcon } from '../remote/device-icon'
 import {
   type FleetThread,
   type FleetThreadState,
@@ -42,11 +42,10 @@ import { useRouterStore } from './store'
 import { ThreadMenu, useThreadMenu } from './ThreadMenu'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 
-/** The device a thread runs on, in the list's device column; this Mac leaves it empty. */
+/** The assistant a thread runs with, in the list's device column; this Mac leaves it empty. */
 function OwnerGlyph({ owner }: { owner: string }) {
-  const name = useRemoteStore((s) => s.overview?.devices.find((d) => d.deviceId === owner)?.name)
-  const icon = useDeviceIcon({ deviceId: owner, key: owner, kind: 'mac' })
-  return <DeviceGlyphIcon icon={icon} size={14} label={name} />
+  const assistant = useAssistant(owner)
+  return <AssistantAvatar assistant={assistant} size={16} label={assistant.name} />
 }
 
 /**
@@ -152,8 +151,6 @@ function ThreadGroup({
             <DeviceRow
               key={entry.device.owner}
               owner={entry.device.owner}
-              deviceId={entry.device.owner}
-              name={entry.device.name}
               state={entry.device.state}
             />
           )
@@ -211,16 +208,12 @@ async function onDevice(owner: string | null, show: () => void): Promise<void> {
  */
 function DeviceRow({
   owner,
-  deviceId,
-  name,
   state,
   onNew,
   latest,
   offline = false
 }: {
   owner: string | null
-  deviceId: string
-  name: string
   state: FleetThreadState
   /** A paired device that is not reachable now: nothing can start there. */
   offline?: boolean
@@ -230,10 +223,11 @@ function DeviceRow({
   latest?: FleetThread
 }) {
   const { t } = useTranslation()
-  const icon = useDeviceIcon({ deviceId, key: deviceId, kind: 'mac' })
+  const assistant = useAssistant(owner)
   const here = useViewingStore((s) => s.deviceId === owner)
   // A device that keeps threads marks its open thread instead.
   const current = useAppStore((s) => here && s.view === 'chat' && !onNew)
+  const name = assistant.name
   const label = state ? t(`thread.state.${state}`, { title: name }) : name
   return (
     <div className="router-device-line">
@@ -250,8 +244,11 @@ function DeviceRow({
               ))
         }
       >
-        <DeviceGlyphIcon icon={icon} size={16} label={name} />
-        <span>{name}</span>
+        <AssistantAvatar assistant={assistant} size={24} />
+        <span className="router-device-names">
+          <span>{assistant.name}</span>
+          {assistant.name === assistant.deviceName ? null : <small>{assistant.deviceName}</small>}
+        </span>
         {state ? <i className={state} aria-hidden /> : null}
       </button>
       {onNew ? (
@@ -310,23 +307,25 @@ function DeviceConversations({ threads, fleet }: { threads: FleetThread[]; fleet
     })
   }, [overview, threads, fleet, remote, t])
   return (
-    <section className="router-sidebar-group" aria-label={t('singleThread.devices')}>
+    <section className="router-sidebar-group" aria-label={t('singleThread.assistants')}>
       <header>
-        <h2>{t('singleThread.devices')}</h2>
+        <h2>{t('singleThread.assistants')}</h2>
       </header>
       <div className="router-sidebar-list">
-        {rows.map(({ own, single, ...row }) => (
-          <div key={row.deviceId} className="router-device-group">
+        {rows.map(({ own, single, deviceId, owner, state, offline }) => (
+          <div key={deviceId} className="router-device-group">
             <DeviceRow
-              {...row}
+              owner={owner}
+              state={state}
+              offline={offline}
               onNew={
                 single
                   ? undefined
-                  : () => void onDevice(row.owner, () => useAppStore.getState().newThread())
+                  : () => void onDevice(owner, () => useAppStore.getState().newThread())
               }
-              latest={single || viewing === row.owner ? undefined : own[0]}
+              latest={single || viewing === owner ? undefined : own[0]}
             />
-            {!single && viewing === row.owner && own.length ? (
+            {!single && viewing === owner && own.length ? (
               <div className="router-device-threads">
                 {own.map((entry) => (
                   <ThreadEntry key={entry.router.id} entry={entry} deviceColumn={false} />

@@ -74,7 +74,7 @@ import { type InboxEvent, type InboxEventBody, isQuietEvent } from './events.js'
 import { type InboxRouter, inboxThreads, type PendingInbox } from './inbox-router.js'
 import type { RouterPeers } from './peer-tools.js'
 import { ROUTER_PROMPT_VERSION } from './prompt.js'
-import { cardsText, renderBatch, renderProjects, renderState } from './render.js'
+import { cardsText, escapeBatch, renderBatch, renderProjects, renderState } from './render.js'
 import { WorkerReportServer } from './report-server.js'
 import type { RouterStore } from './store.js'
 import { PREVIEW_ENTRY_BYTES, type TaskArtifacts } from './task-artifacts.js'
@@ -1973,7 +1973,19 @@ export class RouterService implements TurnProfiles {
   private withPeers(projects: string): string {
     const devices = this.devices ? renderDevices(this.devices.devices(), this.handoffReady()) : null
     const peers = this.peers?.active()
-    return [projects, devices, peers?.summary].filter((part) => part).join('\n')
+    return [this.identityLine(), projects, devices, peers?.summary]
+      .filter((part) => part)
+      .join('\n')
+  }
+  /** Who the Router is to the user: this device's assistant, by the name the user gave it. */
+  private identityLine(): string | null {
+    const assistant = this.host.assistant?.()
+    if (!assistant) return null
+    const where =
+      assistant.name === assistant.deviceName ? 'this device' : `the device ${assistant.deviceName}`
+    return escapeBatch(
+      `You are ${assistant.name}, the user's assistant on ${where}. The user knows you by that name. You work only with the projects, files, and mini apps on this device.`
+    )
   }
   /** Whether the Router gets `suggest_device`: collaboration is on and another Mac is known. */
   private handoffReady(): boolean {
@@ -1989,7 +2001,12 @@ export class RouterService implements TurnProfiles {
     const wanted = input.device.trim().toLowerCase()
     const device = this.devices
       ?.devices()
-      .find((d) => d.deviceId.toLowerCase() === wanted || d.name.trim().toLowerCase() === wanted)
+      .find(
+        (d) =>
+          d.deviceId.toLowerCase() === wanted ||
+          d.name.trim().toLowerCase() === wanted ||
+          d.contents?.assistant?.name.trim().toLowerCase() === wanted
+      )
     if (!device)
       return {
         shown: false,
@@ -2008,10 +2025,14 @@ export class RouterService implements TurnProfiles {
       text: input.reason,
       detail: '',
       turnId: null,
-      handoff: { deviceId: device.deviceId, name: device.name, itemId: message.id }
+      handoff: {
+        deviceId: device.deviceId,
+        name: device.contents?.assistant?.name ?? device.name,
+        itemId: message.id
+      }
     })
     this.changed(router)
-    return { shown: true, device: device.name }
+    return { shown: true, device: device.contents?.assistant?.name ?? device.name }
   }
   private connectedAgents(): AgentProvider[] {
     return providerSchema.options.filter((p) => this.host.providerReady(p))

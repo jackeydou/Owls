@@ -1,4 +1,5 @@
 import type { AppEvent, AppSnapshot, Project, Router } from '@owlto/sdk/shared/app'
+import type { AssistantIdentity } from '@owlto/sdk/shared/assistant'
 import type { PeerAskSummary } from '@owlto/sdk/shared/peers'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
 
@@ -19,6 +20,8 @@ export type DeviceThreads = {
    * way it runs it. False from a host that predates the mode. This Mac reads its own settings.
    */
   singleThread: boolean
+  /** The device's assistant; null from a host that predates assistants. */
+  assistant: AssistantIdentity | null
 }
 
 const newerThread = (list: Router[], next: Router): Router[] => {
@@ -42,6 +45,7 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
     return threads.singleThread === event.singleThread
       ? threads
       : { ...threads, singleThread: event.singleThread }
+  if (event.type === 'assistant') return { ...threads, assistant: event.assistant }
   if (event.type === 'thread-removed')
     return {
       ...threads,
@@ -52,14 +56,17 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
 }
 
 export function fromSnapshot(
-  snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects'> & { singleThread?: boolean }
+  snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects' | 'assistant'> & {
+    singleThread?: boolean
+  }
 ): DeviceThreads {
   return {
     routers: snapshot.routers,
     workers: snapshot.workers,
     projects: snapshot.projects,
     asks: [],
-    singleThread: snapshot.singleThread ?? false
+    singleThread: snapshot.singleThread ?? false,
+    assistant: snapshot.assistant ?? null
   }
 }
 

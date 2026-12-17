@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { assistantIdentitySchema } from './assistant.js'
 
 /**
  * What one Mac tells the Macs that drive it about itself, so their Routers know which
@@ -7,6 +8,8 @@ import { z } from 'zod'
 export const DEVICE_TEXT_LIMIT = 200
 export const DEVICE_LIST_LIMIT = 100
 export const deviceDirectorySchema = z.object({
+  /** The Mac's assistant; missing from an older Owlto. */
+  assistant: assistantIdentitySchema.optional(),
   projects: z
     .array(
       z.object({

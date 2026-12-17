@@ -1,0 +1,8 @@
+/* A device's assistant: a doodle owl cut to a circle, with a hairline so light avatars keep their edge. */
+.owl-assistant-avatar {
+  flex-shrink: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08);
+  object-fit: cover;
+  user-select: none;
+}
