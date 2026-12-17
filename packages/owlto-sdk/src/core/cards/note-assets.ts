@@ -1,9 +1,12 @@
 import {
   closeSync,
   constants,
+  fstatSync,
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
+  readSync,
   realpathSync,
   writeSync
 } from 'node:fs'
@@ -44,6 +47,12 @@ export const NOTE_ASSET_FILE_CHARS = 1_000_000
 export const NOTE_ASSET_TOTAL_CHARS = 4_000_000
 
 export type NoteAssetFile = { path: string; content: string }
+/** A file in a note's assets folder, as read_note lists it. */
+export type NoteAssetEntry = { path: string; bytes: number }
+/** Most files read_note lists for one note. */
+export const NOTE_ASSET_LIST_LIMIT = 200
+/** Most characters read_note returns of one asset file; longer files are cut. */
+export const NOTE_ASSET_READ_CHARS = 100_000
 
 /** The policy note pages carry: sandboxed, but they may load and fetch https/wss URLs. */
 export const noteAssetCsp = (): string => sandboxedCsp({ network: true })
@@ -186,6 +195,75 @@ export class NoteAssets {
       }
       return parts.join('/')
     })
+  }
+
+  /**
+   * Lists a note's files, sorted by path, at most `NOTE_ASSET_LIST_LIMIT`. Symlinks and
+   * hidden entries are left out, as the protocol would not serve them.
+   */
+  list(noteId: string): { files: NoteAssetEntry[]; truncated: boolean } {
+    const folder = this.trustedFolder(noteId)
+    if (!folder) return { files: [], truncated: false }
+    const files: NoteAssetEntry[] = []
+    const walk = (dir: string, prefix: string[]) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const parts = [...prefix, entry.name]
+        if (!noteAssetSegments(parts.join('/'))) continue
+        if (entry.isDirectory()) walk(join(dir, entry.name), parts)
+        else if (entry.isFile())
+          files.push({ path: parts.join('/'), bytes: lstatSync(join(dir, entry.name)).size })
+      }
+    }
+    walk(folder, [])
+    files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    return {
+      files: files.slice(0, NOTE_ASSET_LIST_LIMIT),
+      truncated: files.length > NOTE_ASSET_LIST_LIMIT
+    }
+  }
+
+  /**
+   * Reads one of a note's text files (the kinds an agent may write), cut at
+   * `NOTE_ASSET_READ_CHARS`. Like `write`, it never follows a symlink out of the note's folder.
+   */
+  read(noteId: string, path: string): { content: string; truncated: boolean } {
+    const segments = noteAssetSegments(path)
+    if (!segments)
+      throw invalid(`File path "${path}" must be a plain relative path such as "chart.html".`)
+    const ext = extname(path).toLowerCase()
+    if (!(NOTE_ASSET_WRITE_EXTENSIONS as readonly string[]).includes(ext))
+      throw invalid(
+        `File "${path}" is not a text file read_note can show (${NOTE_ASSET_WRITE_EXTENSIONS.join(', ')}).`
+      )
+    const folder = this.trustedFolder(noteId)
+    const missing = () => invalid(`The note has no file "${path}".`)
+    if (!folder) throw missing()
+    const target = join(folder, ...segments)
+    let fd: number
+    try {
+      if (!insideResolved(realpathSync(dirname(target)), folder)) throw missing()
+      fd = openSync(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    } catch (error) {
+      if (error instanceof OwltoError) throw error
+      throw missing()
+    }
+    try {
+      if (!fstatSync(fd).isFile()) throw missing()
+      // Read a little past the cut, in bytes, so a long file is known to be long.
+      const limit = NOTE_ASSET_READ_CHARS * 4 + 4
+      const buffer = Buffer.alloc(limit)
+      let length = 0
+      while (length < limit) {
+        const read = readSync(fd, buffer, length, limit - length, null)
+        if (read === 0) break
+        length += read
+      }
+      const text = buffer.subarray(0, length).toString('utf8')
+      const truncated = length === limit || text.length > NOTE_ASSET_READ_CHARS
+      return { content: truncated ? text.slice(0, NOTE_ASSET_READ_CHARS) : text, truncated }
+    } finally {
+      closeSync(fd)
+    }
   }
 
   /** Moves a note's assets folder to the Trash, if it has one. Errors are left to the caller. */

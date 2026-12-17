@@ -55,6 +55,11 @@ folder, so it is also the one directive messages draw (`MESSAGE_DIRECTIVE_NAMES`
   (`packages/owlto-sdk/src/core/cards/tools.ts`): up to 20 text files a call (`.html`, `.htm`, `.css`, `.js`,
   `.mjs`, `.json`, `.svg`, `.txt`), 1 M characters each, 4 M in all. A file of the same
   path is replaced. Bad paths or types are refused before the note is saved.
+- Agents read them with `read_note`, which lists a note's files (sorted, up to 200, no
+  symlinks or hidden entries) and returns the text of up to 10 named files of those same
+  types, cut at 100 K characters each. `list_notes` finds notes by tag or words. Both run in
+  the app process, so they work while the notes folder sits in iCloud Drive, which a
+  worker's shell may not be allowed to open.
 - Deleting a note moves its files folder to the Trash with it.
 - Moving notes into or out of iCloud brings `assets/` along (`transferNotes`); a file iCloud
   has not downloaded holds back a copy out of iCloud, like a note does.

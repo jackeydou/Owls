@@ -684,6 +684,61 @@ test('an agent edits a note by find-and-replace or a whole new body, all or none
   assert.equal(literal.body, '$&$& text with $& kept', 'replacement text is literal')
 })
 
+test('an agent lists notes by tag or words and reads one whole', (t) => {
+  const { service } = setup(t)
+  const source = {
+    kind: 'message',
+    threadId: 't1',
+    threadTitle: null,
+    itemId: null,
+    workerId: null
+  }
+  const note = (title, body, tags) =>
+    service.addFromAgent({ title, body, tags, projectId: null, source })
+  const trip = note('Trip to Kyoto', 'Pack the rail pass.', ['Travel'])
+  const recipe = note('Ramen', 'Broth takes six hours.', ['food'])
+  note('Paris', 'Pack an umbrella.', ['travel'])
+
+  const all = service.listForAgent({ limit: 50 })
+  assert.equal(all.total, 3)
+  assert.deepEqual(Object.keys(all.notes[0]).sort(), [
+    'created',
+    'noteId',
+    'tags',
+    'title',
+    'updated'
+  ])
+  assert.deepEqual(
+    service
+      .listForAgent({ tag: 'TRAVEL', limit: 50 })
+      .notes.map((n) => n.title)
+      .sort(),
+    ['Paris', 'Trip to Kyoto'],
+    'tags match without case'
+  )
+  assert.deepEqual(
+    service.listForAgent({ query: 'pack RAIL', limit: 50 }).notes.map((n) => n.noteId),
+    [trip.id],
+    'every word must appear'
+  )
+  assert.deepEqual(
+    service.listForAgent({ query: 'food', limit: 50 }).notes.map((n) => n.noteId),
+    [recipe.id],
+    'words match tags too'
+  )
+  const cut = service.listForAgent({ limit: 1 })
+  assert.equal(cut.total, 3, 'total counts past the limit')
+  assert.equal(cut.notes.length, 1)
+
+  const read = service.readForAgent(trip.id)
+  assert.equal(read.body, 'Pack the rail pass.')
+  assert.equal(read.title, 'Trip to Kyoto')
+  assert.deepEqual(read.tags, ['Travel'])
+  assert.deepEqual(read.files, [])
+  assert.equal(read.contents, undefined)
+  assert.throws(() => service.readForAgent('c_gone'), { code: 'request_unavailable' })
+})
+
 test('a note iCloud has not downloaded stays, with its name and its board place', (t) => {
   const { service, store, notes } = setup(t)
   const card = add(service, 'Trip', 'pack')
