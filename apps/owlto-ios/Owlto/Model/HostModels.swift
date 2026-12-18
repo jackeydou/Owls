@@ -175,20 +175,24 @@ struct Router: Decodable, Equatable, Identifiable, Hashable {
   /// The single-thread inbox: messages sent to it go to the Mac's message router, which
   /// places each in a thread or asks first. Absent from a Mac that predates the mode.
   let inbox: Bool?
-  /// Set on a channel's inbox. The phone does not show channels yet, so it leaves out the
-  /// channel and its threads. Absent from a Mac that predates channels.
+  /// Set on a channel's inbox: a conversation of its own, picked above the merged list.
+  /// Absent from a Mac that predates channels.
   let channel: Channel?
   /// The channel a thread belongs to.
   let channelId: String?
 
   struct Channel: Decodable, Equatable, Hashable {
     let name: String
+    /// Null until the user and the channel's message router agree on them.
+    let instructions: String?
   }
 
   var isRunning: Bool { status == "running" }
   /// The Mac's own single-thread inbox, not a channel's.
   var isInbox: Bool { inbox == true && channel == nil }
   var isChannel: Bool { channel != nil }
+  /// Where a merged list's messages go: the Mac's inbox or a channel's.
+  var takesMessages: Bool { inbox == true }
 }
 
 struct WorkerReport: Decodable, Equatable, Hashable {

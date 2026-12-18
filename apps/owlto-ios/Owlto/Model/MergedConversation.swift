@@ -20,13 +20,20 @@ enum MergedConversation {
     var id: String { "\(router.id):\(items.first?.item.id ?? "")" }
   }
 
-  /// The Mac's threads the list shows: its inbox first, then its `limit` latest threads that
-  /// have anything in them, and whether older ones are left out. A thread the Mac knows but
-  /// another device runs is left out.
-  static func threads(_ routers: [Router], hostId: String, limit: Int = page) -> (threads: [Router], more: Bool) {
-    let inbox = routers.first(where: \.isInbox)
+  /// The threads a conversation's list shows: its inbox first (the Mac's, or a channel's when
+  /// `channelId` names one), then its `limit` latest threads that have anything in them, and
+  /// whether older ones are left out. A channel shows only its own threads, the Mac's
+  /// conversation only threads outside channels, as `mergedThreads` on the desktop. A thread
+  /// the Mac knows but another device runs is left out.
+  static func threads(_ routers: [Router], hostId: String, channelId: String? = nil, limit: Int = page) -> (threads: [Router], more: Bool) {
+    let inbox: Router?
+    if let channelId {
+      inbox = routers.first { $0.id == channelId && $0.isChannel }
+    } else {
+      inbox = routers.first(where: \.isInbox)
+    }
     let others = routers
-      .filter { !$0.isInbox && !$0.isChannel && $0.channelId == nil && $0.itemCount > 0 && $0.archivedAt == nil && ($0.deviceId == nil || $0.deviceId == hostId) }
+      .filter { !$0.takesMessages && $0.channelId == channelId && $0.itemCount > 0 && $0.archivedAt == nil && ($0.deviceId == nil || $0.deviceId == hostId) }
       .sorted { ($0.updatedAt, $0.id) > ($1.updatedAt, $1.id) }
     return ((inbox.map { [$0] } ?? []) + others.prefix(limit), others.count > limit)
   }
@@ -70,7 +77,7 @@ enum MergedConversation {
   static func dividers(_ segments: [Segment]) -> [Bool] {
     var shown: String?
     return segments.map { segment in
-      if segment.router.isInbox { return false }
+      if segment.router.takesMessages { return false }
       defer { shown = segment.router.id }
       return shown != nil && shown != segment.router.id
     }

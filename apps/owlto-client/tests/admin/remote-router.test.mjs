@@ -152,7 +152,10 @@ function hostApi(calls) {
     steerPendingMessage: record('steerPendingMessage', undefined),
     dropPendingMessage: record('dropPendingMessage', undefined),
     respond: record('respond', undefined),
-    previewFile: record('previewFile', { kind: 'missing' })
+    previewFile: record('previewFile', { kind: 'missing' }),
+    createChannel: record('createChannel', { id: 'channel' }),
+    updateChannel: record('updateChannel', { id: 'channel' }),
+    deleteChannel: record('deleteChannel', undefined)
   }
 }
 

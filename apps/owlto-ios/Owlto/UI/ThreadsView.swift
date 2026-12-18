@@ -49,6 +49,8 @@ struct ThreadsView: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(AppNav.self) private var nav
   @State private var selection: ThreadPick?
+  /// The channel a single-thread Mac shows, or nil for its main conversation.
+  @State private var channel: String?
   @State private var path = NavigationPath()
   @State private var split = ColumnSplit(leading: 0, gap: 0)
   /// An iPhone Duo half open and turned: an open thread then takes the whole width.
@@ -63,7 +65,9 @@ struct ThreadsView: View {
     Group {
       if let id = hub.selectedHost?.deviceId, hub.isSingleThread(id) {
         NavigationStack {
-          SingleConversationView(hostId: id)
+          // Each channel is its own list, drawn afresh when the user switches.
+          SingleConversationView(hostId: id, channelId: channel) { channel = $0 }
+            .id(channel)
             .owltoDestinations()
         }
         .id(id)
@@ -80,6 +84,7 @@ struct ThreadsView: View {
     // Another Mac's thread does not stay open beside this Mac's list.
     .onChange(of: hub.selectedHostId) {
       if case .thread(let route) = selection, route.hostId != hub.selectedHostId { selection = nil }
+      channel = nil
     }
   }
 

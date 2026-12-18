@@ -3,9 +3,15 @@ import SwiftUI
 /// A Mac that runs one conversation, shown the way the Mac shows it: every thread's messages
 /// in one list in time order, a wavy line and the time where the list moves to another
 /// thread, and one message field. What the user writes goes to the Mac's message router,
-/// which places it in a thread or asks first; its question's answers are buttons.
+/// which places it in a thread or asks first; its question's answers are buttons. A row of
+/// channels above the list switches to a channel: a conversation of its own, with its own
+/// message router and instructions.
 struct SingleConversationView: View {
   let hostId: String
+  /// The channel shown, or nil for the Mac's main conversation.
+  let channelId: String?
+  /// Switches to a channel, or back to the main conversation with nil.
+  var pick: (String?) -> Void
   @Environment(RemoteHub.self) private var hub
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var compose = ComposeDraft()
@@ -32,19 +38,21 @@ struct SingleConversationView: View {
   private var store: HostStore? { hub.stores[hostId] }
 
   var body: some View {
-    let (threads, more) = MergedConversation.threads(store?.routers ?? [], hostId: hostId, limit: limit)
+    let (threads, more) = MergedConversation.threads(store?.routers ?? [], hostId: hostId, channelId: channelId, limit: limit)
+    // The Mac's inbox, or the channel's: where this list's messages go.
+    let inbox = threads.first(where: \.takesMessages)
     let items = store?.threadItems ?? [:]
     // Only threads whose items are here: one that joins (the router just started it) shows
     // once it has loaded, not as an empty run first.
-    let shown = MergedConversation.threads(store?.routers ?? [], hostId: hostId, limit: shownLimit).threads
+    let shown = MergedConversation.threads(store?.routers ?? [], hostId: hostId, channelId: channelId, limit: shownLimit).threads
       .filter { items[$0.id] != nil }
     // The first threads show together once all have loaded, so the list does not grow row by
     // row under the user; older ones loaded later join the rows already there.
     let rows: [MergedRow] = loading && keepRow == nil
       ? []
-      : MergedRow.build(MergedConversation.segments(shown, items: items), inbox: store?.inbox, items: items)
-    let working = threads.filter { !$0.isInbox && $0.isRunning }
-    let routing = store?.inbox?.isRunning == true
+      : MergedRow.build(MergedConversation.segments(shown, items: items), inbox: inbox, items: items)
+    let working = threads.filter { !$0.takesMessages && $0.isRunning }
+    let routing = inbox?.isRunning == true
     ScrollViewReader { proxy in
       ScrollView {
         ConversationStack {
@@ -142,6 +150,10 @@ struct SingleConversationView: View {
     .onDisappear {
       for router in threads { hub.closeThread(hostId, router.id) }
     }
+    // A channel archived or deleted, here or on the Mac, leaves for the main conversation.
+    .onChange(of: channel?.id) { before, now in
+      if before != nil && now == nil { pick(nil) }
+    }
     .sheet(isPresented: $showOwls) {
       NavigationStack { AllOwlsView(hostIds: [hostId]).owltoDestinations() }
     }
@@ -155,6 +167,9 @@ struct SingleConversationView: View {
       DeviceHead()
       if let roost, !roost.owls.isEmpty {
         SlimRoost(roost: roost) { showOwls = true }
+      }
+      if let store {
+        ChannelStrip(store: store, selected: channelId, pick: pick, onError: { error = describe($0) })
       }
     }
     .padding(.horizontal, 16)
@@ -183,8 +198,14 @@ struct SingleConversationView: View {
   }
 
   private var placeholder: LocalizedStringKey {
+    if let name = channel?.channel?.name { return "Message #\(name)" }
     guard let name = hub.host(hostId)?.name else { return "Message the Router…" }
     return "Message \(name)…"
+  }
+
+  /// The channel shown, while the Mac lists it.
+  private var channel: Router? {
+    channelId.flatMap { id in store?.channels.first { $0.id == id } }
   }
 
   @ViewBuilder
@@ -246,14 +267,16 @@ struct SingleConversationView: View {
     focusRequest += 1
   }
 
-  /// Sends to the inbox, which the Mac makes on the first message: a thread without a
-  /// project is the inbox on a Mac that runs one conversation. A picked answer goes alone,
-  /// leaving the draft as it is.
+  /// Sends to the channel's inbox, or to the Mac's, which the Mac makes on the first message:
+  /// a thread without a project is the inbox on a Mac that runs one conversation. A picked
+  /// answer goes alone, leaving the draft as it is.
   private func send(_ value: String, typed: Bool = true) async throws {
     let body = typed ? DraftQuote.message(compose.quotes, text: value.trimmingCharacters(in: .whitespacesAndNewlines)) : value
     guard !body.isEmpty || (typed && !compose.attachments.isEmpty) else { return }
     let inboxId: String
-    if let id = store?.inbox?.id ?? madeInbox {
+    if let channelId {
+      inboxId = channelId
+    } else if let id = store?.inbox?.id ?? madeInbox {
       inboxId = id
     } else {
       let router: Router = try await hub.request(hostId, "createThread", ["projectId": NSNull()])

@@ -43,7 +43,13 @@ const local: Backend = {
   respond: (input) => window.owlto.respond(input),
   previewFile: (input) => window.owlto.previewFile(input),
   resolvePeerAsk: (input) => window.owlto.remote.resolvePeerAsk(input),
-  peerAsks: () => window.owlto.remote.peerAsks()
+  peerAsks: () => window.owlto.remote.peerAsks(),
+  createChannel: (input) => window.owlto.createChannel(input),
+  updateChannel: (input) => window.owlto.updateChannel(input),
+  deleteChannel: async (routerId) => {
+    const reply = await window.owlto.deleteThread(routerId)
+    return reply.ok ? { ok: true, value: undefined } : reply
+  }
 }
 
 function remote(deviceId: string): Backend {
@@ -69,7 +75,10 @@ function remote(deviceId: string): Backend {
     respond: call('respond'),
     previewFile: call('previewFile'),
     resolvePeerAsk: call('resolvePeerAsk'),
-    peerAsks: call('peerAsks')
+    peerAsks: call('peerAsks'),
+    createChannel: call('createChannel'),
+    updateChannel: call('updateChannel'),
+    deleteChannel: call('deleteChannel')
   }
 }
 

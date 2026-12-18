@@ -474,6 +474,25 @@ test('deleting a channel removes its threads too, and waits while one works', as
   service.close()
 })
 
+test('deleteChannel, which paired devices use, refuses any thread that is not a channel', () => {
+  const setup = single([])
+  const { service } = setup
+  withChannels(setup)
+  const inbox = service.inbox()
+  assert.throws(() => service.deleteChannel(inbox.id), /not a channel/)
+  const channel = service.createChannel({ name: 'Scratch', greeting: 'Hi' })
+  service.deleteChannel(channel.id)
+  assert.equal(
+    service.snapshot().routers.some((r) => r.id === channel.id),
+    false
+  )
+  assert.ok(
+    service.snapshot().routers.some((r) => r.id === inbox.id),
+    'the main inbox stays'
+  )
+  service.close()
+})
+
 test('archiving a channel archives its threads, and unarchiving brings them back', async () => {
   const setup = single([])
   const { service, engine } = setup

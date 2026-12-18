@@ -440,6 +440,9 @@ export class OwltoHost {
   updateChannel(input: UpdateChannel): Router {
     return this.requireRouter().updateChannel(input)
   }
+  deleteChannel(routerId: string): void {
+    this.requireRouter().deleteChannel(routerId)
+  }
   resolveBatch(input: ResolveBatch): void {
     this.requireRouter().resolveBatch(input)
   }
