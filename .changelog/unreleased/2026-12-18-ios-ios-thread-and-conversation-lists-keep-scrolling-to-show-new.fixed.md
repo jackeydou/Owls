@@ -1,0 +1,1 @@
+- iOS: thread and conversation lists keep scrolling to show new messages and growing replies while you are at the end.
