@@ -68,6 +68,8 @@ type State = {
   /** Projects the user folded away in the projects list. */
   foldedProjects: ReadonlySet<string>
   hydrate(routers: Router[], workers: RouterWorker[]): void
+  /** Forgets the shown device's threads and workers before another device's load. */
+  clearDevice(): void
   router(router: Router): void
   /** Drops a deleted thread, its items, and its workers. */
   removeThread(routerId: string, workerIds: string[]): void
@@ -111,7 +113,7 @@ type State = {
   resolveBatch(routerId: string, batchId: string, decision: 'retry' | 'ignore'): Promise<void>
   stopWorker(routerId: string, workerId: string): Promise<void>
   /** Marks a failed or blocked worker as handled; the row folding away shows that it worked. */
-  /** Resolves on this Mac, or on `device` (a paired device that runs the worker) when given. */
+  /** Resolves on the device the window shows, or on `device` (null is this Mac) when given. */
   resolveWorker(routerId: string, workerId: string, device?: string | null): Promise<void>
   /** Sends a pending message now; the row leaving the queue shows that it went. */
   steerPending(input: PendingMessageAction): Promise<void>
@@ -199,6 +201,17 @@ export const useRouterStore = create<State>((set, get) => {
         routers: routers.reduce(newerThread, state.routers),
         workers: workers.reduce(newer, state.workers)
       })),
+    clearDevice: () =>
+      set({
+        routers: [],
+        workers: [],
+        items: {},
+        itemsLoaded: {},
+        gitHub: {},
+        panel: null,
+        sending: false,
+        error: null
+      }),
     router: (router) => set((state) => ({ routers: newerThread(state.routers, router) })),
     removeThread: (routerId, workerIds) =>
       set((state) => {
@@ -381,7 +394,7 @@ export const useRouterStore = create<State>((set, get) => {
       await action(() => backend().stopWorker({ routerId, workerId }))
     },
     resolveWorker: async (routerId, workerId, device) => {
-      const target = device ? backendFor(device) : backend()
+      const target = device === undefined ? backend() : backendFor(device)
       await action(() => target.resolveWorker({ routerId, workerId }))
     },
     steerPending: async (input) => {

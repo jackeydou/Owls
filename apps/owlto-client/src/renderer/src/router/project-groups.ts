@@ -6,13 +6,14 @@ import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { type DeviceThreads, useDeviceFilter, useFleetMode, useFleetStore } from '../remote/fleet'
 import { useRemoteStore } from '../remote/store'
+import { useViewingStore } from '../remote/viewing'
 import { useWorkerHomes } from './homes'
 import { useRouterStore } from './store'
 import { workersByHome } from './workers-by-home'
 
 /** One device's part of the Projects list. */
 export type ProjectGroup = {
-  /** The device's id; null outside fleet mode, where the list is this Mac alone. */
+  /** The device's id; null outside fleet mode, where the list is the viewed device alone. */
   device: string | null
   /** The device as the backend names it: null for this Mac, else a paired device's id. */
   owner: string | null
@@ -27,9 +28,9 @@ export type ProjectGroup = {
 }
 
 /**
- * What the right sidebar's Projects list shows. Outside fleet mode it is this Mac.
- * In fleet mode it is every device in the device filter, in the map's order: this Mac from
- * its live stores, the others from the fleet. Only this Mac's
+ * What the right sidebar's Projects list shows. Outside fleet mode it is the viewed device.
+ * In fleet mode it is every device in the thread list's device filter, in the map's order:
+ * the viewed device from its live stores, the others from the fleet. Only this Mac's
  * Workspace folder is known, so other devices' Workspace workers count by project alone.
  */
 /** The Apps project leads a device's projects, right after the Workspace; the rest keep their order. */
@@ -39,6 +40,7 @@ export function appsFirst(projects: Project[]): Project[] {
 
 export function useProjectGroups(): ProjectGroup[] {
   const fleet = useFleetMode()
+  const viewing = useViewingStore((s) => s.deviceId)
   const overview = useRemoteStore((s) => s.overview)
   const filter = useDeviceFilter()
   const projects = useAppStore((s) => s.projects)
@@ -53,7 +55,7 @@ export function useProjectGroups(): ProjectGroup[] {
       return [
         {
           device: null,
-          owner: null,
+          owner: viewing,
           name: '',
           online: true,
           projects: appsFirst(projects),
@@ -61,6 +63,7 @@ export function useProjectGroups(): ProjectGroup[] {
           workers: workersByHome(routers, workers, homes, new Set())
         }
       ]
+    const viewedId = viewing ?? overview.deviceId
     const devices = [
       { id: overview.deviceId, name: overview.deviceName, online: true },
       ...[...overview.devices]
@@ -71,7 +74,7 @@ export function useProjectGroups(): ProjectGroup[] {
     return devices.map((device): ProjectGroup => {
       const owner = device.id === overview.deviceId ? null : device.id
       const base = { device: device.id, owner, name: device.name, online: device.online }
-      if (device.id === overview.deviceId)
+      if (device.id === viewedId)
         return {
           ...base,
           projects: appsFirst(projects),
@@ -92,5 +95,5 @@ export function useProjectGroups(): ProjectGroup[] {
         workers: workersByHome(threads.routers, threads.workers, deviceHomes, seen)
       }
     })
-  }, [fleet, overview, filter, projects, routers, workers, homes, local, remote, root])
+  }, [fleet, overview, viewing, filter, projects, routers, workers, homes, local, remote, root])
 }

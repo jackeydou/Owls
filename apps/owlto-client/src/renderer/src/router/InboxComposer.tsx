@@ -4,6 +4,7 @@ import { ArrowUpIcon, LoaderIcon, PlusIcon } from '@renderer/components/ui/icons
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
+import { useViewingRemote } from '../remote/viewing'
 import { DraftAttachmentChips, type DraftAttachments } from './DraftAttachments'
 import { DraftQuoteTags } from './DraftQuotes'
 import { useQuoteStore, useThreadQuotes } from './quotes'
@@ -49,6 +50,8 @@ export function InboxComposer({
     quoteCount.current = quotes.length
   }, [quotes.length, editor])
   const picker = useRef<HTMLInputElement>(null)
+  // Files and agents are this Mac's; another device's conversation takes its own defaults.
+  const remote = useViewingRemote()
   const sendLabel = t('singleThread.send')
   return (
     <div className="inbox-composer">
@@ -74,29 +77,35 @@ export function InboxComposer({
           </p>
         ) : null}
         <div className="owlto-composer-toolbar">
-          <IconButton
-            size="sm"
-            className="inbox-composer-attach"
-            label={t('workerComposer.attach')}
-            tooltip={t('workerComposer.attach')}
-            icon={<PlusIcon size={18} />}
-            onClick={() => picker.current?.click()}
-          />
-          <input
-            ref={picker}
-            type="file"
-            multiple
-            hidden
-            tabIndex={-1}
-            onChange={(event) => {
-              attachments.add([...(event.target.files ?? [])])
-              // The same file can be picked again after it was removed.
-              event.target.value = ''
-              editor.commands.focus()
-            }}
-          />
+          {remote ? (
+            <span />
+          ) : (
+            <>
+              <IconButton
+                size="sm"
+                className="inbox-composer-attach"
+                label={t('workerComposer.attach')}
+                tooltip={t('workerComposer.attach')}
+                icon={<PlusIcon size={18} />}
+                onClick={() => picker.current?.click()}
+              />
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                hidden
+                tabIndex={-1}
+                onChange={(event) => {
+                  attachments.add([...(event.target.files ?? [])])
+                  // The same file can be picked again after it was removed.
+                  event.target.value = ''
+                  editor.commands.focus()
+                }}
+              />
+            </>
+          )}
           <div className="inbox-composer-tools">
-            <AgentPicker />
+            {remote ? null : <AgentPicker />}
             <IconButton
               variant="default"
               className="owlto-send"

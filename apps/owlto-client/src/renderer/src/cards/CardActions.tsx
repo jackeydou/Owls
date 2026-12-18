@@ -4,6 +4,7 @@ import { CardPlusIcon, CardsIcon, CheckIcon } from '@renderer/components/ui/icon
 import { MenuItem } from '@renderer/components/ui/menu'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
+import { useViewingRemote } from '../remote/viewing'
 import { useCardsStore } from './store'
 
 const TITLE_LIMIT = 60
@@ -44,8 +45,10 @@ function useSaveCard({ source, text, title, projectId }: SaveCardProps) {
   )
   const startCapture = useCardsStore((s) => s.startCapture)
   const open = useOpenCard()
+  // Notes live on this Mac and are made from this Mac's threads.
+  const remote = useViewingRemote()
   const notesOn = useAppStore((s) => s.settings.features.notes)
-  if (!notesOn) return null
+  if (remote || !notesOn) return null
   if (saved)
     return {
       saved: true,

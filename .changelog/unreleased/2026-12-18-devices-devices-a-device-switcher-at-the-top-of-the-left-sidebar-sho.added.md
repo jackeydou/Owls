@@ -1,0 +1,1 @@
+- Devices: a device switcher at the top of the left sidebar shows another paired Mac's Router in this window again, like the iPhone app's device chip.

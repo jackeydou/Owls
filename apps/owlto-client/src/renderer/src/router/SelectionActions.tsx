@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { titleFrom } from '../cards/CardActions'
 import { useCardsStore } from '../cards/store'
+import { useViewingRemote } from '../remote/viewing'
 import { QuotePanel } from './QuotePanel'
 import { useRouterStore } from './store'
 
@@ -81,6 +82,8 @@ function SelectionToolbar({
   onQuote: () => void
 }) {
   const { t } = useTranslation()
+  // Forwarding and notes stay on this Mac; another device's threads are only read and quoted.
+  const remote = useViewingRemote()
   const startForward = useRouterStore((s) => s.startForward)
   const startCapture = useCardsStore((s) => s.startCapture)
   const notesOn = useAppStore((s) => s.settings.features.notes)
@@ -131,7 +134,7 @@ function SelectionToolbar({
         }}
       />
       {/* The single-thread list mixes threads, so the selection's thread is not the inbox. */}
-      {router.inbox ? null : (
+      {remote || router.inbox ? null : (
         <>
           <IconButton
             size="sm"

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { AssistantAvatar, useAssistant } from '../remote/assistant'
+import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from '../router/AddProjectMenu'
 import { isWaitingOnUser, isWorking, projectHue } from '../router/activity'
 import { threadHome } from '../router/homes'
@@ -67,6 +68,13 @@ function CardPath({ path }: { path: string }) {
   )
 }
 
+/** Opens a project's latest thread on its device, switching the window there first. */
+async function openProject(id: string, owner: string | null) {
+  const { viewDevice } = useAppStore.getState()
+  if (viewingDevice() !== owner) await viewDevice(owner)
+  useAppStore.getState().showChat(id)
+}
+
 function ProjectCard({ entry, group }: { entry: CardEntry; group: ProjectGroup }) {
   const { t } = useTranslation()
   const { threads, working, waiting } = cardStats(group, entry.id)
@@ -80,9 +88,7 @@ function ProjectCard({ entry, group }: { entry: CardEntry; group: ProjectGroup }
         type="button"
         className="projects-card-main"
         aria-label={t('projectsPage.open', { project: entry.name })}
-        // Another device's projects are only shown here; their threads stay on that device.
-        disabled={group.owner !== null}
-        onClick={() => useAppStore.getState().showChat(entry.id)}
+        onClick={() => void openProject(entry.id, group.owner)}
       >
         <span className="projects-card-head">
           {entry.icon}

@@ -17,11 +17,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { type FleetThreadState, threadState } from '../remote/fleet'
+import { useViewingRemote } from '../remote/viewing'
 import { useRouterStore } from './store'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 import './channels.css'
 
-/** This Mac's channels, in the order they were created. */
+/** The shown device's channels, in the order they were created. */
 export function useChannels(): Router[] {
   const routers = useRouterStore((s) => s.routers)
   return useMemo(() => channelsOf(routers), [routers])
@@ -65,23 +66,29 @@ function ChannelRow({ channel }: { channel: Router }) {
   )
 }
 
-/** Single-thread mode's channels in the left sidebar, with the button that adds one. */
+/**
+ * Single-thread mode's channels in the left sidebar, with the button that adds one. Channels
+ * are made and edited on their own Mac, so another Mac's are only opened from here.
+ */
 export function ChannelsPane() {
   const { t } = useTranslation()
   const channels = useChannels()
+  const remote = useViewingRemote()
   const [creating, setCreating] = useState(false)
   return (
     <section className="router-right-pane router-channels" aria-label={t('channels.title')}>
       <header>
         <h2>{t('channels.title')}</h2>
-        <IconButton
-          size="sm"
-          label={t('channels.new')}
-          tooltip={t('channels.new')}
-          tooltipSide="bottom"
-          icon={<PlusIcon size={16} />}
-          onClick={() => setCreating(true)}
-        />
+        {remote ? null : (
+          <IconButton
+            size="sm"
+            label={t('channels.new')}
+            tooltip={t('channels.new')}
+            tooltipSide="bottom"
+            icon={<PlusIcon size={16} />}
+            onClick={() => setCreating(true)}
+          />
+        )}
       </header>
       {channels.length || creating ? (
         <div className="router-sidebar-list">
@@ -158,6 +165,8 @@ export function ChannelHeading({ channel }: { channel: Router }) {
   const updateChannel = useRouterStore((s) => s.updateChannel)
   const archive = useRouterStore((s) => s.archive)
   const deleteThread = useRouterStore((s) => s.deleteThread)
+  // Another Mac's channel is renamed and set up on that Mac.
+  const remote = useViewingRemote()
   const name = channel.channel?.name ?? ''
   // A menu item that opens a field or dialog keeps focus there instead of on the button.
   const keepFocus = useRef(false)
@@ -174,12 +183,12 @@ export function ChannelHeading({ channel }: { channel: Router }) {
           }}
         />
       ) : (
-        <strong onDoubleClick={() => setRenaming(true)}>
+        <strong onDoubleClick={remote ? undefined : () => setRenaming(true)}>
           <HashIcon size={16} />
           {name}
         </strong>
       )}
-      {renaming ? null : (
+      {renaming || remote ? null : (
         <Menu modal={false}>
           <Tooltip>
             <TooltipTrigger asChild>

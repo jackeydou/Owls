@@ -1,18 +1,17 @@
 import { pickedAgents } from '@owlto/sdk/shared/agents'
 import type { SessionItem } from '@owlto/sdk/shared/app'
 import { ActionButton } from '@renderer/components/ui/action-button'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UIError } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { AssistantAvatar, useAssistant } from '../remote/assistant'
 import { backendFor } from '../remote/backend'
 import { useRemoteStore } from '../remote/store'
+import { viewingDevice } from '../remote/viewing'
 
 /**
  * The Router found that a message belongs on another of the user's Macs: says why, with a
- * button that sends the message there as a new thread. The thread runs and stays on that
- * Mac; only a hand-off to this Mac opens it here.
+ * button that sends the message there as a new thread and opens it.
  */
 export function HandoffMessage({
   item,
@@ -34,7 +33,6 @@ export function HandoffMessage({
   })
   // The card names the device's assistant; items saved before assistants carry the device name.
   const assistant = useAssistant(handoff?.deviceId ?? null)
-  const [sent, setSent] = useState(false)
   const name = status === 'unknown' ? (handoff?.name ?? '') : assistant.name
   const target =
     status === 'unknown' || !handoff
@@ -53,8 +51,9 @@ export function HandoffMessage({
       agents: pickedAgents(source)
     })
     if (!sent.ok) throw new UIError(sent.error)
-    if (target.owner === null) useAppStore.getState().showThread(created.value.id)
-    else setSent(true)
+    const { viewDevice, showThread } = useAppStore.getState()
+    if (viewingDevice() !== target.owner) await viewDevice(target.owner)
+    showThread(created.value.id)
     return 'done' as const
   }
   const ready = Boolean(target?.online && source?.text.trim())
@@ -69,9 +68,7 @@ export function HandoffMessage({
       </span>
       <p>{item.text}</p>
       {source?.attachments?.length ? <p>{t('handoff.attachments')}</p> : null}
-      {sent ? (
-        <p>{t('handoff.handedOff', { name })}</p>
-      ) : target ? (
+      {target ? (
         <div className="router-peer-actions">
           <ActionButton
             size="sm"

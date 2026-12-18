@@ -6,6 +6,7 @@ import {
   fromSnapshot,
   replayEvents
 } from '../../src/renderer/src/remote/fleet-threads.ts'
+import { onViewedReconnect } from '../../src/renderer/src/remote/viewed-reconnect.ts'
 
 const require = createRequire(import.meta.url)
 const { workerState, workerTone } = require('../../out/main/app/runtime.js')
@@ -76,4 +77,30 @@ test('events that overtook a device snapshot are replayed over it', () => {
   // An event older than the snapshot never wins.
   const kept = applyFleetEvent(fromSnapshot(snapshot), { type: 'worker', worker: stale })
   assert.equal(kept.workers[0].status, 'running')
+})
+
+test('the shown device reloads when its link comes back, not on a switch', () => {
+  let viewing = 'mac-b'
+  let reloads = 0
+  const listen = onViewedReconnect(
+    () => viewing,
+    () => reloads++
+  )
+  const overview = (status, deviceId = 'mac-b') => ({ devices: [{ deviceId, status }] })
+  listen(overview('online'))
+  listen(overview('offline'))
+  assert.equal(reloads, 0)
+  listen(overview('online'))
+  assert.equal(reloads, 1)
+  listen(overview('online'))
+  assert.equal(reloads, 1)
+  // Another device going offline and back while this Mac is shown is not a reconnect.
+  viewing = null
+  listen(overview('offline'))
+  listen(overview('online'))
+  assert.equal(reloads, 1)
+  // A switch to a device that is already online is loaded by the switch itself.
+  viewing = 'mac-c'
+  listen({ devices: [{ deviceId: 'mac-c', status: 'online' }] })
+  assert.equal(reloads, 1)
 })
