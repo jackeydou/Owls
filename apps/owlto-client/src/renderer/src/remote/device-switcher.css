@@ -1,4 +1,4 @@
-/* The left sidebar's device switcher: the shown Mac's assistant, opening a menu of Macs. */
+/* The left sidebar's device switcher: the shown Mac's name, opening a menu of Macs. */
 .device-switcher {
   height: 36px;
   margin-bottom: 6px;
@@ -15,26 +15,17 @@
 .device-switcher:active {
   transform: scale(0.98);
 }
-.device-switcher > .device-switcher-avatar {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-}
 /* Another Mac has something waiting on the user. */
-.device-switcher-avatar > i {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 8px;
-  height: 8px;
+.device-switcher > i {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--owl-wait);
-  box-shadow: 0 0 0 2px var(--color-sidebar);
 }
 .device-switcher-menu .device-switcher-row {
   height: auto;
-  min-height: 40px;
+  min-height: 36px;
   padding-block: 4px;
 }
 .device-switcher-row[aria-current="true"] {

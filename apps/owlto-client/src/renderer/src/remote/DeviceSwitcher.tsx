@@ -1,4 +1,3 @@
-import type { AssistantIdentity } from '@owlto/sdk/shared/assistant'
 import { CheckIcon, ChevronDownIcon, SettingsIcon } from '@renderer/components/ui/icons'
 import {
   Menu,
@@ -11,7 +10,6 @@ import {
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
-import { AssistantAvatar, useAssistant } from './assistant'
 import {
   type DeviceThreads,
   type FleetThreadState,
@@ -27,6 +25,7 @@ type SwitcherDevice = {
   /** The device as the backend names it: null for this Mac. */
   owner: string | null
   key: string
+  name: string
   status: 'online' | 'connecting' | 'offline'
   activity: FleetThreadState
 }
@@ -51,20 +50,27 @@ function useSwitcherDevices(): SwitcherDevice[] {
         (d): SwitcherDevice => ({
           owner: d.deviceId,
           key: d.deviceId,
+          name: d.name,
           status: d.status,
           activity: activityOf(remote[d.deviceId])
         })
       )
     return [
-      { owner: null, key: overview.deviceId, status: 'online', activity: activityOf(local) },
+      {
+        owner: null,
+        key: overview.deviceId,
+        name: overview.deviceName,
+        status: 'online',
+        activity: activityOf(local)
+      },
       ...others
     ]
   }, [overview, local, remote])
 }
 
 /**
- * The top of the left sidebar with paired Macs: the Mac whose Router the window shows, as its
- * assistant. Its menu switches the window to another Mac, the way the iPhone app's device chip
+ * The top of the left sidebar with paired Macs: the name of the Mac whose Router the window
+ * shows. Its menu switches the window to another Mac, the way the iPhone app's device chip
  * does. A dot says another Mac has something waiting on the user.
  */
 export function DeviceSwitcher() {
@@ -72,9 +78,9 @@ export function DeviceSwitcher() {
   const fleet = useFleetMode()
   const devices = useSwitcherDevices()
   const viewing = useViewingStore((s) => s.deviceId)
-  const shown = useAssistant(viewing)
+  const shown = devices.find((d) => d.owner === viewing)
   const waitingElsewhere = devices.some((d) => d.owner !== viewing && d.activity === 'wait')
-  if (!fleet || devices.length < 2) return null
+  if (!fleet || !shown || devices.length < 2) return null
   return (
     <Menu modal={false}>
       <MenuTrigger asChild>
@@ -83,11 +89,8 @@ export function DeviceSwitcher() {
           className="router-sidebar-item device-switcher"
           aria-label={t('remote.switcher.label', { name: shown.name })}
         >
-          <span className="device-switcher-avatar">
-            <AssistantAvatar assistant={shown} size={22} />
-            {waitingElsewhere ? <i className="wait" aria-hidden /> : null}
-          </span>
           <span>{shown.name}</span>
+          {waitingElsewhere ? <i className="wait" aria-hidden /> : null}
           <ChevronDownIcon size={14} />
         </button>
       </MenuTrigger>
@@ -108,9 +111,8 @@ export function DeviceSwitcher() {
 
 function SwitcherRow({ device, current }: { device: SwitcherDevice; current: boolean }) {
   const { t } = useTranslation()
-  const assistant = useAssistant(device.owner)
   const offline = device.status === 'offline'
-  const sub = subtitle(t, assistant, device)
+  const sub = subtitle(t, device)
   return (
     <MenuItem
       className="device-switcher-row"
@@ -120,9 +122,8 @@ function SwitcherRow({ device, current }: { device: SwitcherDevice; current: boo
         if (!current) void useAppStore.getState().viewDevice(device.owner)
       }}
     >
-      <AssistantAvatar assistant={assistant} size={24} />
       <span className="device-switcher-names">
-        <span>{assistant.name}</span>
+        <span>{device.name}</span>
         {sub ? <small>{sub}</small> : null}
       </span>
       {device.activity ? (
@@ -137,21 +138,8 @@ function SwitcherRow({ device, current }: { device: SwitcherDevice; current: boo
   )
 }
 
-/**
- * "MacBook Pro · This Mac", "Mac mini · Offline": the device under its assistant's name. An
- * assistant that still carries its device's name leaves the device out.
- */
-function subtitle(
-  t: (key: string) => string,
-  assistant: AssistantIdentity,
-  device: SwitcherDevice
-): string {
-  const state =
-    device.owner === null
-      ? t('remote.switcher.thisMac')
-      : device.status === 'online'
-        ? null
-        : t(`remote.status.${device.status}`)
-  const named = assistant.name === assistant.deviceName ? null : assistant.deviceName
-  return [named, state].filter(Boolean).join(' · ')
+/** "This Mac", "Offline", "Connecting"; nothing for a paired Mac that is online. */
+function subtitle(t: (key: string) => string, device: SwitcherDevice): string | null {
+  if (device.owner === null) return t('remote.switcher.thisMac')
+  return device.status === 'online' ? null : t(`remote.status.${device.status}`)
 }
