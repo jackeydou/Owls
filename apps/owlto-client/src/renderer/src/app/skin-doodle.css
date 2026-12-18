@@ -486,14 +486,7 @@ html[data-skin="doodle"] :is(.map-node.done, .map-node.kept) {
 
 /* Card and list surfaces across the pages. */
 html[data-skin="doodle"]
-:is(
-  .memory-card,
-  .owlto-stats-card,
-  .automations-list,
-  .owlto-usage-plan,
-  .projects-card,
-  .remote-relay-card
-) {
+:is(.memory-card, .owlto-stats-card, .owlto-usage-plan, .projects-card, .remote-relay-card) {
   border: var(--doodle-border);
   box-shadow: var(--doodle-shadow);
 }

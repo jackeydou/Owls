@@ -22,7 +22,12 @@ import type {
 } from '../../shared/app.js'
 import type { AssistantIdentity } from '../../shared/assistant.js'
 import type { Attachment, AttachmentPreview, StageAttachment } from '../../shared/attachments.js'
-import type { Automation, AutomationEnable, AutomationSave } from '../../shared/automations.js'
+import type {
+  Automation,
+  AutomationEnable,
+  AutomationSave,
+  AutomationScope
+} from '../../shared/automations.js'
 import type {
   Board,
   boardSaveSchema,
@@ -74,7 +79,7 @@ import { isInPlay } from '../../shared/worker-map.js'
 import { type WorkspaceListing, workerHome } from '../../shared/workspace.js'
 import type { AcpAgentService } from '../acp/service.js'
 import type { PullRequestWatcher } from '../automations/pull-request-events.js'
-import type { AutomationService } from '../automations/service.js'
+import { type AutomationService, automationsInScope } from '../automations/service.js'
 import type { CardService } from '../cards/service.js'
 import type { ClaudeService } from '../claude/service.js'
 import type { CodexService } from '../codex/service.js'
@@ -198,8 +203,9 @@ export class OwltoHost {
   attachAutomations(automations: AutomationService): void {
     this.automations = automations
   }
-  automationList(): Automation[] {
-    return this.requireAutomations().list()
+  automationList(scope?: AutomationScope): Automation[] {
+    const all = this.requireAutomations().list()
+    return scope ? automationsInScope(all, this.router?.snapshot().routers ?? [], scope) : all
   }
   automationSave(input: AutomationSave): Automation {
     const projectId = input.projectId

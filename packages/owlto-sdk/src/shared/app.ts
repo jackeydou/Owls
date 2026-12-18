@@ -21,7 +21,12 @@ import {
   attachmentSchema,
   type StageAttachment
 } from './attachments.js'
-import type { Automation, AutomationEnable, AutomationSave } from './automations.js'
+import type {
+  Automation,
+  AutomationEnable,
+  AutomationSave,
+  AutomationScope
+} from './automations.js'
 import { type BrowserAPI, browserSettingsSchema, defaultBrowserSettings } from './browser-panel.js'
 import {
   type Board,
@@ -327,6 +332,7 @@ export const notesViewSchema = z.enum(['cards', 'list'])
 export type NotesView = z.infer<typeof notesViewSchema>
 export const rightPanelSchema = z.enum([
   'projects',
+  'scheduled',
   'cards',
   'files',
   'browser',
@@ -921,7 +927,8 @@ export interface OwltoAPI {
 }
 /** `window.owlto.automations`: tasks that wake the Router or a worker on a schedule. */
 export interface AutomationsAPI {
-  list(): Promise<Reply<Automation[]>>
+  /** Every automation, or with a scope only the ones of one channel or the main conversation. */
+  list(scope?: AutomationScope): Promise<Reply<Automation[]>>
   /** Creates an automation (no `id`) or edits one. */
   save(input: AutomationSave): Promise<Reply<Automation>>
   setEnabled(input: AutomationEnable): Promise<Reply<Automation>>

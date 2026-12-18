@@ -1142,14 +1142,18 @@ export class RouterService implements TurnProfiles {
       ? this.routers.get(automation.target.threadId)
       : null
     const known = existing && this.local(existing) ? existing : null
-    const router =
-      known ??
-      this.createThread({
+    let router = known
+    if (!router) {
+      router = this.createThread({
         projectId:
           automation.projectId && this.host.projects().some((p) => p.id === automation.projectId)
             ? automation.projectId
             : null
       })
+      // Its own thread opens in the channel it was made in, while that channel is here.
+      const channel = automation.channelId ? this.routers.get(automation.channelId) : undefined
+      if (channel?.channel && this.local(channel)) router.channelId = channel.id
+    }
     router.title ??= titleOf(automation.name)
     router.archivedAt = null
     const at = new Date().toISOString()
@@ -1572,6 +1576,7 @@ export class RouterService implements TurnProfiles {
               ? { kind: 'router', threadId: worker.routerId }
               : { kind: 'worker', threadId: worker.routerId, workerId: worker.id },
           projectId: worker.projectId,
+          channelId: this.routers.get(worker.routerId)?.channelId ?? null,
           createdBy: 'worker'
         })
         return { automation: describeAutomation(created) }
@@ -1619,6 +1624,7 @@ export class RouterService implements TurnProfiles {
               ? { kind: 'worker', threadId: router.id, workerId: input.workerId }
               : { kind: 'router', threadId: router.id },
             projectId: router.projectId,
+            channelId: router.channelId,
             createdBy: 'router'
           })
           return { automation: describeAutomation(created) }

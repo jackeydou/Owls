@@ -6,6 +6,7 @@ import { cipher, commands, memoryRouterStore } from '../fixtures/router-store.mj
 const require = createRequire(import.meta.url)
 const {
   AutomationService,
+  automationsInScope,
   nextAutomationRun,
   OwltoError,
   renderBatch,
@@ -745,4 +746,67 @@ test('the Router and workers edit notes with edit_note', async () => {
   const missing = workerEdit.call({ noteId: 'c_9', body: 'x' })
   assert.equal(missing.ok, false)
   assert.equal(missing.text, 'This note no longer exists.')
+})
+
+test('each channel and the main conversation keep their own scheduled tasks', async () => {
+  const { router, automations, runs, tools } = app()
+  const channel = router.createChannel({ name: 'Ops', greeting: 'Hi' })
+  const schedule = { frequency: 'daily', hour: 9, minute: 0 }
+  const inChannel = automations.save({
+    name: 'Ops digest',
+    instructions: 'Summarize alerts.',
+    schedule,
+    projectId: null,
+    channelId: channel.id,
+    enabled: true
+  })
+  const inMain = automations.save({
+    name: 'Inbox',
+    instructions: 'Read mail.',
+    schedule,
+    projectId: null,
+    channelId: null,
+    enabled: true
+  })
+  // A Router in one of the channel's threads makes its own.
+  const thread = router.createThread({ projectId: null })
+  thread.channelId = channel.id
+  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
+  await waitFor(() => runs.length === 1, 'the first batch')
+  const made = JSON.parse(
+    await tools()
+      .find((t) => t.name === 'create_automation')
+      .execute({
+        name: 'Ops check',
+        instructions: 'Check ops.',
+        schedule: { frequency: 'daily', time: '10:00' }
+      })
+  )
+  const names = (scope) =>
+    automationsInScope(automations.list(), router.snapshot().routers, scope).map((a) => a.name)
+  assert.deepEqual(names({ channelId: channel.id }).sort(), ['Ops check', 'Ops digest'])
+  assert.deepEqual(names({ channelId: null }), ['Inbox'])
+  assert.equal(automations.get(made.automation.automationId).channelId, channel.id)
+
+  // The first run opens the task's own thread inside its channel.
+  await automations.runNow(inChannel.id)
+  const opened = router
+    .snapshot()
+    .routers.find((r) => r.id === automations.get(inChannel.id).target.threadId)
+  assert.equal(opened.channelId, channel.id)
+  await automations.runNow(inMain.id)
+  const main = router
+    .snapshot()
+    .routers.find((r) => r.id === automations.get(inMain.id).target.threadId)
+  assert.equal(main.channelId, null)
+  assert.deepEqual(names({ channelId: channel.id }).sort(), ['Ops check', 'Ops digest'])
+
+  // A task whose channel is gone shows in the main conversation.
+  const others = router.snapshot().routers.filter((r) => r.id !== channel.id)
+  assert.deepEqual(
+    automationsInScope(automations.list(), others, { channelId: null })
+      .map((a) => a.name)
+      .sort(),
+    ['Inbox', 'Ops check', 'Ops digest']
+  )
 })

@@ -7,7 +7,6 @@ import { failureMessage } from '../app/failures'
 import { SettingsPage } from '../app/Settings'
 import { useAppStore } from '../app/store'
 import { watchAppStore } from '../app-store/store'
-import { AutomationsView } from '../automations/AutomationsView'
 import { watchBrowser } from '../browser/store'
 import { CaptureDialog, SendCardsDialog } from '../cards/CardDialogs'
 import { CardsView } from '../cards/CardsView'
@@ -76,8 +75,6 @@ function Stage({
         <CardsView />
       ) : view === 'projects' ? (
         <ProjectsView />
-      ) : view === 'automations' ? (
-        <AutomationsView />
       ) : (
         <RouterChat key={single ? 'merged' : (threadId ?? 'new')} />
       )}

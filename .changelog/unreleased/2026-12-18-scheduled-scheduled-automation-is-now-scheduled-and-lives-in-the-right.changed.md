@@ -1,0 +1,1 @@
+- Scheduled: Automation is now Scheduled and lives in the right sidebar; in single-thread mode each channel and the main conversation list their own scheduled tasks, and Projects is back as the first right sidebar tab.

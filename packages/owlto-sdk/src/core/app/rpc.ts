@@ -13,7 +13,8 @@ import { attachmentSchema, stageAttachmentSchema } from '../../shared/attachment
 import {
   automationEnableSchema,
   automationIdSchema,
-  automationSaveSchema
+  automationSaveSchema,
+  automationScopeSchema
 } from '../../shared/automations.js'
 import {
   boardSaveSchema,
@@ -267,7 +268,9 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   handle('cards-reveal', (input) => {
     ui.revealPath(host.cardFilePath(cardIdSchema.parse(input)))
   })
-  handle('automations-list', () => host.automationList())
+  handle('automations-list', (input) =>
+    host.automationList(input === undefined ? undefined : automationScopeSchema.parse(input))
+  )
   handle('automations-save', (input) => host.automationSave(automationSaveSchema.parse(input)))
   handle('automations-enable', (input) =>
     host.automationEnable(automationEnableSchema.parse(input))

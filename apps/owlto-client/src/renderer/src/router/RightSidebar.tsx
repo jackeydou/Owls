@@ -2,6 +2,7 @@ import type { RightPanel } from '@owlto/sdk/shared/app'
 import type { Card } from '@owlto/sdk/shared/cards'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
+  AutomationIcon,
   CardsIcon,
   FileCodeIcon,
   FolderIcon,
@@ -18,6 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { useAppStore } from '../app/store'
 import { AppStorePane, AppStoreTabIcon, useAppStoreTabVisible } from '../app-store/AppStorePane'
+import { ScheduledPane } from '../automations/ScheduledPane'
 import { BrowserPane } from '../browser/BrowserPane'
 import { CardEditor, NEW_CARD } from '../cards/CardEditor'
 import { plainExcerpt } from '../cards/list-groups'
@@ -27,7 +29,6 @@ import { MiniappsPane } from '../miniapps/MiniappsPane'
 import { SimulatorPane } from '../simulator/SimulatorPane'
 import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
-import { useSingleThread } from './single-thread'
 import { useRouterStore } from './store'
 import { WorkerDetail } from './WorkerDetail'
 
@@ -148,10 +149,7 @@ export function RightSidebar() {
   // Saved tabs of features turned off fall back to Projects.
   const saved =
     (tab === 'miniapps' && !miniapps) || (tab === 'cards' && !notesOn) ? 'projects' : tab
-  // Single-thread mode lists projects in the left sidebar, so its tabs start at Files.
-  const single = useSingleThread()
-  const shown = single && saved === 'projects' ? 'files' : saved
-  const panel = worker ? null : openCardId && notesOn ? 'cards' : shown
+  const panel = worker ? null : openCardId && notesOn ? 'cards' : saved
   // One width for every tab and an open worker, so switching never resizes the sidebar.
   const { width, handle } = usePaneWidth('right', 'left')
   const appStoreTab = useAppStoreTabVisible() || panel === 'appStore'
@@ -159,15 +157,14 @@ export function RightSidebar() {
     <aside className="router-projects" style={{ width }} aria-label={t('router.rightSidebar')}>
       <header className="router-projects-head">
         <nav className="router-right-tabs" aria-label={t('router.rightSidebar')}>
-          {single ? null : (
-            <PanelTab
-              panel="projects"
-              current={panel}
-              icon={
-                panel === 'projects' ? <FolderOpenTiltIcon size={18} /> : <FolderIcon size={18} />
-              }
-            />
-          )}
+          <PanelTab
+            panel="projects"
+            current={panel}
+            icon={
+              panel === 'projects' ? <FolderOpenTiltIcon size={18} /> : <FolderIcon size={18} />
+            }
+          />
+          <PanelTab panel="scheduled" current={panel} icon={<AutomationIcon size={18} />} />
           {notesOn ? (
             <PanelTab panel="cards" current={panel} icon={<CardsIcon size={18} />} />
           ) : null}
@@ -198,6 +195,8 @@ export function RightSidebar() {
         <FileViewerPane />
       ) : panel === 'cards' ? (
         <CardsPane />
+      ) : panel === 'scheduled' ? (
+        <ScheduledPane />
       ) : (
         <ProjectsPane />
       )}
