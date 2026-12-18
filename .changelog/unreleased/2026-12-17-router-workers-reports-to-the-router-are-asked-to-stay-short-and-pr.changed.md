@@ -1,0 +1,1 @@
+- Workers: reports to the Router are asked to stay short and precise; long write-ups go into a Markdown file the user can open. (#362)
