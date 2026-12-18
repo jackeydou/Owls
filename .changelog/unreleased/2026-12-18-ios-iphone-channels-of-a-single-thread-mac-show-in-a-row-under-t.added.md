@@ -1,0 +1,1 @@
+- iPhone: channels of a single-thread Mac show in a row under the device chip; switch, send, create, rename, edit instructions, archive, and delete them from the phone. (#367)
