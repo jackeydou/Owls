@@ -301,8 +301,8 @@ export const channelSchema = z.object({
 })
 export const createChannelSchema = z.object({
   name: z.string().trim().min(1).max(CHANNEL_NAME_LIMIT),
-  /** The window's language, so the Router asks its first questions in it. */
-  locale: z.string().trim().min(1).max(35).optional()
+  /** The first question the channel shows, in the window's language. */
+  greeting: z.string().trim().min(1).max(500)
 })
 export const updateChannelSchema = z
   .object({

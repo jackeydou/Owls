@@ -123,15 +123,7 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
     text: z.string()
   }),
   /** The Mac that asked no longer wants the answer. */
-  z.object({ kind: z.literal('peer_cancel'), ...peerEvent, askId: z.string() }),
-  /** The user created this thread's channel: the Router asks what it is for. */
-  z.object({
-    kind: z.literal('channel_created'),
-    at: z.string(),
-    name: z.string(),
-    /** The user's window language, for the first questions. */
-    locale: z.string().nullable()
-  })
+  z.object({ kind: z.literal('peer_cancel'), ...peerEvent, askId: z.string() })
 ])
 export type InboxEventBody = z.infer<typeof inboxEventBodySchema>
 /** One Router Inbox event. `seq` orders events across all Routers. */

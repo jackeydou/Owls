@@ -79,7 +79,7 @@ type State = {
   loadItems(routerId: string): Promise<void>
   createThread(projectId: string | null): Promise<Router | null>
   /** Starts a channel; resolves to its inbox, or null after an error. */
-  createChannel(name: string, locale: string): Promise<Router | null>
+  createChannel(name: string, greeting: string): Promise<Router | null>
   /** Saves a channel's name or instructions; resolves true once saved. */
   updateChannel(
     routerId: string,
@@ -258,8 +258,8 @@ export const useRouterStore = create<State>((set, get) => {
       get().router(router)
       return router
     },
-    createChannel: async (name, locale) => {
-      const router = await action(() => window.owlto.createChannel({ name, locale }))
+    createChannel: async (name, greeting) => {
+      const router = await action(() => window.owlto.createChannel({ name, greeting }))
       if (!router) return null
       get().router(router)
       return router

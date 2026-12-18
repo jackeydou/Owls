@@ -97,7 +97,7 @@ export function ChannelsPane() {
 
 /** Names a new channel; once made, the window opens it and its Router asks what it is for. */
 function NewChannelDialog({ onClose }: { onClose: () => void }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const titleId = useId()
   const createChannel = useRouterStore((s) => s.createChannel)
   const [name, setName] = useState('')
@@ -109,7 +109,7 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
   async function submit() {
     if (!valid || busy) return
     setBusy(true)
-    const channel = await createChannel(name.trim(), i18n.language)
+    const channel = await createChannel(name.trim(), t('channels.greeting'))
     setBusy(false)
     if (!channel) return
     useAppStore.getState().showThread(channel.id)

@@ -263,21 +263,21 @@ async function writeTo(service, inboxId, text) {
   )
 }
 
-test('a new channel starts its first thread, whose Router asks what it is for', async () => {
+test('a new channel greets the user; the answer starts its setup thread', async () => {
   const setup = single([])
   const { service, engine } = setup
   const channels = withChannels(setup)
-  const channel = service.createChannel({ name: 'Weekly report', locale: 'zh-CN' })
+  const channel = service.createChannel({ name: 'Weekly report', greeting: 'What for?' })
   assert.equal(channel.inbox, true)
   assert.deepEqual(channel.channel, { name: 'Weekly report', instructions: null })
   assert.notEqual(service.inbox().id, channel.id, 'the main inbox is not the channel')
-  await waitFor(() => engine.runs.length === 1, 'the setup thread runs its Router')
-  const first = service.snapshot().routers.find((r) => r.channelId === channel.id)
-  assert.ok(first, 'the first thread belongs to the channel')
-  assert.match(engine.runs[0].text, /channel_created/)
-  assert.match(engine.runs[0].text, /language zh-CN/)
-  assert.match(engine.runs[0].text, /<channel name="Weekly report">/)
-  assert.ok(engine.tools.some((t) => t.name === 'update_channel_instructions'))
+  const greeting = service.items(channel.id).map((entry) => entry.item)
+  assert.deepEqual(
+    greeting.map((i) => [i.kind, i.text]),
+    [['assistant', 'What for?']],
+    'the greeting shows at once, without a model call'
+  )
+  assert.equal(engine.runs.length, 0)
 
   // The Router saves what the user agreed on, and does not read it again next batch.
   engine.onRun = async (_input, tools) => {
@@ -285,14 +285,16 @@ test('a new channel starts its first thread, whose Router asks what it is for', 
     await update.execute({ instructions: 'Write a weekly PR summary.' })
     engine.onRun = null
   }
-  // Until the channel has instructions, its messages answer the setup thread without a model call.
   await writeTo(service, channel.id, 'Summarize my PRs every Friday')
+  const first = service.snapshot().routers.find((r) => r.channelId === channel.id)
+  assert.ok(first, "the answer starts the channel's first thread")
   assert.deepEqual(
     userItems(service, first.id).map((i) => i.text),
     ['Summarize my PRs every Friday']
   )
-  assert.equal(channels.get(channel.id)?.asked.length ?? 0, 0)
-  await waitFor(() => engine.runs.length === 2, 'the answer reaches the Router')
+  await waitFor(() => engine.runs.length === 1, 'the answer reaches the Router')
+  assert.match(engine.runs[0].text, /<channel name="Weekly report">/)
+  assert.match(engine.runs[0].text, /just created/)
   await waitFor(
     () =>
       service.snapshot().routers.find((r) => r.id === channel.id).channel.instructions ===
@@ -303,9 +305,11 @@ test('a new channel starts its first thread, whose Router asks what it is for', 
     () => service.snapshot().routers.find((r) => r.id === first.id).status === 'idle',
     'idle'
   )
+  // Until it had instructions, the channel's answers went to that thread without routing.
+  assert.equal(channels.get(channel.id)?.asked.length ?? 0, 0)
   await service.send({ routerId: first.id, commandId: crypto.randomUUID(), text: 'thanks' })
-  await waitFor(() => engine.runs.length === 3, 'third batch')
-  assert.doesNotMatch(engine.runs[2].text, /<channel/, 'unchanged instructions are not repeated')
+  await waitFor(() => engine.runs.length === 2, 'second batch')
+  assert.doesNotMatch(engine.runs[1].text, /<channel/, 'unchanged instructions are not repeated')
   service.close()
 })
 
@@ -315,8 +319,8 @@ test('channel messages go to its own threads, with its instructions', async () =
   withChannels(setup, [{ action: 'new' }])
   await write('main conversation work')
   const mainThread = service.snapshot().routers.find((r) => !r.inbox && r.itemCount)
-  const channel = service.createChannel({ name: 'Docs' })
-  await waitFor(() => engine.runs.length === 2, 'setup batch')
+  const channel = service.createChannel({ name: 'Docs', greeting: 'Hi' })
+  await waitFor(() => engine.runs.length === 1, 'main batch')
   service.updateChannel({ routerId: channel.id, instructions: 'Docs only, in English.' })
   await writeTo(service, channel.id, 'Rewrite the README intro')
   const threads = service
@@ -327,8 +331,8 @@ test('channel messages go to its own threads, with its instructions', async () =
   )
   assert.ok(fresh, 'the router started a new thread in the channel')
   assert.notEqual(fresh.id, mainThread.id)
-  await waitFor(() => engine.runs.length === 3, 'the channel thread runs')
-  assert.match(engine.runs[2].text, /Docs only, in English\./)
+  await waitFor(() => engine.runs.length === 2, 'the channel thread runs')
+  assert.match(engine.runs[1].text, /Docs only, in English\./)
   assert.equal(mainThread.channelId, null)
   service.close()
 })
@@ -372,7 +376,8 @@ test('deleting a channel removes its threads too, and waits while one works', as
   const { service, engine } = setup
   withChannels(setup)
   engine.hold = true
-  const channel = service.createChannel({ name: 'Scratch' })
+  const channel = service.createChannel({ name: 'Scratch', greeting: 'Hi' })
+  void writeTo(service, channel.id, 'try things here')
   await waitFor(() => engine.runs.length === 1, 'setup batch')
   assert.throws(() => service.deleteThread(channel.id), /still working/)
   engine.release()

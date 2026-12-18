@@ -539,29 +539,24 @@ export class RouterService implements TurnProfiles {
   }
 
   /**
-   * A channel: an inbox of its own with the user's instructions for its threads. Its first
-   * thread starts at once, so the Router there asks the user what the channel is for.
+   * A channel: an inbox of its own with the user's instructions for its threads. It opens
+   * with the window's greeting, which asks what the channel is for; the user's answer starts
+   * its first thread, whose Router writes the instructions.
    */
   createChannel(input: CreateChannel): Router {
     const channel = this.createThread({ projectId: null })
     channel.inbox = true
     channel.title = input.name
     channel.channel = { name: input.name, instructions: null }
+    this.put(channel, {
+      id: crypto.randomUUID(),
+      kind: 'assistant',
+      status: 'completed',
+      text: input.greeting,
+      detail: '',
+      turnId: null
+    })
     this.changed(channel)
-    const first = this.createThread({ projectId: null })
-    first.channelId = channel.id
-    this.changed(first)
-    this.add(
-      first.id,
-      crypto.randomUUID(),
-      {
-        kind: 'channel_created',
-        at: new Date().toISOString(),
-        name: input.name,
-        locale: input.locale ?? null
-      },
-      true
-    )
     return channel
   }
 
@@ -2015,25 +2010,23 @@ export class RouterService implements TurnProfiles {
           ? event.text
           : event.kind === 'peer_cancel'
             ? null
-            : event.kind === 'channel_created'
-              ? event.name
-              : event.kind === 'user_message'
-                ? event.cards?.length
-                  ? `${event.text}\n\n${cardsText(event.cards)}`
-                  : event.text
-                : event.kind === 'forwarded' || event.kind === 'automation_run'
-                  ? event.kind === 'forwarded'
-                    ? event.text
-                    : event.instructions
-                  : event.kind === 'worker_report'
-                    ? event.report.summary
-                    : event.kind === 'worker_progress'
-                      ? event.summary
-                      : event.kind === 'worker_waiting'
-                        ? event.detail
-                        : event.kind === 'github_event'
-                          ? event.events.map((e) => e.detail).join('\n')
-                          : null
+            : event.kind === 'user_message'
+              ? event.cards?.length
+                ? `${event.text}\n\n${cardsText(event.cards)}`
+                : event.text
+              : event.kind === 'forwarded' || event.kind === 'automation_run'
+                ? event.kind === 'forwarded'
+                  ? event.text
+                  : event.instructions
+                : event.kind === 'worker_report'
+                  ? event.report.summary
+                  : event.kind === 'worker_progress'
+                    ? event.summary
+                    : event.kind === 'worker_waiting'
+                      ? event.detail
+                      : event.kind === 'github_event'
+                        ? event.events.map((e) => e.detail).join('\n')
+                        : null
       return {
         id: base,
         kind: event.kind,
@@ -2049,13 +2042,11 @@ export class RouterService implements TurnProfiles {
               deviceId: event.deviceId,
               ...('askId' in event ? { askId: event.askId } : {})
             }
-          : event.kind === 'channel_created'
-            ? {}
-            : event.kind === 'user_message'
-              ? { workerId: event.workerId }
-              : event.kind === 'automation_run'
-                ? { workerId: event.workerId, automationId: event.automationId, name: event.name }
-                : { workerId: event.workerId, goal: event.goal }),
+          : event.kind === 'user_message'
+            ? { workerId: event.workerId }
+            : event.kind === 'automation_run'
+              ? { workerId: event.workerId, automationId: event.automationId, name: event.name }
+              : { workerId: event.workerId, goal: event.goal }),
         ...(event.kind === 'forwarded'
           ? { from: event.from, note: event.note, branch: event.branch }
           : {}),

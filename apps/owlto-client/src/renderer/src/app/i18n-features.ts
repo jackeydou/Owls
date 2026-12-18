@@ -44,7 +44,9 @@ export const featuresEn = {
     'What this channel is for and how Owlto should work in it. Leave empty and Owlto asks you in the channel.',
   'channels.save': 'Save',
   'channels.saving': 'Saving…',
-  'channels.placeholder': 'Message #{{name}}'
+  'channels.placeholder': 'Message #{{name}}',
+  'channels.greeting':
+    'Hello, here in channels we can focus on specific topics or work streams. What would you like to do here?'
 }
 
 export const featuresZh: Record<keyof typeof featuresEn, string> = {
@@ -92,5 +94,6 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
     '这个频道用来做什么，Owlto 在这里应该怎么工作。留空的话 Owlto 会在频道里问你。',
   'channels.save': '保存',
   'channels.saving': '正在保存…',
-  'channels.placeholder': '发消息到 #{{name}}'
+  'channels.placeholder': '发消息到 #{{name}}',
+  'channels.greeting': '你好，在频道里我们可以专注于某个特定的主题或工作方向。你希望在这里做什么？'
 }
