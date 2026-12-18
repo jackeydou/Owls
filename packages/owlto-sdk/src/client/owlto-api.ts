@@ -137,7 +137,7 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       onChanged: (listener) => t.on('owlto:cards-changed', () => listener())
     },
     automations: {
-      list: () => t.invoke('owlto:automations-list'),
+      list: (scope) => t.invoke('owlto:automations-list', scope),
       save: (input) => t.invoke('owlto:automations-save', input),
       setEnabled: (input) => t.invoke('owlto:automations-enable', input),
       remove: (id) => t.invoke('owlto:automations-remove', id),

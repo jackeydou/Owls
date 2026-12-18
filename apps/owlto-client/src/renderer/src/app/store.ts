@@ -120,10 +120,10 @@ type State = {
   /**
    * `chat` and `map` are the same space at two distances; `cards` is the user's
    * knowledge library and boards; `projects` lists the Workspace and the projects;
-   * `automations` lists scheduled tasks; `settings` replaces the whole window.
+   * `settings` replaces the whole window.
    */
   view: State['lastView'] | 'settings'
-  guideReturn: 'chat' | 'map' | 'cards' | 'projects' | 'automations'
+  guideReturn: 'chat' | 'map' | 'cards' | 'projects'
   showGuide(): void
   leaveGuide(done?: boolean): Promise<void>
   updateGuide(
@@ -177,8 +177,6 @@ type State = {
   showCards(): void
   /** Lists the Workspace and every project as cards. */
   showProjects(): void
-  /** Lists the scheduled automations. */
-  showAutomations(): void
   focusProject(projectId: string | null): void
   clearError(): void
   /** Opens the folder picker. Resolves to the project's id, or null when canceled. */
@@ -627,9 +625,6 @@ export const useAppStore = create<State>((set, get) => {
     // Lists every device's projects, so it keeps whichever device the window shows.
     showProjects: () => {
       set({ view: 'projects', error: null })
-    },
-    showAutomations: () => {
-      set({ view: 'automations', error: null })
     },
     focusProject: (projectId) => set({ routerProjectId: routerProject(projectId) }),
     clearError: () => set({ error: null }),

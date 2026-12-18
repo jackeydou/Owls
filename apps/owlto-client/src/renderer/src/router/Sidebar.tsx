@@ -1,6 +1,5 @@
 import type { Router } from '@owlto/sdk/shared/app'
 import {
-  AutomationIcon,
   CardsIcon,
   FolderIcon,
   GaugeIcon,
@@ -23,7 +22,6 @@ import { UsagePanel } from '../usage/UsagePanel'
 import { UsageSummary } from '../usage/UsageSummary'
 import { byRecent, threadTitle, useThreadTitle } from './activity'
 import { ChannelsPane, useCurrentChannel } from './Channels'
-import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
 import { useSingleThread } from './single-thread'
 import './single-thread.css'
@@ -160,12 +158,10 @@ export function Sidebar() {
   const onMap = useAppStore((s) => s.view === 'map')
   const onCards = useAppStore((s) => s.view === 'cards')
   const onProjects = useAppStore((s) => s.view === 'projects')
-  const onAutomations = useAppStore((s) => s.view === 'automations')
   const onChat = useAppStore((s) => s.view === 'chat')
   const notesOn = useAppStore((s) => s.settings.features.notes)
   const drafting = useAppStore((s) => s.view === 'chat' && s.threadId === null)
-  const { showChat, showMap, showCards, showProjects, showAutomations, showSettings, newThread } =
-    useAppStore()
+  const { showChat, showMap, showCards, showProjects, showSettings, newThread } = useAppStore()
   const routers = useRouterStore((s) => s.routers)
   const workers = useRouterStore((s) => s.workers)
   const single = useSingleThread()
@@ -262,19 +258,9 @@ export function Sidebar() {
           <kbd>⌘ K</kbd>
         </button>
       ) : null}
-      <button
-        type="button"
-        className="router-sidebar-item router-sidebar-action"
-        aria-current={onAutomations || undefined}
-        onClick={showAutomations}
-      >
-        <AutomationIcon size={17} />
-        <span>{t('automations.title')}</span>
-      </button>
       {single ? (
         <div className="router-sidebar-threads router-sidebar-single owlto-scrollbar-none">
           <ChannelsPane />
-          <ProjectsPane foldedByDefault localOnly />
         </div>
       ) : (
         <div className="router-sidebar-threads owlto-scrollbar-none">

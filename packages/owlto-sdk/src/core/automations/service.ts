@@ -1,8 +1,10 @@
+import type { Router } from '../../shared/app.js'
 import {
   AUTOMATION_LIMIT,
   type Automation,
   type AutomationSave,
   type AutomationSchedule,
+  type AutomationScope,
   type AutomationTarget,
   nextAutomationRun
 } from '../../shared/automations.js'
@@ -38,6 +40,8 @@ export type AgentAutomation = {
   schedule: AutomationSchedule
   target: AutomationTarget
   projectId: string | null
+  /** The thread's channel, so the automation stays in that channel's list. */
+  channelId: string | null
   createdBy: 'router' | 'worker'
 }
 
@@ -99,7 +103,7 @@ export class AutomationService {
     return this.list().filter((a) => a.target.threadId === threadId)
   }
 
-  /** Creates or edits an automation from the Automation page. */
+  /** Creates or edits an automation from the Scheduled list. */
   save(input: AutomationSave): Automation {
     const now = this.now()
     const existing = input.id ? this.automations.get(input.id) : undefined
@@ -125,6 +129,7 @@ export class AutomationService {
           schedule: input.schedule,
           target: { kind: 'router', threadId: null },
           projectId: input.projectId,
+          channelId: input.channelId,
           enabled: input.enabled,
           createdBy: 'user',
           nextRunAt: input.enabled ? nextAutomationRun(input.schedule, now).toISOString() : null,
@@ -151,6 +156,7 @@ export class AutomationService {
       schedule: input.schedule,
       target: input.target,
       projectId: input.projectId,
+      channelId: input.channelId,
       enabled: true,
       createdBy: input.createdBy,
       nextRunAt: nextAutomationRun(input.schedule, now).toISOString(),
@@ -337,6 +343,25 @@ export class AutomationService {
     }
     this.arm()
   }
+}
+
+/**
+ * The automations of one channel, or of the main conversation (a null channel). One that
+ * has a thread belongs to that thread's channel; one whose channel is gone falls back to
+ * the main conversation, so it never disappears from every list.
+ */
+export function automationsInScope(
+  automations: Automation[],
+  routers: Router[],
+  scope: AutomationScope
+): Automation[] {
+  const byId = new Map(routers.map((router) => [router.id, router]))
+  const channelOf = (automation: Automation) => {
+    const thread = automation.target.threadId ? byId.get(automation.target.threadId) : undefined
+    const id = thread ? thread.channelId : automation.channelId
+    return id && byId.get(id)?.channel ? id : null
+  }
+  return automations.filter((automation) => channelOf(automation) === scope.channelId)
 }
 
 function newId(): string {

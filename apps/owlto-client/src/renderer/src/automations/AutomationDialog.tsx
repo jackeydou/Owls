@@ -91,6 +91,7 @@ export function AutomationDialog({ editing, onClose }: { editing: Editing; onClo
         instructions,
         schedule: scheduleOf(fields),
         projectId: ownThread ? projectId : (existing?.projectId ?? null),
+        channelId: editing.kind === 'new' ? editing.channelId : editing.automation.channelId,
         enabled: existing?.enabled ?? true
       })
       onClose()

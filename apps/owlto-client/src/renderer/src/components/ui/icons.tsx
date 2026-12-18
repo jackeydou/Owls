@@ -138,7 +138,7 @@ export const CardPlusIcon = createIcon(
     <line x1="5.5" y1="7.5" x2="9.5" y2="7.5" />
   </g>
 )
-/** The Automation page's clock; the user picked this glyph. */
+/** The Scheduled tab's clock; the user picked this glyph. */
 export const AutomationIcon = createIcon(
   'Automation',
   'outline',
@@ -729,6 +729,13 @@ export const HomeIcon = createIcon(
   <g>
     <path d="M2.5 7.25 L8 2.75 L13.5 7.25" />
     <path d="M4 6.25 V13.25 H12 V6.25" />
+  </g>
+)
+export const PlayIcon = createIcon(
+  'Play',
+  'outline',
+  <g>
+    <path d="M5.25 3.6 C5.25 2.98 5.92 2.6 6.45 2.92 L12.6 7.32 C13.1 7.64 13.1 8.36 12.6 8.68 L6.45 13.08 C5.92 13.4 5.25 13.02 5.25 12.4 Z" />
   </g>
 )
 export const StopIcon = createIcon(

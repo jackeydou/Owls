@@ -69,6 +69,11 @@ export const automationSchema = z.object({
   target: automationTargetSchema,
   /** The new thread's project when the automation opens its own thread; null is the workspace. */
   projectId: z.string().nullable(),
+  /**
+   * The single-thread channel it was made in, whose list shows it and where its own thread
+   * opens; null is the main conversation. Once it has a thread, that thread's channel counts.
+   */
+  channelId: z.string().nullable().default(null),
   enabled: z.boolean(),
   createdBy: z.enum(['user', 'router', 'worker']),
   /** Null while the automation is paused. */
@@ -89,10 +94,17 @@ export const automationSaveSchema = z
     instructions,
     schedule: automationScheduleSchema,
     projectId: z.string().min(1).max(200).nullable(),
+    /** Read on create only: an automation stays in the channel it was made in. */
+    channelId: z.string().min(1).max(200).nullable(),
     enabled: z.boolean()
   })
   .strict()
 export type AutomationSave = z.infer<typeof automationSaveSchema>
+/** Which automations a list holds: one channel's, or the main conversation's (null). */
+export const automationScopeSchema = z
+  .object({ channelId: z.string().min(1).max(200).nullable() })
+  .strict()
+export type AutomationScope = z.infer<typeof automationScopeSchema>
 export const automationIdSchema = z.string().min(1).max(64)
 export const automationEnableSchema = z
   .object({ id: automationIdSchema, enabled: z.boolean() })

@@ -58,7 +58,10 @@ export {
   PullRequestWatcher,
   pullRequestChanges
 } from '@owlto/sdk/core/automations/pull-request-events.js'
-export { AutomationService } from '@owlto/sdk/core/automations/service.js'
+export {
+  AutomationService,
+  automationsInScope
+} from '@owlto/sdk/core/automations/service.js'
 export { AutomationStore } from '@owlto/sdk/core/automations/store.js'
 export { CdpGate } from '@owlto/sdk/core/browser/cdp-gate.js'
 export { BROWSER_RESULT_LIMIT, runBrowserCode } from '@owlto/sdk/core/browser/run-code.js'
