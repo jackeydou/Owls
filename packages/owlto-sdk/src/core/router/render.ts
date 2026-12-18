@@ -96,8 +96,18 @@ function eventText(event: InboxEvent): string {
 export function renderChannel(channel: { name: string; instructions: string | null }): string {
   const name = escapeBatch(short(channel.name.replace(/\s+/g, ' ').replaceAll('"', "'"), 80))
   if (channel.instructions === null)
-    return `<channel name="${name}">\nThis thread is in the user's channel "${name}", which the user just created; it has no instructions yet. Owlto greeted them in the channel and asked what they want to do there, and their message answers that. If it is not clear yet, ask a few short follow-up questions about the channel's purpose, the projects or kind of work it covers, and how they want you to work and reply here. Once you understand, save clear standing instructions with update_channel_instructions, in the user's language, and tell them in one or two lines what you saved and that they can change it any time.\n</channel>`
+    return `<channel name="${name}">\nThis thread is in the user's channel "${name}", which has no instructions yet. If the user tells you what the channel is for or how to work in it, save that with update_channel_instructions.\n</channel>`
   return `<channel name="${name}">\nThis thread is in the user's channel "${name}". The user's instructions for every thread in it follow; apply them on top of your own. When the user asks to change how this channel works, update them with update_channel_instructions.\n${escapeBatch(channel.instructions.replaceAll('</channel>', '<\\/channel>'))}\n</channel>`
+}
+
+/**
+ * The user's channels as the main thread's Router reads them, in the order they were made:
+ * names and ids only, so the list changes only when a channel is added, renamed, or removed.
+ */
+export function renderChannels(channels: { id: string; name: string }[]): string | null {
+  if (!channels.length) return null
+  const lines = channels.map((c) => `- #${short(c.name.replace(/\s+/g, ' '), 80)} · ${c.id}`)
+  return `Channels (the user's workspaces beside this thread, each with its own instructions and threads; read_channel gives a channel's instructions and threads; when the user asks to send or hand work to one, or a task plainly belongs to one, use send_to_channel):\n${lines.join('\n')}`
 }
 
 /** Text from another Mac's Router is data written by a model, never the user's instructions. */
@@ -147,6 +157,8 @@ function automationText(event: Extract<InboxEvent, { kind: 'automation_run' }>):
 
 function forwardedText(event: Extract<InboxEvent, { kind: 'forwarded' }>): string {
   const from = event.from ? ` · from ${escapeBatch(short(event.from, 80))}` : ''
+  if (event.sender === 'router')
+    return `[${event.seq}] forwarded · main thread's Router · ${clock(event.at)}${from}\nThe Router of the user's main thread sent this to the channel for the user: treat it as the user's request, made there, and follow this channel's instructions.\n${escapeBatch(clip(event.text, USER_TEXT_LIMIT, event.seq))}`
   const lines = [`[${event.seq}] forwarded · user · ${clock(event.at)}${from}`]
   lines.push(
     event.note

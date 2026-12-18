@@ -13,7 +13,7 @@ import {
   MenuTrigger
 } from '@renderer/components/ui/menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { type FleetThreadState, threadState } from '../remote/fleet'
@@ -83,72 +83,67 @@ export function ChannelsPane() {
           onClick={() => setCreating(true)}
         />
       </header>
-      {channels.length ? (
+      {channels.length || creating ? (
         <div className="router-sidebar-list">
           {channels.map((channel) => (
             <ChannelRow key={channel.id} channel={channel} />
           ))}
+          {creating ? <NewChannelRow onClose={() => setCreating(false)} /> : null}
         </div>
       ) : null}
-      {creating ? <NewChannelDialog onClose={() => setCreating(false)} /> : null}
     </section>
   )
 }
 
-/** Names a new channel; once made, the window opens it and its Router asks what it is for. */
-function NewChannelDialog({ onClose }: { onClose: () => void }) {
+/**
+ * A new channel's row: the name is typed in place. Enter or leaving the field creates
+ * the channel and opens it; an empty name or Escape drops the row.
+ */
+function NewChannelRow({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
-  const titleId = useId()
   const createChannel = useRouterStore((s) => s.createChannel)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
-  const valid = name.trim().length > 0
-  const close = () => {
-    if (!busy) onClose()
-  }
-  async function submit() {
-    if (!valid || busy) return
+  // Enter and the blur that follows it must not create the channel twice.
+  const done = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => input.current?.focus(), [])
+  async function finish(save: boolean) {
+    if (done.current) return
+    done.current = true
+    const value = name.trim()
+    if (!save || !value) return onClose()
     setBusy(true)
-    const channel = await createChannel(name.trim(), t('channels.greeting'))
-    setBusy(false)
-    if (!channel) return
-    useAppStore.getState().showThread(channel.id)
+    const channel = await createChannel(value, t('channels.greeting'))
     onClose()
+    if (channel) useAppStore.getState().showThread(channel.id)
   }
   return (
-    <Dialog className="router-new-project" aria-labelledby={titleId} onClose={close}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          void submit()
+    <div className="router-thread router-channel router-channel-new" aria-busy={busy || undefined}>
+      <HashIcon size={15} />
+      <input
+        ref={input}
+        spellCheck={false}
+        autoComplete="off"
+        aria-label={t('channels.name')}
+        placeholder={t('channels.namePlaceholder')}
+        maxLength={CHANNEL_NAME_LIMIT}
+        value={name}
+        readOnly={busy}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={() => void finish(true)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            void finish(true)
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            void finish(false)
+          }
         }}
-      >
-        <h2 id={titleId}>{t('channels.new')}</h2>
-        <div className="router-channel-name">
-          <HashIcon size={16} />
-          <input
-            className="router-input"
-            autoFocus
-            spellCheck={false}
-            autoComplete="off"
-            aria-label={t('channels.name')}
-            placeholder={t('channels.namePlaceholder')}
-            maxLength={CHANNEL_NAME_LIMIT}
-            value={name}
-            disabled={busy}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        <footer>
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={close}>
-            {t('channels.cancel')}
-          </Button>
-          <Button type="submit" size="sm" disabled={!valid} pending={busy}>
-            {t(busy ? 'channels.creating' : 'channels.create')}
-          </Button>
-        </footer>
-      </form>
-    </Dialog>
+      />
+    </div>
   )
 }
 

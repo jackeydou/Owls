@@ -1,0 +1,1 @@
+- Channels: a new channel is set up by its message router, which saves the instructions from the user's answer instead of starting a work thread; archiving a channel archives its threads too. (#365)

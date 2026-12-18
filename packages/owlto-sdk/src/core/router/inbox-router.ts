@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Router, SessionItem, ThreadItem } from '../../shared/app.js'
 import type { MemoryProvider } from '../../shared/memory.js'
 import type { RouterWorker } from '../../shared/router.js'
+import { CHANNEL_INSTRUCTIONS_LIMIT } from '../../shared/router.js'
 import type { ThreadTitleSettings } from '../../shared/thread-titles.js'
 import type { UsageEntry } from '../../shared/usage-stats.js'
 import type { RouterEngine } from './engine.js'
@@ -26,6 +27,14 @@ Do not guess. If the message is vague and two threads could fit, or it could be 
 export const INBOX_SUMMARY_INSTRUCTIONS = `You keep the notes of Owlto's message router, which places the user's messages in threads. You get your current MEMORY.md and one day's routing log. Reply with JSON only: {"summary":"...","memory":"..."}.
 summary: Markdown, at most 15 lines: what the user worked on that day, grouped by thread (thread id and what it is about), and any routing the user had to clarify.
 memory: the full new MEMORY.md, at most 3000 characters, Markdown. Keep only what helps route future messages: which thread or project holds which kind of work, the user's words for things, and patterns from questions you had to ask. Drop threads that look finished and stale facts. Never store secrets.`
+
+/**
+ * Added to a channel's routing prompt while the channel has no instructions: the router sets
+ * the channel up itself, so no work thread has to.
+ */
+export const CHANNEL_SETUP_INSTRUCTIONS = `This channel is new and has no instructions yet. When it was created, Owlto asked the user what they want to do here. Besides the usual actions you may reply:
+{"action":"instructions","instructions":"...","reply":"..."} when the message tells what the channel is for (its purpose, the kind of work or projects it covers, how the user wants work done or replies written here) rather than asking for a piece of work now. instructions: clear standing rules for every thread in the channel, in Markdown, in the user's language, from what they said only. reply: one or two lines to the user in their language saying what you saved and that they can change it from the channel menu.
+If the message hints at a purpose too vaguely to write instructions, use "ask" with a short question. If it asks for a piece of work, route it as usual ("new" or "forward") and leave the instructions for later.`
 
 const ROUTER_TIMEOUT_MS = 30_000
 const SUMMARY_TIMEOUT_MS = 120_000
@@ -59,6 +68,8 @@ export type InboxDecision =
   | { action: 'new' }
   | { action: 'forward'; threadId: string }
   | { action: 'ask'; question: string; options: string[] }
+  /** Only in a channel without instructions: the message says what the channel is for. */
+  | { action: 'instructions'; instructions: string; reply: string }
 
 /** A message waiting on the user's answer to the router's question. */
 export const pendingInboxSchema = z.object({
@@ -78,6 +89,11 @@ const decisionSchema = z.discriminatedUnion('action', [
     action: z.literal('ask'),
     question: z.string().min(1),
     options: z.array(z.string()).default([])
+  }),
+  z.object({
+    action: z.literal('instructions'),
+    instructions: z.string().trim().min(1),
+    reply: z.string().trim().min(1)
   })
 ])
 const summarySchema = z.object({ summary: z.string(), memory: z.string() })
@@ -98,10 +114,22 @@ function jsonBody(text: string): unknown {
  * The decision in the router's reply. A thread it names must be one it was shown; anything
  * else is no decision, so the caller falls back instead of acting on stray text.
  */
-export function parseDecision(text: string, threadIds: ReadonlySet<string>): InboxDecision | null {
+export function parseDecision(
+  text: string,
+  threadIds: ReadonlySet<string>,
+  setup = false
+): InboxDecision | null {
   const parsed = decisionSchema.safeParse(jsonBody(text))
   if (!parsed.success) return null
   const decision = parsed.data
+  if (decision.action === 'instructions')
+    return setup
+      ? {
+          action: 'instructions',
+          instructions: decision.instructions.slice(0, CHANNEL_INSTRUCTIONS_LIMIT),
+          reply: decision.reply.slice(0, 1000)
+        }
+      : null
   if (decision.action === 'forward')
     return threadIds.has(decision.thread) ? { action: 'forward', threadId: decision.thread } : null
   if (decision.action === 'ask') {
@@ -279,7 +307,9 @@ export class InboxRouter {
       const engine = this.deps.engine({ provider, model, tools: [] })
       if ('code' in engine) continue
       const reply = await this.run(engine, provider, text, this.deps.timeoutMs ?? ROUTER_TIMEOUT_MS)
-      return reply === null ? null : parseDecision(reply, ids)
+      return reply === null
+        ? null
+        : parseDecision(reply, ids, request.channel?.instructions === null)
     }
     return null
   }
@@ -310,7 +340,7 @@ export class InboxRouter {
       parts.splice(
         1,
         0,
-        `## Channel\nThe user wrote in their channel "${clip(request.channel.name, 80)}"; the threads are this channel's.${request.channel.instructions ? `\nWhat the channel is for:\n${Array.from(request.channel.instructions).slice(0, MEMORY_LIMIT).join('')}` : ''}`
+        `## Channel\nThe user wrote in their channel "${clip(request.channel.name, 80)}"; the threads are this channel's.${request.channel.instructions ? `\nWhat the channel is for:\n${Array.from(request.channel.instructions).slice(0, MEMORY_LIMIT).join('')}` : `\n${CHANNEL_SETUP_INSTRUCTIONS}`}`
       )
     if (request.pending)
       parts.push(

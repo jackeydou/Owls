@@ -27,3 +27,52 @@ export function updateChannelTool(
     run
   )
 }
+
+const channelRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe("The channel's id from the Channels list, or its name.")
+
+const readChannelInput = z.object({ channel: channelRef }).strict()
+
+/** Lets the main thread's Router read a channel's instructions and recent threads. */
+export function readChannelTool(
+  run: (input: z.infer<typeof readChannelInput>) => unknown
+): RouterTool {
+  return defineTool(
+    'read_channel',
+    'Read channel',
+    "Read one of the user's channels, listed under Channels: its full instructions (null when not set up yet) and its most recent threads with their status, workers, and latest messages. Use it to tell whether a task belongs there, or before send_to_channel.",
+    readChannelInput,
+    run
+  )
+}
+
+const sendToChannelInput = z
+  .object({
+    channel: channelRef,
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(8000)
+      .describe(
+        "What the channel should do, written as the user's request with everything it needs: the channel's threads cannot read this thread."
+      )
+  })
+  .strict()
+
+/** Lets the main thread's Router send work to one of the user's channels. */
+export function sendToChannelTool(
+  run: (input: z.infer<typeof sendToChannelInput>) => unknown
+): RouterTool {
+  return defineTool(
+    'send_to_channel',
+    'Send to channel',
+    "Send a message to one of the user's channels, listed under Channels. The channel's message router puts it in one of its threads or starts a new one, whose Router works on it with the channel's instructions. Use it when the user asks to send or hand work to a channel, or when a task plainly belongs to one; then tell the user it went there instead of doing it here.",
+    sendToChannelInput,
+    run
+  )
+}

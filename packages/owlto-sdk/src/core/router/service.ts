@@ -11,6 +11,7 @@ import type {
 } from '../../shared/app.js'
 import { type Automation, scheduleFromInput } from '../../shared/automations.js'
 import { type AttachedCard, attachedCardSchema, type Card } from '../../shared/cards.js'
+import { channelsOf } from '../../shared/conversation.js'
 import type { TaskPreview } from '../../shared/file-preview.js'
 import type { AgentPullRequest } from '../../shared/github.js'
 import type { ProjectGitRefs } from '../../shared/projects.js'
@@ -67,7 +68,7 @@ import type { RouterMemory } from '../memory/service.js'
 import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
 import { batchAgents } from './agent-choice.js'
-import { updateChannelTool } from './channel-tool.js'
+import { readChannelTool, sendToChannelTool, updateChannelTool } from './channel-tool.js'
 import type { RouterCredentials } from './credentials.js'
 import { type RouterDevices, renderDevices, suggestDeviceTool } from './devices.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
@@ -87,6 +88,7 @@ import {
   escapeBatch,
   renderBatch,
   renderChannel,
+  renderChannels,
   renderProjects,
   renderState
 } from './render.js'
@@ -668,41 +670,35 @@ export class RouterService implements TurnProfiles {
       await router?.record(`"${clipLine(input.text)}" → ${owner.id} (named worker)`)
       return this.deliver(owner, input, cards)
     }
-    const threads = [...this.routers.values()]
-      .filter(
-        (r) =>
-          this.local(r) &&
-          !r.inbox &&
-          !r.archivedAt &&
-          r.itemCount > 0 &&
-          (r.channelId ?? null) === channelId
-      )
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
-      .slice(0, INBOX_THREADS)
+    const threads = this.placeable(channelId)
     const pending = (await router?.pending()) ?? null
-    // Until a channel has instructions, its messages answer the setup questions in its first thread.
-    const setup =
-      inbox.channel?.instructions === null
-        ? [...this.routers.values()]
-            .filter((r) => r.channelId === channelId && !r.archivedAt && this.local(r))
-            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))[0]
-        : undefined
-    const decision: InboxDecision | null = setup
-      ? { action: 'forward', threadId: setup.id }
-      : threads.length || pending
+    // A channel without instructions asks its router even with no threads: the message may set it up.
+    const setup = inbox.channel?.instructions === null
+    const decision: InboxDecision | null =
+      threads.length || pending || setup
         ? ((await router?.decide({
             message: input.text,
-            threads: inboxThreads(
-              threads,
-              (r) => this.log(r).after(-1),
-              (r) => this.pool.list(r.id),
-              (id) => this.host.projects().find((p) => p.id === id)?.name ?? null
-            ),
+            threads: this.inboxThreadsOf(threads),
             pending,
             ...(inbox.channel ? { channel: inbox.channel } : {})
           })) ?? null)
         : { action: 'new' }
     if (this.closed) return
+    if (decision?.action === 'instructions' && inbox.channel) {
+      inbox.channel = { ...inbox.channel, instructions: decision.instructions }
+      this.put(inbox, {
+        id: crypto.randomUUID(),
+        kind: 'assistant',
+        status: 'completed',
+        text: decision.reply,
+        detail: '',
+        turnId: null
+      })
+      this.changed(inbox)
+      await router?.setPending(null)
+      await router?.record(`"${clipLine(input.text)}" set the channel's instructions`)
+      return
+    }
     if (decision?.action === 'ask') {
       this.put(inbox, {
         id: crypto.randomUUID(),
@@ -752,6 +748,149 @@ export class RouterService implements TurnProfiles {
     this.put(inbox, { ...item, mirror: true })
     await router?.record(`"${clipLine(input.text)}" → ${target.id} (${how})`)
     return this.deliver(target, input, cards)
+  }
+
+  /** The threads a message may go to: the main conversation's, or one channel's, most recent first. */
+  private placeable(channelId: string | null): Router[] {
+    return [...this.routers.values()]
+      .filter(
+        (r) =>
+          this.local(r) &&
+          !r.inbox &&
+          !r.archivedAt &&
+          r.itemCount > 0 &&
+          (r.channelId ?? null) === channelId
+      )
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
+      .slice(0, INBOX_THREADS)
+  }
+
+  private inboxThreadsOf(threads: Router[]) {
+    return inboxThreads(
+      threads,
+      (r) => this.log(r).after(-1),
+      (r) => this.pool.list(r.id),
+      (id) => this.host.projects().find((p) => p.id === id)?.name ?? null
+    )
+  }
+
+  /** Whether a thread's Router sees the user's channels: a main-conversation thread in single-thread mode. */
+  private seesChannels(router: Router): boolean {
+    return (
+      this.singleThread() &&
+      !router.inbox &&
+      !router.channelId &&
+      this.local(router) &&
+      this.channels().length > 0
+    )
+  }
+
+  private channels(): Router[] {
+    return channelsOf([...this.routers.values()].filter((r) => this.local(r)))
+  }
+
+  /** Adds the user's channels to a main-conversation thread's context. */
+  private withChannels(text: string, router: Router): string {
+    if (!this.seesChannels(router)) return text
+    const list = renderChannels(
+      this.channels().flatMap((r) => (r.channel ? [{ id: r.id, name: r.channel.name }] : []))
+    )
+    return list ? `${text}\n${list}` : text
+  }
+
+  /** A channel by its id or name, as a Router names it. */
+  private findChannel(ref: string): Router | undefined {
+    const wanted = ref.trim().replace(/^#/, '').toLowerCase()
+    return this.channels().find(
+      (r) => r.id === ref.trim() || r.channel?.name.trim().toLowerCase() === wanted
+    )
+  }
+
+  /** The read_channel tool: a channel's instructions and its recent threads. */
+  private readChannel(input: { channel: string }) {
+    const channel = this.findChannel(input.channel)
+    if (!channel?.channel)
+      return { found: false as const, error: `No channel "${input.channel}" in the Channels list.` }
+    return {
+      found: true as const,
+      id: channel.id,
+      name: channel.channel.name,
+      instructions: channel.channel.instructions,
+      threads: this.inboxThreadsOf(this.placeable(channel.id))
+    }
+  }
+
+  /**
+   * The send_to_channel tool: the message shows in the channel as sent from this thread, and the
+   * channel's message router places it in one of its threads or a new one, whose Router gets it.
+   */
+  private async sendToChannel(
+    routerId: string,
+    input: { channel: string; text: string }
+  ): Promise<{ sent: true; channel: string } | { sent: false; error: string }> {
+    const source = this.routers.get(routerId)
+    if (!source || !this.local(source)) return { sent: false, error: 'This thread is gone.' }
+    const channel = this.findChannel(input.channel)
+    if (!channel?.channel)
+      return { sent: false, error: `No channel "${input.channel}" in the Channels list.` }
+    const info = channel.channel
+    const id = crypto.randomUUID()
+    const item: SessionItem = {
+      id,
+      kind: 'forward',
+      status: 'completed',
+      text: input.text,
+      detail: '',
+      turnId: null,
+      forward: { routerId: source.id, title: source.title, workerId: null, branch: null }
+    }
+    this.put(channel, item)
+    this.changed(channel)
+    const place = async () => {
+      if (this.closed) return
+      const router = this.inboxRouter?.channel(channel.id) ?? null
+      const threads = this.placeable(channel.id)
+      // Only forward or new: a question would go to the user, who did not write this message.
+      const decision = threads.length
+        ? await router?.decide({
+            message: input.text,
+            threads: this.inboxThreadsOf(threads),
+            pending: null,
+            // Without instructions the channel's router could set them up, which needs the user.
+            ...(info.instructions !== null ? { channel: info } : {})
+          })
+        : null
+      if (this.closed) return
+      let target = decision?.action === 'forward' ? this.routers.get(decision.threadId) : undefined
+      if (!target || target.channelId !== channel.id) {
+        target = this.createThread({ projectId: null })
+        target.channelId = channel.id
+      }
+      target.title ??= titleOf(input.text)
+      target.archivedAt = null
+      this.put(channel, { ...item, mirror: true })
+      this.put(target, item)
+      await router?.record(`"${clipLine(input.text)}" from the main thread → ${target.id}`)
+      this.add(
+        target.id,
+        id,
+        {
+          kind: 'forwarded',
+          at: new Date().toISOString(),
+          from: source.title,
+          sender: 'router',
+          note: null,
+          text: input.text,
+          branch: null,
+          artifacts: []
+        },
+        true
+      )
+    }
+    this.routing = this.routing.then(place).catch((error) => {
+      console.warn('[inbox] could not send to a channel:', (error as Error).message)
+    })
+    return { sent: true, channel: info.name }
   }
 
   /**
@@ -920,6 +1059,16 @@ export class RouterService implements TurnProfiles {
     const router = this.ownRouter(input.routerId)
     const archivedAt = input.archived ? (router.archivedAt ?? new Date().toISOString()) : null
     if (archivedAt === router.archivedAt) return
+    // A channel takes its threads along; unarchiving brings back only those it took, so a
+    // thread the user archived on its own stays archived.
+    const previous = router.archivedAt
+    if (router.channel)
+      for (const thread of this.routers.values()) {
+        if (thread.channelId !== router.id || !this.local(thread)) continue
+        if (archivedAt ? thread.archivedAt !== null : thread.archivedAt !== previous) continue
+        thread.archivedAt = archivedAt
+        this.changed(thread)
+      }
     router.archivedAt = archivedAt
     this.changed(router)
   }
@@ -1684,13 +1833,16 @@ export class RouterService implements TurnProfiles {
     const state = this.needsState(router, router.engine, history) ? this.stateOf(router) : null
     // A context that starts without this thread's history reads memory once, frozen there.
     const memory = !history || state ? this.memory.injection(router.projectId) : null
-    const projects = this.withPeers(
-      renderProjects(
-        this.host.projects(),
-        router.projectId,
-        this.connectedAgents(),
-        this.host.settings().agentTiers
-      )
+    const projects = this.withChannels(
+      this.withPeers(
+        renderProjects(
+          this.host.projects(),
+          router.projectId,
+          this.connectedAgents(),
+          this.host.settings().agentTiers
+        )
+      ),
+      router
     )
     // A context that gets the state reads the list there.
     const newProjects = !state && projects !== router.projectsShown ? projects : null
@@ -1848,6 +2000,7 @@ export class RouterService implements TurnProfiles {
     const notes = this.activeNotes() !== null
     const peers = this.peers?.active() ?? null
     const handoff = this.handoffReady()
+    const channels = this.seesChannels(router)
     // The next-thread default does not touch a thread that already has its own agent.
     const { engine: _next, model: _nextModel, ...shared } = settings
     const key = JSON.stringify([
@@ -1857,7 +2010,8 @@ export class RouterService implements TurnProfiles {
       memory,
       notes,
       peers?.key ?? null,
-      handoff
+      handoff,
+      channels
     ])
     const cached = this.engines.get(router.id)
     if (cached?.key === key) return cached.engine
@@ -1907,6 +2061,12 @@ export class RouterService implements TurnProfiles {
           : []),
         ...(peers && this.peers ? this.peers.tools(router.id) : []),
         ...(handoff ? [suggestDeviceTool((input) => this.suggestDevice(router.id, input))] : []),
+        ...(channels
+          ? [
+              readChannelTool((input) => this.readChannel(input)),
+              sendToChannelTool((input) => this.sendToChannel(router.id, input))
+            ]
+          : []),
         ...(router.channelId
           ? [
               updateChannelTool((input) =>
@@ -2178,13 +2338,16 @@ export class RouterService implements TurnProfiles {
   }
   private stateOf(router: Router, trimmed = false): string {
     const list = this.host.projects()
-    const projects = this.withPeers(
-      renderProjects(
-        list,
-        router.projectId,
-        this.connectedAgents(),
-        this.host.settings().agentTiers
-      )
+    const projects = this.withChannels(
+      this.withPeers(
+        renderProjects(
+          list,
+          router.projectId,
+          this.connectedAgents(),
+          this.host.settings().agentTiers
+        )
+      ),
+      router
     )
     const workers = renderState(this.pool.list(router.id), (worker) =>
       list.length ? this.pool.projectName(worker) : null

@@ -96,6 +96,8 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
     at: z.string(),
     /** The source thread's title. */
     from: z.string().nullable(),
+    /** `router` when the main thread's Router sent it to a channel with send_to_channel. */
+    sender: z.literal('router').optional(),
     note: z.string().nullable(),
     text: z.string(),
     /** Set when a worker's result was forwarded; this Router may build on that worker. */

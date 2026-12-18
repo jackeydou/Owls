@@ -1,0 +1,1 @@
+- Channels: main-thread Routers see the user's channels and can read one with read_channel and hand work to one with send_to_channel, which the channel's message router places in its threads. (#365)
