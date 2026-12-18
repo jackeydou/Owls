@@ -1,0 +1,1 @@
+- Channels: a new channel is named in place in the sidebar; Enter or leaving the field creates it, an empty name cancels. (#365)

@@ -24,15 +24,26 @@
   height: 30px;
 }
 
-.router-channel-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 0;
-  color: var(--color-muted-foreground);
+/* The new channel's row: a field in place of the name, with the field focus border. */
+.router-channel-new,
+.router-channel-new:hover {
+  background: var(--color-card);
+  /* Inset, so the sidebar list's edges never clip it. */
+  box-shadow: inset 0 0 0 1px var(--owl-field-focus-border);
+  cursor: text;
 }
-.router-channel-name .router-input {
+.router-channel-new input {
   flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground);
+  font-size: inherit;
+}
+.router-channel-new input::placeholder {
+  color: var(--color-muted-foreground);
 }
 
 .router-channel-dialog {
