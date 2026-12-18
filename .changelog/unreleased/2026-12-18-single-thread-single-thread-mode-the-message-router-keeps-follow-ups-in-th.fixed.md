@@ -1,0 +1,1 @@
+- Single-thread mode: the message router keeps follow-ups in the current thread instead of asking which thread they belong to. (#372)
