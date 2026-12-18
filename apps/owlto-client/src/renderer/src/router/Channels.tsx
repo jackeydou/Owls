@@ -164,7 +164,6 @@ export function ChannelHeading({ channel }: { channel: Router }) {
   const archive = useRouterStore((s) => s.archive)
   const deleteThread = useRouterStore((s) => s.deleteThread)
   const name = channel.channel?.name ?? ''
-  const unset = channel.channel?.instructions === null
   // A menu item that opens a field or dialog keeps focus there instead of on the button.
   const keepFocus = useRef(false)
   return (
@@ -223,9 +222,6 @@ export function ChannelHeading({ channel }: { channel: Router }) {
               }}
             >
               {t('channels.instructions')}
-              {unset ? (
-                <span className="router-channel-unset">{t('channels.instructionsUnset')}</span>
-              ) : null}
             </MenuItem>
             <MenuSeparator />
             <MenuItem

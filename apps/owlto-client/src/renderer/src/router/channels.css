@@ -23,12 +23,6 @@
   max-width: 360px;
   height: 30px;
 }
-.router-channel-unset {
-  margin-left: auto;
-  padding-left: 12px;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-2xs);
-}
 
 .router-channel-name {
   display: flex;
@@ -63,4 +57,3 @@
   border-color: var(--owl-field-focus-border);
   box-shadow: var(--owl-field-focus-shadow);
 }
-

@@ -42,7 +42,6 @@ export const featuresEn = {
   'channels.instructionsOf': 'Instructions for #{{name}}',
   'channels.instructionsPlaceholder':
     'What this channel is for and how Owlto should work in it. Leave empty and Owlto asks you in the channel.',
-  'channels.instructionsUnset': 'Not set yet',
   'channels.save': 'Save',
   'channels.saving': 'Saving…',
   'channels.placeholder': 'Message #{{name}}'
@@ -91,7 +90,6 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'channels.instructionsOf': '#{{name}} 的指令',
   'channels.instructionsPlaceholder':
     '这个频道用来做什么，Owlto 在这里应该怎么工作。留空的话 Owlto 会在频道里问你。',
-  'channels.instructionsUnset': '还没有设置',
   'channels.save': '保存',
   'channels.saving': '正在保存…',
   'channels.placeholder': '发消息到 #{{name}}'
