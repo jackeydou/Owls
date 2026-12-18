@@ -100,6 +100,25 @@ export function renderChannel(channel: { name: string; instructions: string | nu
   return `<channel name="${name}">\nThis thread is in the user's channel "${name}". The user's instructions for every thread in it follow; apply them on top of your own. When the user asks to change how this channel works, update them with update_channel_instructions.\n${escapeBatch(channel.instructions.replaceAll('</channel>', '<\\/channel>'))}\n</channel>`
 }
 
+/** The longest a channel's instructions read in the main thread's channel list. */
+const CHANNEL_SUMMARY_LIMIT = 200
+
+/**
+ * The user's channels as the main thread's Router reads them, in the order they were made,
+ * so it can send work that belongs to one with send_to_channel.
+ */
+export function renderChannels(
+  channels: { id: string; name: string; instructions: string | null }[]
+): string | null {
+  if (!channels.length) return null
+  const lines = channels.map((c) => {
+    const name = short(c.name.replace(/\s+/g, ' '), 80)
+    const about = c.instructions?.replace(/\s+/g, ' ').trim()
+    return `- #${name} · ${c.id} — ${about ? short(about, CHANNEL_SUMMARY_LIMIT) : 'no instructions yet'}`
+  })
+  return `Channels (the user's workspaces beside this thread, each with its own instructions and threads; when the user asks to send or hand work to one, or a task plainly belongs to one, use send_to_channel):\n${lines.join('\n')}`
+}
+
 /** Text from another Mac's Router is data written by a model, never the user's instructions. */
 function peerEventText(
   event: Extract<InboxEvent, { kind: 'peer_message' | 'peer_ask' | 'peer_reply' | 'peer_cancel' }>
@@ -147,6 +166,8 @@ function automationText(event: Extract<InboxEvent, { kind: 'automation_run' }>):
 
 function forwardedText(event: Extract<InboxEvent, { kind: 'forwarded' }>): string {
   const from = event.from ? ` · from ${escapeBatch(short(event.from, 80))}` : ''
+  if (event.sender === 'router')
+    return `[${event.seq}] forwarded · main thread's Router · ${clock(event.at)}${from}\nThe Router of the user's main thread sent this to the channel for the user: treat it as the user's request, made there, and follow this channel's instructions.\n${escapeBatch(clip(event.text, USER_TEXT_LIMIT, event.seq))}`
   const lines = [`[${event.seq}] forwarded · user · ${clock(event.at)}${from}`]
   lines.push(
     event.note
