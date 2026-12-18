@@ -8,6 +8,7 @@ import { isWaitingOnUser, isWorking } from '../router/activity'
 import { useRemoteRouterEnabled } from './enabled'
 import { applyFleetEvent, type DeviceThreads, fromSnapshot, replayEvents } from './fleet-threads'
 import { useRemoteStore, watchRemote } from './store'
+import { viewingDevice } from './viewing'
 
 export type { DeviceThreads } from './fleet-threads'
 export { applyFleetEvent }
@@ -174,11 +175,16 @@ function start(): () => void {
     const next = applyFleetEvent(local, event)
     if (next !== local) useFleetStore.setState({ local: next })
   })
-  // No event carries projects; this Mac's change in the app store.
+  // No event carries projects; they change on the device the window shows, in the app store.
   const offProjects = useAppStore.subscribe((state, prev) => {
     if (state.projects === prev.projects || !state.loaded) return
+    const deviceId = viewingDevice()
     const projects = state.projects
-    useFleetStore.setState((fleet) => (fleet.local ? { local: { ...fleet.local, projects } } : {}))
+    useFleetStore.setState((fleet) => {
+      if (!deviceId) return fleet.local ? { local: { ...fleet.local, projects } } : {}
+      const threads = fleet.remote[deviceId]
+      return threads ? { remote: { ...fleet.remote, [deviceId]: { ...threads, projects } } } : {}
+    })
   })
   const offRemote = window.owlto.remote.onEvent(({ deviceId, event }) => {
     loading.get(deviceId)?.push(event)

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { applyFleetEvent, fromSnapshot } from '../../src/renderer/src/remote/fleet-threads.ts'
 import { harness, scriptedEngine, waitFor } from '../fixtures/router-harness.mjs'
 
 const require = createRequire(import.meta.url)
@@ -496,4 +497,17 @@ test('archiving a channel archives its threads, and unarchiving brings them back
   assert.equal(at(kept.id), null, 'the threads it took come back')
   assert.equal(at(own.id), ownAt, 'the one archived on its own stays archived')
   service.close()
+})
+
+test('a paired device shows its conversation the way it runs it', () => {
+  const empty = { routers: [], workers: [], projects: [] }
+  // A host from before single-thread mode only has threads.
+  assert.equal(fromSnapshot(empty).singleThread, false)
+  const single = fromSnapshot({ ...empty, singleThread: true })
+  assert.equal(single.singleThread, true)
+  // The device turns the mode off: its threads show as threads again.
+  const off = applyFleetEvent(single, { type: 'conversation-mode', singleThread: false })
+  assert.equal(off.singleThread, false)
+  // The same mode again changes nothing.
+  assert.equal(applyFleetEvent(off, { type: 'conversation-mode', singleThread: false }), off)
 })

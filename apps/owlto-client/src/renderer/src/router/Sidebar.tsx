@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { DreamingOwl } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { useDreaming } from '../memory/dreaming'
+import { DeviceSwitcher } from '../remote/DeviceSwitcher'
 import { type FleetThreadState, threadState } from '../remote/fleet'
 import { usageSummaryRows, useUsageStore, watchUsage } from '../usage/store'
 import { UsagePanel } from '../usage/UsagePanel'
@@ -23,7 +24,7 @@ import { UsageSummary } from '../usage/UsageSummary'
 import { byRecent, threadTitle, useThreadTitle } from './activity'
 import { ChannelsPane, useCurrentChannel } from './Channels'
 import { usePaneWidth } from './pane-width'
-import { useSingleThread } from './single-thread'
+import { useViewedSingleThread } from './single-thread'
 import './single-thread.css'
 import { useRouterStore } from './store'
 import { ThreadMenu, useThreadMenu } from './ThreadMenu'
@@ -164,7 +165,7 @@ export function Sidebar() {
   const { showChat, showMap, showCards, showProjects, showSettings, newThread } = useAppStore()
   const routers = useRouterStore((s) => s.routers)
   const workers = useRouterStore((s) => s.workers)
-  const single = useSingleThread()
+  const single = useViewedSingleThread()
   const inChannel = useCurrentChannel() !== null
   // A thread exists once it has its first message; this hides one whose send failed.
   // Archived threads are listed in Settings instead.
@@ -199,6 +200,7 @@ export function Sidebar() {
   return (
     <nav className="router-sidebar" style={{ width }} aria-label={t('router.sidebar')}>
       <div className="router-sidebar-head" />
+      <DeviceSwitcher />
       {single ? (
         <button
           type="button"

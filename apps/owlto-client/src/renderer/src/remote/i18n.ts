@@ -60,7 +60,7 @@ export const remoteEn = {
   'remote.detail.towardThisMac': 'Toward this Mac',
   'remote.detail.allowed': 'Can use this Mac',
   'remote.detail.allowedHelp':
-    'Its Overview and Projects show this Mac’s projects and workers, and its Router can hand messages off to this Mac.',
+    'From its own home page it can see this Mac’s threads, send messages, and answer approvals.',
   'remote.detail.allowedHelpPhone':
     'The phone can see this Mac’s threads, send messages, and approve workers.',
   'remote.detail.notPairedBack':
@@ -274,6 +274,12 @@ export const remoteEn = {
     'The phone must be on this Wi-Fi, or on Tailscale. To pair from anywhere, turn on internet connections under This Mac and sign in.',
   'remote.add.title': 'Add device',
   'remote.add.close': 'Close',
+  'remote.switcher.label': 'Device: {{name}}. Switch devices',
+  'remote.switcher.title': 'Devices',
+  'remote.switcher.thisMac': 'This Mac',
+  'remote.switcher.manage': 'Manage devices…',
+  'remote.switcher.run': 'Working',
+  'remote.switcher.wait': 'Waiting for you',
   'remote.filter.label': 'Show threads from',
   'remote.filter.all': 'All',
   'remote.filter.more_one': '{{count}} more device',
@@ -382,8 +388,7 @@ export const remoteZh: Record<keyof typeof remoteEn, string> = {
   'remote.detail.sameAccount': '同一账号 @{{login}}',
   'remote.detail.towardThisMac': '它对这台 Mac',
   'remote.detail.allowed': '能使用这台 Mac',
-  'remote.detail.allowedHelp':
-    '它的全景图和项目页能看到这台 Mac 的项目和 Worker，它的 Router 也能把消息转给这台。',
+  'remote.detail.allowedHelp': '它能在自己的首页看这台 Mac 的线程、发消息、审批。',
   'remote.detail.allowedHelpPhone': '手机能看这台 Mac 的线程、发消息、审批 worker。',
   'remote.detail.notPairedBack':
     '它还没有配对到这台 Mac。在 添加设备 → 同一网络里的 Mac 再配对一次。',
@@ -581,6 +586,12 @@ export const remoteZh: Record<keyof typeof remoteEn, string> = {
     '手机需要连接这个 Wi-Fi 或 Tailscale。如需在任何地方配对，请在「这台 Mac」中打开互联网连接并登录。',
   'remote.add.title': '添加设备',
   'remote.add.close': '关闭',
+  'remote.switcher.label': '设备：{{name}}。切换设备',
+  'remote.switcher.title': '设备',
+  'remote.switcher.thisMac': '本机',
+  'remote.switcher.manage': '管理设备…',
+  'remote.switcher.run': '正在工作',
+  'remote.switcher.wait': '等你处理',
   'remote.filter.label': '显示哪些设备的线程',
   'remote.filter.all': '全部',
   'remote.filter.more_one': '还有 {{count}} 台设备',

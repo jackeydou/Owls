@@ -1,10 +1,10 @@
 import type { Reply } from '@owlto/sdk/shared/app'
 import type { RemoteMethod, RemoteParams, RemoteResults } from '@owlto/sdk/shared/remote'
+import { viewingDevice } from './viewing'
 
 /**
- * The Router actions the window can run on a device. On this Mac they are the usual IPC
- * calls; on a paired device (a hand-off, a peer ask, a worker on the map) each one goes
- * through `window.owlto.remote`.
+ * The Router actions the window can run on whichever device it shows. On this Mac they
+ * are the usual IPC calls; on a paired device each one goes through `window.owlto.remote`.
  */
 export type Backend = {
   [M in RemoteMethod]: undefined extends RemoteParams[M]
@@ -73,9 +73,9 @@ function remote(deviceId: string): Backend {
   }
 }
 
-/** This Mac's backend: the window always shows this Mac. */
+/** The backend for the device the window shows right now. */
 export function backend(): Backend {
-  return local
+  return backendFor(viewingDevice())
 }
 /** The backend for one device, shown or not: null is this Mac. */
 export function backendFor(deviceId: string | null): Backend {

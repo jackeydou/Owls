@@ -26,6 +26,7 @@ export const filesEn = {
   'files.previewFrame': 'Preview: {{title}}',
   'files.previewLoading': 'Loading preview…',
   'files.previewEmpty': 'This preview is empty.',
+  'files.previewRemote': 'Previews render only on the Mac that ran the task. Showing the source.',
   'files.previewTooLarge':
     'This preview is now larger than {{size}}, the most Owlto renders. Ask the worker to make it smaller.'
 }
@@ -55,6 +56,7 @@ export const filesZh: Record<keyof typeof filesEn, string> = {
   'files.previewFrame': '预览：{{title}}',
   'files.previewLoading': '正在加载预览…',
   'files.previewEmpty': '这个预览是空的。',
+  'files.previewRemote': '预览只能在运行任务的 Mac 上显示，这里显示原始内容。',
   'files.previewTooLarge':
     '这个预览已超过 {{size}}，超出 Owlto 能显示的上限。请让 Worker 把它做小一些。'
 }

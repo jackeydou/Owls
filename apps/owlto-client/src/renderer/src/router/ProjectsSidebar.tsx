@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { AssistantAvatar, useAssistant } from '../remote/assistant'
+import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from './AddProjectMenu'
 import { isWaitingOnUser, isWorking, projectHue, workerState, workerTitle } from './activity'
 import { ProjectIcon } from './ProjectIcon'
@@ -26,8 +27,10 @@ import { useRouterStore } from './store'
 import { WorkerAvatar } from './WorkerLink'
 import { WorkspaceIcon } from './WorkspaceIcon'
 
-/** Opens one of this Mac's workers. */
-function openWorker(worker: RouterWorker, home: string) {
+/** Opens a worker on the device that runs it, switching the window there first. */
+async function openWorker(worker: RouterWorker, home: string, owner: string | null) {
+  const { viewDevice } = useAppStore.getState()
+  if (viewingDevice() !== owner) await viewDevice(owner)
   const { view, showThread, focusProject } = useAppStore.getState()
   // The conversation follows the worker; the map stays where it is.
   if (view === 'chat') showThread(worker.routerId)
@@ -66,9 +69,7 @@ function WorkerRow({
               state: t(`workerState.${workerState(worker)}`)
             })}
             aria-current={current || undefined}
-            // Another device's workers are only shown; they open on that device.
-            disabled={owner !== null}
-            onClick={() => openWorker(worker, home)}
+            onClick={() => void openWorker(worker, home, owner)}
           >
             <WorkerAvatar worker={worker} />
             <span>{title}</span>

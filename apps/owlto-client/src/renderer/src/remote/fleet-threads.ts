@@ -4,10 +4,10 @@ import type { PeerAskSummary } from '@owlto/sdk/shared/peers'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
 
 /**
- * Every device's threads at once, for the map and the Projects lists: this Mac's and those of
- * each paired device it drives. It keeps threads and workers, loaded from each device's
- * snapshot and kept current by its events. Projects come from the snapshot, and this Mac's
- * from the app store.
+ * Every device's threads at once, for the merged thread list and the map: this Mac's and
+ * those of each paired device it drives. It keeps threads and workers, loaded from each
+ * device's snapshot and kept current by its events, whichever device the window shows.
+ * Projects come from the snapshot, and from the app store while the window shows the device.
  */
 export type DeviceThreads = {
   routers: Router[]
@@ -15,6 +15,11 @@ export type DeviceThreads = {
   projects: Project[]
   /** The device's open and recent asks with linked Macs; empty from a host that predates them. */
   asks: PeerAskSummary[]
+  /**
+   * Whether the device runs one conversation (single-thread mode); its conversation shows the
+   * way it runs it. False from a host that predates the mode. This Mac reads its own settings.
+   */
+  singleThread: boolean
   /** The device's assistant; null from a host that predates assistants. */
   assistant: AssistantIdentity | null
 }
@@ -36,6 +41,10 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
     return { ...threads, routers: newerThread(threads.routers, event.router) }
   if (event.type === 'worker')
     return { ...threads, workers: newerWorker(threads.workers, event.worker) }
+  if (event.type === 'conversation-mode')
+    return threads.singleThread === event.singleThread
+      ? threads
+      : { ...threads, singleThread: event.singleThread }
   if (event.type === 'assistant') return { ...threads, assistant: event.assistant }
   if (event.type === 'thread-removed')
     return {
@@ -47,13 +56,16 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
 }
 
 export function fromSnapshot(
-  snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects' | 'assistant'>
+  snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects' | 'assistant'> & {
+    singleThread?: boolean
+  }
 ): DeviceThreads {
   return {
     routers: snapshot.routers,
     workers: snapshot.workers,
     projects: snapshot.projects,
     asks: [],
+    singleThread: snapshot.singleThread ?? false,
     assistant: snapshot.assistant ?? null
   }
 }

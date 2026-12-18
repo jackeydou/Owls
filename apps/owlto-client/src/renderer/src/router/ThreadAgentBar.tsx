@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
+import { useViewingRemote } from '../remote/viewing'
 import './thread-agent-bar.css'
 
 type EngineAgent = Exclude<RouterEngineId, 'owlto'>
@@ -39,11 +40,14 @@ function useEngineLabels(engine: RouterEngineId, model: string | null) {
 
 /**
  * Pinned to the bottom of the thread page, outside its scrolling: what the thread runs on.
- * A new thread picks its Router's agent and model; the agent pick becomes the next new thread's default. Once the thread exists they are
- * fixed and only shown.
+ * A new thread picks its Router's agent and model; the agent pick becomes the next new
+ * thread's default. Once the thread exists they are fixed and only shown. A paired Mac's
+ * new thread takes that Mac's own default, so the bar stays empty there.
  */
 export function ThreadBar({ router }: { router: Router | undefined }) {
   const { t } = useTranslation()
+  const remote = useViewingRemote()
+  if (remote && !router) return null
   return (
     <div className="thread-bar">
       {/* biome-ignore lint/a11y/useSemanticElements: a labelled toolbar of menu buttons, not a form fieldset. */}
