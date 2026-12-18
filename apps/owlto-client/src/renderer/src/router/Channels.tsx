@@ -4,15 +4,7 @@ import { CHANNEL_INSTRUCTIONS_LIMIT, CHANNEL_NAME_LIMIT } from '@owlto/sdk/share
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import {
-  ArchiveIcon,
-  EllipsisIcon,
-  HashIcon,
-  PencilIcon,
-  PlusIcon,
-  ScrollTextIcon,
-  TrashIcon
-} from '@renderer/components/ui/icons'
+import { EllipsisIcon, HashIcon, PlusIcon } from '@renderer/components/ui/icons'
 import {
   Menu,
   MenuContent,
@@ -222,7 +214,6 @@ export function ChannelHeading({ channel }: { channel: Router }) {
                 setRenaming(true)
               }}
             >
-              <PencilIcon size={15} />
               {t('channels.rename')}
             </MenuItem>
             <MenuItem
@@ -231,7 +222,6 @@ export function ChannelHeading({ channel }: { channel: Router }) {
                 setEditing(true)
               }}
             >
-              <ScrollTextIcon size={15} />
               {t('channels.instructions')}
               {unset ? (
                 <span className="router-channel-unset">{t('channels.instructionsUnset')}</span>
@@ -243,15 +233,13 @@ export function ChannelHeading({ channel }: { channel: Router }) {
                 if (await archive(channel.id, true)) useAppStore.getState().newThread()
               }}
             >
-              <ArchiveIcon size={15} />
               {t('channels.archive')}
             </MenuItem>
             <MenuItem
               // Deleting cannot be undone, so the item reads as a warning.
-              className="text-(--owl-bad) [&_svg]:text-(--owl-bad)"
+              className="text-(--owl-bad)"
               onSelect={() => void deleteThread(channel.id)}
             >
-              <TrashIcon size={15} />
               {t('channels.delete')}
             </MenuItem>
           </MenuContent>
