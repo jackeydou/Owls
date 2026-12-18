@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useDreamingStore, useDreamLocked } from '../memory/dreaming'
 import { threadTitle, useThreadTitle } from './activity'
+import { useCurrentChannel } from './Channels'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
@@ -48,7 +49,11 @@ function DreamButton({ router }: { router: Router }) {
  * The home screen: this Mac's one conversation in single-thread mode, else one thread.
  */
 export function RouterChat() {
-  return useSingleThread() ? <MergedChat /> : <ThreadChat />
+  const single = useSingleThread()
+  const channel = useCurrentChannel()
+  if (!single) return <ThreadChat />
+  // Each channel keeps its own list, scroll, and draft.
+  return <MergedChat key={channel?.id ?? 'main'} channel={channel} />
 }
 
 /** One thread with its Router, or a new thread's first line. */

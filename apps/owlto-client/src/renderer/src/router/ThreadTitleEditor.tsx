@@ -16,16 +16,21 @@ import { useRouterStore } from './store'
 export function ThreadTitleEditor({
   thread,
   onClose,
-  className
+  className,
+  name
 }: {
   thread: Router
   onClose: () => void
   className?: string
+  /** Edits another name than the thread's title, such as a channel's, and saves it its own way. */
+  name?: { value: string; limit: number; save: (value: string) => Promise<boolean> }
 }) {
   const { t } = useTranslation()
   const untitled = useThreadTitle()
-  const rename = useRouterStore((s) => s.rename)
-  const [value, setValue] = useState(() => threadTitle(thread, untitled))
+  const renameThread = useRouterStore((s) => s.rename)
+  const rename = name ? (_id: string, value: string) => name.save(value) : renameThread
+  const current = name ? name.value : thread.title
+  const [value, setValue] = useState(() => name?.value ?? threadTitle(thread, untitled))
   const [saving, setSaving] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -35,7 +40,7 @@ export function ThreadTitleEditor({
   const save = async () => {
     if (saving) return
     const title = value.trim()
-    if (!title || title === thread.title) return onClose()
+    if (!title || title === current) return onClose()
     setSaving(true)
     const saved = await rename(thread.id, title)
     setSaving(false)
@@ -49,7 +54,7 @@ export function ThreadTitleEditor({
       <input
         ref={input}
         value={value}
-        maxLength={THREAD_TITLE_LIMIT}
+        maxLength={name?.limit ?? THREAD_TITLE_LIMIT}
         aria-label={t('threadActions.titleField')}
         disabled={saving}
         spellCheck={false}

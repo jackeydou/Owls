@@ -111,7 +111,11 @@ function agentLines(snapshot: AppSnapshot): string[] {
 }
 
 function threadLine(router: Router): string {
-  const title = router.inbox ? '(conversation inbox)' : (router.title ?? '(untitled)')
+  const title = router.channel
+    ? `(channel #${router.channel.name})`
+    : router.inbox
+      ? '(conversation inbox)'
+      : (router.title ?? '(untitled)')
   return `${router.id}  ${router.status.padEnd(9)} ${title}`
 }
 

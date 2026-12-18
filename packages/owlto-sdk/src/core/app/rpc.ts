@@ -39,6 +39,7 @@ import {
 } from '../../shared/projects.js'
 import {
   archiveThreadSchema,
+  createChannelSchema,
   createThreadSchema,
   forwardSchema,
   owltoProviderSchema,
@@ -49,6 +50,7 @@ import {
   sendRouterSchema,
   setRouterKeySchema,
   threadItemsSchema,
+  updateChannelSchema,
   workerActionSchema
 } from '../../shared/router.js'
 import type { UpdateSnapshot } from '../../shared/updates.js'
@@ -165,15 +167,28 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   handle('router-archive', (input) => host.archiveThread(archiveThreadSchema.parse(input)))
   handle('router-rename', (input) => host.renameThread(renameThreadSchema.parse(input)))
   handle('router-pin', (input) => host.pinThread(pinThreadSchema.parse(input)))
+  handle('channel-create', (input) => host.createChannel(createChannelSchema.parse(input)))
+  handle('channel-update', (input) => host.updateChannel(updateChannelSchema.parse(input)))
   handle('router-delete', async (input) => {
     const routerId = z.string().uuid().parse(input)
     const chinese = host.snapshot().settings.language === 'zh-CN'
+    const channel = host.snapshot().routers.find((r) => r.id === routerId)?.channel
     const confirmed = await ui.confirm({
       kind: 'warning',
-      message: chinese ? '彻底删除这个 Thread？' : 'Delete this thread for good?',
-      detail: chinese
-        ? '对话和它的 Worker 记录会被删除，无法恢复。已提交到分支的内容会保留。'
-        : 'Its conversation and worker records are deleted and cannot be restored. Commits on branches are kept.',
+      message: channel
+        ? chinese
+          ? `彻底删除频道 #${channel.name}？`
+          : `Delete #${channel.name} for good?`
+        : chinese
+          ? '彻底删除这个 Thread？'
+          : 'Delete this thread for good?',
+      detail: channel
+        ? chinese
+          ? '频道的指令、里面所有 Thread 和 Worker 记录都会被删除，无法恢复。已提交到分支的内容会保留。'
+          : 'Its instructions, every thread in it, and their worker records are deleted and cannot be restored. Commits on branches are kept.'
+        : chinese
+          ? '对话和它的 Worker 记录会被删除，无法恢复。已提交到分支的内容会保留。'
+          : 'Its conversation and worker records are deleted and cannot be restored. Commits on branches are kept.',
       cancel: chinese ? '取消' : 'Cancel',
       confirm: chinese ? '删除' : 'Delete'
     })

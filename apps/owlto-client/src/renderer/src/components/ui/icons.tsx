@@ -629,6 +629,16 @@ export const ScrollTextIcon = createIcon(
     <line x1="6.75" y1="9.5" x2="9.25" y2="9.5" />
   </g>
 )
+export const HashIcon = createIcon(
+  'Hash',
+  'outline',
+  <g>
+    <path d="M2.75 5.75 L13.25 5.75" />
+    <path d="M2.75 10.25 L13.25 10.25" />
+    <path d="M6.75 2.25 L5.25 13.75" />
+    <path d="M10.75 2.25 L9.25 13.75" />
+  </g>
+)
 export const TagIcon = createIcon(
   'Tag',
   'outline',

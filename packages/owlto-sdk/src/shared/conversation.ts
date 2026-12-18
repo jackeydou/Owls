@@ -10,12 +10,24 @@ import type { Router, SessionItem, ThreadItem } from './app.js'
  */
 export const MERGED_PAGE = 10
 
+/** The device's main inbox, as opposed to a channel's. */
+export const isMainInbox = (router: Router) => router.inbox && !router.channel
+
+/** The device's channels, in the order the user created them. */
+export function channelsOf(routers: Router[]): Router[] {
+  return routers
+    .filter((r) => r.inbox && r.channel && !r.archivedAt)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+}
+
 /**
  * The device's threads the merged list can show besides the inbox: those with anything in
- * them, most recent first.
+ * them, most recent first. A channel's inbox shows only its own threads, the main inbox
+ * only threads outside channels.
  */
 function mergeable(routers: Router[], inbox: Router | undefined): Router[] {
   const deviceId = inbox?.deviceId
+  const channelId = inbox?.channel ? inbox.id : null
   return routers
     .filter(
       (r) =>
@@ -23,6 +35,7 @@ function mergeable(routers: Router[], inbox: Router | undefined): Router[] {
         !r.inbox &&
         r.itemCount > 0 &&
         !r.archivedAt &&
+        (r.channelId ?? null) === channelId &&
         (!deviceId || r.deviceId === deviceId)
     )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))

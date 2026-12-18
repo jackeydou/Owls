@@ -54,6 +54,7 @@ import type {
 } from '../../shared/projects.js'
 import type {
   ArchiveThread,
+  CreateChannel,
   CreateThread,
   ForwardMessage,
   PendingMessageAction,
@@ -64,6 +65,7 @@ import type {
   SendRouterMessage,
   SetRouterKey,
   ThreadItemsRequest,
+  UpdateChannel,
   WorkerAction
 } from '../../shared/router.js'
 import { type UsageOverview, unavailableUsage } from '../../shared/usage.js'
@@ -425,6 +427,12 @@ export class OwltoHost {
   }
   pinThread(input: PinThread): void {
     this.requireRouter().pin(input)
+  }
+  createChannel(input: CreateChannel): Router {
+    return this.requireRouter().createChannel(input)
+  }
+  updateChannel(input: UpdateChannel): Router {
+    return this.requireRouter().updateChannel(input)
   }
   resolveBatch(input: ResolveBatch): void {
     this.requireRouter().resolveBatch(input)

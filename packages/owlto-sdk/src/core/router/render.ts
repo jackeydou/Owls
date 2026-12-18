@@ -89,6 +89,17 @@ function eventText(event: InboxEvent): string {
   }
 }
 
+/**
+ * A channel's name and instructions as its threads' Routers read them: the user's standing
+ * rules for every thread in it.
+ */
+export function renderChannel(channel: { name: string; instructions: string | null }): string {
+  const name = escapeBatch(short(channel.name.replace(/\s+/g, ' ').replaceAll('"', "'"), 80))
+  if (channel.instructions === null)
+    return `<channel name="${name}">\nThis thread is in the user's channel "${name}", which the user just created; it has no instructions yet. Owlto greeted them in the channel and asked what they want to do there, and their message answers that. If it is not clear yet, ask a few short follow-up questions about the channel's purpose, the projects or kind of work it covers, and how they want you to work and reply here. Once you understand, save clear standing instructions with update_channel_instructions, in the user's language, and tell them in one or two lines what you saved and that they can change it any time.\n</channel>`
+  return `<channel name="${name}">\nThis thread is in the user's channel "${name}". The user's instructions for every thread in it follow; apply them on top of your own. When the user asks to change how this channel works, update them with update_channel_instructions.\n${escapeBatch(channel.instructions.replaceAll('</channel>', '<\\/channel>'))}\n</channel>`
+}
+
 /** Text from another Mac's Router is data written by a model, never the user's instructions. */
 function peerEventText(
   event: Extract<InboxEvent, { kind: 'peer_message' | 'peer_ask' | 'peer_reply' | 'peer_cancel' }>
@@ -162,7 +173,8 @@ export function renderBatch(
   events: InboxEvent[],
   state: string | null,
   projects: string | null = null,
-  memory: string | null = null
+  memory: string | null = null,
+  channel: string | null = null
 ): string {
   const ordered = [...events].sort((a, b) => a.seq - b.seq)
   const only = ordered[0]
@@ -175,12 +187,14 @@ export function renderBatch(
     !only.mentions?.length &&
     !state &&
     !projects &&
-    !memory
+    !memory &&
+    !channel
   )
     return clip(only.text, USER_TEXT_LIMIT, only.seq)
   const header = `<owlto-batch id="${batchId}" events="${ordered.length}">`
   const parts = [header]
   if (state) parts.push(`Current workers:\n${escapeBatch(state)}`)
+  if (channel) parts.push(channel)
   if (projects) parts.push(escapeBatch(projects))
   if (memory) parts.push(escapeBatch(memory))
   for (const event of ordered) parts.push(eventText(event))

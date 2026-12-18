@@ -16,6 +16,7 @@ import type { AgentPullRequest } from '../../shared/github.js'
 import type { ProjectGitRefs } from '../../shared/projects.js'
 import type {
   ArchiveThread,
+  CreateChannel,
   CreateThread,
   ForwardMessage,
   PendingMessageAction,
@@ -27,6 +28,7 @@ import type {
   RouterWorker,
   SendRouterMessage,
   SetRouterKey,
+  UpdateChannel,
   WorkerAction,
   WorkerPullRequestLink,
   WorkerReport,
@@ -65,16 +67,29 @@ import type { RouterMemory } from '../memory/service.js'
 import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
 import { batchAgents } from './agent-choice.js'
+import { updateChannelTool } from './channel-tool.js'
 import type { RouterCredentials } from './credentials.js'
 import { type RouterDevices, renderDevices, suggestDeviceTool } from './devices.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
 import type { EngineFactory } from './engines/factory.js'
 import { builtinRouterModels, catalog, OWLTO_PROVIDERS } from './engines/owlto-models.js'
 import { type InboxEvent, type InboxEventBody, isQuietEvent } from './events.js'
-import { type InboxRouter, inboxThreads, type PendingInbox } from './inbox-router.js'
+import {
+  type InboxDecision,
+  type InboxRouter,
+  inboxThreads,
+  type PendingInbox
+} from './inbox-router.js'
 import type { RouterPeers } from './peer-tools.js'
 import { ROUTER_PROMPT_VERSION } from './prompt.js'
-import { cardsText, escapeBatch, renderBatch, renderProjects, renderState } from './render.js'
+import {
+  cardsText,
+  escapeBatch,
+  renderBatch,
+  renderChannel,
+  renderProjects,
+  renderState
+} from './render.js'
 import { WorkerReportServer } from './report-server.js'
 import type { RouterStore } from './store.js'
 import { PREVIEW_ENTRY_BYTES, type TaskArtifacts } from './task-artifacts.js'
@@ -349,6 +364,9 @@ export class RouterService implements TurnProfiles {
       archivedAt: null,
       pinnedAt: null,
       inbox: false,
+      channel: null,
+      channelId: null,
+      channelShown: null,
       createdAt: now,
       updatedAt: now
     }
@@ -513,11 +531,70 @@ export class RouterService implements TurnProfiles {
   /** This device's single-thread inbox, made on first use. */
   inbox(): Router {
     for (const router of this.routers.values())
-      if (router.inbox && this.local(router)) return router
+      if (router.inbox && !router.channel && this.local(router)) return router
     const router = this.createThread({ projectId: null })
     router.inbox = true
     this.changed(router)
     return router
+  }
+
+  /**
+   * A channel: an inbox of its own with the user's instructions for its threads. It opens
+   * with the window's greeting, which asks what the channel is for; the user's answer starts
+   * its first thread, whose Router writes the instructions.
+   */
+  createChannel(input: CreateChannel): Router {
+    const channel = this.createThread({ projectId: null })
+    channel.inbox = true
+    channel.title = input.name
+    channel.channel = { name: input.name, instructions: null }
+    this.put(channel, {
+      id: crypto.randomUUID(),
+      kind: 'assistant',
+      status: 'completed',
+      text: input.greeting,
+      detail: '',
+      turnId: null
+    })
+    this.changed(channel)
+    return channel
+  }
+
+  /** Renames a channel or replaces its instructions; empty instructions start setup again. */
+  updateChannel(input: UpdateChannel): Router {
+    const channel = this.ownRouter(input.routerId)
+    if (!channel.channel) throw new OwltoError('invalid_request', 'This is not a channel.')
+    if (input.name !== undefined) {
+      channel.channel = { ...channel.channel, name: input.name }
+      channel.title = input.name
+    }
+    if (input.instructions !== undefined)
+      channel.channel = { ...channel.channel, instructions: input.instructions || null }
+    this.changed(channel)
+    return channel
+  }
+
+  /** The channel a thread belongs to, as its Router reads it; null outside channels. */
+  private channelText(router: Router): string | null {
+    const channel = router.channelId ? this.routers.get(router.channelId)?.channel : null
+    return channel ? renderChannel(channel) : null
+  }
+
+  /** The update_channel_instructions tool: a channel thread's Router saves what the user agreed. */
+  private saveChannelInstructions(
+    routerId: string,
+    instructions: string
+  ): { updated: true } | { updated: false; error: string } {
+    const router = this.routers.get(routerId)
+    const channel = router?.channelId ? this.routers.get(router.channelId) : undefined
+    if (!router || !channel?.channel || !this.local(channel))
+      return { updated: false, error: 'This thread is not in a channel any more.' }
+    channel.channel = { ...channel.channel, instructions }
+    this.changed(channel)
+    // This Router wrote them, so its next batch need not repeat them.
+    router.channelShown = renderChannel(channel.channel)
+    this.changed(router)
+    return { updated: true }
   }
 
   /** Where the message router keeps its notes; null without one. */
@@ -579,7 +656,9 @@ export class RouterService implements TurnProfiles {
     item: SessionItem
   ): Promise<void> {
     if (this.closed) return
-    const router = this.inboxRouter
+    // A channel's messages are placed among its own threads, by its own router.
+    const channelId = inbox.channel ? inbox.id : null
+    const router = channelId ? (this.inboxRouter?.channel(channelId) ?? null) : this.inboxRouter
     // A message to a worker, or naming workers of one thread, needs no model call.
     const named = input.workerId ? [input.workerId] : (input.mentions ?? [])
     const owners = new Set(named.map((id) => this.pool.get(id)?.routerId))
@@ -590,12 +669,27 @@ export class RouterService implements TurnProfiles {
       return this.deliver(owner, input, cards)
     }
     const threads = [...this.routers.values()]
-      .filter((r) => this.local(r) && !r.inbox && !r.archivedAt && r.itemCount > 0)
+      .filter(
+        (r) =>
+          this.local(r) &&
+          !r.inbox &&
+          !r.archivedAt &&
+          r.itemCount > 0 &&
+          (r.channelId ?? null) === channelId
+      )
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
       .slice(0, INBOX_THREADS)
     const pending = (await router?.pending()) ?? null
-    const decision =
-      threads.length || pending
+    // Until a channel has instructions, its messages answer the setup questions in its first thread.
+    const setup =
+      inbox.channel?.instructions === null
+        ? [...this.routers.values()]
+            .filter((r) => r.channelId === channelId && !r.archivedAt && this.local(r))
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))[0]
+        : undefined
+    const decision: InboxDecision | null = setup
+      ? { action: 'forward', threadId: setup.id }
+      : threads.length || pending
         ? ((await router?.decide({
             message: input.text,
             threads: inboxThreads(
@@ -604,9 +698,10 @@ export class RouterService implements TurnProfiles {
               (r) => this.pool.list(r.id),
               (id) => this.host.projects().find((p) => p.id === id)?.name ?? null
             ),
-            pending
+            pending,
+            ...(inbox.channel ? { channel: inbox.channel } : {})
           })) ?? null)
-        : ({ action: 'new' } as const)
+        : { action: 'new' }
     if (this.closed) return
     if (decision?.action === 'ask') {
       this.put(inbox, {
@@ -636,7 +731,10 @@ export class RouterService implements TurnProfiles {
       const quiet = !recent || Date.now() - Date.parse(recent.updatedAt) > INBOX_QUIET_MS
       target = quiet ? undefined : recent
     }
-    target ??= this.createThread({ projectId: null })
+    if (!target) {
+      target = this.createThread({ projectId: null })
+      target.channelId = channelId
+    }
     const how = decision?.action ?? 'fallback'
     if (pending) {
       // The answer settled the question: the first message goes on, with the answer when it adds words.
@@ -850,9 +948,25 @@ export class RouterService implements TurnProfiles {
    */
   deleteThread(routerId: string): void {
     const router = this.ownRouter(routerId)
-    const busy = this.pool.list(router.id).some((w) => w.status === 'queued' || activeWorker(w))
-    if (router.status === 'running' || this.active.has(router.id) || busy)
-      throw new OwltoError('thread_busy', 'This thread is still working.')
+    // A channel goes with all its threads, and only once none of them is working.
+    const members = router.channel
+      ? [...this.routers.values()].filter((r) => r.channelId === router.id && this.local(r))
+      : []
+    for (const thread of [router, ...members]) {
+      const busy = this.pool.list(thread.id).some((w) => w.status === 'queued' || activeWorker(w))
+      if (thread.status === 'running' || this.active.has(thread.id) || busy)
+        throw new OwltoError(
+          'thread_busy',
+          router.channel
+            ? 'A thread in this channel is still working.'
+            : 'This thread is still working.'
+        )
+    }
+    for (const thread of members) this.removeThread(thread)
+    this.removeThread(router)
+  }
+
+  private removeThread(router: Router): void {
     const workerIds = this.pool.dropThread(router.id)
     this.pendingTitles.delete(router.id)
     this.engines.get(router.id)?.engine.abort()
@@ -1581,6 +1695,11 @@ export class RouterService implements TurnProfiles {
     // A context that gets the state reads the list there.
     const newProjects = !state && projects !== router.projectsShown ? projects : null
     router.projectsShown = projects
+    // A channel's instructions go again after a change, and to a context that has not read them.
+    const channel = this.channelText(router)
+    const newChannel =
+      channel && (channel !== router.channelShown || state || !history) ? channel : null
+    router.channelShown = channel
     this.active.set(routerId, batch)
     router.status = 'running'
     router.error = null
@@ -1590,7 +1709,8 @@ export class RouterService implements TurnProfiles {
     const outcome = await this.runBatch(engine, router, batch, events, {
       state,
       projects: newProjects,
-      memory
+      memory,
+      channel: newChannel
     })
     this.showDispatches(router, batch)
     this.dispatched.delete(routerId)
@@ -1655,13 +1775,25 @@ export class RouterService implements TurnProfiles {
     router: Router,
     batch: ActiveBatch,
     events: InboxEvent[],
-    context: { state: string | null; projects: string | null; memory: string | null }
+    context: {
+      state: string | null
+      projects: string | null
+      memory: string | null
+      channel: string | null
+    }
   ): Promise<RouterBatchOutcome> {
     try {
       return await engine.run(
         {
           batchId: batch.id,
-          text: renderBatch(batch.id, events, context.state, context.projects, context.memory),
+          text: renderBatch(
+            batch.id,
+            events,
+            context.state,
+            context.projects,
+            context.memory,
+            context.channel
+          ),
           attachments: await this.batchAttachments(events),
           native: router.native
         },
@@ -1774,7 +1906,14 @@ export class RouterService implements TurnProfiles {
             })
           : []),
         ...(peers && this.peers ? this.peers.tools(router.id) : []),
-        ...(handoff ? [suggestDeviceTool((input) => this.suggestDevice(router.id, input))] : [])
+        ...(handoff ? [suggestDeviceTool((input) => this.suggestDevice(router.id, input))] : []),
+        ...(router.channelId
+          ? [
+              updateChannelTool((input) =>
+                this.saveChannelInstructions(router.id, input.instructions)
+              )
+            ]
+          : [])
       ].sort((a, b) => a.name.localeCompare(b.name)),
       history: this.store.messages(router.id),
       state: () => this.stateOf(router, true),

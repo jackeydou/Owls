@@ -22,10 +22,31 @@ export const featuresEn = {
   'features.miniappSkill': 'Mini app skill',
   'features.miniappSkillOpen': 'View',
   'features.miniappSkillMissing': 'Could not read the mini app skill.',
-  'singleThread.conversation': 'Conversation',
+  'singleThread.conversation': 'Thread',
   'singleThread.send': 'Send',
   'singleThread.toBottom': 'Scroll to bottom',
-  'singleThread.placeholder': 'Ask anything. Each message goes to the thread it belongs to.'
+  'singleThread.placeholder': 'Ask anything. Each message goes to the thread it belongs to.',
+  'channels.title': 'Channels',
+  'channels.new': 'New channel',
+  'channels.name': 'Channel name',
+  'channels.namePlaceholder': 'e.g. Weekly report',
+  'channels.create': 'Create',
+  'channels.creating': 'Creating…',
+  'channels.cancel': 'Cancel',
+  'channels.instructions': 'Instructions',
+  'channels.more': 'More actions for #{{name}}',
+  'channels.moreTip': 'More',
+  'channels.rename': 'Rename channel',
+  'channels.archive': 'Archive',
+  'channels.delete': 'Delete',
+  'channels.instructionsOf': 'Instructions for #{{name}}',
+  'channels.instructionsPlaceholder':
+    'What this channel is for and how Owlto should work in it. Leave empty and Owlto asks you in the channel.',
+  'channels.save': 'Save',
+  'channels.saving': 'Saving…',
+  'channels.placeholder': 'Message #{{name}}',
+  'channels.greeting':
+    'Hello, here in channels we can focus on specific topics or work streams. What would you like to do here?'
 }
 
 export const featuresZh: Record<keyof typeof featuresEn, string> = {
@@ -51,8 +72,28 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'features.miniappSkill': '小应用技能',
   'features.miniappSkillOpen': '查看',
   'features.miniappSkillMissing': '读不到小应用技能。',
-  'singleThread.conversation': '对话',
+  'singleThread.conversation': 'Thread',
   'singleThread.send': '发送',
   'singleThread.toBottom': '回到底部',
-  'singleThread.placeholder': '想做什么都可以说，每条消息会进到它所属的 thread'
+  'singleThread.placeholder': '想做什么都可以说，每条消息会进到它所属的 thread',
+  'channels.title': '频道',
+  'channels.new': '新建频道',
+  'channels.name': '频道名称',
+  'channels.namePlaceholder': '例如：周报',
+  'channels.create': '创建',
+  'channels.creating': '正在创建…',
+  'channels.cancel': '取消',
+  'channels.instructions': '指令',
+  'channels.more': '#{{name}} 的更多操作',
+  'channels.moreTip': '更多',
+  'channels.rename': '重命名频道',
+  'channels.archive': '归档',
+  'channels.delete': '删除',
+  'channels.instructionsOf': '#{{name}} 的指令',
+  'channels.instructionsPlaceholder':
+    '这个频道用来做什么，Owlto 在这里应该怎么工作。留空的话 Owlto 会在频道里问你。',
+  'channels.save': '保存',
+  'channels.saving': '正在保存…',
+  'channels.placeholder': '发消息到 #{{name}}',
+  'channels.greeting': '你好，在频道里我们可以专注于某个特定的主题或工作方向。你希望在这里做什么？'
 }

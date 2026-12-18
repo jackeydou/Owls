@@ -1,0 +1,59 @@
+/* Single-thread mode's channels: sidebar rows, the top bar heading, and their dialogs. */
+
+.router-channel > svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+
+.router-channel-heading strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
+.router-channel-heading strong svg {
+  color: var(--color-muted-foreground);
+}
+.router-channel-heading {
+  align-items: center;
+  gap: 4px;
+}
+.router-channel-heading .thread-title-editor {
+  flex: 1;
+  max-width: 360px;
+  height: 30px;
+}
+
+.router-channel-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--color-muted-foreground);
+}
+.router-channel-name .router-input {
+  flex: 1;
+}
+
+.router-channel-dialog {
+  width: min(600px, calc(100vw - 48px));
+}
+.router-channel-textarea {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
+  line-height: var(--owl-leading-normal);
+  resize: vertical;
+  outline: none;
+}
+.router-channel-textarea:focus-visible {
+  border-color: var(--owl-field-focus-border);
+  box-shadow: var(--owl-field-focus-shadow);
+}

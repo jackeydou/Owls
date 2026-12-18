@@ -18,9 +18,12 @@ import { AgentPicker } from './ThreadAgentBar'
 export function InboxComposer({
   inbox,
   draftKey,
-  attachments
+  attachments,
+  placeholder
 }: {
   inbox: Router
+  /** The empty box's hint; the main conversation's by default. */
+  placeholder?: string
   /** Where the unsent draft waits while the user is elsewhere. */
   draftKey: string
   /** Files for the message, dropped anywhere on the page, pasted, or picked here. */
@@ -63,7 +66,7 @@ export function InboxComposer({
           editor={draft.editor}
           empty={draft.empty}
           label={t('router.prompt')}
-          placeholder={t('singleThread.placeholder')}
+          placeholder={placeholder ?? t('singleThread.placeholder')}
         />
         {attachments.error ? (
           <p className="worker-composer-error" role="alert">

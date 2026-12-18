@@ -287,6 +287,33 @@ export const createThreadSchema = z.object({
   /** Where workers run by default; null leaves the Router to name a project per dispatch. */
   projectId: z.string().min(1).max(200).nullable()
 })
+/** How long a channel's name and instructions may be. */
+export const CHANNEL_NAME_LIMIT = 60
+export const CHANNEL_INSTRUCTIONS_LIMIT = 8000
+/**
+ * A channel in single-thread mode: a conversation of its own whose threads all run with the
+ * user's instructions for it. Stored on the channel's inbox record.
+ */
+export const channelSchema = z.object({
+  name: z.string(),
+  /** Null until the user and the Router agree on them in the channel's first thread. */
+  instructions: z.string().nullable()
+})
+export const createChannelSchema = z.object({
+  name: z.string().trim().min(1).max(CHANNEL_NAME_LIMIT),
+  /** The first question the channel shows, in the window's language. */
+  greeting: z.string().trim().min(1).max(500)
+})
+export const updateChannelSchema = z
+  .object({
+    /** The channel's inbox record. */
+    routerId: z.string().uuid(),
+    name: z.string().trim().min(1).max(CHANNEL_NAME_LIMIT).optional(),
+    instructions: z.string().trim().max(CHANNEL_INSTRUCTIONS_LIMIT).optional()
+  })
+  .refine((input) => input.name !== undefined || input.instructions !== undefined, {
+    message: 'Nothing to change.'
+  })
 export const threadItemsSchema = z.object({
   routerId: z.string().uuid(),
   /** Returns items changed after this version; 0 for the whole thread. */
@@ -414,6 +441,9 @@ export type RenameThread = z.infer<typeof renameThreadSchema>
 export type PinThread = z.infer<typeof pinThreadSchema>
 export type SendRouterMessage = z.infer<typeof sendRouterSchema>
 export type CreateThread = z.infer<typeof createThreadSchema>
+export type Channel = z.infer<typeof channelSchema>
+export type CreateChannel = z.infer<typeof createChannelSchema>
+export type UpdateChannel = z.infer<typeof updateChannelSchema>
 export type ThreadItemsRequest = z.input<typeof threadItemsSchema>
 export type ForwardMessage = z.input<typeof forwardSchema>
 export type SetRouterKey = z.infer<typeof setRouterKeySchema>

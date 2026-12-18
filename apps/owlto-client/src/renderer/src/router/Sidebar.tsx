@@ -22,6 +22,7 @@ import { usageSummaryRows, useUsageStore, watchUsage } from '../usage/store'
 import { UsagePanel } from '../usage/UsagePanel'
 import { UsageSummary } from '../usage/UsageSummary'
 import { byRecent, threadTitle, useThreadTitle } from './activity'
+import { ChannelsPane, useCurrentChannel } from './Channels'
 import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
 import { useSingleThread } from './single-thread'
@@ -168,6 +169,7 @@ export function Sidebar() {
   const routers = useRouterStore((s) => s.routers)
   const workers = useRouterStore((s) => s.workers)
   const single = useSingleThread()
+  const inChannel = useCurrentChannel() !== null
   // A thread exists once it has its first message; this hides one whose send failed.
   // Archived threads are listed in Settings instead.
   // Pinned threads keep the order they were pinned in, newest first.
@@ -175,7 +177,10 @@ export function Sidebar() {
     const listed = routers
       .filter(listable)
       .map((router): ListedThread => ({ router, state: threadState(router, workers) }))
-    const states = routers.map((router) => threadState(router, workers))
+    // Channels show their own state on their rows.
+    const states = routers
+      .filter((router) => !router.channel && !router.channelId)
+      .map((router) => threadState(router, workers))
     return {
       pinned: listed
         .filter(({ router }) => router.pinnedAt)
@@ -202,13 +207,13 @@ export function Sidebar() {
         <button
           type="button"
           className="router-sidebar-item router-sidebar-action"
-          aria-current={onChat || undefined}
+          aria-current={(onChat && !inChannel) || undefined}
           aria-label={
             conversation
               ? t(`thread.state.${conversation}`, { title: t('singleThread.conversation') })
               : undefined
           }
-          onClick={() => showChat()}
+          onClick={() => (inChannel ? newThread() : showChat())}
         >
           <HomeIcon size={17} />
           <span>{t('singleThread.conversation')}</span>
@@ -268,6 +273,7 @@ export function Sidebar() {
       </button>
       {single ? (
         <div className="router-sidebar-threads router-sidebar-single owlto-scrollbar-none">
+          <ChannelsPane />
           <ProjectsPane foldedByDefault localOnly />
         </div>
       ) : (

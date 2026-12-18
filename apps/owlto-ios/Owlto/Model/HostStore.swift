@@ -95,7 +95,7 @@ final class HostStore {
   /// Threads on the sidebar: not archived, newest activity first. The single-thread inbox is
   /// not one of them: it only carries messages to the message router.
   var threads: [Router] {
-    routers.filter { $0.archivedAt == nil && !$0.isInbox }.sorted { $0.updatedAt > $1.updatedAt }
+    routers.filter { $0.archivedAt == nil && !$0.isInbox && !$0.isChannel }.sorted { $0.updatedAt > $1.updatedAt }
   }
 
   /// The single-thread inbox, once the Mac made one.

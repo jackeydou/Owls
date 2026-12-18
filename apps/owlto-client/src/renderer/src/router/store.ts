@@ -78,6 +78,13 @@ type State = {
   threadItems(routerId: string, items: ThreadItem[]): void
   loadItems(routerId: string): Promise<void>
   createThread(projectId: string | null): Promise<Router | null>
+  /** Starts a channel; resolves to its inbox, or null after an error. */
+  createChannel(name: string, greeting: string): Promise<Router | null>
+  /** Saves a channel's name or instructions; resolves true once saved. */
+  updateChannel(
+    routerId: string,
+    change: { name?: string; instructions?: string }
+  ): Promise<boolean>
   startForward(forwarding: Forwarding): void
   cancelForward(): void
   /** Sends what the dialog holds and resolves to the thread that received it. */
@@ -250,6 +257,22 @@ export const useRouterStore = create<State>((set, get) => {
       if (!router) return null
       get().router(router)
       return router
+    },
+    createChannel: async (name, greeting) => {
+      const router = await action(() => window.owlto.createChannel({ name, greeting }))
+      if (!router) return null
+      get().router(router)
+      return router
+    },
+    updateChannel: async (routerId, change) => {
+      try {
+        set({ error: null })
+        get().router(unwrap(await window.owlto.updateChannel({ routerId, ...change })))
+        return true
+      } catch (error) {
+        set({ error: uiFailure(error) })
+        return false
+      }
     },
     startForward: (forwarding) => set({ forwarding }),
     cancelForward: () => set({ forwarding: null }),
