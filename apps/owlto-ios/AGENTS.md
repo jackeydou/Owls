@@ -84,6 +84,14 @@ default).
   above the dock, with no + (`NewButton`, which elsewhere floats at the bottom right above
   the dock). Messages go to the inbox (`createThread` without a
   project returns it).
+- Channels: a single-thread Mac's channels (a channel is an inbox record with `channel`,
+  its threads carry `channelId`) sit in a row under the device chip (`UI/ChannelStrip.swift`):
+  the main conversation, each `#` channel in the order made (`HostStore.channels`), and +.
+  The row picks what `SingleConversationView` merges (`MergedConversation.threads` with a
+  `channelId`) and where its messages go (the channel's own inbox). Tapping the channel shown
+  opens its menu: rename and new names are typed in the pill (`updateChannel`,
+  `createChannel` with the Mac's greeting), Instructions opens a sheet, Archive takes the
+  threads along, Delete asks first (`deleteChannel`, refused for any other thread).
 
 ## Resizable layout (iPhone Duo, iPad)
 

@@ -163,6 +163,32 @@ final class RemoteParsingTests: XCTestCase {
     XCTAssertEqual(MergedConversation.openQuestion(Array(items["in"]!.prefix(2)))?.choices, ["web-app", "api"])
   }
 
+  @MainActor
+  func testChannelsKeepTheirOwnThreads() throws {
+    func router(_ id: String, extra: String, created: String = "2026-12-18T01:00:00Z") -> Router {
+      let json = #"{"id":"\#(id)","deviceId":"m1","title":null,"projectId":null,"status":"idle","itemCount":2,"preview":null,"error":null,"unknownBatches":[],"archivedAt":null,"createdAt":"\#(created)","updatedAt":"\#(created)"\#(extra)}"#
+      return try! JSONDecoder().decode(Router.self, from: Data(json.utf8))
+    }
+    let inbox = router("in", extra: #","inbox":true"#)
+    let weekly = router("c2", extra: #","inbox":true,"channel":{"name":"Weekly","instructions":null}"#, created: "2026-12-18T02:00:00Z")
+    let docs = router("c1", extra: #","inbox":true,"channel":{"name":"Docs","instructions":"Write docs."}"#)
+    let main = router("t1", extra: "")
+    let inDocs = router("t2", extra: #","channelId":"c1""#)
+    let routers = [inDocs, weekly, main, docs, inbox]
+
+    XCTAssertEqual(MergedConversation.threads(routers, hostId: "m1").threads.map(\.id), ["in", "t1"], "channel threads stay out of the main list")
+    XCTAssertEqual(MergedConversation.threads(routers, hostId: "m1", channelId: "c1").threads.map(\.id), ["c1", "t2"])
+    XCTAssertEqual(MergedConversation.threads(routers, hostId: "m1", channelId: "gone").threads.map(\.id), [], "a channel that is gone shows nothing")
+    XCTAssertEqual(docs.channel?.instructions, "Write docs.")
+    XCTAssertTrue(docs.takesMessages)
+    XCTAssertFalse(docs.isInbox)
+
+    let store = HostStore(deviceId: "m1")
+    for router in routers { store.apply(.router(router)) }
+    XCTAssertEqual(store.channels.map(\.id), ["c1", "c2"], "in the order they were made")
+    XCTAssertEqual(store.inbox?.id, "in")
+  }
+
   func testTimelineGroupsDispatchesAndSteps() {
     func entry(_ position: Int, _ kind: String, workerId: String? = nil, text: String = "x") -> ThreadItem {
       let json = """

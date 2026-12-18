@@ -36,6 +36,9 @@ export function remoteHostApi(
       peers.resolveAsk(input)
       return null
     },
-    peerAsks: () => peers.recentAsks()
+    peerAsks: () => peers.recentAsks(),
+    createChannel: (input) => host.createChannel(input),
+    updateChannel: (input) => host.updateChannel(input),
+    deleteChannel: (routerId) => host.deleteChannel(routerId)
   }
 }

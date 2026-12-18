@@ -13,6 +13,7 @@ import {
 } from './peers.js'
 import {
   archiveThreadSchema,
+  createChannelSchema,
   createThreadSchema,
   pendingMessageActionSchema,
   pinThreadSchema,
@@ -20,6 +21,7 @@ import {
   resolveBatchSchema,
   sendRouterSchema,
   threadItemsSchema,
+  updateChannelSchema,
   workerActionSchema
 } from './router.js'
 
@@ -372,7 +374,12 @@ export const remoteMethodSchemas = {
   previewFile: fileTargetSchema,
   resolvePeerAsk: resolvePeerAskSchema,
   /** Added after the first beta: an older host answers it as an unknown method. */
-  peerAsks: z.undefined()
+  peerAsks: z.undefined(),
+  /** Channels, added with the phone's channels: an older host answers them as unknown methods. */
+  createChannel: createChannelSchema,
+  updateChannel: updateChannelSchema,
+  /** Deletes a channel and its threads; any other thread is refused. */
+  deleteChannel: z.string().uuid()
 } as const
 export type RemoteMethod = keyof typeof remoteMethodSchemas
 export const remoteMethodSchema = z.enum(
@@ -399,6 +406,9 @@ export type RemoteResults = {
   previewFile: FilePreviewResult
   resolvePeerAsk: null
   peerAsks: PeerAskSummary[]
+  createChannel: Router
+  updateChannel: Router
+  deleteChannel: void
 }
 export type RemoteSendResult = { queued: true } | undefined | void
 

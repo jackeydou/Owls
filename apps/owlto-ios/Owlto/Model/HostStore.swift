@@ -101,6 +101,19 @@ final class HostStore {
   /// The single-thread inbox, once the Mac made one.
   var inbox: Router? { routers.first(where: \.isInbox) }
 
+  /// This Mac's channels in the order they were made, as `channelsOf` on the desktop. A
+  /// channel the Mac knows but another device runs is left out.
+  var channels: [Router] {
+    routers
+      .filter { $0.isChannel && $0.archivedAt == nil && ($0.deviceId == nil || $0.deviceId == deviceId) }
+      .sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+  }
+
+  /// Whether anything in a channel, its own record or one of its threads, waits on the user.
+  func channelNeedsAttention(_ channelId: String) -> Bool {
+    routers.contains { ($0.id == channelId || $0.channelId == channelId) && needsAttention($0.id) }
+  }
+
   func router(_ id: String) -> Router? { routers.first { $0.id == id } }
   func worker(_ id: String) -> Worker? { workers.first { $0.id == id } }
   func project(_ id: String?) -> Project? { id.flatMap { id in projects.first { $0.id == id } } }

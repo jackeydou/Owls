@@ -576,6 +576,16 @@ export class RouterService implements TurnProfiles {
     return channel
   }
 
+  /**
+   * Deletes a channel with its threads. Paired devices delete through this, so a request
+   * that names any other thread is refused rather than deleting it.
+   */
+  deleteChannel(routerId: string): void {
+    if (!this.ownRouter(routerId).channel)
+      throw new OwltoError('invalid_request', 'This is not a channel.')
+    this.deleteThread(routerId)
+  }
+
   /** The channel a thread belongs to, as its Router reads it; null outside channels. */
   private channelText(router: Router): string | null {
     const channel = router.channelId ? this.routers.get(router.channelId)?.channel : null
