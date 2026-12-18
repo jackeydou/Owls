@@ -17,6 +17,9 @@
  * device: give two hosts each other's device id (printed at start) and the phone, paired
  * with both, sees both sides of the same asks. A peer the phone is not paired with shows
  * as a device it can pair.
+ *
+ * --single-thread runs the host in single-thread mode: an inbox that new messages go to, and
+ * a #design channel with one thread.
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -38,7 +41,9 @@ const { values: args } = parseArgs({
     /** The name the phone lists this Mac under. */
     name: { type: 'string', default: 'Owlto Dev Host' },
     /** Another device to have asks with, as <deviceId>:<name>; repeatable. */
-    peer: { type: 'string', multiple: true, default: [] }
+    peer: { type: 'string', multiple: true, default: [] },
+    /** Single-thread mode: an inbox that new messages go to, and one channel with a thread. */
+    'single-thread': { type: 'boolean', default: false }
   }
 })
 
@@ -67,7 +72,8 @@ if (!RemoteService) {
 const { openSqlite } = await import(join(client, 'tests/fixtures/sqlite.mjs'))
 
 mkdirSync(args.data, { recursive: true })
-const db = new OwltoStore(openSqlite(join(args.data, 'owlto.db')), join(client, 'migrations'))
+const migrations = resolve(here, '../../../packages/owlto-sdk/migrations')
+const db = new OwltoStore(openSqlite(join(args.data, 'owlto.db')), migrations)
 
 /** Dev only: keeps the host's identity key in the clear. A real Mac uses safeStorage. */
 const cipher = {
@@ -491,8 +497,34 @@ function findRequest(requestId) {
   return null
 }
 
+/** The single-thread inbox, with --single-thread. */
+let inbox = null
+function seedSingleThread() {
+  inbox = newRouter('Inbox', null, minutesAgo(1))
+  inbox.inbox = true
+  pushItems(inbox, [item('assistant', '有什么要做的，直接发给我。')], false)
+  const design = newRouter('design', null, minutesAgo(40))
+  design.inbox = true
+  design.channel = { name: 'design', instructions: null }
+  pushItems(design, [item('assistant', '这个频道要做什么？')], false)
+  const inside = newRouter('Dock 间距调整', 'project-owls', minutesAgo(30))
+  inside.channelId = design.id
+  pushItems(
+    inside,
+    [item('user', 'Dock 间距再紧一点'), item('assistant', '好的，改成 8pt。')],
+    false
+  )
+}
+function removeThread(router) {
+  const workerIds = [...workers.values()].filter((w) => w.routerId === router.id).map((w) => w.id)
+  routers.delete(router.id)
+  items.delete(router.id)
+  emit({ type: 'thread-removed', routerId: router.id, workerIds })
+}
+
 const api = {
   snapshot: () => ({
+    singleThread: args['single-thread'],
     sessions: [...sessions.values()],
     projects,
     connection: {
@@ -511,6 +543,7 @@ const api = {
   threadItems: ({ routerId, after }) =>
     (items.get(routerId) ?? []).filter((entry) => (entry.rev ?? 0) > after),
   createThread: ({ projectId }) => {
+    if (inbox && !projectId) return inbox
     const router = newRouter(null, projectId)
     emit({ type: 'router', router })
     return router
@@ -607,6 +640,40 @@ const api = {
     if (worker && decision === 'accept') later(2500, () => finishWorker(worker, found.session))
   },
   peerAsks: () => peerAskSummaries(),
+  // Channels, as RouterService on the desktop. The phone reaches them only through a host
+  // whose remote protocol carries createChannel, updateChannel, and deleteChannel.
+  createChannel: ({ name, greeting }) => {
+    const channel = newRouter(name, null)
+    channel.inbox = true
+    channel.channel = { name, instructions: null }
+    pushItems(channel, [item('assistant', greeting)])
+    return channel
+  },
+  updateChannel: ({ routerId, name, instructions }) => {
+    const channel = routers.get(routerId)
+    if (!channel?.channel) throw new Error('This is not a channel.')
+    if (name !== undefined) {
+      channel.channel = { ...channel.channel, name }
+      channel.title = name
+    }
+    if (instructions !== undefined)
+      channel.channel = { ...channel.channel, instructions: instructions || null }
+    channel.rev = rev++
+    emit({ type: 'router', router: channel })
+    return channel
+  },
+  deleteChannel: (routerId) => {
+    const channel = routers.get(routerId)
+    if (!channel?.channel) throw new Error('This is not a channel.')
+    const members = [...routers.values()].filter((router) => router.channelId === routerId)
+    const ids = new Set([routerId, ...members.map((router) => router.id)])
+    const busy = [...workers.values()].some(
+      (worker) => ids.has(worker.routerId) && ['queued', 'running'].includes(worker.status)
+    )
+    if (busy) throw new Error('A thread in this channel is still working.')
+    for (const router of members) removeThread(router)
+    removeThread(channel)
+  },
   resolvePeerAsk: ({ askId, allow }) => {
     const ask = asks.get(askId)
     if (!ask || ask.direction !== 'in' || ask.status !== 'approval')
@@ -690,6 +757,7 @@ function report(overview) {
 }
 
 seed()
+if (args['single-thread']) seedSingleThread()
 console.log(`${args.name} · device id ${db.deviceId}`)
 const started = await service.setAccess(true)
 if (!started.listening) {

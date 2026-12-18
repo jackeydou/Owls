@@ -164,7 +164,9 @@ left free for a real Owlto running on the same Mac. To try several Macs, run one
 per Mac, each with its own `--port` and `--data`, a `--name`, and a `--peer <deviceId>:<name>` for each
 other Mac (the device id is printed at start); each host seeds asks with its peers. Pair
 the phone with all of them at once with comma-separated `-OwltoDevPairAddress` and
-`-OwltoDevPairCode` values. Debug builds accept launch
+`-OwltoDevPairCode` values. `--single-thread` runs the host in single-thread mode: new
+messages go to an inbox, and a seeded `#design` channel holds one thread; the channel
+methods answer only once the remote protocol carries them. Debug builds accept launch
 arguments for driving the app without taps (see `Owlto/App/DevLaunch.swift`), and
 the UI flow test runs against a freshly started dev host:
 
