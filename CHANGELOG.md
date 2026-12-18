@@ -11,6 +11,18 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1700-beta.1
+
+### Highlights
+
+- Single-thread mode gets # channels, each with its own instructions, and workers send short, precise reports with long write-ups in a Markdown file.
+
+### Changes
+
+- Channels: single-thread mode gets # channels in the sidebar, each with its own instructions that its Router asks you about when created; edit them by hand or ask Owlto to change them. (#363)
+
+- Workers: reports to the Router are asked to stay short and precise; long write-ups go into a Markdown file the user can open. (#362)
+
 ## 2026.12.1600-beta.2
 
 ### Highlights
