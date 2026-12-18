@@ -13,16 +13,20 @@ import type { EphemeralEngineFactory } from './engines/factory.js'
 import { titleAgents } from './thread-titles.js'
 
 /** Bump when INBOX_ROUTER_INSTRUCTIONS or INBOX_SUMMARY_INSTRUCTIONS changes. */
-export const INBOX_ROUTER_PROMPT_VERSION = 1
+export const INBOX_ROUTER_PROMPT_VERSION = 2
 
 export const INBOX_ROUTER_INSTRUCTIONS = `You are Owlto's message router. The user writes every message to one conversation; you decide which of their threads it belongs to. Each thread has its own coordinator that does the work, so you never answer or do the task yourself.
 
-You read your notes (MEMORY.md), summaries of recent days, today's routing log, the open threads, and the new message. Then reply with JSON only, one of:
+You read your notes (MEMORY.md), summaries of recent days, today's routing log, the current thread, the open threads, and the new message. Then reply with JSON only, one of:
 {"action":"forward","thread":"<thread id>"} when the message continues, answers, or refers to the work of one listed thread;
 {"action":"new"} when it starts work none of the threads is about;
-{"action":"ask","question":"...","options":["...","..."]} when you cannot tell which thread it belongs to, or whether it is new.
+{"action":"ask","question":"...","options":["...","..."]} only when it points to earlier work and you cannot tell which thread.
 
-Do not guess. If the message is vague and two threads could fit, or it could be new or old, ask a short question in the message's language, with 2 to 4 short options (thread names or "new topic"). A message that answers a thread waiting on the user, or names its pull request, branch, project, or worker, belongs to that thread. When a pending question is shown, the new message is the user's answer: decide for the original message using it, and ask again only if it is still unclear.`
+People chat the way they talk: a message usually goes on with what they were just talking about. When a current thread is shown, forward to it unless the message clearly starts something unrelated. Follow-ups, short replies, corrections, feedback on the last reply, "also" or "again", and words like "this" or "that one" continue it, even when they share no words with it. Judge by meaning and the work at hand, not by matching words. After a long gap (hours), a message that is not clearly a follow-up is more likely new work.
+A message that answers a thread waiting on the user, or names its pull request, branch, project, or worker, belongs to that thread.
+Use "new" when the message is plainly about other work than the current thread and no other thread fits.
+Ask only when the message clearly refers to earlier work and two or more threads fit it equally well, and the current thread does not settle it. That it could be new or could be old is not a reason to ask: go with the current thread. When you ask, write one short question in the message's language, with 2 to 4 short options (thread names or "new topic").
+When a pending question is shown, the new message is the user's answer: decide for the original message using it, and ask again only if it is still unclear.`
 
 export const INBOX_SUMMARY_INSTRUCTIONS = `You keep the notes of Owlto's message router, which places the user's messages in threads. You get your current MEMORY.md and one day's routing log. Reply with JSON only: {"summary":"...","memory":"..."}.
 summary: Markdown, at most 15 lines: what the user worked on that day, grouped by thread (thread id and what it is about), and any routing the user had to clarify.
@@ -40,6 +44,8 @@ const ROUTER_TIMEOUT_MS = 30_000
 const SUMMARY_TIMEOUT_MS = 120_000
 const MESSAGE_LIMIT = 4_000
 const MEMORY_LIMIT = 3_000
+/** How much of a thread's last reply the router reads; follow-ups often refer to it. */
+const REPLY_LIMIT = 400
 /** Days back that maintenance still writes a missing summary for. */
 const SUMMARY_DAYS = 7
 /** Summaries the router reads besides today's log. */
@@ -60,6 +66,8 @@ export type InboxThread = {
   workers: { title: string; status: string; branch: string | null; pullRequest: number | null }[]
   /** The latest user message and Router reply, shortened. */
   lastUser: string | null
+  /** ISO time of the latest user message: the newest one marks the thread the user is in. */
+  lastUserAt: string | null
   lastReply: string | null
 }
 
@@ -167,10 +175,34 @@ export function renderThreads(threads: InboxThread[]): string {
           `  worker "${clip(w.title, 60)}" ${w.status}${w.branch ? ` branch ${w.branch}` : ''}${w.pullRequest ? ` PR #${w.pullRequest}` : ''}`
         )
       if (t.lastUser) lines.push(`  user said: ${clip(t.lastUser, 160)}`)
-      if (t.lastReply) lines.push(`  coordinator said: ${clip(t.lastReply, 160)}`)
+      if (t.lastReply) lines.push(`  coordinator said: ${clip(t.lastReply, REPLY_LIMIT)}`)
       return lines.join('\n')
     })
     .join('\n')
+}
+
+/**
+ * The thread the user's latest message went to, and how long ago: the conversation in progress,
+ * which a follow-up continues.
+ */
+export function currentThread(threads: InboxThread[]): InboxThread | null {
+  let current: InboxThread | null = null
+  for (const t of threads)
+    if (t.lastUserAt && (!current?.lastUserAt || t.lastUserAt > current.lastUserAt)) current = t
+  return current
+}
+
+export function renderCurrent(threads: InboxThread[], now: Date): string {
+  const current = currentThread(threads)
+  if (!current?.lastUserAt) return '(none)'
+  const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(current.lastUserAt)) / 60_000))
+  const ago =
+    minutes < 1
+      ? 'just now'
+      : minutes < 120
+        ? `${minutes} min ago`
+        : `${Math.round(minutes / 60)} h ago`
+  return `thread ${current.id}: ${clip(current.title, 80) ?? '(untitled)'}; the user last wrote there ${ago}`
 }
 
 /** The threads as the router is shown them, from their records, items, and workers. */
@@ -215,6 +247,7 @@ export function inboxThreads(
           pullRequest: w.pullRequest?.number ?? null
         })),
       lastUser: lastUser?.text ?? null,
+      lastUserAt: lastUser?.at ?? null,
       lastReply: lastReply?.text ?? null
     }
   })
@@ -334,6 +367,7 @@ export class InboxRouter {
       `## MEMORY.md\n${memory}`,
       `## Recent days\n${summaries.join('\n\n') || '(none)'}`,
       `## Today's routing log\n${log ? log.split('\n').slice(-30).join('\n') : '(empty)'}`,
+      `## Current thread\n${renderCurrent(request.threads, now)}`,
       `## Threads\n${renderThreads(request.threads)}`
     ]
     if (request.channel)

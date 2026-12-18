@@ -164,7 +164,8 @@ export {
   InboxRouter,
   inboxThreads,
   parseDecision,
-  parseSummary
+  parseSummary,
+  renderCurrent
 } from '@owlto/sdk/core/router/inbox-router.js'
 export { projectInstructions, ROUTER_PROMPT_VERSION } from '@owlto/sdk/core/router/prompt.js'
 export {

@@ -8,7 +8,12 @@ import { applyFleetEvent, fromSnapshot } from '../../src/renderer/src/remote/fle
 import { harness, scriptedEngine, waitFor } from '../fixtures/router-harness.mjs'
 
 const require = createRequire(import.meta.url)
-const { InboxRouter, parseDecision, parseSummary } = require('../../out/main/app/runtime.js')
+const {
+  InboxRouter,
+  parseDecision,
+  parseSummary,
+  renderCurrent
+} = require('../../out/main/app/runtime.js')
 
 const singleThread = {
   features: { memoryPage: false, notes: true, miniapps: true, singleThread: true }
@@ -197,6 +202,33 @@ test('parseDecision accepts only listed threads and trims options', () => {
   })
 })
 
+test('the router is told which thread the user last wrote in', () => {
+  const thread = (id, lastUserAt) => ({
+    id,
+    title: `Thread ${id}`,
+    updatedAt: '2026-12-18T10:00:00.000Z',
+    status: 'idle',
+    origin: 'user',
+    projects: [],
+    workers: [],
+    lastUser: lastUserAt ? 'hi' : null,
+    lastUserAt,
+    lastReply: null
+  })
+  const now = new Date('2026-12-18T10:30:00.000Z')
+  // A background reply can make another thread newer; the user's own last message decides.
+  const threads = [
+    thread('a', '2026-12-18T09:00:00.000Z'),
+    thread('b', '2026-12-18T10:25:00.000Z'),
+    thread('c', null)
+  ]
+  assert.equal(
+    renderCurrent(threads, now),
+    'thread b: Thread b; the user last wrote there 5 min ago'
+  )
+  assert.equal(renderCurrent([thread('c', null)], now), '(none)')
+})
+
 test('the router keeps its log, pending question, and daily notes in its folder', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'owlto-inbox-'))
   const replies = []
@@ -231,6 +263,7 @@ test('the router keeps its log, pending question, and daily notes in its folder'
     const decision = await router.decide({ message: 'hi', threads: [], pending: null })
     assert.deepEqual(decision, { action: 'new' })
     assert.match(prompts[0], /Today's routing log\n- 09:30/)
+    assert.match(prompts[0], /## Current thread\n\(none\)/)
     await router.setPending({ commandId: 'c', text: 't', question: 'q', at: 'x', input: {} })
     assert.equal((await router.pending()).question, 'q')
     await router.setPending(null)
