@@ -187,6 +187,13 @@ test('parseDecision accepts only listed threads and trims options', () => {
   )
   assert.deepEqual(ask, { action: 'ask', question: 'Which?', options: ['x', 'y', 'z', 'w'] })
   assert.deepEqual(parseSummary('{"summary":" s ","memory":" m "}'), { summary: 's', memory: 'm' })
+  const setupReply = '{"action":"instructions","instructions":" Rules ","reply":" Saved "}'
+  assert.equal(parseDecision(setupReply, ids), null, 'only a channel being set up may save')
+  assert.deepEqual(parseDecision(setupReply, ids, true), {
+    action: 'instructions',
+    instructions: 'Rules',
+    reply: 'Saved'
+  })
 })
 
 test('the router keeps its log, pending question, and daily notes in its folder', async () => {
@@ -263,53 +270,75 @@ async function writeTo(service, inboxId, text) {
   )
 }
 
-test('a new channel greets the user; the answer starts its setup thread', async () => {
+test('a new channel is set up by its message router, without a work thread', async () => {
   const setup = single([])
   const { service, engine } = setup
-  const channels = withChannels(setup)
+  const channels = withChannels(setup, [
+    { action: 'instructions', instructions: 'Weekly PR summary.', reply: 'Saved.' },
+    { action: 'new' }
+  ])
   const channel = service.createChannel({ name: 'Weekly report', greeting: 'What for?' })
   assert.equal(channel.inbox, true)
   assert.deepEqual(channel.channel, { name: 'Weekly report', instructions: null })
   assert.notEqual(service.inbox().id, channel.id, 'the main inbox is not the channel')
-  const greeting = service.items(channel.id).map((entry) => entry.item)
   assert.deepEqual(
-    greeting.map((i) => [i.kind, i.text]),
+    service.items(channel.id).map((entry) => [entry.item.kind, entry.item.text]),
     [['assistant', 'What for?']],
     'the greeting shows at once, without a model call'
   )
+
+  await writeTo(service, channel.id, 'Summarize my PRs every Friday')
+  const router = channels.get(channel.id)
+  assert.equal(router.asked[0].channel.instructions, null, 'the router knows it is setting up')
+  const saved = service.snapshot().routers.find((r) => r.id === channel.id)
+  assert.equal(saved.channel.instructions, 'Weekly PR summary.')
+  assert.equal(service.items(channel.id).at(-1).item.text, 'Saved.')
+  assert.equal(
+    service.snapshot().routers.some((r) => r.channelId === channel.id),
+    false,
+    'setting up starts no thread'
+  )
   assert.equal(engine.runs.length, 0)
 
-  // The Router saves what the user agreed on, and does not read it again next batch.
+  // Work then goes to the channel's threads, whose Routers read the instructions.
   engine.onRun = async (_input, tools) => {
     const update = tools.find((t) => t.name === 'update_channel_instructions')
-    await update.execute({ instructions: 'Write a weekly PR summary.' })
+    await update.execute({ instructions: 'Weekly PR summary, grouped by area.' })
     engine.onRun = null
   }
-  await writeTo(service, channel.id, 'Summarize my PRs every Friday')
-  const first = service.snapshot().routers.find((r) => r.channelId === channel.id)
-  assert.ok(first, "the answer starts the channel's first thread")
-  assert.deepEqual(
-    userItems(service, first.id).map((i) => i.text),
-    ['Summarize my PRs every Friday']
-  )
-  await waitFor(() => engine.runs.length === 1, 'the answer reaches the Router')
-  assert.match(engine.runs[0].text, /<channel name="Weekly report">/)
-  assert.match(engine.runs[0].text, /just created/)
+  await writeTo(service, channel.id, 'Fix the Safari export button')
+  const thread = service.snapshot().routers.find((r) => r.channelId === channel.id)
+  assert.ok(thread)
+  await waitFor(() => engine.runs.length === 1, 'the thread runs')
+  assert.match(engine.runs[0].text, /Weekly PR summary\./)
   await waitFor(
     () =>
       service.snapshot().routers.find((r) => r.id === channel.id).channel.instructions ===
-      'Write a weekly PR summary.',
-    'instructions saved'
+      'Weekly PR summary, grouped by area.',
+    'the Router updates them'
   )
   await waitFor(
-    () => service.snapshot().routers.find((r) => r.id === first.id).status === 'idle',
+    () => service.snapshot().routers.find((r) => r.id === thread.id).status === 'idle',
     'idle'
   )
-  // Until it had instructions, the channel's answers went to that thread without routing.
-  assert.equal(channels.get(channel.id)?.asked.length ?? 0, 0)
-  await service.send({ routerId: first.id, commandId: crypto.randomUUID(), text: 'thanks' })
+  await service.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'thanks' })
   await waitFor(() => engine.runs.length === 2, 'second batch')
-  assert.doesNotMatch(engine.runs[1].text, /<channel/, 'unchanged instructions are not repeated')
+  assert.doesNotMatch(engine.runs[1].text, /<channel/, 'its own update is not repeated')
+  service.close()
+})
+
+test('a task in a new channel goes to work and leaves the instructions empty', async () => {
+  const setup = single([])
+  const { service, engine } = setup
+  withChannels(setup, [{ action: 'new' }])
+  const channel = service.createChannel({ name: 'Scratch', greeting: 'What for?' })
+  await writeTo(service, channel.id, 'Fix the Safari export button')
+  await waitFor(() => engine.runs.length === 1, 'the thread runs')
+  assert.equal(
+    service.snapshot().routers.find((r) => r.id === channel.id).channel.instructions,
+    null
+  )
+  assert.match(engine.runs[0].text, /no instructions yet/)
   service.close()
 })
 
@@ -393,5 +422,30 @@ test('deleting a channel removes its threads too, and waits while one works', as
     false
   )
   assert.ok(service.inbox(), 'the main inbox stays')
+  service.close()
+})
+
+test('archiving a channel archives its threads, and unarchiving brings them back', async () => {
+  const setup = single([])
+  const { service, engine } = setup
+  withChannels(setup, [{ action: 'new' }, { action: 'new' }])
+  const channel = service.createChannel({ name: 'Docs', greeting: 'Hi' })
+  await writeTo(service, channel.id, 'Rewrite the README intro')
+  await writeTo(service, channel.id, 'Fix the docs links')
+  await waitFor(() => engine.runs.length === 2, 'both threads ran')
+  const [kept, own] = service.snapshot().routers.filter((r) => r.channelId === channel.id)
+  service.archive({ routerId: own.id, archived: true })
+  const ownAt = service.snapshot().routers.find((r) => r.id === own.id).archivedAt
+  // A thread is told apart from its channel by archive time, so let the clock move.
+  await new Promise((done) => setTimeout(done, 5))
+  service.archive({ routerId: channel.id, archived: true })
+  const at = (id) => service.snapshot().routers.find((r) => r.id === id).archivedAt
+  assert.ok(at(channel.id))
+  assert.equal(at(kept.id), at(channel.id), 'its threads go with it')
+  assert.equal(at(own.id), ownAt, 'one archived before keeps its own time')
+  service.archive({ routerId: channel.id, archived: false })
+  assert.equal(at(channel.id), null)
+  assert.equal(at(kept.id), null, 'the threads it took come back')
+  assert.equal(at(own.id), ownAt, 'the one archived on its own stays archived')
   service.close()
 })

@@ -680,16 +680,10 @@ export class RouterService implements TurnProfiles {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
       .slice(0, INBOX_THREADS)
     const pending = (await router?.pending()) ?? null
-    // Until a channel has instructions, its messages answer the setup questions in its first thread.
-    const setup =
-      inbox.channel?.instructions === null
-        ? [...this.routers.values()]
-            .filter((r) => r.channelId === channelId && !r.archivedAt && this.local(r))
-            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))[0]
-        : undefined
-    const decision: InboxDecision | null = setup
-      ? { action: 'forward', threadId: setup.id }
-      : threads.length || pending
+    // A channel without instructions asks its router even with no threads: the message may set it up.
+    const setup = inbox.channel?.instructions === null
+    const decision: InboxDecision | null =
+      threads.length || pending || setup
         ? ((await router?.decide({
             message: input.text,
             threads: inboxThreads(
@@ -703,6 +697,21 @@ export class RouterService implements TurnProfiles {
           })) ?? null)
         : { action: 'new' }
     if (this.closed) return
+    if (decision?.action === 'instructions' && inbox.channel) {
+      inbox.channel = { ...inbox.channel, instructions: decision.instructions }
+      this.put(inbox, {
+        id: crypto.randomUUID(),
+        kind: 'assistant',
+        status: 'completed',
+        text: decision.reply,
+        detail: '',
+        turnId: null
+      })
+      this.changed(inbox)
+      await router?.setPending(null)
+      await router?.record(`"${clipLine(input.text)}" set the channel's instructions`)
+      return
+    }
     if (decision?.action === 'ask') {
       this.put(inbox, {
         id: crypto.randomUUID(),
@@ -920,6 +929,16 @@ export class RouterService implements TurnProfiles {
     const router = this.ownRouter(input.routerId)
     const archivedAt = input.archived ? (router.archivedAt ?? new Date().toISOString()) : null
     if (archivedAt === router.archivedAt) return
+    // A channel takes its threads along; unarchiving brings back only those it took, so a
+    // thread the user archived on its own stays archived.
+    const previous = router.archivedAt
+    if (router.channel)
+      for (const thread of this.routers.values()) {
+        if (thread.channelId !== router.id || !this.local(thread)) continue
+        if (archivedAt ? thread.archivedAt !== null : thread.archivedAt !== previous) continue
+        thread.archivedAt = archivedAt
+        this.changed(thread)
+      }
     router.archivedAt = archivedAt
     this.changed(router)
   }

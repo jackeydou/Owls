@@ -96,7 +96,7 @@ function eventText(event: InboxEvent): string {
 export function renderChannel(channel: { name: string; instructions: string | null }): string {
   const name = escapeBatch(short(channel.name.replace(/\s+/g, ' ').replaceAll('"', "'"), 80))
   if (channel.instructions === null)
-    return `<channel name="${name}">\nThis thread is in the user's channel "${name}", which the user just created; it has no instructions yet. Owlto greeted them in the channel and asked what they want to do there, and their message answers that. If it is not clear yet, ask a few short follow-up questions about the channel's purpose, the projects or kind of work it covers, and how they want you to work and reply here. Once you understand, save clear standing instructions with update_channel_instructions, in the user's language, and tell them in one or two lines what you saved and that they can change it any time.\n</channel>`
+    return `<channel name="${name}">\nThis thread is in the user's channel "${name}", which has no instructions yet. If the user tells you what the channel is for or how to work in it, save that with update_channel_instructions.\n</channel>`
   return `<channel name="${name}">\nThis thread is in the user's channel "${name}". The user's instructions for every thread in it follow; apply them on top of your own. When the user asks to change how this channel works, update them with update_channel_instructions.\n${escapeBatch(channel.instructions.replaceAll('</channel>', '<\\/channel>'))}\n</channel>`
 }
 
