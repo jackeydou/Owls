@@ -11,6 +11,30 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1800-beta.1
+
+### Highlights
+
+- Automation becomes Scheduled in the right sidebar, channels get easier to set up and can take work from the main thread, and a device switcher shows another Mac's Router in this window again.
+
+### Changes
+
+- Scheduled: Automation is now Scheduled and lives in the right sidebar; in single-thread mode each channel and the main conversation list their own scheduled tasks, and Projects is back as the first right sidebar tab. (#366)
+
+- Channels: a new channel is named in place in the sidebar; Enter or leaving the field creates it, an empty name cancels. (#365)
+
+- Channels: a new channel is set up by its message router, which saves the instructions from the user's answer instead of starting a work thread; archiving a channel archives its threads too. (#365)
+
+- Channels: main-thread Routers see the user's channels and can read one with read_channel and hand work to one with send_to_channel, which the channel's message router places in its threads. (#365)
+
+- Devices: a device switcher at the top of the left sidebar shows another paired Mac's Router in this window again, like the iPhone app's device chip. (#368)
+
+- iPhone: channels of a single-thread Mac show in a row under the device chip; switch, send, create, rename, edit instructions, archive, and delete them from the phone. (#367)
+
+### Fixes
+
+- iOS: thread and conversation lists keep scrolling to show new messages and growing replies while you are at the end. (#369)
+
 ## 2026.12.1700-beta.1
 
 ### Highlights
