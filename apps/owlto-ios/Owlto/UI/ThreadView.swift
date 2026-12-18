@@ -514,9 +514,10 @@ extension View {
 /// list settles on its end row.
 ///
 /// It also keeps the list on its end while `atBottom` holds. Only the user's own scrolling
-/// changes `atBottom`: content that grows under the end (a new message, a streaming reply,
-/// a card that grows, the keyboard taking room) is not the user letting go, so the list
-/// scrolls down to show it instead of leaving it below the screen.
+/// lets go of the end; the end coming back on screen any other way takes it again. Content
+/// that grows under the end (a new message, a streaming reply, a card that grows, the
+/// keyboard taking room) is not the user letting go, so the list scrolls down to show it
+/// instead of leaving it below the screen.
 @available(iOS 18.0, *)
 private struct JumpToLatestByEdge: ViewModifier {
   @Binding var atBottom: Bool
@@ -538,7 +539,11 @@ private struct JumpToLatestByEdge: ViewModifier {
       .onScrollGeometryChange(for: EndGap.self, of: EndGap.init) { old, new in
         if userScrolling {
           atBottom = new.distance <= EndGap.slack
-        } else if atBottom, new.distance > 0.5,
+        } else if !atBottom {
+          // The end came back on screen without a scroll (the keyboard went away, content got
+          // shorter): the list is at its end again, so it follows again.
+          if new.distance <= EndGap.slack { atBottom = true }
+        } else if new.distance > 0.5,
                   new.contentHeight != old.contentHeight || new.containerHeight != old.containerHeight {
           position.scrollTo(edge: .bottom)
         }
@@ -563,8 +568,11 @@ private struct EndGap: Equatable {
   let containerHeight: CGFloat
 
   init(_ geometry: ScrollGeometry) {
-    let bottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
-    distance = max(0, bottom - geometry.contentOffset.y)
+    // `containerSize` leaves out the content insets (the bars over the list), while
+    // `contentOffset` and `visibleRect` span the whole scroll view, so measure the end
+    // against the visible rect.
+    let end = geometry.contentSize.height + geometry.contentInsets.bottom
+    distance = max(0, end - geometry.visibleRect.maxY)
     contentHeight = geometry.contentSize.height
     containerHeight = geometry.containerSize.height
   }
