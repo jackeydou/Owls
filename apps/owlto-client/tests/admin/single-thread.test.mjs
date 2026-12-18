@@ -378,16 +378,16 @@ test('the main thread sees the channels and sends work to one', async () => {
       tools.some((t) => t.name === 'update_channel_instructions'),
       false
     )
+    const read = await tools.find((t) => t.name === 'read_channel').execute({ channel: 'Docs' })
+    assert.match(JSON.stringify(read), /Docs only, in English\./)
     await tools
       .find((t) => t.name === 'send_to_channel')
       .execute({ channel: '#docs', text: 'Rewrite the README intro' })
   }
   await write('Ask the docs channel to rewrite the README intro')
   await waitFor(() => engine.runs.length === 2, 'the channel thread runs')
-  assert.match(
-    engine.runs[0].text,
-    new RegExp(`- #Docs · ${channel.id} — Docs only, in English\\.`)
-  )
+  assert.match(engine.runs[0].text, new RegExp(`- #Docs · ${channel.id}\n`))
+  assert.doesNotMatch(engine.runs[0].text, /Docs only/, 'instructions come from read_channel')
   const main = service.snapshot().routers.find((r) => !r.inbox && !r.channelId && r.itemCount)
   const thread = service.snapshot().routers.find((r) => r.channelId === channel.id)
   assert.ok(thread, 'a thread in the channel took it')
@@ -401,6 +401,16 @@ test('the main thread sees the channels and sends work to one', async () => {
     service.items(channel.id).find((entry) => entry.item.kind === 'forward').item.mirror,
     true
   )
+
+  // A channel made while the main thread is open reaches its next batch.
+  const ops = service.createChannel({ name: 'Ops', greeting: 'Hi' })
+  await waitFor(
+    () => service.snapshot().routers.find((r) => r.id === main.id).status === 'idle',
+    'idle'
+  )
+  await write('and the deploy script?')
+  await waitFor(() => engine.runs.length === 3, 'the main thread runs again')
+  assert.match(engine.runs[2].text, new RegExp(`- #Ops · ${ops.id}`))
   service.close()
 })
 

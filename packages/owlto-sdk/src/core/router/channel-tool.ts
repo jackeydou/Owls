@@ -28,14 +28,31 @@ export function updateChannelTool(
   )
 }
 
+const channelRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe("The channel's id from the Channels list, or its name.")
+
+const readChannelInput = z.object({ channel: channelRef }).strict()
+
+/** Lets the main thread's Router read a channel's instructions and recent threads. */
+export function readChannelTool(
+  run: (input: z.infer<typeof readChannelInput>) => unknown
+): RouterTool {
+  return defineTool(
+    'read_channel',
+    'Read channel',
+    "Read one of the user's channels, listed under Channels: its full instructions (null when not set up yet) and its most recent threads with their status, workers, and latest messages. Use it to tell whether a task belongs there, or before send_to_channel.",
+    readChannelInput,
+    run
+  )
+}
+
 const sendToChannelInput = z
   .object({
-    channel: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .describe("The channel's id from the Channels list, or its name."),
+    channel: channelRef,
     text: z
       .string()
       .trim()

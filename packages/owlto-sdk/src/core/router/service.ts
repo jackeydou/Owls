@@ -68,7 +68,7 @@ import type { RouterMemory } from '../memory/service.js'
 import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
 import { batchAgents } from './agent-choice.js'
-import { sendToChannelTool, updateChannelTool } from './channel-tool.js'
+import { readChannelTool, sendToChannelTool, updateChannelTool } from './channel-tool.js'
 import type { RouterCredentials } from './credentials.js'
 import { type RouterDevices, renderDevices, suggestDeviceTool } from './devices.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
@@ -793,9 +793,31 @@ export class RouterService implements TurnProfiles {
   private withChannels(text: string, router: Router): string {
     if (!this.seesChannels(router)) return text
     const list = renderChannels(
-      this.channels().flatMap((r) => (r.channel ? [{ id: r.id, ...r.channel }] : []))
+      this.channels().flatMap((r) => (r.channel ? [{ id: r.id, name: r.channel.name }] : []))
     )
     return list ? `${text}\n${list}` : text
+  }
+
+  /** A channel by its id or name, as a Router names it. */
+  private findChannel(ref: string): Router | undefined {
+    const wanted = ref.trim().replace(/^#/, '').toLowerCase()
+    return this.channels().find(
+      (r) => r.id === ref.trim() || r.channel?.name.trim().toLowerCase() === wanted
+    )
+  }
+
+  /** The read_channel tool: a channel's instructions and its recent threads. */
+  private readChannel(input: { channel: string }) {
+    const channel = this.findChannel(input.channel)
+    if (!channel?.channel)
+      return { found: false as const, error: `No channel "${input.channel}" in the Channels list.` }
+    return {
+      found: true as const,
+      id: channel.id,
+      name: channel.channel.name,
+      instructions: channel.channel.instructions,
+      threads: this.inboxThreadsOf(this.placeable(channel.id))
+    }
   }
 
   /**
@@ -808,10 +830,7 @@ export class RouterService implements TurnProfiles {
   ): Promise<{ sent: true; channel: string } | { sent: false; error: string }> {
     const source = this.routers.get(routerId)
     if (!source || !this.local(source)) return { sent: false, error: 'This thread is gone.' }
-    const wanted = input.channel.trim().replace(/^#/, '').toLowerCase()
-    const channel = this.channels().find(
-      (r) => r.id === input.channel.trim() || r.channel?.name.trim().toLowerCase() === wanted
-    )
+    const channel = this.findChannel(input.channel)
     if (!channel?.channel)
       return { sent: false, error: `No channel "${input.channel}" in the Channels list.` }
     const info = channel.channel
@@ -2042,7 +2061,12 @@ export class RouterService implements TurnProfiles {
           : []),
         ...(peers && this.peers ? this.peers.tools(router.id) : []),
         ...(handoff ? [suggestDeviceTool((input) => this.suggestDevice(router.id, input))] : []),
-        ...(channels ? [sendToChannelTool((input) => this.sendToChannel(router.id, input))] : []),
+        ...(channels
+          ? [
+              readChannelTool((input) => this.readChannel(input)),
+              sendToChannelTool((input) => this.sendToChannel(router.id, input))
+            ]
+          : []),
         ...(router.channelId
           ? [
               updateChannelTool((input) =>
