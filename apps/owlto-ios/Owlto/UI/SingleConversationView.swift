@@ -79,7 +79,7 @@ struct SingleConversationView: View {
             workingRow(quote: MergedConversation.quote(items[router.id]))
           }
           if routing && !rows.isEmpty && working.isEmpty { routingRow }
-          Color.clear.frame(height: 1).id("bottom").followingBottom($atBottom)
+          Color.clear.frame(height: 1).id("bottom")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
@@ -541,20 +541,6 @@ struct SlimRoost: View {
     .buttonStyle(PressStyle())
     .accessibilityLabel(Text("\(roost.owls.count) owls at work"))
     .accessibilityHint(Text("Shows every owl"))
-  }
-}
-
-private extension View {
-  /// Keeps `atBottom` in step with whether the list's end is on screen, from iOS 18.
-  @ViewBuilder
-  func followingBottom(_ atBottom: Binding<Bool>) -> some View {
-    if #available(iOS 18.0, *) {
-      onScrollVisibilityChange(threshold: 0.01) { visible in
-        atBottom.wrappedValue = visible
-      }
-    } else {
-      self
-    }
   }
 }
 

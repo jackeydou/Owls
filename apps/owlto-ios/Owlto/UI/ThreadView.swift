@@ -17,7 +17,8 @@ struct ThreadView: View {
   @State private var attention: AttentionItem?
   @State private var expandedSteps: Set<String> = []
   /// Whether the view sits at the thread's end and so follows it as it grows. Scrolling up
-  /// lets go, as `useFollowScroll` does on the desktop, and offers a jump back.
+  /// lets go, as `useFollowScroll` does on the desktop, and offers a jump back (iOS 18 on;
+  /// see `jumpToLatest`).
   @State private var atBottom = true
   /// The last title sent to the Mac, so the title field committing twice renames once.
   @State private var requestedTitle: String?
@@ -53,7 +54,7 @@ struct ThreadView: View {
           } else if let failure = router?.error {
             RouterFailureRow(failure: failure)
           }
-          Color.clear.frame(height: 1).id("bottom").trackingBottom($atBottom)
+          Color.clear.frame(height: 1).id("bottom")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
@@ -262,21 +263,6 @@ struct ThreadView: View {
       } catch {
         self.error = describe(error)
       }
-    }
-  }
-}
-
-private extension View {
-  /// Keeps `atBottom` in step with whether the thread's end is on screen. Before iOS 18 there
-  /// is no scroll visibility to read, so the view keeps following as it always did.
-  @ViewBuilder
-  func trackingBottom(_ atBottom: Binding<Bool>) -> some View {
-    if #available(iOS 18.0, *) {
-      onScrollVisibilityChange(threshold: 0.01) { visible in
-        atBottom.wrappedValue = visible
-      }
-    } else {
-      self
     }
   }
 }
@@ -499,8 +485,9 @@ private struct StopPill: View {
 
 extension View {
   /// A round button at the bottom of a message list, shown while its end (the row with id
-  /// "bottom") is off screen, that scrolls back there and follows the list again. Apply it
-  /// to the `ScrollView` itself.
+  /// "bottom") is off screen, that scrolls back there and follows the list again. From
+  /// iOS 18 it also owns `atBottom`: the user's scrolling sets it, and while it holds the list
+  /// stays on its end as content grows. Apply it to the `ScrollView` itself.
   @ViewBuilder
   func jumpToLatest(_ atBottom: Binding<Bool>, proxy: ScrollViewProxy) -> some View {
     if #available(iOS 18.0, *) {
@@ -525,15 +512,42 @@ extension View {
 /// The jump is not animated: an animated scroll across rows that are not laid out yet lands
 /// on blank space until the list is touched again. Once the last rows have laid out, the
 /// list settles on its end row.
+///
+/// It also keeps the list on its end while `atBottom` holds. Only the user's own scrolling
+/// lets go of the end; the end coming back on screen any other way takes it again. Content
+/// that grows under the end (a new message, a streaming reply, a card that grows, the
+/// keyboard taking room) is not the user letting go, so the list scrolls down to show it
+/// instead of leaving it below the screen.
 @available(iOS 18.0, *)
 private struct JumpToLatestByEdge: ViewModifier {
   @Binding var atBottom: Bool
   let proxy: ScrollViewProxy
   @State private var position = ScrollPosition()
+  /// The user's finger, or the fling it left, moves the list.
+  @State private var userScrolling = false
 
   func body(content: Content) -> some View {
     content
       .scrollPosition($position)
+      .onScrollPhaseChange { _, phase in
+        switch phase {
+        case .tracking, .interacting, .decelerating: userScrolling = true
+        case .idle, .animating: userScrolling = false
+        @unknown default: userScrolling = false
+        }
+      }
+      .onScrollGeometryChange(for: EndGap.self, of: EndGap.init) { old, new in
+        if userScrolling {
+          atBottom = new.distance <= EndGap.slack
+        } else if !atBottom {
+          // The end came back on screen without a scroll (the keyboard went away, content got
+          // shorter): the list is at its end again, so it follows again.
+          if new.distance <= EndGap.slack { atBottom = true }
+        } else if new.distance > 0.5,
+                  new.contentHeight != old.contentHeight || new.containerHeight != old.containerHeight {
+          position.scrollTo(edge: .bottom)
+        }
+      }
       .modifier(JumpToLatest(atBottom: $atBottom) {
         position.scrollTo(edge: .bottom)
         Task { @MainActor in
@@ -541,6 +555,26 @@ private struct JumpToLatestByEdge: ViewModifier {
           proxy.scrollTo("bottom", anchor: .bottom)
         }
       })
+  }
+}
+
+/// How far the scroll view's end is below the screen, and the sizes that move it.
+@available(iOS 18.0, *)
+private struct EndGap: Equatable {
+  /// A list scrolled to within this of its end still counts as at the end.
+  static let slack: CGFloat = 24
+  let distance: CGFloat
+  let contentHeight: CGFloat
+  let containerHeight: CGFloat
+
+  init(_ geometry: ScrollGeometry) {
+    // `containerSize` leaves out the content insets (the bars over the list), while
+    // `contentOffset` and `visibleRect` span the whole scroll view, so measure the end
+    // against the visible rect.
+    let end = geometry.contentSize.height + geometry.contentInsets.bottom
+    distance = max(0, end - geometry.visibleRect.maxY)
+    contentHeight = geometry.contentSize.height
+    containerHeight = geometry.containerSize.height
   }
 }
 
