@@ -168,6 +168,8 @@ function PlaceRow({ place, name }: { place: ProjectPlace; name: string }) {
           size="sm"
           variant="outline"
           aria-label={t('projectsPage.openOn', { project: name, device })}
+          // The window can only switch to a connected device, as in the device switcher.
+          disabled={!group.online}
           onClick={() => void openProject(placeId(place), group.owner)}
         >
           {t('projectsPage.openHere')}
