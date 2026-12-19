@@ -11,6 +11,18 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.1800
+
+### Highlights
+
+- Stable release with everything since 2026.12.1300: single-thread mode (Beta, in Settings → Features) with # channels and Scheduled tasks in the right sidebar, a named owl assistant for each Mac, list_notes and read_note tools, and shorter worker reports.
+
+### Changes
+
+### Fixes
+
+- Single-thread mode: the message router keeps follow-ups in the current thread instead of asking which thread they belong to. (#372)
+
 ## 2026.12.1800-beta.1
 
 ### Highlights
