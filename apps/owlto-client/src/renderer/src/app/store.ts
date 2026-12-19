@@ -12,6 +12,7 @@ import type {
   FolderTarget,
   NotesView,
   Project,
+  ProjectsView,
   Reply,
   ResizablePane,
   RespondRequest,
@@ -225,6 +226,8 @@ type State = {
   showRightPanel(panel: RightPanel): void
   /** Lays out the Notes page as tiles or as rows, and remembers it. */
   setNotesView(view: NotesView): void
+  /** Groups the Projects page by device or by project, and remembers it. */
+  setProjectsView(view: ProjectsView): void
   /** Persists the devices the merged thread list and the map show: null for all. */
   setThreadDevices(deviceIds: string[] | null): void
   /** Clamps and persists one pane's width, typically once a drag ends. */
@@ -763,6 +766,13 @@ export const useAppStore = create<State>((set, get) => {
       const { settings, saveSettings } = get()
       if (settings.layout.notesView === notesView) return
       const layout = { ...settings.layout, notesView }
+      set({ settings: { ...settings, layout } })
+      void saveSettings({ ...settings, layout })
+    },
+    setProjectsView: (projectsView) => {
+      const { settings, saveSettings } = get()
+      if (settings.layout.projectsView === projectsView) return
+      const layout = { ...settings.layout, projectsView }
       set({ settings: { ...settings, layout } })
       void saveSettings({ ...settings, layout })
     },

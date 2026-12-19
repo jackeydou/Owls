@@ -1,0 +1,1 @@
+- Projects: with paired devices, group the Projects page by project, one card per project listing each device's folder.

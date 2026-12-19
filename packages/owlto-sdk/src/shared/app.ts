@@ -330,6 +330,9 @@ const paneWidthSchema = z.number().int().positive().nullable()
 /** How the Notes page lays out its notes: tiles in a grid, or one row each. */
 export const notesViewSchema = z.enum(['cards', 'list'])
 export type NotesView = z.infer<typeof notesViewSchema>
+/** How the Projects page groups its cards with paired devices: by device, or one card a project. */
+export const projectsViewSchema = z.enum(['device', 'project'])
+export type ProjectsView = z.infer<typeof projectsViewSchema>
 export const rightPanelSchema = z.enum([
   'projects',
   'scheduled',
@@ -352,6 +355,8 @@ export const layoutSettingsSchema = z.object({
   rightPanel: rightPanelSchema.catch('projects'),
   /** The Notes page's layout; added later, so older rows show cards. */
   notesView: notesViewSchema.catch('cards').default('cards'),
+  /** The Projects page's grouping with paired devices; added later, so older rows group by device. */
+  projectsView: projectsViewSchema.catch('device').default('device'),
   /**
    * The devices the merged thread list and the map show, by device id with this Mac's own:
    * null for all. Added later, so older rows show all.
@@ -399,6 +404,7 @@ export const defaultLayoutSettings: LayoutSettings = {
   projectsOpen: false,
   rightPanel: 'projects',
   notesView: 'cards',
+  projectsView: 'device',
   threadDevices: null
 }
 /**
