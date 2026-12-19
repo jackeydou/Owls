@@ -1,5 +1,4 @@
 import type { Router } from '@owlto/sdk/shared/app'
-import { channelsOf } from '@owlto/sdk/shared/conversation'
 import { CHANNEL_INSTRUCTIONS_LIMIT, CHANNEL_NAME_LIMIT } from '@owlto/sdk/shared/router'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
@@ -16,17 +15,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
+import { AssistantAvatar, useAssistant } from '../remote/assistant'
 import { type FleetThreadState, threadState } from '../remote/fleet'
 import { useViewingRemote } from '../remote/viewing'
+import { type DeviceChannel, useAllChannels } from './all-channels'
 import { useRouterStore } from './store'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 import './channels.css'
-
-/** The shown device's channels, in the order they were created. */
-export function useChannels(): Router[] {
-  const routers = useRouterStore((s) => s.routers)
-  return useMemo(() => channelsOf(routers), [routers])
-}
 
 /** The channel the window shows, or null for the main conversation. */
 export function useCurrentChannel(): Router | null {
@@ -35,44 +30,78 @@ export function useCurrentChannel(): Router | null {
 }
 
 /** A channel row shows its busiest thread: waiting on the user first, then running. */
-function useChannelState(channel: Router): FleetThreadState {
-  const routers = useRouterStore((s) => s.routers)
-  const workers = useRouterStore((s) => s.workers)
-  return useMemo(() => {
-    const states = routers
-      .filter((r) => r.id === channel.id || r.channelId === channel.id)
-      .map((r) => threadState(r, workers))
-    return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
-  }, [routers, workers, channel.id])
+function channelState(entry: DeviceChannel): FleetThreadState {
+  const states = entry.routers
+    .filter((r) => r.id === entry.channel.id || r.channelId === entry.channel.id)
+    .map((r) => threadState(r, entry.workers))
+  return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
 }
 
-function ChannelRow({ channel }: { channel: Router }) {
+/** Opens a channel on its device, switching the window there first. */
+async function openChannel(entry: DeviceChannel) {
+  const { viewDevice } = useAppStore.getState()
+  if (!entry.viewed) await viewDevice(entry.owner)
+  useAppStore.getState().showThread(entry.channel.id)
+}
+
+/** Another device's owl on its channel's row, named on hover. */
+function ChannelDevice({ entry }: { entry: DeviceChannel }) {
   const { t } = useTranslation()
-  const current = useAppStore((s) => s.view === 'chat' && s.threadId === channel.id)
-  const state = useChannelState(channel)
+  const assistant = useAssistant(entry.owner)
+  const name = entry.online
+    ? assistant.deviceName
+    : t('channels.deviceOffline', { device: assistant.deviceName })
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="router-channel-device" data-offline={!entry.online || undefined}>
+          <AssistantAvatar assistant={assistant} size={14} />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="right">{name}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function ChannelRow({ entry }: { entry: DeviceChannel }) {
+  const { t } = useTranslation()
+  const { channel } = entry
+  const current = useAppStore((s) => entry.viewed && s.view === 'chat' && s.threadId === channel.id)
+  const deviceName = useAssistant(entry.owner).deviceName
+  const state = useMemo(() => channelState(entry), [entry])
   const name = channel.channel?.name ?? ''
+  const title = entry.viewed
+    ? `#${name}`
+    : t(entry.online ? 'channels.onDevice' : 'channels.onOfflineDevice', {
+        name,
+        device: deviceName
+      })
   return (
     <button
       type="button"
       className="router-thread router-channel"
       aria-current={current || undefined}
-      aria-label={state ? t(`thread.state.${state}`, { title: `#${name}` }) : `#${name}`}
-      onClick={() => useAppStore.getState().showThread(channel.id)}
+      aria-label={state ? t(`thread.state.${state}`, { title }) : title}
+      // The window can only switch to a device that is connected, as in the device switcher.
+      disabled={!entry.online}
+      onClick={() => void openChannel(entry)}
     >
       <HashIcon size={15} />
       <span>{name}</span>
+      {entry.viewed ? null : <ChannelDevice entry={entry} />}
       {state ? <i className={state} aria-hidden /> : null}
     </button>
   )
 }
 
 /**
- * Single-thread mode's channels in the left sidebar, with the button that adds one. Channels
- * are made and edited on their own Mac, so another Mac's are only opened from here.
+ * Single-thread mode's channels in the left sidebar, with the button that adds one. With
+ * paired devices it lists every device's channels, another device's marked with its owl.
+ * Channels are made and edited on their own Mac, so another Mac's are only opened from here.
  */
 export function ChannelsPane() {
   const { t } = useTranslation()
-  const channels = useChannels()
+  const channels = useAllChannels()
   const remote = useViewingRemote()
   const [creating, setCreating] = useState(false)
   return (
@@ -92,8 +121,8 @@ export function ChannelsPane() {
       </header>
       {channels.length || creating ? (
         <div className="router-sidebar-list">
-          {channels.map((channel) => (
-            <ChannelRow key={channel.id} channel={channel} />
+          {channels.map((entry) => (
+            <ChannelRow key={`${entry.owner ?? 'local'}:${entry.channel.id}`} entry={entry} />
           ))}
           {creating ? <NewChannelRow onClose={() => setCreating(false)} /> : null}
         </div>

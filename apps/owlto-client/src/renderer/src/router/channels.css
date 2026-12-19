@@ -68,3 +68,17 @@
   border-color: var(--owl-field-focus-border);
   box-shadow: var(--owl-field-focus-shadow);
 }
+
+/* Another device's channel: its owl after the name, dimmed while the device is offline. */
+.router-thread > .router-channel-device {
+  display: inline-flex;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.router-thread > .router-channel-device[data-offline] {
+  opacity: 0.45;
+}
+.router-channel:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
