@@ -16,8 +16,8 @@ import { useTranslation } from 'react-i18next'
 import { DreamingOwl } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { useDreaming } from '../memory/dreaming'
-import { DeviceSwitcher } from '../remote/DeviceSwitcher'
 import { type FleetThreadState, threadState } from '../remote/fleet'
+import { ViewingDevice } from '../remote/ViewingDevice'
 import { usageSummaryRows, useUsageStore, watchUsage } from '../usage/store'
 import { UsagePanel } from '../usage/UsagePanel'
 import { UsageSummary } from '../usage/UsageSummary'
@@ -200,7 +200,7 @@ export function Sidebar() {
   return (
     <nav className="router-sidebar" style={{ width }} aria-label={t('router.sidebar')}>
       <div className="router-sidebar-head" />
-      <DeviceSwitcher />
+      <ViewingDevice />
       {single ? (
         <button
           type="button"

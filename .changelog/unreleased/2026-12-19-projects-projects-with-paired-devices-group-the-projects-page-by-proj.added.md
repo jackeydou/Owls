@@ -1,1 +1,2 @@
 - Projects: with paired devices, group the Projects page by project, one card per project listing each device's folder.
+- Sidebar: the device switcher is gone, since projects and channels reach every device. While a project opened on another Mac is shown, the sidebar's top says which Mac and leads back to this one.

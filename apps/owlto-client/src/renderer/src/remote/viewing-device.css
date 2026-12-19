@@ -1,0 +1,21 @@
+/* The left sidebar's note while the window shows another Mac, with the way back. */
+.viewing-device {
+  height: 36px;
+  margin-bottom: 6px;
+  text-align: start;
+}
+.viewing-device > svg {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+.viewing-device > span {
+  font-weight: 600;
+}
+.viewing-device > small {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.viewing-device:active {
+  transform: scale(0.98);
+}
