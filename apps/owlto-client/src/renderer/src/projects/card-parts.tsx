@@ -9,10 +9,14 @@ import { isWaitingOnUser, isWorking } from '../router/activity'
 import { threadHome } from '../router/homes'
 import type { ProjectGroup } from '../router/project-groups'
 
-/** Thread and worker counts for one card, from the same homes the map and sidebar use. */
+/**
+ * Thread and worker counts for one card, from the same homes the map and sidebar use. Inbox
+ * records (a single-thread device's conversation and its channels) are not threads, as in the
+ * sidebar, so they do not count toward the Workspace.
+ */
 export function cardStats(group: ProjectGroup, id: string) {
   const threads = group.routers.filter(
-    (r) => r.itemCount && !r.archivedAt && threadHome(r.projectId) === id
+    (r) => r.itemCount && !r.archivedAt && !r.inbox && threadHome(r.projectId) === id
   ).length
   const mine = (group.workers.get(id) ?? []).filter(isInPlay)
   return {
