@@ -1,1 +1,1 @@
-- Channels: with paired devices, the sidebar lists every device's channels, marked with the device's owl; opening one switches the window to its Mac.
+- Channels: with paired devices, channels of the same name on your Macs are one shared channel. The sidebar shows it once; it shows every device's conversation in it; and a message can run on another Mac from the composer's device picker.

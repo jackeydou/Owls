@@ -17,8 +17,15 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { AssistantAvatar, useAssistant } from '../remote/assistant'
 import { type FleetThreadState, threadState } from '../remote/fleet'
-import { useViewingRemote } from '../remote/viewing'
-import { type DeviceChannel, useAllChannels } from './all-channels'
+import { useViewingRemote, viewingDevice } from '../remote/viewing'
+import type { DeviceChannel } from './all-channels'
+import {
+  copyChannel,
+  type SharedChannel,
+  updateOtherCopies,
+  useOtherCopies,
+  useSharedChannels
+} from './shared-channels'
 import { useRouterStore } from './store'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 import './channels.css'
@@ -29,33 +36,43 @@ export function useCurrentChannel(): Router | null {
   return useRouterStore((s) => s.routers.find((r) => r.id === threadId && r.channel) ?? null)
 }
 
-/** A channel row shows its busiest thread: waiting on the user first, then running. */
-function channelState(entry: DeviceChannel): FleetThreadState {
-  const states = entry.routers
-    .filter((r) => r.id === entry.channel.id || r.channelId === entry.channel.id)
-    .map((r) => threadState(r, entry.workers))
+/** A channel row shows its busiest thread on any device: waiting on the user, then running. */
+function channelState(shared: SharedChannel): FleetThreadState {
+  const states = shared.copies.flatMap((copy) =>
+    copy.routers
+      .filter((r) => r.id === copy.channel.id || r.channelId === copy.channel.id)
+      .map((r) => threadState(r, copy.workers))
+  )
   return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
 }
 
-/** Opens a channel on its device, switching the window there first. */
-async function openChannel(entry: DeviceChannel) {
-  const { viewDevice } = useAppStore.getState()
-  if (!entry.viewed) await viewDevice(entry.owner)
-  useAppStore.getState().showThread(entry.channel.id)
+/**
+ * Opens a channel on the device the window shows, where its messages run by default. A
+ * device without a copy of the channel gets one first, made from another device's copy.
+ */
+async function openChannel(shared: SharedChannel, greeting: string) {
+  const own = shared.copies.find((copy) => copy.viewed)
+  const source = shared.copies[0]?.channel
+  const id = own
+    ? own.channel.id
+    : source
+      ? (await copyChannel(viewingDevice(), source, greeting)).id
+      : null
+  if (id) useAppStore.getState().showThread(id)
 }
 
-/** Another device's owl on its channel's row, named on hover. */
-function ChannelDevice({ entry }: { entry: DeviceChannel }) {
+/** Another device's owl on a channel's row, named on hover; dimmed while it is offline. */
+function ChannelDevice({ copy }: { copy: DeviceChannel }) {
   const { t } = useTranslation()
-  const assistant = useAssistant(entry.owner)
-  const name = entry.online
+  const assistant = useAssistant(copy.owner)
+  const name = copy.online
     ? assistant.deviceName
     : t('channels.deviceOffline', { device: assistant.deviceName })
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="router-channel-device" data-offline={!entry.online || undefined}>
-          <AssistantAvatar assistant={assistant} size={14} />
+        <span className="router-channel-device" data-offline={!copy.online || undefined}>
+          <AssistantAvatar assistant={assistant} size={14} label={name} />
         </span>
       </TooltipTrigger>
       <TooltipContent side="right">{name}</TooltipContent>
@@ -63,32 +80,34 @@ function ChannelDevice({ entry }: { entry: DeviceChannel }) {
   )
 }
 
-function ChannelRow({ entry }: { entry: DeviceChannel }) {
+function ChannelRow({ shared }: { shared: SharedChannel }) {
   const { t } = useTranslation()
-  const { channel } = entry
-  const current = useAppStore((s) => entry.viewed && s.view === 'chat' && s.threadId === channel.id)
-  const deviceName = useAssistant(entry.owner).deviceName
-  const state = useMemo(() => channelState(entry), [entry])
-  const name = channel.channel?.name ?? ''
-  const title = entry.viewed
-    ? `#${name}`
-    : t(entry.online ? 'channels.onDevice' : 'channels.onOfflineDevice', {
-        name,
-        device: deviceName
-      })
+  const own = shared.copies.find((copy) => copy.viewed)
+  const others = shared.copies.filter((copy) => !copy.viewed)
+  const current = useAppStore(
+    (s) => Boolean(own) && s.view === 'chat' && s.threadId === own?.channel.id
+  )
+  const [opening, setOpening] = useState(false)
+  const state = useMemo(() => channelState(shared), [shared])
+  const title = `#${shared.name}`
   return (
     <button
       type="button"
       className="router-thread router-channel"
       aria-current={current || undefined}
+      aria-busy={opening || undefined}
       aria-label={state ? t(`thread.state.${state}`, { title }) : title}
-      // The window can only switch to a device that is connected, as in the device switcher.
-      disabled={!entry.online}
-      onClick={() => void openChannel(entry)}
+      disabled={opening}
+      onClick={() => {
+        setOpening(true)
+        void openChannel(shared, t('channels.greeting')).finally(() => setOpening(false))
+      }}
     >
       <HashIcon size={15} />
-      <span>{name}</span>
-      {entry.viewed ? null : <ChannelDevice entry={entry} />}
+      <span>{shared.name}</span>
+      {others.map((copy) => (
+        <ChannelDevice key={copy.owner ?? 'local'} copy={copy} />
+      ))}
       {state ? <i className={state} aria-hidden /> : null}
     </button>
   )
@@ -96,12 +115,12 @@ function ChannelRow({ entry }: { entry: DeviceChannel }) {
 
 /**
  * Single-thread mode's channels in the left sidebar, with the button that adds one. With
- * paired devices it lists every device's channels, another device's marked with its owl.
- * Channels are made and edited on their own Mac, so another Mac's are only opened from here.
+ * paired devices, every device's channels of one name are one row, with the owls of the
+ * other devices that have it; opening it opens this device's copy.
  */
 export function ChannelsPane() {
   const { t } = useTranslation()
-  const channels = useAllChannels()
+  const channels = useSharedChannels()
   const remote = useViewingRemote()
   const [creating, setCreating] = useState(false)
   return (
@@ -121,8 +140,8 @@ export function ChannelsPane() {
       </header>
       {channels.length || creating ? (
         <div className="router-sidebar-list">
-          {channels.map((entry) => (
-            <ChannelRow key={`${entry.owner ?? 'local'}:${entry.channel.id}`} entry={entry} />
+          {channels.map((shared) => (
+            <ChannelRow key={shared.key} shared={shared} />
           ))}
           {creating ? <NewChannelRow onClose={() => setCreating(false)} /> : null}
         </div>
@@ -196,6 +215,8 @@ export function ChannelHeading({ channel }: { channel: Router }) {
   const deleteThread = useRouterStore((s) => s.deleteThread)
   // Another Mac's channel is renamed and set up on that Mac.
   const remote = useViewingRemote()
+  // The other devices' copies follow a rename.
+  const others = useOtherCopies(channel)
   const name = channel.channel?.name ?? ''
   // A menu item that opens a field or dialog keeps focus there instead of on the button.
   const keepFocus = useRef(false)
@@ -208,7 +229,11 @@ export function ChannelHeading({ channel }: { channel: Router }) {
           name={{
             value: name,
             limit: CHANNEL_NAME_LIMIT,
-            save: (value) => updateChannel(channel.id, { name: value })
+            save: async (value) => {
+              const saved = await updateChannel(channel.id, { name: value })
+              if (saved) void updateOtherCopies(others, { name: value })
+              return saved
+            }
           }}
         />
       ) : (
@@ -286,6 +311,8 @@ function ChannelInstructionsDialog({ channel, onClose }: { channel: Router; onCl
   const { t } = useTranslation()
   const titleId = useId()
   const updateChannel = useRouterStore((s) => s.updateChannel)
+  // The other devices' copies get the same instructions.
+  const others = useOtherCopies(channel)
   const [text, setText] = useState(channel.channel?.instructions ?? '')
   const [busy, setBusy] = useState(false)
   const close = () => {
@@ -295,6 +322,7 @@ function ChannelInstructionsDialog({ channel, onClose }: { channel: Router; onCl
     if (busy) return
     setBusy(true)
     const saved = await updateChannel(channel.id, { instructions: text.trim() })
+    if (saved) await updateOtherCopies(others, { instructions: text.trim() })
     setBusy(false)
     if (saved) onClose()
   }

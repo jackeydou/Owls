@@ -1,4 +1,4 @@
-import type { Router } from '@owlto/sdk/shared/app'
+import type { Router, ThreadItem } from '@owlto/sdk/shared/app'
 import {
   dividers,
   isMainInbox,
@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { WorkingDots } from '../app/WorkingDots'
 import { useViewingRemote, useViewingStore } from '../remote/viewing'
 import { ChannelHeading } from './Channels'
+import { CopyLabel } from './CopyLabel'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
@@ -29,6 +30,7 @@ import {
   ThreadProblems,
   ThreadTurns
 } from './RouterTimeline'
+import { useChannelTargets, useCopyThreads, useOtherCopies } from './shared-channels'
 import { useRouterStore } from './store'
 import { ThreadRow } from './ThreadRow'
 import { TimelineFrame } from './TimelineFrame'
@@ -114,7 +116,20 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
     if (loaded) setReady(scopeKey)
   }, [loaded, scopeKey])
   const shown = ready === scopeKey
-  const segments = useMemo(() => mergeThreads(threads, items), [threads, items])
+  // A shared channel also shows its copies on the user's other devices, read from there.
+  const others = useOtherCopies(channel)
+  const copies = useCopyThreads(others, limit)
+  const targets = useChannelTargets(channel)
+  const ownerOf = useMemo(
+    () => new Map(copies.threads.map(({ router, copy }) => [router.id, copy.owner])),
+    [copies.threads]
+  )
+  const allThreads = useMemo(
+    () => [...threads, ...copies.threads.map(({ router }) => router)],
+    [threads, copies.threads]
+  )
+  const allItems = useMemo(() => ({ ...items, ...copies.items }), [items, copies.items])
+  const segments = useMemo(() => mergeThreads(allThreads, allItems), [allThreads, allItems])
   const divided = useMemo(() => dividers(segments), [segments])
   const entries = useMemo(
     () => segments.map((segment) => ({ segment, entries: entriesOf(segment.items) })),
@@ -139,7 +154,7 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
   const attachments = useDraftAttachments(draftKey)
   const remote = useViewingRemote()
   const drop = useFileDrop(remote ? null : attachments.add)
-  const working = threads.filter((r) => !r.inbox && r.status === 'running')
+  const working = allThreads.filter((r) => !r.inbox && r.status === 'running')
   const older = useCallback(() => {
     if (!more || !loaded) return false
     setLimit((value) => value + MERGED_PAGE)
@@ -182,6 +197,14 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
             <SegmentRows
               key={segment.key}
               segment={segment}
+              copy={
+                ownerOf.has(segment.router.id)
+                  ? {
+                      owner: ownerOf.get(segment.router.id) ?? null,
+                      items: copies.items[segment.router.id]
+                    }
+                  : null
+              }
               rows={rows}
               divider={divided[index] ?? false}
               question={
@@ -192,7 +215,11 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
             />
           ))}
           {(shown ? working : []).map((router) => (
-            <RouterWorking key={router.id} router={router} quote={threadQuote(items[router.id])} />
+            <RouterWorking
+              key={router.id}
+              router={router}
+              quote={threadQuote(allItems[router.id])}
+            />
           ))}
           {/* The message router at work looks like any Router at work: dots in a bubble. */}
           {shown && inbox?.status === 'running' && !working.length ? (
@@ -209,6 +236,7 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
             inbox={inbox}
             draftKey={draftKey}
             attachments={attachments}
+            targets={channel ? targets : []}
             placeholder={
               channel?.channel
                 ? t('channels.placeholder', { name: channel.channel.name })
@@ -225,17 +253,26 @@ function SegmentRows({
   segment,
   rows,
   divider,
-  question
+  question,
+  copy
 }: {
   segment: Segment
   rows: ReturnType<typeof entriesOf>
   divider: boolean
   question?: { itemId: string; choose: (choice: string) => Promise<unknown> }
+  /** Set on a run from another device's copy of the channel: that device and its items. */
+  copy: { owner: string | null; items: ThreadItem[] | undefined } | null
 }) {
-  const items = useRouterStore((s) => s.items[segment.router.id])
+  const local = useRouterStore((s) => s.items[segment.router.id])
+  const items = copy ? copy.items : local
   return (
-    <section className="router-merged-segment" data-thread={segment.router.id}>
+    <section
+      className="router-merged-segment"
+      data-thread={segment.router.id}
+      data-copy={copy ? true : undefined}
+    >
       {divider ? <ThreadDivider at={segment.at} /> : null}
+      {copy ? <CopyLabel owner={copy.owner} /> : null}
       <ThreadTurns
         router={segment.router}
         entries={rows}

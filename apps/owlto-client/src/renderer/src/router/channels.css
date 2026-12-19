@@ -82,3 +82,18 @@
   cursor: default;
   opacity: 0.6;
 }
+
+/* A run of a shared channel's messages that ran on another device: its owl and name. */
+.router-copy-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 4px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+
+/* The composer's choice of device for a shared channel's next message. */
+.channel-device-chip > img {
+  flex-shrink: 0;
+}
