@@ -16,6 +16,8 @@ indirect enum MarkdownBlock: Equatable {
   case rule
   /// A note directive line such as `::html{src="chart.html"}`, which the Mac draws as a block.
   case directive(NoteDirective)
+  /// A display formula: a `$$` fence, or `$$…$$` alone in its paragraph. Holds the TeX.
+  case math(String)
 }
 
 struct MarkdownList: Equatable {
@@ -166,6 +168,30 @@ enum MarkdownParser {
         continue
       }
 
+      if mathFenceOpens(line) {
+        flushParagraph()
+        index += 1
+        var body: [String] = []
+        while index < lines.count {
+          if mathFenceCloses(lines[index]) {
+            index += 1
+            break
+          }
+          body.append(lines[index])
+          index += 1
+        }
+        let tex = body.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tex.isEmpty { blocks.append(.math(tex)) }
+        continue
+      }
+
+      if paragraph.isEmpty, let tex = loneDisplayMath(line),
+         index + 1 == lines.count || lines[index + 1].isBlank || startsBlock(lines[index + 1]) {
+        blocks.append(.math(tex))
+        index += 1
+        continue
+      }
+
       if let heading = atxHeading(line) {
         flushParagraph()
         blocks.append(heading)
@@ -229,7 +255,34 @@ enum MarkdownParser {
 
   /// Whether a line opens a block that ends a paragraph or a table.
   private static func startsBlock(_ line: String) -> Bool {
-    openingFence(line) != nil || atxHeading(line) != nil || isThematicBreak(line) || quoteContent(line) != nil || listMarker(line) != nil
+    openingFence(line) != nil || mathFenceOpens(line) || atxHeading(line) != nil || isThematicBreak(line)
+      || quoteContent(line) != nil || listMarker(line) != nil
+  }
+
+  // MARK: Math
+
+  /// `$$` on its own line, optionally with text after it that holds no `$` (the Mac ignores
+  /// that text, as remark-math does).
+  private static func mathFenceOpens(_ line: String) -> Bool {
+    let trimmed = line.trimmingLeadingSpaces()
+    guard line.count - trimmed.count < 4, trimmed.hasPrefix("$$") else { return false }
+    return !trimmed.dropFirst(2).contains("$")
+  }
+
+  /// A line of two or more `$` and nothing else.
+  private static func mathFenceCloses(_ line: String) -> Bool {
+    let trimmed = line.trimmingCharacters(in: .whitespaces)
+    return trimmed.count >= 2 && trimmed.allSatisfy { $0 == "$" }
+  }
+
+  /// The TeX of a one-line `$$…$$`, which the Mac shows as a display formula when alone.
+  private static func loneDisplayMath(_ line: String) -> String? {
+    let trimmed = line.trimmingCharacters(in: .whitespaces)
+    guard trimmed.count > 4, trimmed.hasPrefix("$$"), trimmed.hasSuffix("$$") else { return nil }
+    let inner = trimmed.dropFirst(2).dropLast(2)
+    guard !inner.contains("$$") else { return nil }
+    let tex = inner.trimmingCharacters(in: .whitespaces)
+    return tex.isEmpty ? nil : tex
   }
 
   // MARK: Lists

@@ -3,6 +3,7 @@ import { code } from '@streamdown/code'
 import { type ComponentProps, memo, useMemo } from 'react'
 import { Streamdown } from 'streamdown'
 import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
+import { math } from '../app/markdown-math'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { SentMentionChip } from './MentionChip'
 import { remarkLineBreaks } from './remark-line-breaks'
@@ -10,7 +11,7 @@ import { remarkLiteralHtml } from './remark-literal-html'
 import { mentionHrefIndex, remarkMentions } from './remark-mentions'
 import './quotes.css'
 
-const plugins = { code }
+const plugins = { code, math }
 const remarkPlugins = [...markdownRemarkPlugins, remarkLiteralHtml, remarkLineBreaks]
 const NO_CHIPS: MentionChip[] = []
 

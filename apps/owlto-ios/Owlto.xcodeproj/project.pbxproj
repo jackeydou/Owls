@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0A1D00000000000000000601 /* OwltoNotify.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A1D00000000000000000014 /* OwltoNotify.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		0A1D00000000000000000701 /* SwiftMath in Frameworks */ = {isa = PBXBuildFile; productRef = 0A1D00000000000000000702 /* SwiftMath */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +102,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0A1D00000000000000000701 /* SwiftMath in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -174,6 +176,7 @@
 			);
 			name = Owlto;
 			packageProductDependencies = (
+				0A1D00000000000000000702 /* SwiftMath */,
 			);
 			productName = Owlto;
 			productReference = 0A1D00000000000000000011 /* Owlto.app */;
@@ -284,6 +287,9 @@
 			);
 			mainGroup = 0A1D00000000000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				0A1D00000000000000000703 /* XCRemoteSwiftPackageReference "SwiftMath" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0A1D00000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -709,6 +715,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		0A1D00000000000000000703 /* XCRemoteSwiftPackageReference "SwiftMath" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/mgriebling/SwiftMath";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 1.8.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0A1D00000000000000000702 /* SwiftMath */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A1D00000000000000000703 /* XCRemoteSwiftPackageReference "SwiftMath" */;
+			productName = SwiftMath;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 0A1D00000000000000000001 /* Project object */;
 }

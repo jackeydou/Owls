@@ -1,0 +1,11 @@
+/* Wide formulas scroll inside their own row instead of widening the message. */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+  margin: 0.75em 0;
+}
+
+.katex {
+  font-size: 1.08em;
+}

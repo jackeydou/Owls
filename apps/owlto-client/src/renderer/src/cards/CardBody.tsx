@@ -3,6 +3,7 @@ import { memo } from 'react'
 import { Streamdown } from 'streamdown'
 import { markdownLinkComponents } from '../app/MarkdownLink'
 import { mermaidRenderer } from '../app/MermaidDiagram'
+import { math } from '../app/markdown-math'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import {
   NoteDirectiveContext,
@@ -10,7 +11,7 @@ import {
   remarkNoteDirectives
 } from './note-directives/remark-note-directives'
 
-const plugins = { code, renderers: [mermaidRenderer, noteDirectiveRenderer] }
+const plugins = { code, math, renderers: [mermaidRenderer, noteDirectiveRenderer] }
 const remarkPlugins = [...markdownRemarkPlugins, remarkNoteDirectives]
 
 /**
