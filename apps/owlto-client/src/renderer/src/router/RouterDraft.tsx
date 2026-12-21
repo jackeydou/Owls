@@ -206,7 +206,8 @@ export function useRouterDraft({
   onSent,
   attachments,
   quotes,
-  draftKey
+  draftKey,
+  deliver
 }: {
   projectId: string | null
   router: Router | undefined
@@ -224,9 +225,17 @@ export function useRouterDraft({
   quotes?: DraftQuotes
   /** Where the unsent draft is kept, so it survives leaving the page; none keeps nothing. */
   draftKey?: string
+  /**
+   * Sends the message's text somewhere else than `router`, such as the same channel on
+   * another device; cards and files stay on this Mac, so only the text goes. Resolves true
+   * once it went out.
+   */
+  deliver?: (text: string) => Promise<boolean>
 }) {
   const { t } = useTranslation()
-  const { createThread, send, sending } = useRouterStore()
+  const { createThread, send, sending: storeSending } = useRouterStore()
+  const [delivering, setDelivering] = useState(false)
+  const sending = storeSending || delivering
   const sendKey = useAppStore((s) => s.settings.sendKey)
   /** A thread made by a send that failed, so trying again does not leave another. */
   const created = useRef<Router | null>(null)
@@ -348,6 +357,18 @@ export function useRouterDraft({
     const typed = editor.getText({ blockSeparator: '\n' }).trim()
     const message = withQuotes(quoted, typed)
     if ((!message && !files.length) || sending || waiting) return
+    if (deliver) {
+      if (!message) return
+      setDelivering(true)
+      const sent = await deliver(message).finally(() => setDelivering(false))
+      if (!sent) return
+      if (draftKey) useDraftStore.getState().clear(draftKey)
+      if (!editor.isDestroyed) editor.commands.clearContent(true)
+      setMentioned([])
+      quotes?.clear()
+      onSent?.()
+      return
+    }
     const chosen = router ? null : (mentioned.find((m) => m.kind === 'project')?.id ?? projectId)
     const current = router ?? created.current ?? (await createThread(chosen))
     if (!current) return
