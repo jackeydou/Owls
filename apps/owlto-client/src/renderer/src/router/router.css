@@ -458,6 +458,13 @@ div.router-project:hover {
 .router-sidebar-usage {
   margin-top: 8px;
 }
+/* The agent update reminder sits right above Usage and takes over its gap. */
+.router-sidebar-agent-update {
+  margin-top: 8px;
+}
+.router-sidebar-agent-update + .router-sidebar-usage {
+  margin-top: 0;
+}
 /* The right-hand sidebar (projects, workers, or cards); its width is set inline. */
 .router-projects {
   position: relative;

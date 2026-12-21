@@ -6,6 +6,11 @@ export { Analytics } from '@owlto/sdk/core/analytics/service.js'
 export { antigravityAgent } from '@owlto/sdk/core/antigravity/agent.js'
 export * as antigravityNormalize from '@owlto/sdk/core/antigravity/normalize.js'
 export { detectAgents } from '@owlto/sdk/core/app/agent-detection.js'
+export {
+  AgentVersionChecker,
+  latestVersionSources,
+  runAgentUpdate
+} from '@owlto/sdk/core/app/agent-versions.js'
 export { AttachmentStore, safeAttachmentName, turnText } from '@owlto/sdk/core/app/attachments.js'
 export { WorkerAttention } from '@owlto/sdk/core/app/attention.js'
 export { OwltoError, toFailure } from '@owlto/sdk/core/app/errors.js'

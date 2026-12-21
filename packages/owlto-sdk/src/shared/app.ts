@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { AgentLatestVersions } from './agent-updates.js'
 import {
   type AgentProvider,
   agentConfigsSchema,
@@ -139,6 +140,8 @@ export const failureSchema = z.object({
     'antigravity_not_installed',
     'antigravity_not_connected',
     'antigravity_disconnected',
+    /** An agent CLI's own update command failed; the message carries its last output. */
+    'agent_update_failed',
     'router_model_unconfigured',
     'router_auth_failed',
     'router_unavailable',
@@ -902,6 +905,10 @@ export interface OwltoAPI {
   feedbackDiagnostics(): Promise<Reply<FeedbackDiagnostics>>
   /** Files feedback as a GitHub issue, as the user or through their browser. */
   sendFeedback(input: FeedbackInput): Promise<Reply<FeedbackResult>>
+  /** The newest release of each agent CLI; kept for hours, `refresh` reads the sources again. */
+  agentLatestVersions(refresh: boolean): Promise<Reply<AgentLatestVersions>>
+  /** Runs a connected agent CLI's own update command, then reconnects it to read the new version. */
+  updateAgent(provider: AgentProvider): Promise<Reply<void>>
   /** Each worker agent's plan usage; `refresh` skips the answer kept from the last minute. */
   agentUsage(refresh: boolean): Promise<Reply<UsageOverview>>
   /** Token usage recorded on this device over a range, for one agent or all, summed for the usage page. */

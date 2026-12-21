@@ -13,6 +13,7 @@ import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { AnchoredTooltip } from '@renderer/components/ui/tooltip'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AgentUpdateEntry } from '../agent-updates/AgentUpdateEntry'
 import { DreamingOwl } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { useDreaming } from '../memory/dreaming'
@@ -281,6 +282,7 @@ export function Sidebar() {
           )}
         </div>
       )}
+      <AgentUpdateEntry />
       <UsageEntry />
       <button
         type="button"

@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { agentUpdatesEn, agentUpdatesZh } from '../agent-updates/i18n'
 import { appStoreEn, appStoreZh } from '../app-store/i18n'
 import { appStoreNoticesEn, appStoreNoticesZh } from '../app-store/notices-i18n'
 import { appStoreVersionsEn, appStoreVersionsZh } from '../app-store/versions-i18n'
@@ -212,6 +213,7 @@ const en = {
   'errors.not_installed': 'Codex was not found. Choose your local executable in Settings.',
   'errors.not_connected': 'Connect Codex in Settings to continue.',
   'errors.busy': 'Stop the running workers before making this change.',
+  'errors.agent_update_failed': 'The update did not finish.',
   'errors.invalid_request': 'This request is invalid. Please try again.',
   'errors.project_required': 'Choose a project folder first.',
   'errors.model_unavailable':
@@ -428,6 +430,7 @@ const zh: Record<keyof typeof en, string> = {
   'errors.not_installed': '未找到 Codex，请在设置中选择本机可执行文件。',
   'errors.not_connected': '请先在设置中连接 Codex。',
   'errors.busy': '请先停止正在运行的 Worker。',
+  'errors.agent_update_failed': '更新没有完成。',
   'errors.invalid_request': '请求无效，请重试。',
   'errors.project_required': '请先选择项目文件夹。',
   'errors.model_unavailable': '此模型不可用，请在设置中重新连接以刷新模型列表。',
@@ -469,6 +472,7 @@ void i18next.use(initReactI18next).init({
         ...miniappsEn,
         ...updatesEn,
         ...usageEn,
+        ...agentUpdatesEn,
         ...usageStatsEn,
         ...workspaceEn,
         ...pathFieldEn,
@@ -500,6 +504,7 @@ void i18next.use(initReactI18next).init({
         ...miniappsZh,
         ...updatesZh,
         ...usageZh,
+        ...agentUpdatesZh,
         ...usageStatsZh,
         ...workspaceZh,
         ...pathFieldZh,

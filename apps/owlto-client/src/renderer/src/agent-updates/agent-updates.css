@@ -1,0 +1,72 @@
+.router-sidebar-action > i.update {
+  background: var(--owl-link);
+}
+
+.owlto-agent-updates {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-height: calc(100vh - 24px);
+}
+.owlto-agent-updates > header {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.owlto-agent-updates h2 {
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.owlto-agent-updates > ul {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.owlto-agent-update {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 10px 12px 10px 14px;
+}
+.owlto-agent-update + .owlto-agent-update {
+  border-top: 1px solid var(--color-border);
+}
+.owlto-agent-update > .owlto-owl-avatar {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+}
+.owlto-agent-update > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.owlto-agent-update h3 {
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.owlto-agent-update p {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.owlto-agent-update[data-done] > svg {
+  flex-shrink: 0;
+  color: var(--owl-run);
+}
+.owlto-agent-update p.owlto-agent-update-error {
+  grid-column: 2 / -1;
+  margin-top: 6px;
+  color: var(--color-destructive);
+}
+.owlto-agent-update-error code {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border-radius: var(--owl-radius-xs);
+  background: var(--color-card-muted);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-2xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

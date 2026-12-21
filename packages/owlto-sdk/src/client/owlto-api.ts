@@ -104,6 +104,8 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
     unwatchWorkerGitHub: (input) => t.invoke('owlto:github-unwatch-worker', input),
     feedbackDiagnostics: () => t.invoke('owlto:feedback-diagnostics'),
     sendFeedback: (input) => t.invoke('owlto:feedback-send', input),
+    agentLatestVersions: (refresh) => t.invoke('owlto:agent-latest-versions', refresh),
+    updateAgent: (provider) => t.invoke('owlto:agent-update', provider),
     agentUsage: (refresh: boolean) => t.invoke('owlto:agent-usage', refresh),
     usageStats: (request) => t.invoke('owlto:usage-stats', request),
     deviceId: () => t.invoke('owlto:device-id'),
