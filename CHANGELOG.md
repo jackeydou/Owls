@@ -11,6 +11,22 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2100-beta.1
+
+### Highlights
+
+- TeX math renders in Markdown on Mac and iPhone, and the left sidebar tells you when a coding agent CLI has an update you can install in one click.
+
+### Changes
+
+- Agents: the left sidebar shows when a connected coding agent CLI has a newer release, with an Update button that runs the CLI's own update command. (#378)
+
+- Markdown: TeX math ($…$ and $$…$$) renders with KaTeX in threads, worker notes, notes, the note editor, and the file viewer, and with SwiftMath on iPhone. Prices such as $5 stay text. (#376)
+
+### Fixes
+
+- Router: a conversation opened on another device now starts at its latest message, and the scroll-to-bottom button reaches the real end while rows are still loading. (#377)
+
 ## 2026.12.1800
 
 ### Highlights
