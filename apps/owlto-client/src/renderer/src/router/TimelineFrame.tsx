@@ -82,6 +82,12 @@ export function TimelineFrame({
   const content = useRef<HTMLDivElement>(null)
   const spacer = useRef<HTMLDivElement>(null)
   const nearBottom = useRef(true)
+  /**
+   * The scroll position at the last scroll event. Only a move up leaves the end: a scroll
+   * event can arrive after more rows came in, so a distance from the end alone would read
+   * the view's own following as the user scrolling away.
+   */
+  const lastTop = useRef(0)
   const [away, setAway] = useState(false)
   /** Set while a smooth scroll to a just-sent message runs, so following does not cut it off. */
   const pinning = useRef(false)
@@ -106,14 +112,17 @@ export function TimelineFrame({
         return
       }
       hold.current = null
-      if (!nearBottom.current || pinning.current) return
       const end = naturalEnd(scroller, tail)
-      if (scroller.scrollTop < end) scroller.scrollTop = end
+      if (nearBottom.current && !pinning.current && scroller.scrollTop < end) {
+        scroller.scrollTop = end
+      }
+      // Rows that grow under a view the user scrolled up from bring the button back too.
+      if (jumpLabel) setAway(scroller.scrollTop < end - JUMP_SLACK)
     })
     observer.observe(body)
     observer.observe(scroller)
     return () => observer.disconnect()
-  }, [])
+  }, [jumpLabel])
   /** The scope last opened at its end. */
   const opened = useRef<string | undefined | null>(null)
   useLayoutEffect(() => {
@@ -167,7 +176,9 @@ export function TimelineFrame({
           const el = scroll.current
           if (!el || !spacer.current) return
           const end = naturalEnd(el, spacer.current)
-          nearBottom.current = el.scrollTop >= end - FOLLOW_SLACK
+          if (el.scrollTop >= end - FOLLOW_SLACK) nearBottom.current = true
+          else if (el.scrollTop < lastTop.current - 1) nearBottom.current = false
+          lastTop.current = el.scrollTop
           if (jumpLabel) setAway(el.scrollTop < end - JUMP_SLACK)
           const fromBottom = el.scrollHeight - el.scrollTop
           if (hold.current && Date.now() < hold.current.until) {

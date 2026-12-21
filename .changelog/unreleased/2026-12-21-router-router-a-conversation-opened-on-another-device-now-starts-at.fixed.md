@@ -1,0 +1,1 @@
+- Router: a conversation opened on another device now starts at its latest message, and the scroll-to-bottom button reaches the real end while rows are still loading. (#377)
