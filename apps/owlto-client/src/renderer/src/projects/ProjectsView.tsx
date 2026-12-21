@@ -1,22 +1,20 @@
 import type { Project } from '@owlto/sdk/shared/app'
-import { APPS_PROJECT_DESCRIPTION } from '@owlto/sdk/shared/projects'
-import { isInPlay } from '@owlto/sdk/shared/worker-map'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { FolderPlusIcon, SettingsIcon } from '@renderer/components/ui/icons'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
+import { FolderIcon, FolderPlusIcon, LaptopIcon, SettingsIcon } from '@renderer/components/ui/icons'
+import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { AssistantAvatar, useAssistant } from '../remote/assistant'
-import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from '../router/AddProjectMenu'
-import { isWaitingOnUser, isWorking, projectHue } from '../router/activity'
-import { threadHome } from '../router/homes'
+import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
 import { useWorkspaceRefresh } from '../router/ProjectsSidebar'
 import { type ProjectGroup, useProjectGroups } from '../router/project-groups'
 import { WorkspaceIcon } from '../router/WorkspaceIcon'
+import { CardPath, cardStats, openProject, projectDescription } from './card-parts'
+import { ProjectsByProject } from './ProjectsByProject'
 import './projects.css'
 
 type CardEntry = {
@@ -30,49 +28,6 @@ type CardEntry = {
   isDefault: boolean
   /** Settings live on this Mac, so another device's cards have none. */
   onEdit: (() => void) | null
-}
-
-/** Thread and worker counts for one card, from the same homes the map and sidebar use. */
-function cardStats(group: ProjectGroup, id: string) {
-  const threads = group.routers.filter(
-    (r) => r.itemCount && !r.archivedAt && threadHome(r.projectId) === id
-  ).length
-  const mine = (group.workers.get(id) ?? []).filter(isInPlay)
-  return {
-    threads,
-    working: mine.filter(isWorking).length,
-    waiting: mine.filter(isWaitingOnUser).length
-  }
-}
-
-/**
- * A folder path on one line. A long one loses the middle, not the end, so the folder's own
- * name stays readable; hovering shows the whole path.
- */
-function CardPath({ path }: { path: string }) {
-  const cut = path.lastIndexOf('/', path.length - 2)
-  const head = cut > 0 ? path.slice(0, cut) : ''
-  const tail = cut > 0 ? path.slice(cut) : path
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <code className="projects-card-path">
-          {head ? <span className="head">{head}</span> : null}
-          <span className="tail">{tail}</span>
-        </code>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="break-all">
-        {path}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
-/** Opens a project's latest thread on its device, switching the window there first. */
-async function openProject(id: string, owner: string | null) {
-  const { viewDevice } = useAppStore.getState()
-  if (viewingDevice() !== owner) await viewDevice(owner)
-  useAppStore.getState().showChat(id)
 }
 
 function ProjectCard({ entry, group }: { entry: CardEntry; group: ProjectGroup }) {
@@ -149,11 +104,7 @@ function GroupGrid({ group }: { group: ProjectGroup }) {
     id: project.id,
     name: project.name,
     path: project.path,
-    // The Apps project's built-in description is for the Router; people read it in their language.
-    description:
-      project.fixed === 'apps' && project.settings.description === APPS_PROJECT_DESCRIPTION
-        ? t('projectsPage.appsHint')
-        : project.settings.description.trim() || null,
+    description: projectDescription(project, t),
     icon: <ProjectIcon project={project} />,
     hue: projectHue(project.id, project.settings.color),
     isDefault: false,
@@ -200,14 +151,36 @@ function DeviceHeading({ group }: { group: ProjectGroup }) {
   )
 }
 
+/** Switches the page between one group per device and one card per project; saved with the layout. */
+function GroupingToggle() {
+  const { t } = useTranslation()
+  const view = useAppStore((s) => s.settings.layout.projectsView)
+  const setProjectsView = useAppStore((s) => s.setProjectsView)
+  return (
+    <SegmentedControl
+      label={t('projectsPage.groupBy')}
+      value={view}
+      onValueChange={setProjectsView}
+      options={[
+        { value: 'project', label: t('projectsPage.byProject'), icon: <FolderIcon size={14} /> },
+        { value: 'device', label: t('projectsPage.byDevice'), icon: <LaptopIcon size={14} /> }
+      ]}
+    />
+  )
+}
+
 /**
  * The Projects page: the Workspace first as the default, then each project, as cards. With
- * paired devices it follows the map: one group per device in the device filter.
+ * paired devices it follows the map, one group per device in the device filter, or, when the
+ * user picks it, one card per project listing every device that has it.
  */
 export function ProjectsView() {
   const { t } = useTranslation()
   const groups = useProjectGroups()
+  const view = useAppStore((s) => s.settings.layout.projectsView)
   useWorkspaceRefresh()
+  // Outside fleet mode there is one device, so both groupings are the same list.
+  const fleet = groups.some((group) => group.device)
   return (
     <main className="owlto-chat projects-view">
       <header className="owlto-topbar router-topbar">
@@ -216,18 +189,23 @@ export function ProjectsView() {
           <span>{t('projectsPage.subtitle')}</span>
         </div>
         <div className="owlto-topbar-actions">
+          {fleet ? <GroupingToggle /> : null}
           <AddProjectMenu labeled />
         </div>
       </header>
       <div className="projects-body">
-        {groups.map((group) =>
-          group.device ? (
-            <section key={group.device} className="projects-device-group">
-              <DeviceHeading group={group} />
-              <GroupGrid group={group} />
-            </section>
-          ) : (
-            <GroupGrid key="viewed" group={group} />
+        {fleet && view === 'project' ? (
+          <ProjectsByProject groups={groups} />
+        ) : (
+          groups.map((group) =>
+            group.device ? (
+              <section key={group.device} className="projects-device-group">
+                <DeviceHeading group={group} />
+                <GroupGrid group={group} />
+              </section>
+            ) : (
+              <GroupGrid key="viewed" group={group} />
+            )
           )
         )}
       </div>

@@ -75,3 +75,21 @@ test('the Notes layout defaults to cards and keeps a saved choice', () => {
   assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'list' }).notesView, 'list')
   assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'board' }).notesView, 'cards')
 })
+
+test('the Projects page groups by device until the user picks projects', () => {
+  const older = layoutSettingsSchema.parse({
+    sidebarWidth: null,
+    rightWidth: null,
+    panelWidth: null,
+    projectsOpen: false
+  })
+  assert.equal(older.projectsView, 'device')
+  assert.equal(
+    layoutSettingsSchema.parse({ ...older, projectsView: 'project' }).projectsView,
+    'project'
+  )
+  assert.equal(
+    layoutSettingsSchema.parse({ ...older, projectsView: 'repo' }).projectsView,
+    'device'
+  )
+})
