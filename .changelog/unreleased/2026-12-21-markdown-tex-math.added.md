@@ -1,1 +1,1 @@
-- Markdown: TeX math ($…$ and $$…$$) renders with KaTeX in threads, worker notes, notes, the note editor, and the file viewer, and with SwiftMath on iPhone. Prices such as $5 stay text.
+- Markdown: TeX math ($…$ and $$…$$) renders with KaTeX in threads, worker notes, notes, the note editor, and the file viewer, and with SwiftMath on iPhone. Prices such as $5 stay text. (#376)
