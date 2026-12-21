@@ -1,0 +1,1 @@
+- Agents: the left sidebar shows when a connected coding agent CLI has a newer release, with an Update button that runs the CLI's own update command. (#378)

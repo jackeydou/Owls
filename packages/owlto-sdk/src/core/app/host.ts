@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { z } from 'zod'
+import type { AgentLatestVersions } from '../../shared/agent-updates.js'
 import type {
   AcpAgentConnection,
   AgentConnection,
@@ -94,6 +95,7 @@ import type { WorkerGitHub } from '../router/worker-github.js'
 import type { UsageLedger } from '../usage/ledger.js'
 import { detectAgents } from './agent-detection.js'
 import type { AgentRuntime } from './agent-runtime.js'
+import { AgentVersionChecker, runAgentUpdate } from './agent-versions.js'
 import { AttachmentStore } from './attachments.js'
 import { atOrUnder } from './contained-file.js'
 import { OwltoError } from './errors.js'
@@ -143,6 +145,7 @@ export class OwltoHost {
   private readonly runtimes: Record<AgentProvider, AgentRuntime>
   private readonly attachments: AttachmentStore
   private usageCache: { at: number; value: Promise<UsageOverview>; pending: boolean } | null = null
+  private readonly agentVersions = new AgentVersionChecker()
   constructor(
     private readonly codex: CodexService,
     private readonly claude: ClaudeService,
@@ -566,6 +569,31 @@ export class OwltoHost {
   }
   unwatchWorkerGitHub(input: WorkerAction): void {
     this.requireGitHub().workers.unwatch(input)
+  }
+  agentLatestVersions(refresh: boolean): Promise<AgentLatestVersions> {
+    return this.agentVersions.latest(refresh)
+  }
+  /**
+   * Updates a connected agent CLI with its own update command, then reconnects
+   * it so its connection reports the new version. Running tasks keep the old
+   * binary open, so the update waits until they stop.
+   */
+  async updateAgent(provider: AgentProvider): Promise<void> {
+    const runtime = this.runtimes[provider]
+    const { status, executablePath } = this.agentConnection(provider)
+    if (status !== 'ready' || !executablePath) throw new OwltoError('not_connected')
+    if (runtime.hasActiveTasks()) throw new OwltoError('busy')
+    await runAgentUpdate(executablePath)
+    if (provider === 'codex') await this.connect()
+    else if (provider === 'claude-code') await this.connectClaude()
+    else if (provider === 'cursor') await this.connectCursor()
+    else await this.connectAntigravity()
+  }
+  private agentConnection(provider: AgentProvider): AgentConnection {
+    if (provider === 'claude-code') return this.claude.connectionState()
+    if (provider === 'cursor') return this.cursor.connectionState()
+    if (provider === 'antigravity') return this.antigravity.connectionState()
+    return this.codex.connectionState()
   }
   /**
    * Every worker agent's plan usage. Answers are kept for a minute so opening
