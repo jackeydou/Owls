@@ -100,6 +100,8 @@ private struct MarkdownBlockView: View {
         .padding(.vertical, 4)
     case .directive(let directive):
       NoteDirectiveBlock(directive: directive)
+    case .math(let tex):
+      MathBlockView(tex: tex)
     }
   }
 
@@ -114,15 +116,36 @@ private struct MarkdownBlockView: View {
   }
 }
 
-/// One run of inline Markdown, selectable, with links in the link color.
+/// One run of inline Markdown, selectable, with links in the link color and `$…$` drawn as
+/// formulas that sit on the text's baseline.
 private struct InlineText: View {
   let text: String
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    Text(MarkdownText.attributed(text))
+    Self.compose(text, fontSize: MathFont.bodySize(dynamicTypeSize))
       .textSelection(.enabled)
       .tint(Theme.link)
       .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+extension InlineText {
+  @MainActor
+  static func compose(_ text: String, fontSize: CGFloat) -> Text {
+    let pieces = MathSpans.pieces(text)
+    if pieces == [.text(text)] { return Text(MarkdownText.attributed(text)) }
+    return pieces.reduce(Text(verbatim: "")) { line, piece in
+      switch piece {
+      case .text(let prose):
+        return line + Text(MarkdownText.attributed(prose))
+      case .math(let tex):
+        guard let rendered = MathRender.render(tex, fontSize: fontSize, display: false) else {
+          return line + Text(verbatim: "$\(tex)$")
+        }
+        return line + Text(Image(uiImage: rendered.image)).baselineOffset(-rendered.baseline)
+      }
+    }
   }
 }
 

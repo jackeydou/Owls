@@ -27,10 +27,11 @@ import { FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { markdownLinkComponents } from './MarkdownLink'
 import { mermaidRenderer } from './MermaidDiagram'
+import { math } from './markdown-math'
 import { type AgentSpeaker, OwlAvatar } from './OwlAvatar'
 import { useAppStore } from './store'
 
-const plugins = { code, renderers: [mermaidRenderer, messageDirectiveRenderer] }
+const plugins = { code, math, renderers: [mermaidRenderer, messageDirectiveRenderer] }
 const remarkPlugins = [...markdownRemarkPlugins, remarkMessageDirectives]
 /** How a caller extends assistant Markdown, such as the Router's worker references. */
 export type MarkdownExtension = Pick<

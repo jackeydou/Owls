@@ -206,3 +206,17 @@
 .note-body-editor .cm-md-table :is(th, td):focus {
   background: var(--color-sidebar-hover);
 }
+
+.note-body-editor .cm-md-math {
+  cursor: text;
+}
+
+.note-body-editor .cm-md-math-block {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
+.note-body-editor .cm-md-math-block .katex-display {
+  margin: 0;
+}

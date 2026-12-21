@@ -1,5 +1,6 @@
 import { isLocalHref } from '@owlto/sdk/shared/file-preview'
 import { defaultRemarkPlugins } from 'streamdown'
+import { remarkMathSpans } from '../app/math-spans'
 
 /**
  * Local file links leave the Markdown tree as `#owlto-file:<path>`. Streamdown's link
@@ -33,5 +34,9 @@ function remarkFileLinks() {
   return (tree: MarkdownNode) => rewrite(tree)
 }
 
-/** Streamdown's own remark plugins, then the file link rewrite. */
-export const markdownRemarkPlugins = [...Object.values(defaultRemarkPlugins), remarkFileLinks]
+/** Streamdown's own remark plugins, the file link rewrite, then the math span rules. */
+export const markdownRemarkPlugins = [
+  ...Object.values(defaultRemarkPlugins),
+  remarkFileLinks,
+  remarkMathSpans
+]
