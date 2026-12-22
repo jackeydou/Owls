@@ -19,37 +19,6 @@
   max-width: 1080px;
   margin: 0 auto;
 }
-/* With paired devices, one group per device under its heading, as on the map. */
-.projects-device-group {
-  max-width: 1080px;
-  margin: 0 auto;
-}
-.projects-device-group + .projects-device-group {
-  margin-top: 28px;
-}
-.projects-device {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-sm);
-  font-weight: 500;
-}
-.projects-device > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.projects-device > em {
-  flex-shrink: 0;
-  font-style: normal;
-  opacity: 0.8;
-}
-.projects-device[data-offline] > svg {
-  opacity: 0.5;
-}
 .projects-card {
   position: relative;
   display: flex;
@@ -148,6 +117,7 @@
 }
 .projects-card-stats {
   display: flex;
+  margin-bottom: 4px;
   flex-wrap: wrap;
   gap: 2px 6px;
   margin-top: 4px;
@@ -165,6 +135,36 @@
 .projects-card-stats .wait {
   color: var(--owl-wait);
 }
+/* In fleet mode, the device the project lives on, at the card's foot. */
+.projects-card-device {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  /* Pinned to the foot, so device lines align across a row of cards. */
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.projects-card-device > img {
+  flex-shrink: 0;
+}
+.projects-card-device > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projects-card-device > em {
+  flex-shrink: 0;
+  font-style: normal;
+  opacity: 0.8;
+}
+.projects-card-device[data-offline] > img {
+  opacity: 0.5;
+}
 .projects-card-edit {
   position: absolute;
   top: 10px;
@@ -175,7 +175,38 @@
 }
 /* Shown only while the card is hovered or holds keyboard focus. */
 .projects-card:hover .projects-card-edit,
-.projects-card:focus-within .projects-card-edit {
+.projects-card:focus-within
+  /* In fleet mode, the device the project lives on, at the card's foot. */
+  .projects-card-device {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  /* Pinned to the foot, so device lines align across a row of cards. */
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.projects-card-device > img {
+  flex-shrink: 0;
+}
+.projects-card-device > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projects-card-device > em {
+  flex-shrink: 0;
+  font-style: normal;
+  opacity: 0.8;
+}
+.projects-card-device[data-offline] > img {
+  opacity: 0.5;
+}
+.projects-card-edit {
   opacity: 1;
 }
 .projects-card-edit:hover {
