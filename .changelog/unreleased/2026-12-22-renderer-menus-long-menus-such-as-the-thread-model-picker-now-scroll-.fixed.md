@@ -1,0 +1,1 @@
+- Menus: long menus such as the thread model picker now scroll instead of running off the screen.
