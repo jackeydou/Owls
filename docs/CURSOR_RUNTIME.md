@@ -36,8 +36,10 @@ because the legacy Grok CLI 1.x used it too. Launcher links are kept as found be
 updater replaces their versioned targets.
 
 Connecting runs `--version`, `status --format json` (plain `status` as a
-fallback), and `models` for the model catalog. Lines that are not `id - Name`
-are skipped, so an unexpected catalog format leaves only the CLI default to pick.
+fallback), and `models` for the model catalog. Older CLIs print `id - Name` lines;
+Grok Build 2.x prints bulleted ids without names (`- grok-4.6`,
+`* grok-4.7 (default)`), which Owlto shows by ID. Other lines are skipped, so an
+unexpected catalog format leaves only the CLI default to pick.
 Sign-in stays in the CLI: users run `agent login` and reconnect. Owlto
 never stores a Cursor API key.
 
@@ -100,9 +102,9 @@ stops the process if the turn has not ended 15 seconds later.
 
 `tests/admin/cursor-runtime.test.mjs` drives `AcpAgentService` with `cursorAgent` against
 `tests/fixtures/cursor/mock-cursor-agent.cjs`, a scripted ACP agent. The mock
-follows the ACP schema and Cursor's documented extension methods; the
-`status` and `models` output formats are best guesses and need checking against
-a real signed-in CLI.
+follows the ACP schema and Cursor's documented extension methods. The bulleted
+`models` format in the tests was captured from a signed-in Grok Build 2.0.25; the
+`id - Name` format and the `status` output are best guesses.
 
 ## ACP Router engine
 
