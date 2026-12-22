@@ -619,6 +619,16 @@
         }
       }
     },
+    "Debug relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debug 中继"
+          }
+        }
+      }
+    },
     "Decline": {
       "localizations": {
         "zh-Hans": {
@@ -1360,6 +1370,16 @@
         }
       }
     },
+    "No relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不走中继"
+          }
+        }
+      }
+    },
     "No requests between devices": {
       "localizations": {
         "zh-Hans": {
@@ -1760,6 +1780,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "将相机对准 Mac 上 Owlto → 设置 → 设备 中的二维码。"
+          }
+        }
+      }
+    },
+    "Prod relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线上中继"
           }
         }
       }

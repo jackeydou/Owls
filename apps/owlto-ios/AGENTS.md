@@ -72,6 +72,10 @@ default).
   on a Mac do not reach the phone. Asks between Macs (`peerAsks`, `resolvePeerAsk`) are
   loaded per Mac and joined by id in `Model/PeerAsks.swift`; `UI/BetweenDevicesView.swift`
   and `UI/PeerRequestCard.swift` show them.
+- Relay tag: test builds (Xcode debug runs and TestFlight, told apart from App Store
+  installs by `AppTransaction`'s environment) tag each Mac in Settings and the device
+  sheet with the relay its saved route uses (`UI/RelayTag.swift`), since a phone follows
+  whichever relay the Mac's invite named. App Store builds never show it.
 - Single-thread Macs: a Mac that runs one conversation (its Settings → Features) says so
   in its snapshot (`singleThread`) and with a `conversation-mode` event; the phone has no
   switch of its own and shows each Mac the way it runs. The phone keeps the last mode

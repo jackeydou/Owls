@@ -164,7 +164,10 @@ struct SettingsView: View {
       HStack(spacing: 12) {
         Circle().fill(DeviceStatusDot.color(status)).frame(width: 8, height: 8)
         VStack(alignment: .leading, spacing: 2) {
-          Text(host.name).displayFont(.headline, size: titleSize, relativeTo: .headline).lineLimit(1)
+          HStack(spacing: 6) {
+            Text(host.name).displayFont(.headline, size: titleSize, relativeTo: .headline).lineLimit(1)
+            RelayTag(route: host.relay)
+          }
           Text(statusLine(host, status)).font(OwlFont.mono).foregroundStyle(Theme.secondary).lineLimit(1)
         }
         Spacer(minLength: 8)
