@@ -1,0 +1,1 @@
+- Device switcher: the menu no longer jumps when you open it. (#380)
