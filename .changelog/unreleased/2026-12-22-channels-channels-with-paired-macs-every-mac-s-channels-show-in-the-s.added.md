@@ -1,0 +1,1 @@
+- Channels: with paired Macs, every Mac's channels show in the sidebar grouped by device, fold per device, and open on their own Mac; iOS lists them per Mac in the devices sheet. (#386)
