@@ -11,6 +11,22 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2100-beta.2
+
+### Highlights
+
+- Cursor is now shown as Grok Build, its new name, and long menus scroll instead of running off the screen.
+
+### Changes
+
+### Fixes
+
+- Agents: Cursor is now shown as Grok Build (formerly Cursor), its update reminder follows Grok Build releases, and a CLI installed as grok is found. (#383)
+
+- Device switcher: the menu no longer jumps when you open it. (#380)
+
+- Menus: long menus such as the thread model picker now scroll instead of running off the screen. (#382)
+
 ## 2026.12.2100-beta.1
 
 ### Highlights
