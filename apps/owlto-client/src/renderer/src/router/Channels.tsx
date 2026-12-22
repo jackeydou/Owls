@@ -1,10 +1,18 @@
 import type { Router } from '@owlto/sdk/shared/app'
 import { channelsOf } from '@owlto/sdk/shared/conversation'
+import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { CHANNEL_INSTRUCTIONS_LIMIT, CHANNEL_NAME_LIMIT } from '@owlto/sdk/shared/router'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { EllipsisIcon, HashIcon, PlusIcon } from '@renderer/components/ui/icons'
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  HashIcon,
+  LaptopIcon,
+  PlusIcon
+} from '@renderer/components/ui/icons'
 import {
   Menu,
   MenuContent,
@@ -16,8 +24,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
-import { type FleetThreadState, threadState } from '../remote/fleet'
-import { useViewingRemote } from '../remote/viewing'
+import { type FleetThreadState, threadState, useFleetMode, useFleetStore } from '../remote/fleet'
+import { useRemoteStore } from '../remote/store'
+import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { useRouterStore } from './store'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 import './channels.css'
@@ -34,30 +43,110 @@ export function useCurrentChannel(): Router | null {
   return useRouterStore((s) => s.routers.find((r) => r.id === threadId && r.channel) ?? null)
 }
 
-/** A channel row shows its busiest thread: waiting on the user first, then running. */
-function useChannelState(channel: Router): FleetThreadState {
-  const routers = useRouterStore((s) => s.routers)
-  const workers = useRouterStore((s) => s.workers)
-  return useMemo(() => {
-    const states = routers
+/** The busiest state among some threads: waiting on the user first, then running. */
+function busiest(states: FleetThreadState[]): FleetThreadState {
+  return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
+}
+/** A channel row shows its busiest thread. */
+function channelState(channel: Router, threads: ChannelGroup['threads']): FleetThreadState {
+  return busiest(
+    threads.routers
       .filter((r) => r.id === channel.id || r.channelId === channel.id)
-      .map((r) => threadState(r, workers))
-    return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
-  }, [routers, workers, channel.id])
+      .map((r) => threadState(r, threads.workers))
+  )
 }
 
-function ChannelRow({ channel }: { channel: Router }) {
+/**
+ * One device's channels in the sidebar. Each channel lives on its device: its instructions,
+ * threads, message router, and workers run there, and this Mac only lists it and opens it.
+ */
+type ChannelGroup = {
+  /** The device as the backend names it: null for this Mac. */
+  owner: string | null
+  /** The device's id, this Mac's own included; it keys the group's fold. */
+  key: string
+  name: string
+  status: 'online' | 'connecting' | 'offline'
+  channels: Router[]
+  threads: { routers: Router[]; workers: RouterWorker[] }
+}
+
+/**
+ * Every device's channels with paired Macs, grouped by device: this Mac first, then the
+ * online Macs by name, then the offline ones. A paired Mac shows only when it runs one
+ * conversation and has channels. Null without paired Macs: the list shows this Mac's alone.
+ */
+function useChannelGroups(): ChannelGroup[] | null {
+  const fleet = useFleetMode()
+  const overview = useRemoteStore((s) => s.overview)
+  const local = useFleetStore((s) => s.local)
+  const remote = useFleetStore((s) => s.remote)
+  return useMemo(() => {
+    if (!fleet || !overview || !local) return null
+    const others = overview.devices
+      .map((device): ChannelGroup | null => {
+        const threads = remote[device.deviceId]
+        if (!threads?.singleThread) return null
+        const channels = channelsOf(threads.routers)
+        if (!channels.length) return null
+        return {
+          owner: device.deviceId,
+          key: device.deviceId,
+          name: device.name,
+          status: device.status,
+          channels,
+          threads
+        }
+      })
+      .filter((group): group is ChannelGroup => group !== null)
+      .sort(
+        (a, b) =>
+          Number(a.status === 'offline') - Number(b.status === 'offline') ||
+          a.name.localeCompare(b.name) ||
+          a.key.localeCompare(b.key)
+      )
+    if (!others.length) return null
+    const mine: ChannelGroup = {
+      owner: null,
+      key: overview.deviceId,
+      name: overview.deviceName,
+      status: 'online',
+      channels: channelsOf(local.routers),
+      threads: local
+    }
+    return [mine, ...others]
+  }, [fleet, overview, local, remote])
+}
+
+/** Opens a channel on its own device, switching the window there first. */
+async function openChannel(owner: string | null, channelId: string): Promise<void> {
+  if (viewingDevice() !== owner) await useAppStore.getState().viewDevice(owner)
+  useAppStore.getState().showThread(channelId)
+}
+
+function ChannelRow({
+  channel,
+  owner,
+  state,
+  disabled = false
+}: {
+  channel: Router
+  owner: string | null
+  state: FleetThreadState
+  disabled?: boolean
+}) {
   const { t } = useTranslation()
   const current = useAppStore((s) => s.view === 'chat' && s.threadId === channel.id)
-  const state = useChannelState(channel)
+  const shown = useViewingStore((s) => s.deviceId === owner)
   const name = channel.channel?.name ?? ''
   return (
     <button
       type="button"
       className="router-thread router-channel"
-      aria-current={current || undefined}
+      aria-current={(current && shown) || undefined}
       aria-label={state ? t(`thread.state.${state}`, { title: `#${name}` }) : `#${name}`}
-      onClick={() => useAppStore.getState().showThread(channel.id)}
+      disabled={disabled}
+      onClick={() => void openChannel(owner, channel.id)}
     >
       <HashIcon size={15} />
       <span>{name}</span>
@@ -66,47 +155,144 @@ function ChannelRow({ channel }: { channel: Router }) {
   )
 }
 
+/** The shown device's channels, read from the router store, for a window without paired Macs. */
+function LocalChannels({ creating, onCreated }: { creating: boolean; onCreated: () => void }) {
+  const channels = useChannels()
+  const routers = useRouterStore((s) => s.routers)
+  const workers = useRouterStore((s) => s.workers)
+  const threads = useMemo(() => ({ routers, workers }), [routers, workers])
+  if (!channels.length && !creating) return null
+  return (
+    <div className="router-sidebar-list">
+      {channels.map((channel) => (
+        <ChannelRow
+          key={channel.id}
+          channel={channel}
+          owner={viewingDevice()}
+          state={channelState(channel, threads)}
+        />
+      ))}
+      {creating ? <NewChannelRow owner={viewingDevice()} onClose={onCreated} /> : null}
+    </div>
+  )
+}
+
 /**
- * Single-thread mode's channels in the left sidebar, with the button that adds one. Channels
- * are made and edited on their own Mac, so another Mac's are only opened from here.
+ * Single-thread mode's channels in the left sidebar, with the button that adds one on this
+ * Mac. With paired Macs every device's channels show, each device in a group that folds;
+ * a channel opens on its own device and its messages run there.
  */
 export function ChannelsPane() {
   const { t } = useTranslation()
-  const channels = useChannels()
-  const remote = useViewingRemote()
-  const [creating, setCreating] = useState(false)
+  const groups = useChannelGroups()
+  // The device a new channel is being named for: null is this Mac; undefined is none.
+  const [creating, setCreating] = useState<string | null | undefined>(undefined)
   return (
     <section className="router-right-pane router-channels" aria-label={t('channels.title')}>
       <header>
         <h2>{t('channels.title')}</h2>
-        {remote ? null : (
+        <IconButton
+          size="sm"
+          label={t('channels.new')}
+          tooltip={t('channels.new')}
+          tooltipSide="bottom"
+          icon={<PlusIcon size={16} />}
+          onClick={() => setCreating(null)}
+        />
+      </header>
+      {groups ? (
+        groups.map((group) => (
+          <ChannelGroupList
+            key={group.key}
+            group={group}
+            creating={creating === group.owner}
+            onCreate={() => setCreating(group.owner)}
+            onCreated={() => setCreating(undefined)}
+          />
+        ))
+      ) : (
+        <LocalChannels creating={creating !== undefined} onCreated={() => setCreating(undefined)} />
+      )}
+    </section>
+  )
+}
+
+/** One device's channels under a heading that folds them; a folded group shows its state. */
+function ChannelGroupList({
+  group,
+  creating,
+  onCreate,
+  onCreated
+}: {
+  group: ChannelGroup
+  creating: boolean
+  onCreate: () => void
+  onCreated: () => void
+}) {
+  const { t } = useTranslation()
+  const offline = group.status === 'offline'
+  const stored = useAppStore((s) => s.settings.layout.channelGroups[group.key])
+  // A group the user never folded is open while its device is online.
+  const folded = !creating && (stored ?? offline)
+  const states = useMemo(
+    () => group.channels.map((channel) => channelState(channel, group.threads)),
+    [group.channels, group.threads]
+  )
+  const state = busiest(states)
+  const listId = useId()
+  return (
+    <div className="router-channel-group">
+      <div className="router-channel-group-head">
+        <button
+          type="button"
+          className="router-channel-group-toggle"
+          aria-expanded={!folded}
+          aria-controls={listId}
+          aria-label={t(folded ? 'channels.unfold' : 'channels.fold', { name: group.name })}
+          onClick={() => useAppStore.getState().setChannelGroupFolded(group.key, !folded)}
+        >
+          {folded ? <ChevronRightIcon size={13} /> : <ChevronDownIcon size={13} />}
+          <span>{group.name}</span>
+          {offline ? <small>{t('remote.status.offline')}</small> : null}
+          {folded && state ? (
+            <i className={state} role="img" aria-label={t(`remote.switcher.${state}`)} />
+          ) : null}
+        </button>
+        {offline ? null : (
           <IconButton
             size="sm"
-            label={t('channels.new')}
-            tooltip={t('channels.new')}
+            className="router-channel-group-new"
+            label={t('channels.newOn', { name: group.name })}
+            tooltip={t('channels.newOn', { name: group.name })}
             tooltipSide="bottom"
-            icon={<PlusIcon size={16} />}
-            onClick={() => setCreating(true)}
+            icon={<PlusIcon size={14} />}
+            onClick={onCreate}
           />
         )}
-      </header>
-      {channels.length || creating ? (
-        <div className="router-sidebar-list">
-          {channels.map((channel) => (
-            <ChannelRow key={channel.id} channel={channel} />
+      </div>
+      {folded ? null : (
+        <div id={listId} className="router-sidebar-list">
+          {group.channels.map((channel, index) => (
+            <ChannelRow
+              key={channel.id}
+              channel={channel}
+              owner={group.owner}
+              state={states[index] ?? null}
+              disabled={offline}
+            />
           ))}
-          {creating ? <NewChannelRow onClose={() => setCreating(false)} /> : null}
+          {creating ? <NewChannelRow owner={group.owner} onClose={onCreated} /> : null}
         </div>
-      ) : null}
-    </section>
+      )}
+    </div>
   )
 }
 
 /**
  * A new channel's row: the name is typed in place. Enter or leaving the field creates
- * the channel and opens it; an empty name or Escape drops the row.
+ * the channel on its device and opens it; an empty name or Escape drops the row.
  */
-function NewChannelRow({ onClose }: { onClose: () => void }) {
+function NewChannelRow({ owner, onClose }: { owner: string | null; onClose: () => void }) {
   const { t } = useTranslation()
   const createChannel = useRouterStore((s) => s.createChannel)
   const [name, setName] = useState('')
@@ -121,9 +307,9 @@ function NewChannelRow({ onClose }: { onClose: () => void }) {
     const value = name.trim()
     if (!save || !value) return onClose()
     setBusy(true)
-    const channel = await createChannel(value, t('channels.greeting'))
+    const channel = await createChannel(value, t('channels.greeting'), owner)
     onClose()
-    if (channel) useAppStore.getState().showThread(channel.id)
+    if (channel) await openChannel(owner, channel.id)
   }
   return (
     <div className="router-thread router-channel router-channel-new" aria-busy={busy || undefined}>
@@ -154,9 +340,19 @@ function NewChannelRow({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** The name of the paired Mac the window shows; null on this Mac. */
+function useShownDeviceName(): string | null {
+  const deviceId = useViewingStore((s) => s.deviceId)
+  return useRemoteStore(
+    (s) =>
+      (deviceId ? s.overview?.devices.find((d) => d.deviceId === deviceId)?.name : null) ?? null
+  )
+}
+
 /**
- * The channel's name in the top bar, with a More button whose menu renames, edits the
- * instructions, archives, or deletes it.
+ * The channel's name in the top bar, with the device it lives on when that is another Mac,
+ * and a More button whose menu renames, edits the instructions, archives, or deletes it. On
+ * another Mac each of these runs there.
  */
 export function ChannelHeading({ channel }: { channel: Router }) {
   const { t } = useTranslation()
@@ -164,9 +360,8 @@ export function ChannelHeading({ channel }: { channel: Router }) {
   const [renaming, setRenaming] = useState(false)
   const updateChannel = useRouterStore((s) => s.updateChannel)
   const archive = useRouterStore((s) => s.archive)
-  const deleteThread = useRouterStore((s) => s.deleteThread)
-  // Another Mac's channel is renamed and set up on that Mac.
-  const remote = useViewingRemote()
+  const deleteChannel = useRouterStore((s) => s.deleteChannel)
+  const device = useShownDeviceName()
   const name = channel.channel?.name ?? ''
   // A menu item that opens a field or dialog keeps focus there instead of on the button.
   const keepFocus = useRef(false)
@@ -183,12 +378,18 @@ export function ChannelHeading({ channel }: { channel: Router }) {
           }}
         />
       ) : (
-        <strong onDoubleClick={remote ? undefined : () => setRenaming(true)}>
+        <strong onDoubleClick={() => setRenaming(true)}>
           <HashIcon size={16} />
           {name}
         </strong>
       )}
-      {renaming || remote ? null : (
+      {device && !renaming ? (
+        <span className="router-channel-device">
+          <LaptopIcon size={13} />
+          {device}
+        </span>
+      ) : null}
+      {renaming ? null : (
         <Menu modal={false}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -238,7 +439,7 @@ export function ChannelHeading({ channel }: { channel: Router }) {
             <MenuItem
               // Deleting cannot be undone, so the item reads as a warning.
               className="text-(--owl-bad)"
-              onSelect={() => void deleteThread(channel.id)}
+              onSelect={() => void deleteChannel(channel.id)}
             >
               {t('channels.delete')}
             </MenuItem>

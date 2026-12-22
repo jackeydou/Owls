@@ -227,6 +227,8 @@ type State = {
   setNotesView(view: NotesView): void
   /** Persists the devices the merged thread list and the map show: null for all. */
   setThreadDevices(deviceIds: string[] | null): void
+  /** Folds or opens one device's group in the channel list. */
+  setChannelGroupFolded(deviceId: string, folded: boolean): void
   /** Clamps and persists one pane's width, typically once a drag ends. */
   setPaneWidth(pane: ResizablePane, width: number): void
   connect(): Promise<void>
@@ -771,6 +773,16 @@ export const useAppStore = create<State>((set, get) => {
       const threadDevices = deviceIds?.length ? [...new Set(deviceIds)].sort() : null
       if (JSON.stringify(settings.layout.threadDevices) === JSON.stringify(threadDevices)) return
       const layout = { ...settings.layout, threadDevices }
+      set({ settings: { ...settings, layout } })
+      void saveSettings({ ...settings, layout })
+    },
+    setChannelGroupFolded: (deviceId, folded) => {
+      const { settings, saveSettings } = get()
+      if (settings.layout.channelGroups[deviceId] === folded) return
+      const layout = {
+        ...settings.layout,
+        channelGroups: { ...settings.layout.channelGroups, [deviceId]: folded }
+      }
       set({ settings: { ...settings, layout } })
       void saveSettings({ ...settings, layout })
     },

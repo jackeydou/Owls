@@ -959,6 +959,16 @@
         }
       }
     },
+    "Hide channels on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起 %@ 的频道"
+          }
+        }
+      }
+    },
     "Hides the steps": {
       "localizations": {
         "zh-Hans": {
@@ -2214,6 +2224,16 @@
         }
       }
     },
+    "Show channels on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开 %@ 的频道"
+          }
+        }
+      }
+    },
     "Show the Router on": {
       "localizations": {
         "zh-Hans": {
@@ -2840,6 +2860,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待对方上线"
+          }
+        }
+      }
+    },
+    "Waiting for you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在等你"
           }
         }
       }

@@ -15,6 +15,7 @@ import { dayKey } from '@owlto/sdk/shared/worker-map'
 import { create } from 'zustand'
 import { UIError, uiFailure } from '../app/failures'
 import { backend, backendFor } from '../remote/backend'
+import { viewingDevice } from '../remote/viewing'
 
 function unwrap<T>(reply: Reply<T>): T {
   if (!reply.ok) throw new UIError(reply.error)
@@ -77,8 +78,11 @@ type State = {
   threadItems(routerId: string, items: ThreadItem[]): void
   loadItems(routerId: string): Promise<void>
   createThread(projectId: string | null): Promise<Router | null>
-  /** Starts a channel; resolves to its inbox, or null after an error. */
-  createChannel(name: string, greeting: string): Promise<Router | null>
+  /**
+   * Starts a channel on a device, null for this Mac; resolves to its inbox, or null after an
+   * error. The store holds it only when the window shows that device.
+   */
+  createChannel(name: string, greeting: string, deviceId: string | null): Promise<Router | null>
   /** Saves a channel's name or instructions; resolves true once saved. */
   updateChannel(
     routerId: string,
@@ -110,6 +114,8 @@ type State = {
   pin(routerId: string, pinned: boolean): Promise<boolean>
   /** Resolves true once the user confirmed and the thread is deleted. */
   deleteThread(routerId: string): Promise<boolean>
+  /** Deletes a channel of the device the window shows once the user confirmed it. */
+  deleteChannel(routerId: string): Promise<boolean>
   resolveBatch(routerId: string, batchId: string, decision: 'retry' | 'ignore'): Promise<void>
   stopWorker(routerId: string, workerId: string): Promise<void>
   /** Marks a failed or blocked worker as handled; the row folding away shows that it worked. */
@@ -268,16 +274,16 @@ export const useRouterStore = create<State>((set, get) => {
       get().router(router)
       return router
     },
-    createChannel: async (name, greeting) => {
-      const router = await action(() => window.owlto.createChannel({ name, greeting }))
+    createChannel: async (name, greeting, deviceId) => {
+      const router = await action(() => backendFor(deviceId).createChannel({ name, greeting }))
       if (!router) return null
-      get().router(router)
+      if (viewingDevice() === deviceId) get().router(router)
       return router
     },
     updateChannel: async (routerId, change) => {
       try {
         set({ error: null })
-        get().router(unwrap(await window.owlto.updateChannel({ routerId, ...change })))
+        get().router(unwrap(await backend().updateChannel({ routerId, ...change })))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
@@ -360,6 +366,19 @@ export const useRouterStore = create<State>((set, get) => {
       try {
         set({ error: null })
         return unwrap(await window.owlto.deleteThread(routerId))
+      } catch (error) {
+        set({ error: uiFailure(error) })
+        return false
+      }
+    },
+    deleteChannel: async (routerId) => {
+      if (!viewingDevice()) return get().deleteThread(routerId)
+      try {
+        set({ error: null })
+        const name = get().routers.find((r) => r.id === routerId)?.channel?.name ?? ''
+        if (!unwrap(await window.owlto.confirmDeleteChannel(name))) return false
+        unwrap(await backend().deleteChannel(routerId))
+        return true
       } catch (error) {
         set({ error: uiFailure(error) })
         return false
