@@ -109,6 +109,30 @@ test('Cursor normalization reads accounts, models, tools, and approvals', () => 
     ]
   )
   assert.deepEqual(n.parseCursorModels('Error: Authentication required.'), [])
+  // Shortened output of a signed-in Grok Build 2.0.25: bulleted ids without names.
+  const grokBuild = n.parseCursorModels(
+    [
+      'You are logged in with cursor.com.',
+      '',
+      'Default model: grok-4.7',
+      '',
+      'Available models:',
+      '  - auto-smart',
+      '  * grok-4.7 (default)',
+      '  - grok-4.6',
+      '  - glm-5p3-flash',
+      ''
+    ].join('\n')
+  )
+  assert.deepEqual(
+    grokBuild.map((m) => [m.id, m.name, m.isDefault]),
+    [
+      ['auto-smart', 'auto-smart', false],
+      ['grok-4.7', 'grok-4.7', true],
+      ['grok-4.6', 'grok-4.6', false],
+      ['glm-5p3-flash', 'glm-5p3-flash', false]
+    ]
+  )
 
   const cwd = '/work/project'
   const command = n.mergeToolCall(undefined, {

@@ -32,20 +32,25 @@ export function parseCursorStatus(output: string): AcpAccount {
   }
 }
 
-const MODEL_LINE = /^\s*(?:[-*•]\s+)?([A-Za-z0-9][\w.:/-]*)\s+-\s+(.+?)\s*$/
+/** `id - Name`, as CLIs before Grok Build 2.x print a model. */
+const NAMED_MODEL_LINE = /^\s*(?:[-*•]\s+)?([A-Za-z0-9][\w.:/-]*)\s+-\s+(.+?)\s*$/
+/** `- id` or `* id (default)`, as Grok Build 2.x prints one; the bullet sets it apart from prose. */
+const BARE_MODEL_LINE = /^\s*[-*•]\s+([A-Za-z0-9][\w.:/-]*)((?:\s+\([^)]*\))*)\s*$/
 const MARKERS = /\s*\((current|default)(,\s*(current|default))?\)\s*/gi
 
 /**
- * Reads the model list `agent models` prints, one `id - Name` line per model.
- * Lines in any other shape are skipped; an empty result leaves only the CLI's
- * default model to choose.
+ * Reads the model list `agent models` prints, one line per model: `id - Name`, or
+ * a bulleted id without a name, which is then shown by its id. Lines in any other
+ * shape are skipped; an empty result leaves only the CLI's default model to choose.
  */
 export function parseCursorModels(output: string): AgentModel[] {
   const models = new Map<string, AgentModel>()
   for (const line of output.split(/\r?\n/)) {
-    const match = MODEL_LINE.exec(line)
+    const named = NAMED_MODEL_LINE.exec(line)
+    const match = named ?? BARE_MODEL_LINE.exec(line)
     if (!match) continue
-    const [, id, label] = match
+    const id = match[1]
+    const label = named ? match[2] : id + match[2]
     if (models.has(id)) continue
     models.set(id, {
       id,
