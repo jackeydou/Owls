@@ -134,6 +134,7 @@ struct DeviceSheet: View {
               HStack(spacing: 6) {
                 DeviceStatusDot(status: status)
                 Text(statusLabel(status)).font(OwlFont.mono).foregroundStyle(Theme.secondary)
+                RelayTag(route: host.relay)
               }
             }
             Spacer(minLength: 8)
