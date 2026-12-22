@@ -1,0 +1,1 @@
+- Grok Build: the model list is no longer empty with Grok Build 2.x, whose CLI prints model IDs without names. (#390)
