@@ -836,11 +836,18 @@ const singleThread = (ready, on = true) => ({
   ready,
   settings: {
     router: { engine: 'cursor', model: 'picked', owlto: null },
+    // Codex is connected and comes first by name, but the user's tiers put it last.
+    agentTiers: [
+      { provider: 'cursor', model: null, effort: null },
+      { provider: 'claude-code', model: 'opus', effort: 'high' },
+      { provider: 'claude-code', model: 'sonnet', effort: null },
+      { provider: 'codex', model: null, effort: null }
+    ],
     features: { memoryPage: false, notes: true, miniapps: true, singleThread: on }
   }
 })
 
-test('single-thread mode moves a thread to another connected agent when its agent fails', async () => {
+test('single-thread mode moves a thread to the next connected agent in the model tiers when its agent fails', async () => {
   const { runs, factory } = agentEngines(['cursor'])
   const { service, router, current } = harness([], {
     factory,
@@ -851,16 +858,16 @@ test('single-thread mode moves a thread to another connected agent when its agen
   await waitFor(() => current().status === 'idle' && runs.length === 2, 'the retry')
   assert.deepEqual(
     runs.map((r) => r.agent),
-    ['cursor', 'codex']
+    ['cursor', 'claude-code']
   )
   assert.match(runs[1].text, /Look into this/, 'the same message goes to the next agent')
-  assert.equal(runs[1].model, null, 'the next agent runs its own default model')
-  assert.equal(current().engine, 'codex')
+  assert.equal(runs[1].model, 'opus', "the agent's first row in the model tiers gives the model")
+  assert.equal(current().engine, 'claude-code')
   assert.equal(current().error, null)
-  assert.equal(current().items.at(-1).text, 'from codex')
+  assert.equal(current().items.at(-1).text, 'from claude-code')
   send(service, router, 'And this')
   await waitFor(() => runs.length === 3 && current().status === 'idle', 'the next message')
-  assert.equal(runs[2].agent, 'codex', 'the thread stays on the agent that worked')
+  assert.equal(runs[2].agent, 'claude-code', 'the thread stays on the agent that worked')
   service.close()
 })
 
@@ -874,7 +881,7 @@ test('single-thread mode fails the thread once every connected agent failed', as
   await waitFor(() => current().status === 'failed', 'the failure')
   assert.deepEqual(
     runs.map((r) => r.agent),
-    ['cursor', 'codex', 'claude-code']
+    ['cursor', 'claude-code', 'codex']
   )
   assert.equal(current().error.code, 'cursor_disconnected')
   service.close()

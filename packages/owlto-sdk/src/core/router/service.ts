@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { type AgentProvider, providerSchema, workerBrowserEnabled } from '../../shared/agents.js'
+import {
+  type AgentProvider,
+  projectTiers,
+  providerSchema,
+  workerBrowserEnabled
+} from '../../shared/agents.js'
 import type {
   AppEvent,
   Failure,
@@ -2034,21 +2039,23 @@ export class RouterService implements TurnProfiles {
 
   /**
    * Single-thread mode: moves a thread whose coding agent failed to another connected one,
-   * so the user's one conversation is not stuck behind a broken agent. The agent new threads
-   * run on comes first. Each agent is tried once until a batch completes; false when none
-   * is left, or when the thread runs on the Owlto engine.
+   * so the user's one conversation is not stuck behind a broken agent. The next agent is the
+   * first connected one in the model tiers the thread's project follows, with that row's
+   * model. Each agent is tried once until a batch completes; false when none is left, or
+   * when the thread runs on the Owlto engine.
    */
   private switchEngine(router: Router): boolean {
     if (!this.singleThread() || router.engine === 'owlto') return false
     const failed = this.failedEngines.get(router.id) ?? new Set<RouterEngineId>()
     this.failedEngines.set(router.id, failed.add(router.engine))
-    const next = this.host.settings().router
-    const engine = [...(next.engine === 'owlto' ? [] : [next.engine]), ...providerSchema.options]
-      .filter((candidate) => !failed.has(candidate))
-      .find((candidate) => this.host.providerReady(candidate))
-    if (!engine) return false
-    router.engine = engine
-    router.model = engine === next.engine ? next.model : null
+    const project = this.host.projects().find((p) => p.id === router.projectId)
+    const tier = projectTiers(
+      project?.settings?.agents ?? null,
+      this.host.settings().agentTiers
+    ).find((row) => !failed.has(row.provider) && this.host.providerReady(row.provider))
+    if (!tier) return false
+    router.engine = tier.provider
+    router.model = tier.model
     return true
   }
 
