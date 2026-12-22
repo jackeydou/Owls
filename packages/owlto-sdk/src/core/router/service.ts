@@ -146,6 +146,8 @@ type ActiveBatch = {
   reply: string | null
   /** The coding agents the user picked with `@`; every dispatch in the batch must use one. */
   agents: AgentProvider[]
+  /** True once the engine called a tool, so sending the batch again could repeat its effect. */
+  acted: boolean
 }
 /** Worker states that still owe a report. */
 const BUSY_WORKER: ReadonlySet<WorkerStatus> = new Set(['queued', 'starting', 'running', 'waiting'])
@@ -210,6 +212,8 @@ export class RouterService implements TurnProfiles {
   private readonly routers = new Map<string, Router>()
   private readonly logs = new Map<string, ThreadLog>()
   private readonly engines = new Map<string, { engine: RouterEngine; key: string }>()
+  /** The agents that failed each thread since its last completed batch (see `switchEngine`). */
+  private readonly failedEngines = new Map<string, Set<RouterEngineId>>()
   private readonly active = new Map<string, ActiveBatch>()
   /** Workers dispatched in the current batch, by goal hash, so retried calls reuse them. */
   private readonly dispatched = new Map<string, Map<string, string>>()
@@ -1130,6 +1134,7 @@ export class RouterService implements TurnProfiles {
     this.pendingTitles.delete(router.id)
     this.engines.get(router.id)?.engine.abort()
     this.engines.delete(router.id)
+    this.failedEngines.delete(router.id)
     this.routers.delete(router.id)
     this.logs.delete(router.id)
     this.dispatched.delete(router.id)
@@ -1699,6 +1704,7 @@ export class RouterService implements TurnProfiles {
   /** Router settings changed: idle engines are rebuilt on the next batch. */
   settingsChanged(): void {
     this.dropIdleEngines()
+    this.failedEngines.clear()
     // A failure from the old settings no longer applies, and messages that waited for a
     // working engine can go out now.
     for (const router of this.routers.values()) {
@@ -1818,6 +1824,10 @@ export class RouterService implements TurnProfiles {
     if (!events.length) return
     const engine = this.engine(router)
     if ('code' in engine) {
+      if (this.switchEngine(router)) {
+        this.changed(router)
+        return this.pump(routerId)
+      }
       // Keep the events so they go out once the Router is configured.
       router.status = 'failed'
       router.error = engine
@@ -1832,7 +1842,8 @@ export class RouterService implements TurnProfiles {
       dispatches: new Set(),
       engaged: new Set(),
       reply: null,
-      agents: batchAgents(events)
+      agents: batchAgents(events),
+      acted: false
     }
     this.store.openBatch(
       {
@@ -1889,6 +1900,17 @@ export class RouterService implements TurnProfiles {
       durationMs: Date.now() - batch.startedAt
     })
     router.native = outcome.native
+    if (outcome.status === 'completed') this.failedEngines.delete(routerId)
+    // A batch that called no tool changed nothing, so another agent can take it from the start.
+    if (outcome.status === 'failed' && !batch.acted && this.switchEngine(router)) {
+      this.store.requeueBatch(batch.id)
+      router.status = 'idle'
+      router.error = null
+      this.finishItems(router, 'failed')
+      this.changed(router)
+      void this.pump(routerId)
+      return
+    }
     router.status =
       outcome.status === 'completed'
         ? 'idle'
@@ -2010,6 +2032,26 @@ export class RouterService implements TurnProfiles {
     )
   }
 
+  /**
+   * Single-thread mode: moves a thread whose coding agent failed to another connected one,
+   * so the user's one conversation is not stuck behind a broken agent. The agent new threads
+   * run on comes first. Each agent is tried once until a batch completes; false when none
+   * is left, or when the thread runs on the Owlto engine.
+   */
+  private switchEngine(router: Router): boolean {
+    if (!this.singleThread() || router.engine === 'owlto') return false
+    const failed = this.failedEngines.get(router.id) ?? new Set<RouterEngineId>()
+    this.failedEngines.set(router.id, failed.add(router.engine))
+    const next = this.host.settings().router
+    const engine = [...(next.engine === 'owlto' ? [] : [next.engine]), ...providerSchema.options]
+      .filter((candidate) => !failed.has(candidate))
+      .find((candidate) => this.host.providerReady(candidate))
+    if (!engine) return false
+    router.engine = engine
+    router.model = engine === next.engine ? next.model : null
+    return true
+  }
+
   private engine(router: Router): RouterEngine | Failure {
     const settings = this.host.settings().router
     const memory = this.memory.enabled()
@@ -2128,6 +2170,7 @@ export class RouterService implements TurnProfiles {
         if (item.kind === 'assistant' && item.status !== 'running' && item.text.trim())
           batch.reply = item.text
         this.put(router, item)
+        if (item.kind === 'tool') batch.acted = true
         if (item.kind === 'tool') this.showDispatches(router, batch)
       },
       title: (title) => this.agentTitle(router, title),

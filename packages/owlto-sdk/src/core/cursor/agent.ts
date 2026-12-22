@@ -74,7 +74,10 @@ export const cursorAgent: AcpAgent = {
         : parseCursorModels(await run(['models'], 30_000).catch(() => ''))
     return { account, models }
   },
-  args: (session) => [...(session.model ? ['--model', session.model] : []), 'acp'],
+  // Without `--trust` the CLI refuses `session/new` in a folder the user has not opened in
+  // it interactively, such as a new worktree or Owlto's own thread folder. The user chose
+  // the folder in Owlto, and a headless ACP server has no way to ask.
+  args: (session) => ['--trust', ...(session.model ? ['--model', session.model] : []), 'acp'],
   authMethod: 'cursor_login',
   mode: cursorMode,
   extensions: cursorExtensions

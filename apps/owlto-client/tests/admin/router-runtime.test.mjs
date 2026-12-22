@@ -808,3 +808,98 @@ test('a thread keeps the agent it started on when the next-thread default change
   assert.equal(next.model, 'opus')
   service.close()
 })
+
+/** A factory whose engines fail on the listed agents and reply on the rest. */
+function agentEngines(broken, { tool = false } = {}) {
+  const runs = []
+  const factory = (request) => ({
+    async run(input, sink) {
+      const agent = request.router.engine
+      runs.push({ agent, model: request.router.model, text: input.text })
+      const native = { engine: agent, sessionId: null, promptVersion: ROUTER_PROMPT_VERSION }
+      const item = (id, kind, text) =>
+        sink.item({ id, kind, status: 'completed', text, detail: '', turnId: input.batchId })
+      if (!broken.includes(agent)) {
+        item(`reply-${runs.length}`, 'assistant', `from ${agent}`)
+        return { status: 'completed', error: null, native }
+      }
+      if (tool) item(`tool-${runs.length}`, 'tool', 'list_workers')
+      const error = { code: 'cursor_disconnected', message: 'Workspace Trust Required' }
+      return { status: 'failed', error, native }
+    },
+    steer: () => 'not_running',
+    abort() {}
+  })
+  return { runs, factory }
+}
+const singleThread = (ready, on = true) => ({
+  ready,
+  settings: {
+    router: { engine: 'cursor', model: 'picked', owlto: null },
+    features: { memoryPage: false, notes: true, miniapps: true, singleThread: on }
+  }
+})
+
+test('single-thread mode moves a thread to another connected agent when its agent fails', async () => {
+  const { runs, factory } = agentEngines(['cursor'])
+  const { service, router, current } = harness([], {
+    factory,
+    host: singleThread(['codex', 'claude-code', 'cursor'])
+  })
+  assert.equal(router.engine, 'cursor')
+  send(service, router, 'Look into this')
+  await waitFor(() => current().status === 'idle' && runs.length === 2, 'the retry')
+  assert.deepEqual(
+    runs.map((r) => r.agent),
+    ['cursor', 'codex']
+  )
+  assert.match(runs[1].text, /Look into this/, 'the same message goes to the next agent')
+  assert.equal(runs[1].model, null, 'the next agent runs its own default model')
+  assert.equal(current().engine, 'codex')
+  assert.equal(current().error, null)
+  assert.equal(current().items.at(-1).text, 'from codex')
+  send(service, router, 'And this')
+  await waitFor(() => runs.length === 3 && current().status === 'idle', 'the next message')
+  assert.equal(runs[2].agent, 'codex', 'the thread stays on the agent that worked')
+  service.close()
+})
+
+test('single-thread mode fails the thread once every connected agent failed', async () => {
+  const { runs, factory } = agentEngines(['cursor', 'codex', 'claude-code'])
+  const { service, router, current } = harness([], {
+    factory,
+    host: singleThread(['codex', 'claude-code', 'cursor'])
+  })
+  send(service, router, 'Look into this')
+  await waitFor(() => current().status === 'failed', 'the failure')
+  assert.deepEqual(
+    runs.map((r) => r.agent),
+    ['cursor', 'codex', 'claude-code']
+  )
+  assert.equal(current().error.code, 'cursor_disconnected')
+  service.close()
+})
+
+test('a failed agent is not replaced after it called a tool, or with threads', async () => {
+  const acted = agentEngines(['cursor'], { tool: true })
+  const first = harness([], {
+    factory: acted.factory,
+    host: singleThread(['codex', 'cursor'])
+  })
+  send(first.service, first.router, 'Look into this')
+  await waitFor(() => first.current().status === 'failed', 'the failure after a tool call')
+  assert.equal(acted.runs.length, 1)
+  assert.equal(first.current().engine, 'cursor')
+  first.service.close()
+
+  const threads = agentEngines(['cursor'])
+  const second = harness([], {
+    factory: threads.factory,
+    host: singleThread(['codex', 'cursor'], false)
+  })
+  send(second.service, second.router, 'Look into this')
+  await waitFor(() => second.current().status === 'failed', 'the failure with threads')
+  assert.equal(threads.runs.length, 1)
+  assert.equal(second.current().engine, 'cursor')
+  second.service.close()
+})
