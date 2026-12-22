@@ -11,6 +11,18 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2100-beta.3
+
+### Highlights
+
+- Grok Build threads and workers work again in folders the CLI had not trusted, and in single-thread mode a thread whose coding agent fails moves to another connected agent.
+
+### Changes
+
+### Fixes
+
+- Grok Build: threads and workers no longer fail with "Grok Build stopped before the turn finished" in a folder the CLI had not trusted; Owlto now starts it with --trust. In single-thread mode, a thread whose coding agent fails moves to another connected agent and sends the message again. (#387)
+
 ## 2026.12.2100-beta.2
 
 ### Highlights
