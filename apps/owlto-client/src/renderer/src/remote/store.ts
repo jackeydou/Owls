@@ -19,6 +19,8 @@ type RemoteState = {
   load(): Promise<void>
   setAccess(enabled: boolean): Promise<void>
   setRelay(enabled: boolean): Promise<void>
+  /** Uses a relay the user deployed, or the Owlto relay (null); the failure is for the form. */
+  setRelayServer(url: string | null): Promise<Failure | null>
   setKeepAwake(enabled: boolean): Promise<void>
   dismissJustPaired(): Promise<void>
   startPairing(): Promise<void>
@@ -72,6 +74,14 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     load: () => update(() => window.owlto.remote.overview()),
     setAccess: (enabled) => update(() => window.owlto.remote.setAccess(enabled)),
     setRelay: (enabled) => update(() => window.owlto.remote.setRelay(enabled)),
+    setRelayServer: async (url) => {
+      try {
+        set({ overview: unwrap(await window.owlto.remote.setRelayServer(url)) })
+        return null
+      } catch (error) {
+        return uiFailure(error)
+      }
+    },
     setKeepAwake: (enabled) => update(() => window.owlto.remote.setKeepAwake(enabled)),
     dismissJustPaired: () => update(() => window.owlto.remote.dismissJustPaired()),
     startPairing: () => update(() => window.owlto.remote.startPairing()),

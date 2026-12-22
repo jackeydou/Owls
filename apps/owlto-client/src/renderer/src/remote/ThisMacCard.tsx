@@ -1,3 +1,4 @@
+import { relayLabel } from '@owlto/sdk/shared/relay-server'
 import type { RemoteOverview } from '@owlto/sdk/shared/remote'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
@@ -42,7 +43,7 @@ function RelayLine({ overview }: { overview: RemoteOverview }) {
       </div>
     )
   }
-  if (account.status === 'signed-out')
+  if (account.status === 'signed-out' && relay.server.accounts)
     return (
       <div className="remote-mac-relay">
         <p>{t('remote.mac.signedOut')}</p>
@@ -78,7 +79,9 @@ function RelayLine({ overview }: { overview: RemoteOverview }) {
           className={`remote-status remote-status-${state === 'online' ? 'online' : 'offline'}`}
           aria-hidden
         />
-        {t(`remote.mac.relay.${state}`, { login: account.login })}
+        {account.status === 'signed-in'
+          ? t(`remote.mac.relay.${state}`, { login: account.login })
+          : t(`remote.mac.relayOpen.${state}`, { name: relayLabel(relay.server) })}
       </p>
       {relay.enabled ? null : (
         <ActionButton size="sm" variant="outline" onAction={() => setRelay(true)}>

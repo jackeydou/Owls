@@ -3,6 +3,7 @@ import type { AppEvent, Failure } from '../../shared/app.js'
 import type { Attachment } from '../../shared/attachments.js'
 import type { DeviceDirectory } from '../../shared/devices.js'
 import type { PeerLink } from '../../shared/peers.js'
+import type { RelayServer } from '../../shared/relay-server.js'
 import {
   DEFAULT_RELAY_URL,
   formatRemoteAddress,
@@ -39,6 +40,7 @@ import type { PeerMethod } from './peer-methods.js'
 import type { PeerTransport } from './peer-service.js'
 import { newRelayToken, RelayListener, type RelayQueuedItem, type RelayRoute } from './relay.js'
 import { RelayAccount } from './relay-account.js'
+import { fetchRelayServer } from './relay-server.js'
 import { openFromClient, type PushMessage, sealPush } from './sealed.js'
 import {
   DIRECTORY_METHOD,
@@ -83,8 +85,11 @@ export type RemoteServiceDeps = {
    * against a relay without accounts turn it off.
    */
   relaySignInRequired?: boolean
-  /** The relay's base URL; the Owlto relay unless a test runs its own. */
+  /** The Owlto relay's base URL for this build; tests run their own. */
   relayUrl?: string
+  /** A relay the user deployed themselves, from settings; null uses `relayUrl`. */
+  relayServer?: () => RelayServer | null
+  saveRelayServer?: (server: RelayServer | null) => void
   toFailure: (error: unknown) => Failure
   /** The overview changed: devices, connections, pairing, or listening. */
   changed: (overview: RemoteOverview) => void
@@ -184,7 +189,7 @@ export class RemoteService {
   /** The switch was turned on while signed out: turn the relay on once the sign-in lands. */
   private enableAfterSignIn = false
   private relayError: string | null = null
-  private readonly relayUrl: string
+  private readonly ownRelayUrl: string
   private listenError: string | null = null
   private networkWatch: NodeJS.Timeout | null = null
   private readonly server: HostServer
@@ -196,7 +201,7 @@ export class RemoteService {
   constructor(private readonly deps: RemoteServiceDeps) {
     this.port = deps.port ?? REMOTE_PORT
     this.now = deps.now ?? (() => new Date())
-    this.relayUrl = deps.relayUrl ?? DEFAULT_RELAY_URL
+    this.ownRelayUrl = deps.relayUrl ?? DEFAULT_RELAY_URL
     this.keepAwake = deps.power
       ? new KeepAwake(deps.power, () => deps.keepAwakeEnabled() && this.server.listening())
       : null
@@ -205,7 +210,7 @@ export class RemoteService {
     this.account = new RelayAccount({
       store: deps.credentials,
       cipher: deps.cipher,
-      relayUrl: this.relayUrl,
+      relayUrl: () => this.relayUrl(),
       deviceName: () => this.name(),
       http: deps.relayHttp,
       changed: () => this.accountChanged()
@@ -220,7 +225,14 @@ export class RemoteService {
       now: this.now,
       relay: () => {
         const mailbox = this.relay ? this.deps.store.relayIdentity()?.mailbox : null
-        return mailbox ? { url: this.relayUrl, mailbox } : null
+        return mailbox
+          ? {
+              url: this.relayUrl(),
+              name: this.relayName(),
+              custom: this.customRelay() !== null,
+              mailbox
+            }
+          : null
       },
       ticketsChanged: () => this.relay?.pushTickets(),
       rendezvous: () => this.relay?.rendezvous() ?? null,
@@ -235,7 +247,7 @@ export class RemoteService {
       me,
       dial: deps.dial,
       dialRelay: deps.dialRelay,
-      relayUrl: this.relayUrl,
+      relayUrl: () => this.relayUrl(),
       lookupRendezvous: deps.lookupRendezvous,
       dropItem: deps.dropItem,
       toFailure: deps.toFailure,
@@ -333,6 +345,14 @@ export class RemoteService {
         since: this.relay?.status().since ?? null,
         retryAt: this.relay?.status().retryAt ?? null,
         account: this.account.state(),
+        server: {
+          url: this.relayUrl(),
+          name: this.relayName(),
+          custom: this.customRelay() !== null,
+          accounts: this.signInRequired(),
+          // The Owlto relay holds Owlto's APNs key.
+          push: this.customRelay()?.push ?? true
+        },
         signInToEnable: this.enableAfterSignIn
       },
       clients: this.deps.store.peers('client').map((peer) => ({
@@ -372,7 +392,7 @@ export class RemoteService {
   }
   /** Turns connections through the relay on or off; they also need remote access. */
   async setRelay(enabled: boolean): Promise<RemoteOverview> {
-    if (enabled && this.deps.relaySignInRequired !== false) {
+    if (enabled && this.signInRequired()) {
       await this.account.load()
       if (this.account.state().status !== 'signed-in') {
         // The sign-in is asked for here, when the user wants the relay; nothing is saved
@@ -389,6 +409,50 @@ export class RemoteService {
     if (enabled && this.server.listening()) await this.startRelay()
     else if (!enabled) this.stopRelay()
     return this.changed()
+  }
+  /**
+   * Moves this Mac to a relay the user deployed (checked with its `/v1/info` first) or back
+   * to the Owlto relay. The sign-in belongs to the old relay, so it ends there. The mailbox
+   * and tickets stay: a new relay takes them on the first connect, so devices that reach
+   * this Mac directly learn the new route; devices that only came through the old relay have
+   * to pair again.
+   */
+  async setRelayServer(url: string | null): Promise<RemoteOverview> {
+    const next = url === null ? null : await fetchRelayServer(url, this.deps.relayHttp)
+    const target = next?.url ?? this.ownRelayUrl
+    const sameRelay = target === this.relayUrl()
+    if (!this.deps.saveRelayServer) throw new OwltoError('remote_unsupported')
+    if (sameRelay) {
+      // Same address: refresh what it said about itself, keep everything else.
+      this.deps.saveRelayServer(next && target !== this.ownRelayUrl ? next : null)
+      return this.changed()
+    }
+    const wasOn = this.deps.relayEnabled() || this.enableAfterSignIn
+    this.stopRelay()
+    this.enableAfterSignIn = false
+    await this.account.load()
+    if (this.account.state().status === 'pending') this.account.cancelSignIn()
+    if (this.account.state().status === 'signed-in') await this.account.signOut()
+    if (this.deps.relayEnabled()) this.saveRelay(false)
+    this.deps.saveRelayServer(next && target !== this.ownRelayUrl ? next : null)
+    if (wasOn) return this.setRelay(true)
+    return this.changed()
+  }
+  /** The relay this Mac uses now. */
+  private relayUrl(): string {
+    return this.customRelay()?.url ?? this.ownRelayUrl
+  }
+  /** The name a relay the user deployed gave itself; null for the Owlto relay. */
+  private relayName(): string | null {
+    return this.customRelay()?.name ?? null
+  }
+  private customRelay(): RelayServer | null {
+    return this.deps.relayServer?.() ?? null
+  }
+  /** The Owlto relay needs a sign-in; a relay the user deployed says whether it does. */
+  private signInRequired(): boolean {
+    if (this.deps.relaySignInRequired === false) return false
+    return this.customRelay()?.accounts ?? true
   }
   startPairing(): RemoteOverview {
     this.server.startPairing()
@@ -659,7 +723,7 @@ export class RemoteService {
       }
       this.relayError = null
       this.relay = new RelayListener({
-        url: this.relayUrl,
+        url: this.relayUrl(),
         mailbox: saved.mailbox,
         secret,
         tickets: () => this.server.tickets(),

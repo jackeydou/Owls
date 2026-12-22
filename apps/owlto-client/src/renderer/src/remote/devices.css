@@ -530,3 +530,21 @@ dialog.remote-detail .owlto-setting-row {
 .remote-detail-check .remote-safety-code {
   margin: 0;
 }
+
+/* Relay server row under Connection details: the address form spans the row. */
+.remote-relay-server-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.remote-relay-server-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.remote-relay-server-form a {
+  color: var(--color-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

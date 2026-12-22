@@ -73,6 +73,7 @@ import {
   projectSettingsSchema,
   type SaveProject
 } from './projects.js'
+import { relayServerSchema } from './relay-server.js'
 import type { RemoteAPI } from './remote.js'
 import {
   type ArchiveThread,
@@ -174,6 +175,8 @@ export const failureSchema = z.object({
     'remote_unsupported',
     /** The relay needs this Mac to sign in, or its sign-in ended. */
     'remote_relay_login',
+    /** The address is not an Owlto relay, or one this version cannot use. */
+    'remote_relay_invalid',
     /** App Store Connect refused the key (401). */
     'asc_auth_failed',
     /** The key's role may not do this (403). */
@@ -533,6 +536,11 @@ export const settingsSchema = z.object({
    */
   remoteRelay: z.boolean().catch(false).default(false),
   /**
+   * A relay the user deployed themselves; null uses the Owlto relay. Added later, so older
+   * rows use the Owlto relay. Saved only through the remote settings.
+   */
+  remoteRelayServer: relayServerSchema.nullable().catch(null).default(null),
+  /**
    * Keeps this Mac from sleeping while remote access is on and it runs on power, so paired
    * devices can still reach it. Added later, so older rows have it off.
    */
@@ -603,6 +611,7 @@ export const settingsUpdateSchema = settingsSchema
     profile: true,
     remoteAccess: true,
     remoteRelay: true,
+    remoteRelayServer: true,
     remoteKeepAwake: true,
     browserDownloadsPath: true,
     notesLocation: true

@@ -114,12 +114,21 @@ export function formatRemoteAddress({ host, port }: RemoteAddress): string {
  */
 export const REMOTE_INVITE_PREFIX = 'owlto://pair?'
 export type RemoteInvite =
-  | { relay: string; mailbox: string; ticket: string; code: string; key: string }
+  | {
+      relay: string
+      mailbox: string
+      ticket: string
+      code: string
+      key: string
+      /** The name of a relay the user deployed, for the phone to show; older apps ignore it. */
+      relayName?: string
+    }
   | { host: string; code: string; key: string }
 const TOKEN = /^[A-Za-z0-9_-]{22,128}$/
 const PUBLIC_KEY = /^[A-Za-z0-9_-]{43}$/
 export function formatRemoteInvite(invite: RemoteInvite): string {
-  const params = new URLSearchParams({ v: '1', ...invite })
+  const params = new URLSearchParams({ v: '1' })
+  for (const [name, value] of Object.entries(invite)) if (value) params.set(name, value)
   return `${REMOTE_INVITE_PREFIX}${params.toString()}`
 }
 export function parseRemoteInvite(text: string): RemoteInvite | null {
@@ -139,7 +148,8 @@ export function parseRemoteInvite(text: string): RemoteInvite | null {
   const ticket = params.get('ticket') ?? ''
   if (!/^wss?:\/\/[^\s?#]+$/.test(relay) || relay.length > 512) return null
   if (!TOKEN.test(mailbox) || !TOKEN.test(ticket)) return null
-  return { relay, mailbox, ticket, code: code.data, key }
+  const relayName = params.get('relayName')?.trim().slice(0, 80)
+  return { relay, mailbox, ticket, code: code.data, key, ...(relayName ? { relayName } : {}) }
 }
 export const remoteInviteSchema = z
   .string()
@@ -250,6 +260,15 @@ export type RemoteRelayState = {
   /** Epoch ms of the next automatic attempt; null when none is planned. */
   retryAt: number | null
   account: RemoteRelayAccount
+  /** The relay this Mac uses: the Owlto relay, or one the user deployed (`custom`). */
+  server: {
+    url: string
+    name: string | null
+    custom: boolean
+    /** Whether this relay needs a sign-in; a relay the user deployed may not. */
+    accounts: boolean
+    push: boolean
+  }
   /**
    * The user turned the switch on while signed out: the relay starts once they sign in.
    * Shown as on, with the sign-in under it.
@@ -261,7 +280,13 @@ export const REMOTE_RELAY_PROVIDERS = ['github'] as const
 export type RemoteRelayProvider = (typeof REMOTE_RELAY_PROVIDERS)[number]
 export const remoteRelayProviderSchema = z.enum(REMOTE_RELAY_PROVIDERS)
 /** Why a relay sign-in did not finish, or why a stored one stopped working. */
-export type RemoteRelaySignInFailure = 'network' | 'denied' | 'expired' | 'relay'
+export type RemoteRelaySignInFailure =
+  | 'network'
+  | 'denied'
+  | 'expired'
+  | 'relay'
+  /** A relay someone deployed for a list of accounts, without this one. */
+  | 'not_allowed'
 /**
  * This Mac's relay account. A host needs one to use the relay: it signs in with an identity
  * provider once and the relay issues its own session, which signing out or removing the Mac
@@ -443,6 +468,11 @@ export interface RemoteAPI {
   setAccess(enabled: boolean): Promise<Reply<RemoteOverview>>
   /** Turns connections through the relay on or off; remembered across restarts. */
   setRelay(enabled: boolean): Promise<Reply<RemoteOverview>>
+  /**
+   * Uses a relay the user deployed, checked first with its `/v1/info`, or the Owlto relay
+   * again (null). Signs out of the old relay: accounts belong to one relay.
+   */
+  setRelayServer(url: string | null): Promise<Reply<RemoteOverview>>
   /** Keeps this Mac awake on power while remote access is on; remembered across restarts. */
   setKeepAwake(enabled: boolean): Promise<Reply<RemoteOverview>>
   /** Hides the just-paired device's safety code. */

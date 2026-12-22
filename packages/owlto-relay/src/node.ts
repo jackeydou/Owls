@@ -11,7 +11,15 @@ import {
   type IdentityProvider,
   type ProviderIdentity
 } from './accounts.ts'
-import { MAX_MESSAGE_BYTES, parseJson, type QueuedItem, routeOf } from './protocol.ts'
+import {
+  MAX_MESSAGE_BYTES,
+  parseJson,
+  type QueuedItem,
+  RELAY_PROTOCOL,
+  type RelayInfo,
+  relayName,
+  routeOf
+} from './protocol.ts'
 import {
   type Attachment,
   type Budgets,
@@ -50,6 +58,10 @@ export type NodeRelayOptions = {
   verifyIdentity?: (provider: IdentityProvider, token: string) => Promise<ProviderIdentity | null>
   /** Sends a notification; without it pushes fail, as on a relay with no APNs key. */
   push?: (request: PushRequest) => Promise<PushResult>
+  /** The name `/v1/info` gives, which the apps show for this relay. */
+  name?: string
+  /** GitHub logins that may sign in (case ignored); left out, every login may. */
+  allowedLogins?: string[]
   now?: () => number
 }
 
@@ -109,8 +121,19 @@ export async function startNodeRelay(options: NodeRelayOptions = {}): Promise<No
   const server: Server = createServer((request, response) => answerHttp(request, response))
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES })
 
+  const allowed = options.allowedLogins?.length
+    ? new Set(options.allowedLogins.map((login) => login.toLowerCase()))
+    : null
+  const info: RelayInfo = {
+    service: 'owlto-relay',
+    protocol: RELAY_PROTOCOL,
+    name: relayName(options.name),
+    accounts: Boolean(options.verifyIdentity),
+    push: Boolean(options.push)
+  }
   const accountServices: AccountServices = {
     verifyIdentity: options.verifyIdentity ?? (async () => null),
+    allowLogin: allowed ? (_provider, login) => allowed.has(login.toLowerCase()) : undefined,
     account: book,
     room: (mailbox) => ({
       status: () => roomFor(mailbox).room.status(),
@@ -162,6 +185,11 @@ export async function startNodeRelay(options: NodeRelayOptions = {}): Promise<No
     const route = routeOf(new URL(request.url ?? '/', 'http://relay').pathname)
     if (route?.kind === 'account') {
       answerAccountHttp(request, response, route.path)
+      return
+    }
+    if (route?.kind === 'info' && request.method === 'GET') {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(info))
       return
     }
     if (route?.kind !== 'rendezvous' || request.method !== 'GET') {
@@ -244,7 +272,12 @@ export async function startNodeRelay(options: NodeRelayOptions = {}): Promise<No
 
   server.on('upgrade', (request: IncomingMessage, socket, head) => {
     const route = routeOf(new URL(request.url ?? '/', 'http://relay').pathname)
-    if (!route || route.kind === 'rendezvous' || route.kind === 'account') {
+    if (
+      !route ||
+      route.kind === 'rendezvous' ||
+      route.kind === 'account' ||
+      route.kind === 'info'
+    ) {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n')
       return
     }

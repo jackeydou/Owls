@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { deviceIdSchema } from '../../shared/app.js'
 import { resolvePeerAskSchema, setPeerPermissionSchema } from '../../shared/peers.js'
+import { relayServerInputSchema } from '../../shared/relay-server.js'
 import {
   relayMailboxSchema,
   remoteCallSchema,
@@ -32,6 +33,9 @@ export function registerRemoteIpc(
   handle('remote-overview', () => remote.overview())
   handle('remote-set-access', (input) => remote.setAccess(z.boolean().parse(input)))
   handle('remote-set-relay', (input) => remote.setRelay(z.boolean().parse(input)))
+  handle('remote-set-relay-server', (input) =>
+    remote.setRelayServer(relayServerInputSchema.parse(input))
+  )
   handle('remote-start-pairing', () => remote.startPairing())
   handle('remote-cancel-pairing', () => remote.cancelPairing())
   handle('remote-set-keep-awake', (input) => remote.setKeepAwake(z.boolean().parse(input)))

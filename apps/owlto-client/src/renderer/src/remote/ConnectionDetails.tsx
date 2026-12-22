@@ -1,15 +1,18 @@
+import { relayLabel } from '@owlto/sdk/shared/relay-server'
 import type { RemoteOverview } from '@owlto/sdk/shared/remote'
 import { ChevronRightIcon } from '@renderer/components/ui/icons'
 import { Switch } from '@renderer/components/ui/switch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingRow } from '../app/SettingRow'
+import { RelayServerRow } from './RelayServerRow'
 import { RelayStatusCard } from './RelayStatusCard'
 import { useRemoteStore } from './store'
 
 /**
  * The folded bottom of the Devices page, for when something does not connect: the relay
- * switch with its connection state, and this Mac's addresses on the network.
+ * switch with its connection state, which relay this Mac uses, and its addresses on the
+ * network.
  */
 export function ConnectionDetails({ overview }: { overview: RemoteOverview }) {
   const { t } = useTranslation()
@@ -33,7 +36,11 @@ export function ConnectionDetails({ overview }: { overview: RemoteOverview }) {
         <div className="remote-details-body">
           <SettingRow
             label={t('remote.relayAccess')}
-            description={t('remote.relayAccessHelp')}
+            description={
+              relay.server.custom
+                ? t('remote.relayAccessHelpCustom', { name: relayLabel(relay.server) })
+                : t('remote.relayAccessHelp')
+            }
             htmlFor="remote-relay"
             detail={relayOn ? <RelayStatusCard relay={relay} /> : null}
           >
@@ -47,6 +54,7 @@ export function ConnectionDetails({ overview }: { overview: RemoteOverview }) {
               }}
             />
           </SettingRow>
+          <RelayServerRow relay={relay} />
           <SettingRow
             label={t('remote.details.addresses')}
             description={t('remote.details.addressesHelp', { port: overview.port })}
