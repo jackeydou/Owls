@@ -15,9 +15,11 @@ development history is intentionally not carried forward.
 
 ### Highlights
 
-- Cursor is now shown as Grok Build, its new name, and long menus scroll instead of running off the screen.
+- Cursor is now shown as Grok Build, its new name, the Projects page puts every project card in one grid, and long menus scroll instead of running off the screen.
 
 ### Changes
+
+- Projects: the Projects page lays every project card in one grid; with paired devices each card shows its device at the foot instead of per-device headings. (#385)
 
 ### Fixes
 
