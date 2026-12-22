@@ -1,0 +1,1 @@
+- Grok Build: threads and workers no longer fail with "Grok Build stopped before the turn finished" in a folder the CLI had not trusted; Owlto now starts it with --trust. In single-thread mode, a thread whose coding agent fails moves to another connected agent and sends the message again. (#387)

@@ -259,7 +259,7 @@ test('Cursor service connects and runs a turn over ACP with approvals and stream
   assert.match(done.diff, /--- app\.ts\n\+\+\+ app\.ts\n-broken\n\+fixed/)
 
   const log = frames(project)
-  assert.deepEqual(log[0].argv, ['--model', 'gpt-5', 'acp'])
+  assert.deepEqual(log[0].argv, ['--trust', '--model', 'gpt-5', 'acp'])
   const methods = log.flatMap((e) => (e.frame?.method ? [e.frame.method] : []))
   assert.deepEqual(methods, ['initialize', 'authenticate', 'session/new', 'session/prompt'])
   const promptFrame = log.find((e) => e.frame?.method === 'session/prompt').frame
@@ -330,7 +330,7 @@ test('Cursor service stops a running turn and uses ask mode for read-only work',
   assert.equal(stopped.status, 'interrupted')
   assert.equal(stopped.error, null)
   const log = frames(project)
-  assert.deepEqual(log[0].argv, ['acp'])
+  assert.deepEqual(log[0].argv, ['--trust', 'acp'])
   const methods = log.flatMap((e) => (e.frame?.method ? [e.frame.method] : []))
   assert.deepEqual(methods, [
     'initialize',
