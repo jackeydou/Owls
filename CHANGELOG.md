@@ -15,9 +15,11 @@ development history is intentionally not carried forward.
 
 ### Highlights
 
-- Cursor is now shown as Grok Build, its new name, the Projects page puts every project card in one grid, and long menus scroll instead of running off the screen.
+- Channels from every paired Mac now show in the sidebar grouped by device, Cursor is now shown as Grok Build, and the Projects page puts every project card in one grid.
 
 ### Changes
+
+- Channels: with paired Macs, every Mac's channels show in the sidebar grouped by device, fold per device, and open on their own Mac; iOS lists them per Mac in the devices sheet. (#386)
 
 - Projects: the Projects page lays every project card in one grid; with paired devices each card shows its device at the foot instead of per-device headings. (#385)
 
