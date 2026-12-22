@@ -39,7 +39,7 @@ const en = {
   nativeDefault: '{{agent}} default',
   'agent.codex': 'Codex',
   'agent.claude-code': 'Claude Code',
-  'agent.cursor': 'Cursor',
+  'agent.cursor': 'Grok Build (formerly Cursor)',
   'agent.antigravity': 'Antigravity',
   agentConnect: 'Connect',
   agentConnecting: 'Connecting…',
@@ -88,8 +88,8 @@ const en = {
   browserTool: 'Browser',
   browserToolHelp:
     'Lets workers open and operate web pages in Owlto’s Browser panel, where you can watch and take over.',
-  cursorAccount: 'Cursor account',
-  cursorSignInHelp: 'To switch accounts, run cursor-agent login in Terminal, then reconnect.',
+  cursorAccount: 'Grok Build account',
+  cursorSignInHelp: 'To switch accounts, run agent login in Terminal, then reconnect.',
   acpFullAccessHelp: 'Approves every action without asking.',
   antigravityAccount: 'Google account',
   antigravitySignInHelp: 'To sign in or switch accounts, run agy in Terminal, then reconnect.',
@@ -239,10 +239,10 @@ const en = {
   'errors.claude_disconnected':
     'Claude Code stopped before the turn finished. Send a new message to continue.',
   'errors.cursor_not_installed':
-    'The Cursor CLI was not found. Choose your local executable in Settings.',
-  'errors.cursor_not_connected': 'Connect Cursor in Settings to continue.',
+    'The Grok Build CLI (agent or grok) was not found. Choose your local executable in Settings.',
+  'errors.cursor_not_connected': 'Connect Grok Build in Settings to continue.',
   'errors.cursor_disconnected':
-    'Cursor stopped before the turn finished. Send a new message to continue.',
+    'Grok Build stopped before the turn finished. Send a new message to continue.',
   'errors.antigravity_not_installed':
     'The Antigravity CLI (agy) was not found. Choose your local executable in Settings.',
   'errors.antigravity_not_connected': 'Connect Antigravity in Settings to continue.',
@@ -260,7 +260,7 @@ const zh: Record<keyof typeof en, string> = {
   nativeDefault: '{{agent}} 默认',
   'agent.codex': 'Codex',
   'agent.claude-code': 'Claude Code',
-  'agent.cursor': 'Cursor',
+  'agent.cursor': 'Grok Build（原 Cursor）',
   'agent.antigravity': 'Antigravity',
   agentConnect: '连接',
   agentConnecting: '正在连接…',
@@ -305,8 +305,8 @@ const zh: Record<keyof typeof en, string> = {
   claudeChromeHelp: '让 Worker 通过 Claude in Chrome 扩展使用你的 Chrome。需要先安装扩展并登录。',
   browserTool: '浏览器',
   browserToolHelp: '让 Worker 在 Owlto 的浏览器面板里打开和操作网页，你可以随时查看和接管。',
-  cursorAccount: 'Cursor 账号',
-  cursorSignInHelp: '切换账号：在终端运行 cursor-agent login 后重新连接。',
+  cursorAccount: 'Grok Build 账号',
+  cursorSignInHelp: '切换账号：在终端运行 agent login 后重新连接。',
   acpFullAccessHelp: '所有操作直接执行，不再询问。',
   antigravityAccount: 'Google 账号',
   antigravitySignInHelp: '登录或切换账号：在终端运行 agy 后重新连接。',
@@ -448,9 +448,10 @@ const zh: Record<keyof typeof en, string> = {
   'errors.claude_not_installed': '未找到 Claude Code，请在设置中选择本机可执行文件。',
   'errors.claude_not_connected': '请先在设置中连接 Claude Code。',
   'errors.claude_disconnected': 'Claude Code 在本轮完成前停止，请发送新消息继续。',
-  'errors.cursor_not_installed': '未找到 Cursor CLI，请在设置中选择本机可执行文件。',
-  'errors.cursor_not_connected': '请先在设置中连接 Cursor。',
-  'errors.cursor_disconnected': 'Cursor 在本轮完成前停止，请发送新消息继续。',
+  'errors.cursor_not_installed':
+    '未找到 Grok Build CLI（agent 或 grok），请在设置中选择本机可执行文件。',
+  'errors.cursor_not_connected': '请先在设置中连接 Grok Build。',
+  'errors.cursor_disconnected': 'Grok Build 在本轮完成前停止，请发送新消息继续。',
   'errors.antigravity_not_installed':
     '未找到 Antigravity CLI（agy），请在设置中选择本机可执行文件。',
   'errors.antigravity_not_connected': '请先在设置中连接 Antigravity。',

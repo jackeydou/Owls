@@ -44,11 +44,11 @@ codex
 
 Sign in with your ChatGPT account. You can also sign in later from Owlto with **Sign in with ChatGPT**.
 
-**Cursor**
+**Grok Build (formerly Cursor)**
 
 ```bash
-curl https://cursor.com/install -fsS | bash
-cursor-agent login
+curl -fsSL https://x.ai/cli/unified/install.sh | bash
+agent login
 ```
 
 **Antigravity**
@@ -65,13 +65,13 @@ These commands come from each vendor's own install instructions, which can chang
 
 When it works, the row shows the account you're signed in with. Owlto also reconnects your agents each time it starts, unless you clicked **Disconnect**.
 
-To switch accounts, sign in with the other account in Terminal (`claude` for Claude Code, `cursor-agent login` for Cursor, `agy` for Antigravity), then click **Reconnect**.
+To switch accounts, sign in with the other account in Terminal (`claude` for Claude Code, `agent login` for Grok Build, `agy` for Antigravity), then click **Reconnect**.
 
 ### How Owlto finds an agent
 
 Owlto looks for each agent's command in your `PATH`, then in common install folders such as `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`. For Codex it also checks the copy inside the Codex and ChatGPT apps. Owlto reads the `PATH` it was launched with; it doesn't read your shell profile.
 
-If the agent lives somewhere else, expand its row, click **Choose file** next to **Location**, and pick the executable: `claude`, `codex`, `cursor-agent`, or `agy`.
+If the agent lives somewhere else, expand its row, click **Choose file** next to **Location**, and pick the executable: `claude`, `codex`, `agent` (or `grok`), or `agy`.
 
 ## Choose who runs the Router
 

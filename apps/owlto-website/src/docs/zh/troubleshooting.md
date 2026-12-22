@@ -13,7 +13,7 @@ footer: true
 
 | 你看到的情况 | 查看 |
 | --- | --- |
-| “未找到 Claude Code”“未找到 Codex”“未找到 Cursor CLI”或找不到 Antigravity | [找不到智能体](#找不到智能体) |
+| “未找到 Claude Code”“未找到 Codex”“未找到 Grok Build CLI”或找不到 Antigravity | [找不到智能体](#找不到智能体) |
 | 智能体显示**未登录** | [智能体未登录](#智能体未登录) |
 | “为协调者连接 …” | [协调者未设置](#协调者未设置) |
 | “连接一个编码 Agent 以运行 Worker” | [没有可运行 Worker 的智能体](#没有可运行-worker-的智能体) |
@@ -28,8 +28,8 @@ footer: true
 
 Owlto 会在 `PATH` 和常见安装目录（如 `~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin`）中查找。它不读取你的 shell 配置文件，所以写在 `~/.zshrc` 里的 `PATH` 修改可能不会生效。
 
-1. 在终端里确认已安装：`claude --version`、`codex --version`、`cursor-agent --version` 或 `agy --version`。
-2. 找到它的位置：`which claude`（或 `codex`、`cursor-agent`、`agy`）。
+1. 在终端里确认已安装：`claude --version`、`codex --version`、`agent --version` 或 `agy --version`。
+2. 找到它的位置：`which claude`（或 `codex`、`agent`、`agy`）。
 3. 在**设置 → Agents** 中展开该智能体那一行，点击**位置**旁的**选择文件**，选中这个文件。
 4. 点击**连接**。
 
@@ -37,7 +37,7 @@ Owlto 会在 `PATH` 和常见安装目录（如 `~/.local/bin`、`/opt/homebrew/
 
 - **Claude Code**：在终端运行 `claude` 并登录，输入 `/exit` 退出，再在 Owlto 中点击**重新连接**。
 - **Codex**：在 Codex 那一行点击**使用 ChatGPT 登录**，或在终端运行 `codex` 登录。
-- **Cursor**：在终端运行 `cursor-agent login`，再点击**重新连接**。
+- **Grok Build（原 Cursor）**：在终端运行 `agent login`，再点击**重新连接**。
 - **Antigravity**：在终端运行 `agy`，用 Google 账号登录，再点击**重新连接**。
 
 已连接但未登录的智能体不能接任务。

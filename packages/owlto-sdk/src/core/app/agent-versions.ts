@@ -19,6 +19,15 @@ const MAX_BODY = 512 * 1024
 
 type Fetch = typeof fetch
 
+/**
+ * Grok Build's stable feed (the `unified` channel), then the bucket its
+ * installer falls back to. Each holds the bare version, such as `2.0.25`.
+ */
+const GROK_BUILD_LATEST = [
+  'https://x.ai/cli/unified/latest',
+  'https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/latest'
+]
+
 /** Antigravity's installer names its manifests `<os>_<arch>`, with x64 as amd64. */
 function antigravityPlatform(): string | null {
   const os =
@@ -44,8 +53,8 @@ async function jsonVersion(fetcher: Fetch, url: string): Promise<string | null> 
 
 /**
  * Where each publisher announces its newest CLI: npm's `latest` tag for Claude
- * Code and Codex, the build Cursor's install script downloads, and the manifest
- * Antigravity's installer and self-updater read.
+ * Code and Codex, the stable feed Grok Build's (formerly Cursor's) installer
+ * reads, and the manifest Antigravity's installer and self-updater read.
  */
 export const latestVersionSources: Record<
   AgentProvider,
@@ -55,9 +64,17 @@ export const latestVersionSources: Record<
     jsonVersion(fetcher, 'https://registry.npmjs.org/@anthropic-ai/claude-code/latest'),
   codex: (fetcher) => jsonVersion(fetcher, 'https://registry.npmjs.org/@openai/codex/latest'),
   cursor: async (fetcher) => {
-    const script = await readText(fetcher, 'https://cursor.com/install')
-    const build = script.match(/downloads\.cursor\.com\/lab\/([0-9][0-9A-Za-z.-]*)\//)?.[1]
-    return build ? parseAgentVersion(build) : null
+    for (const url of GROK_BUILD_LATEST) {
+      try {
+        const version = parseAgentVersion(
+          (await readText(fetcher, url)).trim().split('\n')[0] ?? ''
+        )
+        if (version) return version
+      } catch {
+        /* Try the mirror. */
+      }
+    }
+    return null
   },
   antigravity: async (fetcher) => {
     const platform = antigravityPlatform()

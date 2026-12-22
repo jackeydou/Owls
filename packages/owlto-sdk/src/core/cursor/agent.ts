@@ -44,19 +44,21 @@ const cursorExtensions: AcpExtensions = {
 }
 
 /**
- * The Cursor CLI over ACP (`agent [--model id] acp`). The installer links both
- * `agent` and the older `cursor-agent` name; `agent` is generic, so the
- * Cursor-specific name is tried first.
+ * Grok Build's CLI (formerly the Cursor CLI) over ACP (`agent [--model id] acp`).
+ * Its installers link `agent` and `grok`, plus the older `cursor-agent` name
+ * where it is free. `agent` is generic, so `cursor-agent` is tried first; `grok`
+ * comes last because the legacy Grok CLI (1.x) also used that name.
  */
 export const cursorAgent: AcpAgent = {
   provider: 'cursor',
-  label: 'Cursor',
+  label: 'Grok Build',
   codes: { notConnected: 'cursor_not_connected', disconnected: 'cursor_disconnected' },
   search: {
-    names: ['cursor-agent', 'agent'],
+    names: ['cursor-agent', 'agent', 'grok'],
     notInstalled: {
       code: 'cursor_not_installed',
-      message: 'Cursor CLI was not found. Select your local Cursor agent executable in Settings.'
+      message:
+        'Grok Build CLI (agent or grok) was not found. Select your local executable in Settings.'
     }
   },
   executablePath: (settings) => settings.cursorExecutablePath,

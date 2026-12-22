@@ -13,7 +13,7 @@ footer: true
 
 | What you see | Go to |
 | --- | --- |
-| "Claude Code was not found", "Codex was not found", "The Cursor CLI was not found", or Antigravity was not found | [An agent was not found](#an-agent-was-not-found) |
+| "Claude Code was not found", "Codex was not found", "The Grok Build CLI (agent or grok) was not found", or Antigravity was not found | [An agent was not found](#an-agent-was-not-found) |
 | An agent shows **Not signed in** | [An agent is not signed in](#an-agent-is-not-signed-in) |
 | "Connect … for the Router" | [The Router is not set up](#the-router-is-not-set-up) |
 | "Connect a coding agent to run workers" | [No agent can run workers](#no-agent-can-run-workers) |
@@ -28,8 +28,8 @@ footer: true
 
 Owlto searches your `PATH` and common install folders such as `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`. It doesn't read your shell profile, so a `PATH` change in `~/.zshrc` may not reach it.
 
-1. In Terminal, check the agent is installed: `claude --version`, `codex --version`, `cursor-agent --version`, or `agy --version`.
-2. Find where it is: `which claude` (or `codex`, `cursor-agent`, `agy`).
+1. In Terminal, check the agent is installed: `claude --version`, `codex --version`, `agent --version`, or `agy --version`.
+2. Find where it is: `which claude` (or `codex`, `agent`, `agy`).
 3. In **Settings → Agents**, expand the agent's row, click **Choose file** next to **Location**, and pick that file.
 4. Click **Connect**.
 
@@ -37,7 +37,7 @@ Owlto searches your `PATH` and common install folders such as `~/.local/bin`, `/
 
 - **Claude Code**: run `claude` in Terminal, sign in, quit with `/exit`, then click **Reconnect** in Owlto.
 - **Codex**: click **Sign in with ChatGPT** in the Codex row, or run `codex` in Terminal and sign in.
-- **Cursor**: run `cursor-agent login` in Terminal, then click **Reconnect**.
+- **Grok Build (formerly Cursor)**: run `agent login` in Terminal, then click **Reconnect**.
 - **Antigravity**: run `agy` in Terminal and sign in with your Google account, then click **Reconnect**.
 
 An agent that is connected but signed out can't take tasks.

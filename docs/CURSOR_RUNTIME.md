@@ -2,7 +2,8 @@
 
 ## Scope
 
-Owlto can run workers with the user's installed Cursor CLI next to the
+Owlto can run workers with the user's installed Grok Build CLI (the Cursor CLI
+before Cursor became Grok Build on 2026-11-30; ids and code still say `cursor`) next to the
 [Codex runtime](CODEX_APP_SERVER.md) and the
 [Claude Code runtime](CLAUDE_CODE_RUNTIME.md). Cursor runs workers, and it can
 also be the Router engine (see [ACP Router engine](#acp-router-engine)).
@@ -28,14 +29,16 @@ selection, worker sessions, normalized items, settings, and approval routing.
 ## Local executable
 
 Discovery checks a user-selected executable, then `~/.local/bin`, the inherited
-`PATH`, and Homebrew locations, trying `cursor-agent` before the generic `agent`
-name in each folder. Launcher links are kept as found because the installer's
+`PATH`, and Homebrew locations, trying `cursor-agent`, then the generic `agent`,
+then `grok` in each folder. Grok Build's installer links all three in
+`~/.local/bin` (`cursor-agent` only where the name is free); `grok` is last
+because the legacy Grok CLI 1.x used it too. Launcher links are kept as found because the installer's
 updater replaces their versioned targets.
 
 Connecting runs `--version`, `status --format json` (plain `status` as a
 fallback), and `models` for the model catalog. Lines that are not `id - Name`
 are skipped, so an unexpected catalog format leaves only the CLI default to pick.
-Sign-in stays in the CLI: users run `cursor-agent login` and reconnect. Owlto
+Sign-in stays in the CLI: users run `agent login` and reconnect. Owlto
 never stores a Cursor API key.
 
 ## Task flow
@@ -131,3 +134,12 @@ with a message that says so.
 - Not yet verified with the real Cursor or Antigravity CLI: whether each
   advertises HTTP MCP servers over ACP, and how each titles MCP tool calls.
 
+## Update reminder
+
+The latest version comes from Grok Build's stable feed,
+`https://x.ai/cli/unified/latest`, with the installer's Google Cloud Storage
+bucket as the fallback. It holds a bare version such as `2.0.25`, which
+compares with the `grok 2.0.25 (<commit>)` text from `--version`. A CLI still
+on the old Cursor channel reports a date version (`2026.12.14-<commit>`), which
+never reads as older than 2.x, so it gets no reminder. Moving to Grok Build is
+`cursor-agent update --channel grok`.

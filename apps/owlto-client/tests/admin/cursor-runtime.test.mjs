@@ -366,6 +366,6 @@ test('Cursor service reports a missing executable and refuses turns until connec
   })
   await assert.rejects(
     service.send({ sessionId: created.id, commandId: crypto.randomUUID(), text: 'hello' }),
-    /Connect your local Cursor CLI/
+    /Connect your local Grok Build CLI/
   )
 })

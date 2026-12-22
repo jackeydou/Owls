@@ -21,7 +21,7 @@ export type AgentUpdate = {
 
 /**
  * The version number in a CLI's `--version` text or a release tag:
- * `2.1.316 (Claude Code)`, `codex-cli 0.98.0`, `2026.12.14-471293b`, `1.1.10`.
+ * `2.1.316 (Claude Code)`, `codex-cli 0.98.0`, `grok 2.0.25 (abc1234)`, `1.1.10`.
  */
 export function parseAgentVersion(text: string | null): string | null {
   return text?.match(/\d+(?:\.\d+)+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?/)?.[0] ?? null
@@ -33,7 +33,9 @@ function numericParts(version: string): number[] {
 
 /**
  * Whether `latest` is a later release than `current`. Only the dotted numbers
- * count: Cursor's builds carry a commit after the date, which has no order.
+ * count: the old Cursor CLI's builds carry a commit after the date, which has
+ * no order. Those date versions (2026.x) never read as older than Grok Build's
+ * 2.x, so a CLI still on Cursor's channel gets no reminder rather than a wrong one.
  */
 export function isNewerVersion(current: string, latest: string): boolean {
   const a = numericParts(current)

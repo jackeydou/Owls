@@ -60,6 +60,21 @@ test('lists only connected agents behind their latest release, skipping app-bund
 
 const reply = (body) => ({ ok: true, status: 200, text: async () => body })
 
+test('Grok Build falls back to the bucket when x.ai fails', async () => {
+  const fetcher = async (url) =>
+    url.startsWith('https://x.ai/')
+      ? { ok: false, status: 503, text: async () => '' }
+      : reply('2.0.25')
+  assert.equal(await latestVersionSources.cursor(fetcher), '2.0.25')
+})
+
+test('Grok Build versions compare against the CLI version text', () => {
+  assert.equal(updates.parseAgentVersion('grok 2.0.7 (1a2b3c4)'), '2.0.7')
+  assert.equal(updates.isNewerVersion('2.0.7', '2.0.25'), true)
+  // A CLI still on the old Cursor channel reports a date and gets no reminder.
+  assert.equal(updates.isNewerVersion('2026.12.14-471293b', '2.0.25'), false)
+})
+
 test('each source reads its publisher', async () => {
   const seen = []
   const fetcher = async (url) => {
@@ -67,15 +82,13 @@ test('each source reads its publisher', async () => {
     if (url.includes('claude-code'))
       return reply('{"name":"@anthropic-ai/claude-code","version":"2.1.354"}')
     if (url.includes('@openai/codex')) return reply('{"version":"0.179.0"}')
-    if (url.includes('cursor.com'))
-      return reply(
-        'DOWNLOAD_URL="https://downloads.cursor.com/lab/2026.12.14-471293b/${OS}/${ARCH}/agent-cli-package.tar.gz"'
-      )
+    if (url.includes('/cli/unified/')) return reply('2.0.25\n')
     return reply('{"version":"1.6.1","url":"https://example.invalid/cli.tar.gz"}')
   }
   assert.equal(await latestVersionSources['claude-code'](fetcher), '2.1.354')
   assert.equal(await latestVersionSources.codex(fetcher), '0.179.0')
-  assert.equal(await latestVersionSources.cursor(fetcher), '2026.12.14-471293b')
+  assert.equal(await latestVersionSources.cursor(fetcher), '2.0.25')
+  assert.ok(seen.includes('https://x.ai/cli/unified/latest'))
   const agy = await latestVersionSources.antigravity(fetcher)
   if (process.platform === 'darwin' || process.platform === 'linux') {
     assert.equal(agy, '1.6.1')
