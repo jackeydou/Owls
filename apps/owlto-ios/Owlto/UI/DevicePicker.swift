@@ -58,14 +58,18 @@ struct DeviceChip: View {
   }
 }
 
-/// Every paired Mac, to pick the one the app shows. A Mac that runs one conversation is one
-/// row; a Mac that runs separate threads has a + for a new thread on it and its latest
-/// threads under it. A Mac that cannot be reached is shown gray.
+/// Every paired Mac, to pick the one the app shows. A Mac that runs one conversation lists
+/// its conversation and its channels under its row, folded with the chevron; a Mac that runs
+/// separate threads has a + for a new thread on it and its latest threads under it. A Mac
+/// that cannot be reached is shown gray.
 struct DeviceSheet: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(AppNav.self) private var nav
   @Environment(\.dismiss) private var dismiss
   @State private var pairing = false
+  /// Each Mac's channel list the user folded (`1`) or opened (`0`), as `id=1,id=0`. A Mac
+  /// without an entry is open while it can be reached and folded while it cannot.
+  @AppStorage("channelGroups") private var channelGroups = ""
 
   /// Threads a separate-threads Mac lists under its row.
   private static let threads = 3
@@ -121,6 +125,8 @@ struct DeviceSheet: View {
     let single = hub.isSingleThread(id)
     let waiting = hub.stores[id]?.attention.count ?? 0
     let threads = single ? [] : Array((hub.stores[id]?.threads ?? []).filter { $0.deviceId == nil || $0.deviceId == id }.prefix(Self.threads))
+    let channels = single ? (hub.stores[id]?.channels ?? []) : []
+    let folded = channels.isEmpty || isFolded(id, offline: offline)
     return VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 8) {
         Button {
@@ -157,6 +163,19 @@ struct DeviceSheet: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(current ? .isSelected : [])
+        if !channels.isEmpty {
+          Button {
+            setFolded(id, !folded)
+          } label: {
+            Image(systemName: folded ? "chevron.right" : "chevron.down")
+              .font(.system(size: 14, weight: .bold))
+              .foregroundStyle(Theme.secondary)
+              .frame(width: 44, height: 44)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(PressStyle())
+          .accessibilityLabel(folded ? Text("Show channels on \(host.name)") : Text("Hide channels on \(host.name)"))
+        }
         if !single {
           Button {
             hub.show(id)
@@ -174,6 +193,12 @@ struct DeviceSheet: View {
           .buttonStyle(PressStyle())
           .disabled(offline)
           .accessibilityLabel(Text("New thread on \(host.name)"))
+        }
+      }
+      if !folded {
+        conversationRow(hostId: id, channel: nil, offline: offline)
+        ForEach(channels) { channel in
+          conversationRow(hostId: id, channel: channel, offline: offline)
         }
       }
       ForEach(threads) { router in
@@ -200,6 +225,55 @@ struct DeviceSheet: View {
     .padding(.vertical, 6)
     .owlCard(current ? Theme.card : Theme.background, radius: 20, stroke: current ? nil : Theme.border.opacity(0.6), shadow: 0)
     .opacity(offline ? 0.5 : 1)
+  }
+
+  /// The Mac's main conversation (`channel` nil) or one of its channels; tapping it shows the
+  /// Mac and opens that conversation, which the Mac's own message router and agents run.
+  private func conversationRow(hostId: String, channel: Router?, offline: Bool) -> some View {
+    let store = hub.stores[hostId]
+    let waiting = channel.map { store?.channelNeedsAttention($0.id) ?? false } ?? false
+    return Button {
+      hub.show(hostId)
+      nav.tab = .threads
+      nav.openChannel = ChannelRoute(hostId: hostId, channelId: channel?.id)
+      dismiss()
+    } label: {
+      HStack(spacing: 8) {
+        Image(systemName: channel == nil ? "bubble.left" : "number")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(Theme.secondary)
+          .frame(width: 18)
+        if let channel {
+          Text(verbatim: channel.channel?.name ?? "").font(.subheadline).lineLimit(1)
+        } else {
+          Text("Thread").font(.subheadline).lineLimit(1)
+        }
+        Spacer(minLength: 8)
+        if waiting {
+          Circle().fill(Theme.moon).frame(width: 7, height: 7)
+            .accessibilityLabel(Text("Waiting for you"))
+        }
+      }
+      .foregroundStyle(Theme.foreground)
+      .padding(.leading, 34)
+      .frame(minHeight: 40)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(PressStyle())
+    .disabled(offline)
+  }
+
+  private func isFolded(_ id: String, offline: Bool) -> Bool {
+    for entry in channelGroups.split(separator: ",") {
+      let parts = entry.split(separator: "=")
+      if parts.count == 2, parts[0] == id { return parts[1] == "1" }
+    }
+    return offline
+  }
+
+  private func setFolded(_ id: String, _ folded: Bool) {
+    let others = channelGroups.split(separator: ",").filter { !$0.hasPrefix("\(id)=") }
+    channelGroups = (others.map(String.init) + ["\(id)=\(folded ? 1 : 0)"]).sorted().joined(separator: ",")
   }
 
   private func statusLabel(_ status: RemoteHub.LinkStatus) -> LocalizedStringKey {
