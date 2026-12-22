@@ -29,7 +29,7 @@ concurrency:
 jobs:
   release:
     name: Build, sign, notarize, and release
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       # A debug package is signed and notarized like a release, but installs as "Owlto Debug"
