@@ -84,7 +84,7 @@ export type MiniappAiDeps = {
 const notConnected: Record<AgentProvider, string> = {
   'claude-code': 'Claude Code is not connected in Owlto.',
   codex: 'Codex is not connected in Owlto.',
-  cursor: 'Cursor is not connected in Owlto.',
+  cursor: 'Grok Build is not connected in Owlto.',
   antigravity: 'Antigravity is not connected in Owlto.'
 }
 

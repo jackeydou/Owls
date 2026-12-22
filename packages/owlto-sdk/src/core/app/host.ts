@@ -377,7 +377,7 @@ export class OwltoHost {
       settings.cursorExecutablePath !== previous.cursorExecutablePath &&
       this.cursor.hasActiveTasks()
     ) {
-      throw new OwltoError('busy', 'Stop active tasks before changing the Cursor executable.')
+      throw new OwltoError('busy', 'Stop active tasks before changing the Grok Build executable.')
     }
     if (
       settings.antigravityExecutablePath !== previous.antigravityExecutablePath &&

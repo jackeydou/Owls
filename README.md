@@ -119,14 +119,14 @@ codex
 Sign in with your ChatGPT account when asked. You can also sign in later from
 Owlto.
 
-**Cursor**
+**Grok Build (formerly Cursor)**
 
 ```bash
-curl https://cursor.com/install -fsS | bash
-cursor-agent login
+curl -fsSL https://x.ai/cli/unified/install.sh | bash
+agent login
 ```
 
-Cursor can work as a worker, but not as the Router. The Router runs on Claude
+Grok Build can work as a worker, but not as the Router. The Router runs on Claude
 Code, Codex, or Owlto's built-in engine, which uses a model API key or a local
 OpenAI-compatible endpoint you provide.
 

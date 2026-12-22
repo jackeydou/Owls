@@ -53,7 +53,7 @@ export const usageStatsEn = {
   'usageStats.deletedProject': 'Removed project',
   'usageStats.unknown': 'Other',
   'usageStats.note':
-    'Claude Code reports tokens per model with a cost estimate. Codex reports tokens without cost. Cursor does not report tokens, so its workers are missing here. The Router and memory sorting count as no project.'
+    'Claude Code reports tokens per model with a cost estimate. Codex reports tokens without cost. Grok Build does not report tokens, so its workers are missing here. The Router and memory sorting count as no project.'
 }
 
 export const usageStatsZh: typeof usageStatsEn = {
@@ -111,5 +111,5 @@ export const usageStatsZh: typeof usageStatsEn = {
   'usageStats.deletedProject': '已移除的项目',
   'usageStats.unknown': '其他',
   'usageStats.note':
-    'Claude Code 按模型上报 token 和估算费用；Codex 只上报 token，没有费用；Cursor 不上报 token，所以这里没有它的 Worker。协调者和记忆整理不计入任何项目。'
+    'Claude Code 按模型上报 token 和估算费用；Codex 只上报 token，没有费用；Grok Build 不上报 token，所以这里没有它的 Worker。协调者和记忆整理不计入任何项目。'
 }

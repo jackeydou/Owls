@@ -44,11 +44,11 @@ codex
 
 用 ChatGPT 账号登录。也可以稍后在 Owlto 里点击**使用 ChatGPT 登录**。
 
-**Cursor**
+**Grok Build（原 Cursor）**
 
 ```bash
-curl https://cursor.com/install -fsS | bash
-cursor-agent login
+curl -fsSL https://x.ai/cli/unified/install.sh | bash
+agent login
 ```
 
 **Antigravity**
@@ -65,13 +65,13 @@ cursor-agent login
 
 连接成功后，这一行会显示你当前登录的账号。Owlto 每次启动都会自动重新连接智能体，除非你点过**断开连接**。
 
-要切换账号，先在终端里用另一个账号登录（Claude Code 运行 `claude`，Cursor 运行 `cursor-agent login`，Antigravity 运行 `agy`），再点击**重新连接**。
+要切换账号，先在终端里用另一个账号登录（Claude Code 运行 `claude`，Grok Build 运行 `agent login`，Antigravity 运行 `agy`），再点击**重新连接**。
 
 ### Owlto 如何找到智能体
 
 Owlto 先在 `PATH` 里查找每个智能体的命令，再查找常见安装目录，例如 `~/.local/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`。对于 Codex，还会检查 Codex 和 ChatGPT 应用内附带的版本。Owlto 使用它启动时拿到的 `PATH`，不会读取你的 shell 配置文件。
 
-如果智能体装在别处，展开它那一行，点击**位置**旁边的**选择文件**，选中可执行文件：`claude`、`codex`、`cursor-agent` 或 `agy`。
+如果智能体装在别处，展开它那一行，点击**位置**旁边的**选择文件**，选中可执行文件：`claude`、`codex`、`agent`（或 `grok`）或 `agy`。
 
 ## 选择由谁运行协调者
 

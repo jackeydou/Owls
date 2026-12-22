@@ -1,0 +1,1 @@
+- Agents: Cursor is now shown as Grok Build (formerly Cursor), its update reminder follows Grok Build releases, and a CLI installed as grok is found. (#383)

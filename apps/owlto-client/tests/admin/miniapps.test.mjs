@@ -348,7 +348,7 @@ test('ai.json sends bad answers back to the model and returns the fixed one', as
         model: null
       })
     ).ai.complete(request),
-    /Cursor is not connected/
+    /Grok Build is not connected/
   )
 })
 
