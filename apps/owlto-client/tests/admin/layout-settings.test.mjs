@@ -75,3 +75,20 @@ test('the Notes layout defaults to cards and keeps a saved choice', () => {
   assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'list' }).notesView, 'list')
   assert.equal(layoutSettingsSchema.parse({ ...older, notesView: 'board' }).notesView, 'cards')
 })
+
+test('channel groups default to none folded and keep what the user chose per device', () => {
+  const older = layoutSettingsSchema.parse({
+    sidebarWidth: null,
+    rightWidth: null,
+    panelWidth: null,
+    projectsOpen: false
+  })
+  assert.deepEqual(older.channelGroups, {})
+  const saved = layoutSettingsSchema.parse({
+    ...older,
+    channelGroups: { dv_0123abcd: true, dv_89abcdef: false }
+  })
+  assert.deepEqual(saved.channelGroups, { dv_0123abcd: true, dv_89abcdef: false })
+  const broken = layoutSettingsSchema.parse({ ...older, channelGroups: { 'not a device': true } })
+  assert.deepEqual(broken.channelGroups, {})
+})

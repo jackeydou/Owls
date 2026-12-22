@@ -5,6 +5,12 @@ struct ThreadRoute: Hashable {
   let routerId: String
 }
 
+/// A single-thread Mac's conversation to open on Threads: a channel, or nil for its main one.
+struct ChannelRoute: Equatable {
+  let hostId: String
+  let channelId: String?
+}
+
 struct WorkerRoute: Hashable {
   let hostId: String
   let workerId: String
@@ -81,10 +87,20 @@ struct ThreadsView: View {
       selection = .thread(route)
       nav.openThread = nil
     }
+    .onChange(of: nav.openChannel) { _, route in
+      guard let route, route.hostId == hub.selectedHostId else { return }
+      channel = route.channelId
+      // Cleared on the next turn, so a switch of Mac handled after this one still sees it.
+      DispatchQueue.main.async { nav.openChannel = nil }
+    }
     // Another Mac's thread does not stay open beside this Mac's list.
     .onChange(of: hub.selectedHostId) {
       if case .thread(let route) = selection, route.hostId != hub.selectedHostId { selection = nil }
-      channel = nil
+      if let route = nav.openChannel, route.hostId == hub.selectedHostId {
+        channel = route.channelId
+      } else {
+        channel = nil
+      }
     }
   }
 

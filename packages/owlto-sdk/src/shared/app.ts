@@ -359,7 +359,13 @@ export const layoutSettingsSchema = z.object({
    * The devices the merged thread list and the map show, by device id with this Mac's own:
    * null for all. Added later, so older rows show all.
    */
-  threadDevices: z.array(deviceIdSchema).max(100).nullable().catch(null).default(null)
+  threadDevices: z.array(deviceIdSchema).max(100).nullable().catch(null).default(null),
+  /**
+   * Single-thread mode's channel list, grouped by device: whether each device's group is
+   * folded, by device id with this Mac's own. A device without an entry is open while online
+   * and folded while offline. Added later, so older rows follow that default.
+   */
+  channelGroups: z.record(deviceIdSchema, z.boolean()).catch({}).default({})
 })
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
 /** Features the user turns on or off in Settings → Features. */
@@ -402,7 +408,8 @@ export const defaultLayoutSettings: LayoutSettings = {
   projectsOpen: false,
   rightPanel: 'projects',
   notesView: 'cards',
-  threadDevices: null
+  threadDevices: null,
+  channelGroups: {}
 }
 /**
  * The app's look: `standard`, or `doodle`, the hand-drawn style of the Owlto website.
@@ -874,6 +881,8 @@ export interface OwltoAPI {
   updateChannel(input: UpdateChannel): Promise<Reply<Router>>
   /** Asks the user to confirm, then deletes the thread; resolves true once it is gone. */
   deleteThread(routerId: string): Promise<Reply<boolean>>
+  /** Asks the user before another Mac's channel is deleted; resolves true to go ahead. */
+  confirmDeleteChannel(name: string): Promise<Reply<boolean>>
   resolveBatch(input: ResolveBatch): Promise<Reply<void>>
   discardWorktree(input: WorkerAction): Promise<Reply<void>>
   stopWorker(input: WorkerAction): Promise<Reply<void>>

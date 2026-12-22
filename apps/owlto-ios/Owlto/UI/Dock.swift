@@ -12,6 +12,8 @@ final class AppNav {
   var newNoteTick = 0
   /// A thread to open on Threads, picked somewhere else (the devices sheet).
   var openThread: ThreadRoute?
+  /// A single-thread Mac's channel to open on Threads, picked in the devices sheet.
+  var openChannel: ChannelRoute?
   /// A thread is being created on the Mac; the dock's button spins meanwhile.
   var creatingThread = false
 }
