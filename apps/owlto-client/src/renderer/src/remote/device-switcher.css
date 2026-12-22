@@ -9,11 +9,11 @@
   flex-shrink: 0;
   color: var(--color-muted-foreground);
 }
+/* No press scale here: Radix opens the menu on pointerdown and places it against the scaled
+   trigger, so the menu jumped when the trigger sprang back. The background marks the press. */
+.device-switcher:active,
 .device-switcher[aria-expanded="true"] {
   background: var(--color-sidebar-active);
-}
-.device-switcher:active {
-  transform: scale(0.98);
 }
 /* Another Mac has something waiting on the user. */
 .device-switcher > i {
