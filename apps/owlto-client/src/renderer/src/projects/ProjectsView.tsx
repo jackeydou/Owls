@@ -112,6 +112,7 @@ function ProjectCard({ entry, group }: { entry: CardEntry; group: ProjectGroup }
             <span className="wait">{t('projectsPage.waiting', { count: waiting })}</span>
           ) : null}
         </span>
+        {group.device ? <CardDevice group={group} /> : null}
       </button>
       {entry.onEdit ? (
         <IconButton
@@ -127,8 +128,25 @@ function ProjectCard({ entry, group }: { entry: CardEntry; group: ProjectGroup }
   )
 }
 
-/** One device's cards: the Workspace first as the default, then each project. */
-function GroupGrid({ group }: { group: ProjectGroup }) {
+/** Which device a card's project lives on, shown in the card in fleet mode. */
+function CardDevice({ group }: { group: ProjectGroup }) {
+  const { t } = useTranslation()
+  const assistant = useAssistant(group.owner)
+  const name =
+    assistant.name === assistant.deviceName
+      ? assistant.name
+      : t('remote.assistantOn', { name: assistant.name, device: assistant.deviceName })
+  return (
+    <span className="projects-card-device" data-offline={!group.online || undefined}>
+      <AssistantAvatar assistant={assistant} size={16} />
+      <span>{name}</span>
+      {group.online ? null : <em>{t('remote.status.offline')}</em>}
+    </span>
+  )
+}
+
+/** One device's card entries: the Workspace first as the default, then each project. */
+function useGroupEntries(group: ProjectGroup): CardEntry[] {
   const { t } = useTranslation()
   const showSettings = useAppStore((s) => s.showSettings)
   const showProjectSettings = useAppStore((s) => s.showProjectSettings)
@@ -159,55 +177,26 @@ function GroupGrid({ group }: { group: ProjectGroup }) {
     isDefault: false,
     onEdit: thisMac ? () => showProjectSettings(project.id) : null
   })
-  return (
-    <ul
-      className="projects-grid"
-      aria-label={
-        group.device ? t('projectsPage.deviceList', { device: group.name }) : t('projectsPage.list')
-      }
-    >
-      <ProjectCard entry={workspace} group={group} />
-      {group.projects.map((project) => (
-        <ProjectCard key={project.id} entry={entry(project)} group={group} />
-      ))}
-      {/* The Apps project is always there, so only a project the user added hides the offer. */}
-      {group.projects.some((project) => !project.fixed) || !thisMac ? null : (
-        <li className="projects-empty">
-          <FolderPlusIcon size={22} aria-hidden />
-          <strong>{t('projectsPage.emptyTitle')}</strong>
-          <p>{t('projectsPage.emptyBody')}</p>
-          <AddProjectMenu labeled />
-        </li>
-      )}
-    </ul>
-  )
+  return [workspace, ...group.projects.map(entry)]
 }
 
-/** A device's heading on the page in fleet mode: its glyph and name, and whether it is offline. */
-function DeviceHeading({ group }: { group: ProjectGroup }) {
-  const { t } = useTranslation()
-  const assistant = useAssistant(group.owner)
-  const name =
-    assistant.name === assistant.deviceName
-      ? assistant.name
-      : t('remote.assistantOn', { name: assistant.name, device: assistant.deviceName })
-  return (
-    <h2 className="projects-device" data-offline={!group.online || undefined}>
-      <AssistantAvatar assistant={assistant} size={18} />
-      <span>{name}</span>
-      {group.online ? null : <em>{t('remote.status.offline')}</em>}
-    </h2>
-  )
+/** One device's cards, laid straight into the shared grid. */
+function GroupCards({ group }: { group: ProjectGroup }) {
+  const entries = useGroupEntries(group)
+  return entries.map((entry) => <ProjectCard key={entry.id} entry={entry} group={group} />)
 }
 
 /**
- * The Projects page: the Workspace first as the default, then each project, as cards. With
- * paired devices it follows the map: one group per device in the device filter.
+ * The Projects page: the Workspace first as the default, then each project, as cards in one
+ * grid. With paired devices it follows the map's device order and filter, and each card names
+ * its device.
  */
 export function ProjectsView() {
   const { t } = useTranslation()
   const groups = useProjectGroups()
   useWorkspaceRefresh()
+  const mine = groups.find((group) => group.owner === null)
+  const showEmpty = mine ? !mine.projects.some((project) => !project.fixed) : false
   return (
     <main className="owlto-chat projects-view">
       <header className="owlto-topbar router-topbar">
@@ -220,16 +209,20 @@ export function ProjectsView() {
         </div>
       </header>
       <div className="projects-body">
-        {groups.map((group) =>
-          group.device ? (
-            <section key={group.device} className="projects-device-group">
-              <DeviceHeading group={group} />
-              <GroupGrid group={group} />
-            </section>
-          ) : (
-            <GroupGrid key="viewed" group={group} />
-          )
-        )}
+        <ul className="projects-grid" aria-label={t('projectsPage.list')}>
+          {groups.map((group) => (
+            <GroupCards key={group.device ?? 'viewed'} group={group} />
+          ))}
+          {/* The Apps project is always there, so only a project the user added hides the offer. */}
+          {showEmpty ? (
+            <li className="projects-empty">
+              <FolderPlusIcon size={22} aria-hidden />
+              <strong>{t('projectsPage.emptyTitle')}</strong>
+              <p>{t('projectsPage.emptyBody')}</p>
+              <AddProjectMenu labeled />
+            </li>
+          ) : null}
+        </ul>
       </div>
     </main>
   )

@@ -1,0 +1,1 @@
+- Projects: the Projects page lays every project card in one grid; with paired devices each card shows its device at the foot instead of per-device headings. (#385)
