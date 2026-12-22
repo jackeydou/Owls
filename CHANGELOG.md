@@ -11,6 +11,16 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2200
+
+### Highlights
+
+- Stable release with everything since 2026.12.1800: TeX math in Markdown, a sidebar reminder when a coding agent CLI has an update, Cursor shown as Grok Build (and working in untrusted folders), one card grid on the Projects page, and single-thread threads that move to another agent when theirs fails.
+
+### Changes
+
+### Fixes
+
 ## 2026.12.2100-beta.3
 
 ### Highlights
