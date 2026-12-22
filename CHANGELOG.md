@@ -11,6 +11,26 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2100-beta.2
+
+### Highlights
+
+- Channels from every paired Mac now show in the sidebar grouped by device, Cursor is now shown as Grok Build, and the Projects page puts every project card in one grid.
+
+### Changes
+
+- Channels: with paired Macs, every Mac's channels show in the sidebar grouped by device, fold per device, and open on their own Mac; iOS lists them per Mac in the devices sheet. (#386)
+
+- Projects: the Projects page lays every project card in one grid; with paired devices each card shows its device at the foot instead of per-device headings. (#385)
+
+### Fixes
+
+- Agents: Cursor is now shown as Grok Build (formerly Cursor), its update reminder follows Grok Build releases, and a CLI installed as grok is found. (#383)
+
+- Device switcher: the menu no longer jumps when you open it. (#380)
+
+- Menus: long menus such as the thread model picker now scroll instead of running off the screen. (#382)
+
 ## 2026.12.2100-beta.1
 
 ### Highlights
