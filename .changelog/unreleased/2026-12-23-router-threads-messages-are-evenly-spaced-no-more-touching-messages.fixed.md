@@ -1,0 +1,1 @@
+- Threads: messages are evenly spaced; no more touching messages in channels or a large gap after long replies. (#393)
