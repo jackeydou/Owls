@@ -58,6 +58,18 @@ final class MarkdownParserTests: XCTestCase {
     XCTAssertEqual(MarkdownParser.parse("Look:\n```\nabc"), [.paragraph("Look:"), .code(language: nil, text: "abc")])
   }
 
+  func testClosedMermaidFenceIsADiagramAndAnOpenOneStaysCode() {
+    XCTAssertEqual(MarkdownParser.parse("```mermaid\nflowchart LR\n  A --> B\n```\nafter"), [
+      .mermaid("flowchart LR\n  A --> B"),
+      .paragraph("after"),
+    ])
+    XCTAssertEqual(MarkdownParser.parse("```Mermaid\ngraph TD\n```"), [.mermaid("graph TD")])
+    XCTAssertEqual(MarkdownParser.parse("```mermaid\nflowchart LR\n  A -->"), [
+      .code(language: "mermaid", text: "flowchart LR\n  A -->"),
+    ])
+    XCTAssertEqual(MarkdownParser.parse("```mermaid\n\n```"), [.code(language: "mermaid", text: "")])
+  }
+
   func testQuoteWithLazyContinuation() {
     XCTAssertEqual(MarkdownParser.parse("> quoted **text**\n> - item\nlazy\n\nafter"), [
       .quote([

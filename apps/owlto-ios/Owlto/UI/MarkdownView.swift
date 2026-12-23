@@ -102,6 +102,8 @@ private struct MarkdownBlockView: View {
       NoteDirectiveBlock(directive: directive)
     case .math(let tex):
       MathBlockView(tex: tex)
+    case .mermaid(let code):
+      MermaidBlockView(code: code)
     }
   }
 

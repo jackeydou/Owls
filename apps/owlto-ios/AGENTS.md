@@ -49,6 +49,11 @@ default).
   the phone's own Style setting (Settings → Style) and the shared surfaces (`owlCard`,
   `StatusText`, `SectionLabel`); a skin changes colors, outlines, shadows, and title
   fonts, never layout, so new UI should use those helpers instead of hand-drawn strokes.
+  ```mermaid fences (`MarkdownBlock.mermaid`, closed fences only) are drawn by
+  `UI/MermaidView.swift` with Pele, the Mac's renderer, in a web view that loads nothing
+  but `Owlto/Mermaid/pele.global.js`. That file is a copy of `pele/dist/pele.global.js`
+  at the version `apps/owlto-client/package.json` pins (MIT, `Pele-LICENSE.txt`); copy it
+  again when the desktop bumps Pele.
   `Typography.swift` has Night Shift's display and monospaced faces (Bricolage Grotesque
   and JetBrains Mono, in `Owlto/Fonts` with their Open Font License texts), registered at
   first use. `OwlAvatar.swift` draws the owls

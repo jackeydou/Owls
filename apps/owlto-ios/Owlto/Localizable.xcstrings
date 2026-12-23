@@ -589,6 +589,16 @@
         }
       }
     },
+    "Could not draw this diagram. Showing its code.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法绘制此图表，已显示代码。"
+          }
+        }
+      }
+    },
     "Could not open the file": {
       "localizations": {
         "zh-Hans": {
@@ -725,6 +735,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "设备"
+          }
+        }
+      }
+    },
+    "Diagram": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图表"
           }
         }
       }
@@ -2230,6 +2250,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "展开 %@ 的频道"
+          }
+        }
+      }
+    },
+    "Show code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看代码"
+          }
+        }
+      }
+    },
+    "Show diagram": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看图表"
           }
         }
       }

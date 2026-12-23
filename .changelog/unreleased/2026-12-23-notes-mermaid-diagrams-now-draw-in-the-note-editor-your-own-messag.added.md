@@ -1,0 +1,1 @@
+- Mermaid: diagrams now draw in the note editor, your own messages, worker notes, and the iPhone app. (#394)

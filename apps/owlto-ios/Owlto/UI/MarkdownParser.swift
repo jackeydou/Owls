@@ -18,6 +18,9 @@ indirect enum MarkdownBlock: Equatable {
   case directive(NoteDirective)
   /// A display formula: a `$$` fence, or `$$…$$` alone in its paragraph. Holds the TeX.
   case math(String)
+  /// A closed ```mermaid fence, drawn as its diagram. One still streaming in stays `.code`, so
+  /// half a diagram never shows, as on the Mac.
+  case mermaid(String)
 }
 
 struct MarkdownList: Equatable {
@@ -156,15 +159,23 @@ enum MarkdownParser {
         flushParagraph()
         index += 1
         var body: [String] = []
+        var closed = false
         while index < lines.count {
           if isClosingFence(lines[index], fence) {
             index += 1
+            closed = true
             break
           }
           body.append(lines[index].removingIndent(upTo: fence.indent))
           index += 1
         }
-        blocks.append(.code(language: fence.language, text: body.joined(separator: "\n")))
+        let text = body.joined(separator: "\n")
+        if closed, fence.language?.lowercased() == "mermaid",
+           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+          blocks.append(.mermaid(text))
+        } else {
+          blocks.append(.code(language: fence.language, text: text))
+        }
         continue
       }
 

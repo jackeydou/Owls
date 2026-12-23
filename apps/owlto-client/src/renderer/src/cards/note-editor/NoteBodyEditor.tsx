@@ -7,6 +7,7 @@ import { noteDirectiveNote, noteDirectivePreview } from './directive-widget'
 import { toggleInlineMark } from './format-commands'
 import { markdownLivePreview } from './live-preview'
 import { mathPreview } from './math-widget'
+import { mermaidPreview } from './mermaid-widget'
 import './note-editor.css'
 
 export type NoteBodyEditorHandle = { focus: () => void }
@@ -67,6 +68,7 @@ export function NoteBodyEditor({
           noteSlot.current.of(noteDirectiveNote.of(initial.noteId)),
           noteDirectivePreview,
           mathPreview,
+          mermaidPreview,
           EditorView.lineWrapping,
           placeholder(initial.hint),
           EditorView.contentAttributes.of({ 'aria-label': initial.label, spellcheck: 'false' }),
