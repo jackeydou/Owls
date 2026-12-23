@@ -1256,7 +1256,14 @@ html[data-theme="dark"] .router-automation-run a {
 .router-fold-bar:hover {
   color: var(--color-foreground);
 }
+/* Open, it takes no room of its own: it sits in the gap under the turn, so a long turn is
+   spaced from the next one like any other. */
 .router-turn:not(.folded) > .router-fold-bar {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  height: 20px;
+  margin-top: 0;
   opacity: 0;
   transition: opacity 120ms ease;
 }
