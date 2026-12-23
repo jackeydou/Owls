@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**"]
+    "includes": ["**", "!apps/owlto-ios/Owlto/Mermaid/pele.global.js"]
   },
   "formatter": {
     "enabled": true,

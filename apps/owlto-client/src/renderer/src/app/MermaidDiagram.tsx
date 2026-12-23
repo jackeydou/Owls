@@ -1,5 +1,11 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { CheckIcon, CopyIcon, FileCodeIcon, NetworkIcon } from '@renderer/components/ui/icons'
+import {
+  CheckIcon,
+  CopyIcon,
+  FileCodeIcon,
+  NetworkIcon,
+  PencilIcon
+} from '@renderer/components/ui/icons'
 import { mountAsync } from 'pele/lazy'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,7 +32,15 @@ function MermaidDiagram({ code, isIncomplete }: CustomRendererProps) {
   return <DrawnDiagram key={code} code={code} />
 }
 
-function DrawnDiagram({ code }: { code: string }) {
+/**
+ * A finished diagram outside a Markdown renderer, such as a ```mermaid fence in the note
+ * editor. With onEditSource, a pencil button hands the fence back to the text.
+ */
+export function MermaidBlock({ code, onEditSource }: { code: string; onEditSource?: () => void }) {
+  return <DrawnDiagram key={code} code={code} onEditSource={onEditSource} />
+}
+
+function DrawnDiagram({ code, onEditSource }: { code: string; onEditSource?: () => void }) {
   const { t } = useTranslation()
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const [state, setState] = useState<DiagramState>({ kind: 'drawing' })
@@ -73,16 +87,27 @@ function DrawnDiagram({ code }: { code: string }) {
       code={code}
       state={state.kind}
       toggle={
-        failed ? null : (
-          <IconButton
-            size="sm"
-            label={t(showSource ? 'mermaid.showDiagram' : 'mermaid.showCode')}
-            tooltip={t(showSource ? 'mermaid.showDiagram' : 'mermaid.showCode')}
-            aria-pressed={showSource}
-            icon={showSource ? <NetworkIcon size={14} /> : <FileCodeIcon size={14} />}
-            onClick={() => setShowSource((value) => !value)}
-          />
-        )
+        <>
+          {onEditSource ? (
+            <IconButton
+              size="sm"
+              label={t('mermaid.editSource')}
+              tooltip={t('mermaid.editSource')}
+              icon={<PencilIcon size={14} />}
+              onClick={onEditSource}
+            />
+          ) : null}
+          {failed ? null : (
+            <IconButton
+              size="sm"
+              label={t(showSource ? 'mermaid.showDiagram' : 'mermaid.showCode')}
+              tooltip={t(showSource ? 'mermaid.showDiagram' : 'mermaid.showCode')}
+              aria-pressed={showSource}
+              icon={showSource ? <NetworkIcon size={14} /> : <FileCodeIcon size={14} />}
+              onClick={() => setShowSource((value) => !value)}
+            />
+          )}
+        </>
       }
     >
       {/* The canvas stays mounted behind the code, so switching back needs no redraw. */}

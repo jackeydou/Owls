@@ -14,6 +14,7 @@ import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Streamdown } from 'streamdown'
 import { MarkdownLink, markdownLinkComponents } from '../app/MarkdownLink'
+import { mermaidRenderer } from '../app/MermaidDiagram'
 import { math } from '../app/markdown-math'
 import { FileBaseContext, FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
@@ -38,7 +39,7 @@ function filePath(ref: string, projectPath: string): { name: string; folder: str
   return { name, folder: parts.slice(0, -1).join('/') }
 }
 
-const notePlugins = { math }
+const notePlugins = { math, renderers: [mermaidRenderer] }
 
 /** A URL without its scheme, as a reference list would print it. */
 const urlLabel = (ref: string) => ref.replace(/^https?:\/\//i, '').replace(/\/$/, '')

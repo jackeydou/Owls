@@ -168,6 +168,13 @@
   color: var(--color-muted-foreground);
   font-size: 0.78em;
 }
+.note-body-editor .cm-md-mermaid {
+  padding: 2px 0;
+  white-space: normal;
+}
+.note-body-editor .cm-md-mermaid .owlto-mermaid {
+  margin: 0;
+}
 .note-body-editor .cm-md-image {
   display: inline-block;
   max-width: 100%;
