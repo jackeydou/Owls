@@ -134,6 +134,12 @@ export type CardRemoveResult = {
   untried: string[]
 }
 /** The notes one delete takes: deduplicated and sorted, so a repeat id cannot fail the set. */
+const tagName = z.string().trim().min(1).max(CARD_TAG_LENGTH)
+/** Renames a tag on every note, merging it into `to` when that tag exists; null removes it. */
+export const cardRetagSchema = z.object({ from: tagName, to: tagName.nullable() })
+/** How many notes a retag changed. */
+export type CardRetagResult = { changed: number }
+
 export const cardRemoveSchema = z
   .array(id)
   .min(1)
@@ -156,6 +162,7 @@ export type Board = z.infer<typeof boardSchema>
 export type BoardPlacement = z.infer<typeof boardPlacementSchema>
 export type CardSave = z.input<typeof cardSaveSchema>
 export type CardCapture = z.input<typeof cardCaptureSchema>
+export type CardRetag = z.input<typeof cardRetagSchema>
 export type BoardSave = z.input<typeof boardSaveSchema>
 export type AttachedCard = z.infer<typeof attachedCardSchema>
 export type CardRef = z.infer<typeof cardRefSchema>

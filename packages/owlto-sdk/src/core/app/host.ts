@@ -35,7 +35,9 @@ import type {
   Card,
   CardLibrary,
   CardRemoveResult,
+  CardRetagResult,
   cardCaptureSchema,
+  cardRetagSchema,
   cardSaveSchema
 } from '../../shared/cards.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from '../../shared/feedback.js'
@@ -114,6 +116,7 @@ const USAGE_ORDER: AgentProvider[] = ['claude-code', 'codex', 'cursor', 'antigra
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
 type CardCaptureInput = z.infer<typeof cardCaptureSchema>
+type CardRetagInput = z.infer<typeof cardRetagSchema>
 type BoardSaveInput = z.infer<typeof boardSaveSchema>
 
 /**
@@ -668,6 +671,9 @@ export class OwltoHost {
   }
   cardCapture(input: CardCaptureInput): Card {
     return this.requireCards().capture(input)
+  }
+  cardRetag(input: CardRetagInput): CardRetagResult {
+    return this.requireCards().retag(input)
   }
   cardRemove(ids: string[]): Promise<CardRemoveResult> {
     return this.requireCards().remove(ids)

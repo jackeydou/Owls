@@ -11,8 +11,10 @@ import {
   type CardLibrary,
   type CardRemoveRefusal,
   type CardRemoveResult,
+  type CardRetagResult,
   type CardSource,
   type cardCaptureSchema,
+  type cardRetagSchema,
   type cardSaveSchema
 } from '../../shared/cards.js'
 import { OwltoError } from '../app/errors.js'
@@ -25,6 +27,7 @@ import {
 import type { CardStore, DeleteTarget } from './store.js'
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
+type CardRetagInput = z.infer<typeof cardRetagSchema>
 type CardCaptureInput = z.infer<typeof cardCaptureSchema>
 type BoardSaveInput = z.infer<typeof boardSaveSchema>
 /** The frozen text of a thread message or worker result, and where it came from. */
@@ -79,6 +82,33 @@ export type AgentNoteRead = AgentNoteSummary & {
   filesTruncated?: true
   /** The text of the files asked for, in the order asked. */
   contents?: { path: string; content: string; truncated?: true }[]
+}
+
+/** Most tags list_notes names, so a huge tag list cannot crowd the model's context. */
+const AGENT_TAG_LIMIT = 100
+
+/** Every tag on the notes with how many notes carry it, most used first, then by name. */
+export function tagCounts(cards: Card[]): { tag: string; notes: number }[] {
+  const counts = new Map<string, number>()
+  for (const card of cards) for (const tag of card.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+  return [...counts]
+    .map(([tag, notes]) => ({ tag, notes }))
+    .sort((a, b) => b.notes - a.notes || a.tag.localeCompare(b.tag))
+}
+
+/**
+ * An agent's tags in the spelling the user's notes already use, so "agent" files a note
+ * under an existing "Agent" instead of starting a near-duplicate tag. Deduplicated and sorted.
+ */
+function reuseTags(tags: string[], existing: Card[]): string[] {
+  const known = new Map<string, string>()
+  for (const card of existing)
+    for (const tag of card.tags) {
+      const key = tag.toLocaleLowerCase()
+      if (!known.has(key)) known.set(key, tag)
+    }
+  const spelled = tags.map((tag) => known.get(tag.toLocaleLowerCase()) ?? tag)
+  return [...new Set(spelled)].sort((a, b) => a.localeCompare(b))
 }
 
 const summary = (card: Card): AgentNoteSummary => ({
@@ -267,7 +297,7 @@ export class CardService {
       id: newId('c'),
       title: input.title,
       body: input.body,
-      tags: [...new Set(input.tags)].sort((a, b) => a.localeCompare(b)),
+      tags: reuseTags(input.tags, this.activeCards()),
       projectId,
       status: 'active',
       source: input.source,
@@ -306,7 +336,12 @@ export class CardService {
       ...card,
       title: input.title ?? card.title,
       body,
-      tags: input.tags ? [...new Set(input.tags)].sort((a, b) => a.localeCompare(b)) : card.tags,
+      tags: input.tags
+        ? reuseTags(
+            input.tags,
+            this.activeCards().filter((other) => other.id !== card.id)
+          )
+        : card.tags,
       updatedAt: this.now()
     })
     try {
@@ -317,7 +352,11 @@ export class CardService {
     return updated
   }
   /** Notes for an agent's list_notes: newest change first, filtered, cut at `limit`. */
-  listForAgent(input: AgentNoteQuery): { total: number; notes: AgentNoteSummary[] } {
+  listForAgent(input: AgentNoteQuery): {
+    total: number
+    notes: AgentNoteSummary[]
+    tags: { tag: string; notes: number }[]
+  } {
     const tag = input.tag?.trim().toLocaleLowerCase()
     const words = (input.query ?? '').toLocaleLowerCase().split(/\s+/).filter(Boolean)
     let cards: Card[]
@@ -332,7 +371,11 @@ export class CardService {
       const text = [card.title, ...card.tags, card.body].join('\n').toLocaleLowerCase()
       return words.every((word) => text.includes(word))
     })
-    return { total: matched.length, notes: matched.slice(0, input.limit).map(summary) }
+    return {
+      total: matched.length,
+      notes: matched.slice(0, input.limit).map(summary),
+      tags: tagCounts(cards).slice(0, AGENT_TAG_LIMIT)
+    }
   }
   /** A whole note for an agent's read_note, with its files listed and those asked for read. */
   readForAgent(id: string, paths: string[] = []): AgentNoteRead {
@@ -371,6 +414,30 @@ export class CardService {
    * The whole delete works in the folder it started in: moving the notes folder waits for
    * it (`whenIdle`), and `relocate` refuses while it runs.
    */
+  /**
+   * Renames a tag on every note that has it, or takes it off them when `to` is null.
+   * Renaming to a tag that already exists merges the two. A note's edit time stays,
+   * since its content did not change; returns how many notes changed.
+   */
+  retag(input: CardRetagInput): CardRetagResult {
+    const changed = this.activeCards().filter((card) => card.tags.includes(input.from))
+    if (input.to === input.from) return { changed: 0 }
+    try {
+      for (const card of changed) {
+        const rest = card.tags.filter((tag) => tag !== input.from)
+        const tags = input.to === null ? rest : [...new Set([...rest, input.to])]
+        this.deps.store.putCard({ ...card, tags: tags.sort((a, b) => a.localeCompare(b)) })
+      }
+    } catch (error) {
+      throw withoutPaths(error)
+    } finally {
+      if (changed.length) this.deps.changed()
+    }
+    return { changed: changed.length }
+  }
+  private activeCards(): Card[] {
+    return this.deps.store.cards().filter((card) => card.status === 'active')
+  }
   async remove(ids: string[]): Promise<CardRemoveResult> {
     if (this.removal) throw new OwltoError('busy', 'Notes are already being deleted.')
     let finish = () => {}

@@ -36,6 +36,8 @@ import {
   type CardCapture,
   type CardLibrary,
   type CardRemoveResult,
+  type CardRetag,
+  type CardRetagResult,
   type CardSave,
   cardRefSchema,
   type NotesStorage,
@@ -964,6 +966,8 @@ export interface CardsAPI {
    * `CardRemoveResult`. Every note is checked first, so a refusal moves nothing.
    */
   remove(cardIds: string[]): Promise<Reply<CardRemoveResult>>
+  /** Renames a tag on every note (merging into an existing tag of that name), or removes it. */
+  retag(input: CardRetag): Promise<Reply<CardRetagResult>>
   saveBoard(input: BoardSave): Promise<Reply<Board>>
   removeBoard(boardId: string): Promise<Reply<void>>
   /** Shows a note's Markdown file in Finder. */

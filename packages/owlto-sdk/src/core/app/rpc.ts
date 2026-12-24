@@ -21,6 +21,7 @@ import {
   cardCaptureSchema,
   cardIdSchema,
   cardRemoveSchema,
+  cardRetagSchema,
   cardSaveSchema
 } from '../../shared/cards.js'
 import { feedbackInputSchema } from '../../shared/feedback.js'
@@ -274,6 +275,7 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   handle('cards-save', (input) => host.cardSave(cardSaveSchema.parse(input)))
   handle('cards-capture', (input) => host.cardCapture(cardCaptureSchema.parse(input)))
   handle('cards-remove', (input) => host.cardRemove(cardRemoveSchema.parse(input)))
+  handle('cards-retag', (input) => host.cardRetag(cardRetagSchema.parse(input)))
   handle('cards-save-board', (input) => host.boardSave(boardSaveSchema.parse(input)))
   handle('cards-remove-board', (input) => host.boardRemove(cardIdSchema.parse(input)))
   handle('cards-reveal', (input) => {
