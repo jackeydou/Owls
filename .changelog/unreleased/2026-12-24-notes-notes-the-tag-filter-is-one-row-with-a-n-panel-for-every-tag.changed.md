@@ -1,0 +1,1 @@
+- Notes: the tag filter is one row with a +N panel for every tag; right-click a tag to rename, merge, or remove it; the tag line suggests existing tags, and agents reuse existing tags when saving notes. (#398)

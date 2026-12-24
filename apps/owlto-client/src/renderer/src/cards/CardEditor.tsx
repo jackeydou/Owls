@@ -31,6 +31,7 @@ import { nextSlot } from './board'
 import { useSourceLabel } from './CardTile'
 import { NoteBodyEditor, type NoteBodyEditorHandle } from './note-editor/NoteBodyEditor'
 import { NEW_CARD, useCardsStore } from './store'
+import { TagField } from './TagField'
 import './cards.css'
 
 export { NEW_CARD }
@@ -261,12 +262,11 @@ export function CardEditor({ cardId }: { cardId: string }) {
               </option>
             ))}
           </Select>
-          <input
-            className="card-editor-tags"
+          <TagField
+            cardId={card?.id ?? cardId}
             value={tags}
-            aria-label={t('cards.tagsLabel')}
-            placeholder={t('cards.addTags')}
-            onChange={(event) => setTags(event.target.value)}
+            taken={parseTags(tags)}
+            onChange={setTags}
           />
         </div>
         <NoteBodyEditor

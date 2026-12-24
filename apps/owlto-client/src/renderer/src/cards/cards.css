@@ -226,13 +226,50 @@
   font-variant-numeric: tabular-nums;
 }
 .cards-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  position: relative;
   padding: 4px 20px 2px;
 }
-.cards-tags > button {
+.cards-tags-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.cards-tags-panel .cards-tags-row {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+/* A hidden copy of every chip, measured so the row knows how many fit. */
+.cards-tags-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Every tag, laid over the row and the notes under it: the first chips stay where they were. */
+.cards-tags-panel {
+  position: absolute;
+  top: -5px;
+  right: 11px;
+  left: 11px;
+  z-index: 20;
+  max-height: 360px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  border-radius: var(--owl-radius-lg);
+  background: var(--color-card);
+  box-shadow:
+    0 12px 32px rgb(0 0 0 / 0.12),
+    0 2px 6px rgb(0 0 0 / 0.04);
+  -webkit-app-region: no-drag;
+}
+.cards-tags-row > button {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   height: 26px;
@@ -241,30 +278,132 @@
   border-radius: 999px;
   color: var(--color-foreground);
   font-size: var(--owl-text-xs);
+  white-space: nowrap;
   transition:
     background 120ms,
     border-color 120ms,
     transform 120ms ease;
 }
-.cards-tags > button:hover {
+.cards-tags-row > button:hover {
   background: var(--color-sidebar-hover);
 }
-.cards-tags > button:active {
+.cards-tags-row > button:active {
   transform: scale(0.96);
 }
-.cards-tags > button small {
+.cards-tags-row > button small {
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-2xs);
   font-variant-numeric: tabular-nums;
 }
-.cards-tags > button[aria-pressed="true"] {
+.cards-tags-row > button[aria-pressed="true"] {
   border-color: var(--color-foreground);
   background: var(--color-foreground);
   color: var(--color-background);
 }
-.cards-tags > button[aria-pressed="true"] small {
+.cards-tags-row > button[aria-pressed="true"] small {
   color: inherit;
   opacity: 0.7;
+}
+.cards-tags-row > button.cards-tags-more {
+  gap: 2px;
+  padding: 0 6px 0 8px;
+  border-color: transparent;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.cards-tags-row > button.cards-tags-more[aria-expanded="true"] {
+  background: var(--color-sidebar-hover);
+  color: var(--color-foreground);
+}
+.cards-tags-more svg {
+  transition: transform 120ms ease;
+}
+.cards-tags-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.cards-tags-rename {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--owl-field-focus-border);
+  border-radius: 999px;
+  box-shadow: var(--owl-field-focus-shadow);
+  font-size: var(--owl-text-xs);
+}
+.cards-tags-rename input {
+  min-width: 0;
+  background: transparent;
+  outline: none;
+}
+.cards-merge-search {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  background: transparent;
+  outline: none;
+}
+.cards-merge-search:focus {
+  border-color: var(--owl-field-focus-border);
+  box-shadow: var(--owl-field-focus-shadow);
+}
+.cards-merge-options {
+  max-height: 220px;
+  margin-top: 4px;
+  overflow-y: auto;
+}
+.cards-merge-options > div,
+.card-editor-suggestions > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--owl-radius-xs);
+  cursor: default;
+}
+.cards-merge-options > div > span,
+.card-editor-suggestions > div > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cards-merge-options > div[aria-selected="true"],
+.card-editor-suggestions > div[aria-selected="true"] {
+  background: var(--color-card-muted);
+}
+.cards-merge-options > div > small,
+.card-editor-suggestions > div > small {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.cards-merge-empty {
+  padding: 10px 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+.cards-merge-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 6px 2px 0 8px;
+  border-top: 1px solid var(--color-border);
+}
+.cards-merge-footer > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cards-section > h3 {
   padding: 18px 20px 8px;
@@ -846,6 +985,27 @@
 }
 .card-editor-props .card-editor-project:hover {
   background: var(--color-sidebar-hover);
+}
+.card-editor-tagline {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.card-editor-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  width: 240px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  border-radius: var(--owl-radius-md);
+  background: var(--color-card);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.12);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
+  -webkit-app-region: no-drag;
 }
 .card-editor-tags {
   flex: 1;

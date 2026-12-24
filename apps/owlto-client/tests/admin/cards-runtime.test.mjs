@@ -851,3 +851,62 @@ test('two devices give a conflict copy or a hand-written note the same id', (t) 
   assert.notEqual(first.copy, copy, 'the copy got its own id')
   assert.equal(withoutId(first.copy), withoutId(copy), 'only the id changed')
 })
+
+test("an agent's tags take the spelling the notes already use, and list_notes counts every tag", (t) => {
+  const { service } = setup(t)
+  const source = {
+    kind: 'message',
+    threadId: 't1',
+    threadTitle: null,
+    itemId: null,
+    workerId: null
+  }
+  const note = (title, tags) =>
+    service.addFromAgent({ title, body: 'x', tags, projectId: null, source })
+  add(service, 'Mine', '', { tags: ['Agent', 'Harbor'] })
+  const reused = note('Plugins', ['agent', 'AGENT', 'Plugin'])
+  assert.deepEqual(reused.tags, ['Agent', 'Plugin'], 'case-only variants join the existing tag')
+  const edited = service.editFromAgent({ id: reused.id, tags: ['harbor', 'plugin'] })
+  assert.deepEqual(
+    edited.tags,
+    ['Harbor', 'plugin'],
+    "the note's own tags do not count, so an agent can change their case"
+  )
+
+  assert.deepEqual(
+    service.listForAgent({ tag: 'nothing', limit: 1 }).tags,
+    [
+      { tag: 'Harbor', notes: 2 },
+      { tag: 'Agent', notes: 1 },
+      { tag: 'plugin', notes: 1 }
+    ],
+    'every tag in use, most used first, whatever the filter'
+  )
+})
+
+test('renaming a tag changes every note, merges into an existing tag, and keeps edit times', (t) => {
+  const { service, changes } = setup(t)
+  const a = add(service, 'A', '', { tags: ['agent插件', 'Notes'] })
+  const b = add(service, 'B', '', { tags: ['Plugin', 'agent插件'] })
+  const c = add(service, 'C', '', { tags: ['Other'] })
+  const before = changes()
+
+  assert.deepEqual(service.retag({ from: 'agent插件', to: 'Plugin' }), { changed: 2 })
+  const byId = new Map(service.library().cards.map((card) => [card.id, card]))
+  assert.deepEqual(byId.get(a.id).tags, ['Notes', 'Plugin'])
+  assert.deepEqual(byId.get(b.id).tags, ['Plugin'], 'a merge leaves one copy of the tag')
+  assert.deepEqual(byId.get(c.id).tags, ['Other'])
+  assert.equal(byId.get(a.id).updatedAt, a.updatedAt, 'retagging is not an edit of the note')
+  assert.equal(changes(), before + 1, 'one change for the whole retag')
+
+  assert.deepEqual(service.retag({ from: 'Plugin', to: null }), { changed: 2 })
+  assert.deepEqual(
+    service
+      .library()
+      .cards.map((card) => card.tags)
+      .sort(),
+    [[], ['Notes'], ['Other']]
+  )
+  assert.deepEqual(service.retag({ from: 'missing', to: 'x' }), { changed: 0 })
+  assert.equal(changes(), before + 2, 'a retag that changes nothing announces nothing')
+})

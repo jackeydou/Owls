@@ -72,6 +72,11 @@ type State = {
   toggleSelected(cardId: string): void
   setSelected(cardIds: string[]): void
   save(input: CardSave): Promise<Card | null>
+  /**
+   * Renames a tag on every note, merging it when `to` already exists, or removes it with null.
+   * A filter on the old tag follows it. Returns how many notes changed, or null on failure.
+   */
+  retag(from: string, to: string | null): Promise<number | null>
   /** Opens the delete dialog for these notes. */
   askDelete(cardIds: string[]): void
   /** Closes the delete dialog, unless its delete is running. */
@@ -181,6 +186,13 @@ export const useCardsStore = create<State>((set, get) => {
       const card = await action(() => window.owlto.cards.save(input))
       if (card) await get().load()
       return card
+    },
+    retag: async (from, to) => {
+      const result = await action(() => window.owlto.cards.retag({ from, to }))
+      if (!result) return null
+      set((state) => (state.filter.tag === from ? { filter: { ...state.filter, tag: to } } : {}))
+      await get().load()
+      return result.changed
     },
     askDelete: (cardIds) => {
       if (get().deleting?.pending) return

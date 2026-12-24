@@ -131,6 +131,7 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       save: (input) => t.invoke('owlto:cards-save', input),
       capture: (input) => t.invoke('owlto:cards-capture', input),
       remove: (cardIds) => t.invoke('owlto:cards-remove', cardIds),
+      retag: (input) => t.invoke('owlto:cards-retag', input),
       saveBoard: (input) => t.invoke('owlto:cards-save-board', input),
       removeBoard: (boardId) => t.invoke('owlto:cards-remove-board', boardId),
       reveal: (cardId) => t.invoke('owlto:cards-reveal', cardId),

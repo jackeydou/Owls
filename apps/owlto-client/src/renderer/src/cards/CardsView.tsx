@@ -13,44 +13,11 @@ import { CardTile } from './CardTile'
 import { useFilteredCards } from './filter'
 import { groupByAge } from './list-groups'
 import { useCardsStore } from './store'
+import { TagFilter } from './TagFilter'
 import './cards.css'
 
 const byUpdated = (a: Card, b: Card) =>
   b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)
-
-/** The user's tags as chips over the list: one click filters, a second click clears. */
-function TagChips() {
-  const { t } = useTranslation()
-  const cards = useCardsStore((s) => s.cards)
-  const tag = useCardsStore((s) => s.filter.tag)
-  const setFilter = useCardsStore((s) => s.setFilter)
-  const tags = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const card of cards)
-      for (const name of card.tags) counts.set(name, (counts.get(name) ?? 0) + 1)
-    return [...counts].sort(([a], [b]) => a.localeCompare(b))
-  }, [cards])
-  if (!tags.length) return null
-  return (
-    <div className="cards-tags" role="toolbar" aria-label={t('cards.tags')}>
-      <button type="button" aria-pressed={tag === null} onClick={() => setFilter({ tag: null })}>
-        {t('cards.allTags')}
-        <small>{cards.length}</small>
-      </button>
-      {tags.map(([name, count]) => (
-        <button
-          key={name}
-          type="button"
-          aria-pressed={tag === name}
-          onClick={() => setFilter({ tag: tag === name ? null : name })}
-        >
-          #{name}
-          <small>{count}</small>
-        </button>
-      ))}
-    </div>
-  )
-}
 
 function CardList() {
   const { t } = useTranslation()
@@ -74,7 +41,7 @@ function CardList() {
   if (!total) return <p className="cards-empty">{t('cards.emptyLibrary')}</p>
   return (
     <div className="cards-scroll">
-      <TagChips />
+      <TagFilter />
       {cards.length ? (
         groups.map((group) => (
           <section
