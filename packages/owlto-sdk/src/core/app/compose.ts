@@ -482,6 +482,9 @@ export function createOwltoCore(platform: CorePlatform) {
     relayEnabled: () => store.settings().remoteRelay,
     saveRelay: (enabled) =>
       host.saveSettings({ ...host.snapshot().settings, remoteRelay: enabled }),
+    relayServer: () => store.settings().remoteRelayServer,
+    saveRelayServer: (server) =>
+      host.saveSettings({ ...host.snapshot().settings, remoteRelayServer: server }),
     listen: tcpListen,
     dial: (address, port) => connectFrames(address, port),
     dialRelay,

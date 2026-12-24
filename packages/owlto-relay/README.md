@@ -27,7 +27,11 @@ the relay sees ciphertext, connection times, and sizes, never content.
   (`DELETE /v1/account/session`) or removing a Mac (`DELETE /v1/account/mailbox/<id>`) cuts it
   off at once, and `GET /v1/account` lists the account's Macs. One account owns at most 5
   mailboxes and 20 sessions; a session idle for 180 days stops working. Clients never sign
-  in; they use tickets. A private deployment can set `REQUIRE_GITHUB = "false"`.
+  in; they use tickets. A private deployment can set `REQUIRE_GITHUB = "false"`, or keep the sign-in and list the
+  logins it serves in `ALLOWED_LOGINS` (others get `403 not_allowed`).
+- **Info.** `GET /v1/info` answers `{ service: "owlto-relay", protocol, name, accounts, push }`.
+  The app checks it before it uses a relay the user deployed, and shows `name` (`RELAY_NAME`)
+  next to devices reached through it.
 - **Introductions.** One of an account's Macs can leave another a short note with
   `POST /v1/account/introduce { to: <mailbox>, item }` (JSON text up to 4 KiB, at most 5
   waiting per sender). The relay checks that both mailboxes belong to the caller's account
@@ -85,9 +89,13 @@ pnpm --filter @owlto/relay dev:worker    # the Worker locally under wrangler (wo
 pnpm --filter @owlto/relay serve -- --port 8787 --host 0.0.0.0   # self-hosted Node relay
 pnpm --filter @owlto/relay deploy:debug  # deploy the debug relay (needs `wrangler login`)
 pnpm --filter @owlto/relay deploy        # deploy the production relay
+pnpm --filter @owlto/relay deploy:self   # deploy your own relay (wrangler.self-host.toml)
 ```
 
 ## Deploying
+
+To run a relay of your own on your Cloudflare account and point Owlto at it, see
+[SELF_HOSTING.md](SELF_HOSTING.md). The rest of this section is about the Owlto relay.
 
 `wrangler.toml` has two deployments. Release builds of the app use the production relay,
 `wss://relay.owlto.dev`; debug builds and `pnpm dev` use `wss://relay-debug.owlto.dev`

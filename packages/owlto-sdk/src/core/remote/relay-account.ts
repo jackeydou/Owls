@@ -23,6 +23,12 @@ const DEVICE_CODE_URL = 'https://github.com/login/device/code'
 const TOKEN_URL = 'https://github.com/login/oauth/access_token'
 const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code'
 const CREDENTIAL_ID = 'relay'
+/** A relay with `ALLOWED_LOGINS` turned the account away (403). */
+class NotAllowed extends OwltoError {
+  constructor() {
+    super('remote_relay_login', 'This relay does not let this account in.')
+  }
+}
 const CREDENTIAL_TYPE = 'relay_session'
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -70,8 +76,8 @@ type Flow = {
 export type RelayAccountOptions = {
   store: GitHubCredentialStore
   cipher: SecretCipher
-  /** The relay's WebSocket base URL; account requests go to its https twin. */
-  relayUrl: string
+  /** The relay's WebSocket base URL now; account requests go to its https twin. */
+  relayUrl: () => string
   /** This Mac's name, shown on the account's list of Macs. */
   deviceName: () => string
   /** Signed in, signed out, or the sign-in moved on. */
@@ -310,8 +316,9 @@ export class RelayAccount {
       this.options.store.saveCredential(CREDENTIAL_ID, CREDENTIAL_TYPE, encoded)
       this.current = stored
       this.finishFlow(null)
-    } catch {
-      if (flow.attempt === this.attempt) this.finishFlow('relay')
+    } catch (error) {
+      if (flow.attempt === this.attempt)
+        this.finishFlow(error instanceof NotAllowed ? 'not_allowed' : 'relay')
     }
   }
 
@@ -322,7 +329,7 @@ export class RelayAccount {
     session: string | null,
     body?: unknown
   ): Promise<unknown> {
-    const base = this.options.relayUrl.replace(/^ws/, 'http').replace(/\/+$/, '')
+    const base = this.options.relayUrl().replace(/^ws/, 'http').replace(/\/+$/, '')
     const response = await this.http(`${base}/v1/account${path}`, {
       method,
       headers: {
@@ -337,6 +344,7 @@ export class RelayAccount {
       if (session && this.current?.session === session) this.invalidate()
       throw new OwltoError('remote_relay_login', 'The relay sign-in has ended. Sign in again.')
     }
+    if (response.status === 403) throw new NotAllowed()
     if (response.status === 429)
       throw new OwltoError('remote_unreachable', 'The relay is busy. Try again in a minute.')
     if (!response.ok)

@@ -168,6 +168,37 @@ test('the account lists its Macs, and signing out or removing one cuts it off', 
   assert.deepEqual(returned.reply, { t: 'ready' })
 })
 
+test('/v1/info names the relay and says whether it needs a sign-in', async (t) => {
+  const open = await relay(t, { name: '  Home relay  ' })
+  const reply = await fetch(`${open.url.replace(/^ws/, 'http')}/v1/info`)
+  assert.equal(reply.status, 200)
+  assert.deepEqual(await reply.json(), {
+    service: 'owlto-relay',
+    protocol: RELAY_PROTOCOL,
+    name: 'Home relay',
+    accounts: false,
+    push: false
+  })
+  const closed = await relay(t, { verifyIdentity: github, push: async () => 'sent' })
+  const info = (await (await fetch(`${closed.url.replace(/^ws/, 'http')}/v1/info`)).json()) as {
+    name: unknown
+    accounts: unknown
+    push: unknown
+  }
+  assert.equal(info.name, null)
+  assert.equal(info.accounts, true)
+  assert.equal(info.push, true)
+})
+
+test('a relay with allowed logins turns every other login away', async (t) => {
+  const { url } = await relay(t, { verifyIdentity: github, allowedLogins: ['Somebody'] })
+  const reply = await account(url, 'POST', '/login', undefined, { provider: 'github', token: GOOD })
+  assert.equal(reply.status, 403)
+  assert.equal(reply.body.error, 'not_allowed')
+  const { url: open } = await relay(t, { verifyIdentity: github, allowedLogins: ['YANLIN'] })
+  await signIn(open)
+})
+
 test('a rendezvous code finds the mailbox and its pairing ticket for a while', async (t) => {
   const { url } = await relay(t)
   const ticket = token()

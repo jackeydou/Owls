@@ -13,7 +13,9 @@
     "serve": "node --experimental-strip-types src/serve.ts",
     "dev:worker": "wrangler dev",
     "deploy": "wrangler deploy --env=\"\"",
-    "deploy:debug": "wrangler deploy --env debug"
+    "deploy:debug": "wrangler deploy --env debug",
+    "deploy:self": "wrangler deploy --config wrangler.self-host.toml",
+    "dev:self": "wrangler dev --config wrangler.self-host.toml"
   },
   "dependencies": {
     "ws": "^8.18.0"

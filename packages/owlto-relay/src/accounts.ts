@@ -215,6 +215,11 @@ export class AccountBook {
 export interface AccountServices {
   /** Asks the provider who a token belongs to; null when it does not check out. */
   verifyIdentity(provider: IdentityProvider, token: string): Promise<ProviderIdentity | null>
+  /**
+   * Whether this login may use the relay. A self-hosted relay can list the GitHub logins it
+   * serves (`ALLOWED_LOGINS`); left out, every login may.
+   */
+  allowLogin?(provider: IdentityProvider, login: string): boolean
   /** The account record keyed by `account` (a hash). */
   account(account: string): {
     createSession(
@@ -269,6 +274,8 @@ export async function answerAccount(
     const name = typeof input?.name === 'string' ? input.name.slice(0, 120) : ''
     const user = await services.verifyIdentity(provider, token)
     if (!user) return reply(401, { error: 'login' })
+    if (services.allowLogin && !services.allowLogin(provider, user.login))
+      return reply(403, { error: 'not_allowed' })
     const account = await sha256Hex(`${provider}:${user.id}`)
     const session = await services
       .account(account)

@@ -1,0 +1,64 @@
+# Your own Owlto relay on your Cloudflare account. See SELF_HOSTING.md.
+#   pnpm --filter @owlto/relay deploy:self
+# deploys the Worker `owlto-relay` at https://owlto-relay.<your-subdomain>.workers.dev.
+# Paste that address into Owlto: Settings → Devices → Connection details → Relay server.
+# Runs on the Workers Free plan. Unlike `wrangler.toml` (the Owlto relay) it has no custom
+# domain, no D1 account index, and no APNs key, so phones get no push notifications.
+name = "owlto-relay"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+# To serve it on a domain of yours on this Cloudflare account instead, add:
+# routes = [{ pattern = "relay.example.com", custom_domain = true }]
+
+[vars]
+# The name the Owlto apps show for this relay, next to each device that goes through it.
+RELAY_NAME = "My relay"
+# GitHub logins that may sign in, separated by commas. Empty lets any GitHub account use
+# your relay (and your Cloudflare quota), so list yours.
+ALLOWED_LOGINS = ""
+# "false" lets Macs connect without signing in at all. Anyone who learns the address can
+# then use the relay; keep the GitHub sign-in unless the address stays private.
+REQUIRE_GITHUB = "true"
+APNS_TOPIC = "app.owlto.mobile"
+
+[[durable_objects.bindings]]
+name = "RELAY_ROOM"
+class_name = "RelayRoom"
+
+[[durable_objects.bindings]]
+name = "RELAY_RENDEZVOUS"
+class_name = "RelayRendezvous"
+
+[[durable_objects.bindings]]
+name = "RELAY_ACCOUNT"
+class_name = "RelayAccount"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RelayRendezvous", "RelayAccount"]
+
+# Per-location rate limits, checked before a Durable Object wakes; see wrangler.toml.
+[[ratelimits]]
+name = "IP_LIMIT"
+namespace_id = "7101"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "MAILBOX_LIMIT"
+namespace_id = "7102"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "RENDEZVOUS_LIMIT"
+namespace_id = "7103"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "7104"
+simple = { limit = 30, period = 60 }

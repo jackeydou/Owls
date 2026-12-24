@@ -59,7 +59,13 @@ type Client = { deviceId: string; rpc: RpcConnection }
  * the relay, with a fresh ticket for it. Null while this host does not use the relay.
  */
 export const RELAY_ROUTE_METHOD = 'relayRoute'
-export type RelayRouteReply = { url: string; mailbox: string; ticket: string } | null
+/** `name` labels a relay the user deployed; older clients ignore it. */
+export type RelayRouteReply = {
+  url: string
+  name: string | null
+  mailbox: string
+  ticket: string
+} | null
 /**
  * A Mac asks with its relay account login; a phone asks with nothing. The relay links only
  * Macs on one account, so a Mac on another account, or signed out, gets no route. (A relay
@@ -106,8 +112,11 @@ export type HostServerDeps = {
   /** Paired devices or their connections changed. */
   changed: () => void
   now: () => Date
-  /** This host's relay base URL and mailbox, while it uses the relay; null otherwise. */
-  relay: () => { url: string; mailbox: string } | null
+  /**
+   * This host's relay base URL and mailbox, while it uses the relay; null otherwise. `name`
+   * and `custom` describe a relay the user deployed, which phones show by its name.
+   */
+  relay: () => { url: string; name: string | null; custom: boolean; mailbox: string } | null
   /** The tickets that may reach this host through the relay changed. */
   ticketsChanged: () => void
   /** A client registered or dropped its push token. */
@@ -195,12 +204,15 @@ export class HostServer {
             mailbox: relay.mailbox,
             ticket,
             code,
-            key: this.publicKey
+            key: this.publicKey,
+            ...(relay.name ? { relayName: relay.name } : {})
           })
         : null
     const meet = this.deps.rendezvous()
+    // Phones look typed codes up on the Owlto relay only, so a relay the user deployed
+    // pairs by QR code or invite link, which carry its address.
     const relayCode =
-      meet && ticket && meet.ticket === ticket
+      meet && ticket && meet.ticket === ticket && !relay?.custom
         ? formatRelayCode({ rendezvous: meet.code, code })
         : null
     return { code, expiresAt, invite, relayCode, key: this.publicKey ?? null }
@@ -444,10 +456,10 @@ export class HostServer {
       return null
     }
     if (peer?.relayTicket && peer.relayTicketHash === relayTicketHash(peer.relayTicket))
-      return { ...relay, ticket: peer.relayTicket }
+      return { url: relay.url, name: relay.name, mailbox: relay.mailbox, ticket: peer.relayTicket }
     const ticket = newRelayToken()
     this.deps.store.saveClientTicket(deviceId, ticket)
     this.deps.ticketsChanged()
-    return { ...relay, ticket }
+    return { url: relay.url, name: relay.name, mailbox: relay.mailbox, ticket }
   }
 }

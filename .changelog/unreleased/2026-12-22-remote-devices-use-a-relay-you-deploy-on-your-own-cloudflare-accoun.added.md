@@ -1,0 +1,1 @@
+- Devices: use a relay you deploy on your own Cloudflare account (Settings → Devices → Connection details → Relay server, or `owlto relay server` on Linux); the iPhone app shows that relay's name next to each Mac reached through it.

@@ -440,6 +440,46 @@ test('direct connections work over real TCP', async (t) => {
   )
 })
 
+test('a Mac moves to a relay the user deployed, and its invites name that relay', async (t) => {
+  const owlto = await localRelay(t)
+  const home = await localRelay(t, { name: 'Home relay' })
+  let server = null
+  const host = await relayHost(t, network(), owlto.url, {
+    relayServer: () => server,
+    saveRelayServer: (next) => {
+      server = next
+    }
+  })
+  assert.equal(host.service.overview().relay.server.custom, false)
+  await assert.rejects(host.service.setRelayServer('not an address'), {
+    code: 'remote_relay_invalid'
+  })
+  const overview = await host.service.setRelayServer(home.url.replace(/^ws/, 'http'))
+  assert.deepEqual(overview.relay.server, {
+    url: home.url,
+    name: 'Home relay',
+    custom: true,
+    accounts: false,
+    push: false
+  })
+  assert.equal(overview.relay.enabled, true, 'the relay stays on, on the new server')
+  await until(() => host.service.overview().relay.state === 'online')
+  const { pairing } = host.service.startPairing()
+  const invite = parseRemoteInvite(pairing.invite)
+  assert.equal(invite.relay, home.url)
+  assert.equal(invite.relayName, 'Home relay')
+  assert.equal(pairing.relayCode, null, 'phones look typed codes up on the Owlto relay only')
+  const laptop = device(t, 'laptop', network())
+  const remote = await laptop.service.pair({ invite: pairing.invite })
+  assert.equal(remote.via, 'relay')
+  assert.equal(laptop.raw.peer(remote.deviceId, 'host').relayUrl, home.url)
+  const back = await host.service.setRelayServer(null)
+  assert.equal(back.relay.server.custom, false)
+  assert.equal(back.relay.server.url, owlto.url)
+  assert.equal(server, null)
+  await until(() => host.service.overview().relay.state === 'online')
+})
+
 test('a frame that was tampered with, replayed, or reordered does not open', () => {
   const key = Buffer.alloc(32, 7)
   const sender = new FrameCipher(key)

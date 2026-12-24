@@ -41,6 +41,7 @@ Agents and accounts
   github login                      Sign in to GitHub (device code)
   relay login                       Sign in to the Owlto relay (device code)
   relay on|off                      Turn the relay connection on or off
+  relay server <address>|default    Use a relay you deployed, or the Owlto relay again
   browser                           Show which Chromium Owlto's browser uses
   browser install [--with-deps]     Download Chromium through Playwright
   pair                              Show a pairing code for the iPhone or a Mac
@@ -281,7 +282,21 @@ async function command(args: Args): Promise<void> {
           )
           return
         }
-        if (sub !== 'login') throw new Error('Usage: owlto relay login | on | off')
+        if (sub === 'server') {
+          const address = more[0]
+          if (!address) throw new Error('Usage: owlto relay server <address> | default')
+          const overview = await call<RemoteOverview>(
+            'remote-set-relay-server',
+            address === 'default' ? null : address
+          )
+          const { server } = overview.relay
+          console.log(
+            `Relay server: ${server.custom ? `${server.name ?? server.url} (${server.url})` : `Owlto relay (${server.url})`}`
+          )
+          if (overview.relay.signInToEnable) console.log('Sign in with: owlto relay login')
+          return
+        }
+        if (sub !== 'login') throw new Error('Usage: owlto relay login | on | off | server')
         await client.request({ op: 'watch' })
         const overview = await call<RemoteOverview>('remote-relay-sign-in', 'github')
         const account = overview.relay.account

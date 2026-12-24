@@ -159,6 +159,7 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       overview: () => t.invoke('owlto:remote-overview'),
       setAccess: (enabled) => t.invoke('owlto:remote-set-access', enabled),
       setRelay: (enabled) => t.invoke('owlto:remote-set-relay', enabled),
+      setRelayServer: (url) => t.invoke('owlto:remote-set-relay-server', url),
       startPairing: () => t.invoke('owlto:remote-start-pairing'),
       cancelPairing: () => t.invoke('owlto:remote-cancel-pairing'),
       setKeepAwake: (enabled) => t.invoke('owlto:remote-set-keep-awake', enabled),
