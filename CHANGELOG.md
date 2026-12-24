@@ -11,6 +11,25 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2300-beta.1
+
+### Highlights
+
+- Notes link to each other: type [[ in the note editor to link another note, click a link to open it in the sidebar, and agents can write and follow these links. The Notes tag filter is now one row with a +N panel for every tag, where you can rename, merge, or remove tags.
+
+### Changes
+
+- Notes: link one note to another with [[ in the note editor; links open the note in the sidebar from notes and messages on Mac and iOS, and agents can write and follow them. (#395)
+- Notes: the tag filter is one row with a +N panel for every tag; right-click a tag to rename, merge, or remove it; the tag line suggests existing tags, and agents reuse existing tags when saving notes. (#398)
+- Mermaid: diagrams now draw in the note editor, your own messages, worker notes, and the iPhone app. (#394)
+- Sidebar: in single-thread mode the main conversation is # General, the device switcher is gone, and other Macs' conversations show first under their device in Channels. (#396)
+
+### Fixes
+
+- Grok Build: the model list is no longer empty with Grok Build 2.x, whose CLI prints model IDs without names. (#390)
+- Threads: messages are evenly spaced; no more touching messages in channels or a large gap after long replies. (#393)
+- File viewer: file links in worker reports open the right file, inline code that names no openable file stays plain text, and links into a removed worker's worktree open the project's copy. (#397)
+
 ## 2026.12.2200
 
 ### Highlights
