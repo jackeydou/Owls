@@ -1,0 +1,1 @@
+- Sidebar: in single-thread mode the main conversation is # General, the device switcher is gone, and other Macs' conversations show first under their device in Channels. (#396)
