@@ -1,0 +1,1 @@
+- File viewer: file links in worker reports open the right file, inline code that names no openable file stays plain text, and links into a removed worker's worktree open the project's copy. (#397)
