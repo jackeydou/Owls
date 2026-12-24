@@ -15,7 +15,7 @@ export { AttachmentStore, safeAttachmentName, turnText } from '@owlto/sdk/core/a
 export { WorkerAttention } from '@owlto/sdk/core/app/attention.js'
 export { OwltoError, toFailure } from '@owlto/sdk/core/app/errors.js'
 export { FaviconService, faviconCandidates, iconContentType } from '@owlto/sdk/core/app/favicons.js'
-export { previewFileRef } from '@owlto/sdk/core/app/file-preview.js'
+export { fileRefOpens, previewFileRef } from '@owlto/sdk/core/app/file-preview.js'
 export { OwltoHost } from '@owlto/sdk/core/app/host.js'
 export { bundleIconFile, OPEN_IN_CATALOG, OpenInApps } from '@owlto/sdk/core/app/open-in.js'
 export { UserProfile } from '@owlto/sdk/core/app/profile.js'
@@ -231,6 +231,7 @@ export {
   frontmatterAsCode,
   isLocalHref,
   looksLikeFilePath,
+  nestedFileBase,
   parseFileRef
 } from '@owlto/sdk/shared/file-preview.js'
 export { mapAsks } from '@owlto/sdk/shared/map-asks.js'

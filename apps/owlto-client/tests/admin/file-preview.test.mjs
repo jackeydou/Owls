@@ -7,10 +7,12 @@ import test from 'node:test'
 
 const require = createRequire(import.meta.url)
 const {
+  fileRefOpens,
   frontmatterAsCode,
   isLocalHref,
   layoutSettingsSchema,
   looksLikeFilePath,
+  nestedFileBase,
   OPEN_IN_CATALOG,
   OpenInApps,
   parseFileRef,
@@ -35,6 +37,11 @@ test('a reference splits into its path and the line it points at', () => {
     line: null
   })
   assert.deepEqual(parseFileRef('notes.md'), { path: 'notes.md', line: null })
+  assert.deepEqual(parseFileRef('engine/offline/box.py:Box'), {
+    path: 'engine/offline/box.py',
+    line: null
+  })
+  assert.deepEqual(parseFileRef('src/ipc.ts:Owlto.handle'), { path: 'src/ipc.ts', line: null })
 })
 
 test('Markdown frontmatter shows as a YAML block, and only at the start', () => {
@@ -67,7 +74,9 @@ test('file paths are told apart from code, branches, and web links', () => {
     'pnpm dev',
     'owlto:router-items',
     '#worker-w_1',
-    'Record<string, number>'
+    'Record<string, number>',
+    'D0_APP_URL=http://127.0.0.1:55480',
+    'HARNESS_033=A/B/C/D'
   ])
     assert.equal(looksLikeFilePath(text), false, text)
   assert.equal(isLocalHref('docs/guide'), true)
@@ -173,4 +182,56 @@ test('the file viewer tab is kept in the layout', () => {
     rightPanel: 'files'
   })
   assert.equal(layout.rightPanel, 'files')
+})
+
+test('a file opened from a conversation keeps it as the place its links are looked up', () => {
+  const worker = {
+    kind: 'worker',
+    routerId: '00000000-0000-4000-8000-000000000001',
+    workerId: 'w_1'
+  }
+  assert.deepEqual(nestedFileBase('/a/report.md', worker), {
+    kind: 'file',
+    path: '/a/report.md',
+    parent: worker
+  })
+  // A link inside that file keeps the conversation, not the file it came from.
+  const nested = nestedFileBase('/a/notes.md', nestedFileBase('/a/report.md', worker))
+  assert.deepEqual(nested, { kind: 'file', path: '/a/notes.md', parent: worker })
+  assert.deepEqual(nestedFileBase('/a/b.md', { kind: 'none' }), { kind: 'file', path: '/a/b.md' })
+})
+
+test('only references that would open are links', async (t) => {
+  const root = tempFolder(t)
+  const project = join(root, 'project')
+  mkdirSync(join(project, 'src'), { recursive: true })
+  writeFileSync(join(project, 'src', 'a.ts'), 'a')
+  writeFileSync(join(root, 'outside.txt'), 'x')
+  const roots = [{ path: project, name: 'project' }]
+  assert.equal(await fileRefOpens('src/a.ts:3', [project], roots), true)
+  assert.equal(await fileRefOpens('a.ts', [project], roots), false)
+  assert.equal(await fileRefOpens('/logs/verifier/reward.json', [project], roots), false)
+  assert.equal(await fileRefOpens(join(root, 'outside.txt'), [project], roots), false)
+})
+
+test('a path in a removed worktree is found in the project checkout', async (t) => {
+  const root = tempFolder(t)
+  const project = join(root, 'project')
+  const worktree = join(root, 'worktrees', 'w_1')
+  mkdirSync(join(project, 'src'), { recursive: true })
+  writeFileSync(join(project, 'src', 'a.ts'), 'export const where = "project"\n')
+  const roots = [{ path: project, name: 'project' }]
+  const moved = [{ from: worktree, to: project }]
+  const ref = `${join(worktree, 'src', 'a.ts')}:1`
+  assert.equal(await fileRefOpens(ref, [], roots), false)
+  assert.equal(await fileRefOpens(ref, [], roots, { moved }), true)
+  const result = await previewFileRef(ref, [], roots, { moved })
+  assert.equal(result.status, 'ok')
+  assert.equal(result.preview.label, 'project/src/a.ts')
+  assert.equal(result.preview.line, 1)
+  // A worktree that is still there is read as it is.
+  mkdirSync(join(worktree, 'src'), { recursive: true })
+  writeFileSync(join(worktree, 'src', 'a.ts'), 'kept')
+  const kept = await previewFileRef(ref, [], [...roots, { path: worktree, name: 'w_1' }], { moved })
+  assert.equal(kept.preview.label, 'w_1/src/a.ts')
 })

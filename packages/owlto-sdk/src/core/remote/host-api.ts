@@ -32,6 +32,7 @@ export function remoteHostApi(
     dropPendingMessage: (input) => host.dropPending(input),
     respond: (input) => host.respond(input),
     previewFile: (input) => host.previewFile(input),
+    checkFileRefs: (input) => host.checkFileRefs(input),
     resolvePeerAsk: (input) => {
       peers.resolveAsk(input)
       return null

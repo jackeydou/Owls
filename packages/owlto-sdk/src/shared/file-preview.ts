@@ -2,15 +2,25 @@ import { z } from 'zod'
 import { openInAppIdSchema } from './open-in.js'
 import { type PreviewFormat, workerActionSchema } from './router.js'
 
+const threadBaseSchema = z.object({ kind: z.literal('thread'), routerId: z.string().uuid() })
+const workerBaseSchema = workerActionSchema.extend({ kind: z.literal('worker') })
+
 /**
  * Where a relative path in a message is looked up: the worker's folder for its own
  * conversation, the thread's folders for the Router, the folder of a file already
  * open in the viewer for a link inside it, or the bundled mini app skill's folder.
+ *
+ * A file's `parent` is the conversation it was opened from, so a worker's report that
+ * names repository paths finds them in that worker's folders after its own folder.
  */
 export const fileBaseSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('thread'), routerId: z.string().uuid() }),
-  workerActionSchema.extend({ kind: z.literal('worker') }),
-  z.object({ kind: z.literal('file'), path: z.string().min(1).max(4096) }),
+  threadBaseSchema,
+  workerBaseSchema,
+  z.object({
+    kind: z.literal('file'),
+    path: z.string().min(1).max(4096),
+    parent: z.discriminatedUnion('kind', [threadBaseSchema, workerBaseSchema]).optional()
+  }),
   z.object({ kind: z.literal('miniappSkill') }),
   z.object({ kind: z.literal('none') })
 ])
@@ -22,6 +32,30 @@ export const fileTargetSchema = z.object({
   base: fileBaseSchema
 })
 export type FileTarget = z.infer<typeof fileTargetSchema>
+
+/** At most this many references are checked in one call. */
+export const FILE_REFS_CHECK_LIMIT = 200
+
+/** References in a message to check before they are shown as links, all under one base. */
+export const fileRefsCheckSchema = z.object({
+  refs: z.array(z.string().trim().min(1).max(4096)).max(FILE_REFS_CHECK_LIMIT),
+  base: fileBaseSchema
+})
+export type FileRefsCheck = z.infer<typeof fileRefsCheckSchema>
+
+/**
+ * The base for a link inside a file open in the viewer: beside that file first, then in
+ * the conversation the file was opened from.
+ */
+export function nestedFileBase(path: string, opener: FileBase): FileBase {
+  const parent =
+    opener.kind === 'thread' || opener.kind === 'worker'
+      ? opener
+      : opener.kind === 'file'
+        ? opener.parent
+        : undefined
+  return parent ? { kind: 'file', path, parent } : { kind: 'file', path }
+}
 
 /** How the viewer shows a file, decided by main from its type and size. */
 export type FilePreviewBody =
@@ -119,6 +153,10 @@ export function parseFileRef(ref: string): { path: string; line: number | null }
     if (suffix) {
       line = Number(suffix[1])
       path = path.slice(0, suffix.index)
+    } else {
+      // A symbol after a file name, as in `engine/box.py:Box` or `ipc.ts:Owlto.handle`.
+      const symbol = /^(.*\.[A-Za-z0-9]+):[A-Za-z_$][\w$.]*$/.exec(path)
+      if (symbol && !symbol[1].includes(':')) path = symbol[1]
     }
   }
   return { path, line: line && line > 0 ? line : null }
@@ -148,7 +186,8 @@ export function looksLikeFilePath(text: string): boolean {
   if (WEB_OR_OTHER_SCHEME.test(value) || value.startsWith('#') || value.startsWith('//'))
     return false
   const { path } = parseFileRef(value)
-  if (!path || /[<>"'`|*?{}()[\]]/.test(path)) return false
+  // `=` reads as an assignment such as `APP_URL=http://127.0.0.1:5480` or `MODE=A/B/C`.
+  if (!path || /[<>"'`|*?{}()[\]=]/.test(path)) return false
   if (path.startsWith('/') || path.startsWith('~/') || path.startsWith('./')) return true
   if (path.startsWith('../')) return true
   const name = path.split('/').at(-1) ?? ''
