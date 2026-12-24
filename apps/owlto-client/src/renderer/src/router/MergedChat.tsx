@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WorkingDots } from '../app/WorkingDots'
 import { useViewingRemote, useViewingStore } from '../remote/viewing'
-import { ChannelHeading } from './Channels'
+import { ChannelHeading, ConversationHeading } from './Channels'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
@@ -149,7 +149,7 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
     <main className="owlto-chat router-chat router-merged" {...drop.handlers}>
       {drop.over ? <FileDropOverlay /> : null}
       <header className="owlto-topbar router-topbar">
-        {channel ? <ChannelHeading channel={channel} /> : null}
+        {channel ? <ChannelHeading channel={channel} /> : <ConversationHeading />}
       </header>
       <div className="owlto-conversation-column">
         <TimelineFrame

@@ -10,7 +10,9 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   HashIcon,
+  HashtagIcon,
   LaptopIcon,
+  ListIcon,
   PlusIcon
 } from '@renderer/components/ui/icons'
 import {
@@ -47,6 +49,21 @@ export function useCurrentChannel(): Router | null {
 function busiest(states: FleetThreadState[]): FleetThreadState {
   return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
 }
+/**
+ * The busiest state of a device's one conversation: its threads outside channels, which show
+ * their own state on their rows.
+ */
+export function conversationState(threads: {
+  routers: Router[]
+  workers: RouterWorker[]
+}): FleetThreadState {
+  return busiest(
+    threads.routers
+      .filter((r) => !r.channel && !r.channelId)
+      .map((r) => threadState(r, threads.workers))
+  )
+}
+
 /** A channel row shows its busiest thread. */
 function channelState(channel: Router, threads: ChannelGroup['threads']): FleetThreadState {
   return busiest(
@@ -67,14 +84,20 @@ type ChannelGroup = {
   key: string
   name: string
   status: 'online' | 'connecting' | 'offline'
+  /**
+   * The row for the device's own conversation, above its channels: whether the device runs
+   * one conversation, or null for this Mac, whose conversation is the sidebar's first item.
+   */
+  main: { single: boolean } | null
   channels: Router[]
   threads: { routers: Router[]; workers: RouterWorker[] }
 }
 
 /**
- * Every device's channels with paired Macs, grouped by device: this Mac first, then the
- * online Macs by name, then the offline ones. A paired Mac shows only when it runs one
- * conversation and has channels. Null without paired Macs: the list shows this Mac's alone.
+ * Every device with paired Macs, grouped: this Mac first, then the online Macs by name, then
+ * the offline ones. A paired Mac's group opens with its own conversation, then its channels,
+ * so the sidebar reaches every Mac without a device switcher. Null without paired Macs: the
+ * list shows this Mac's channels alone.
  */
 function useChannelGroups(): ChannelGroup[] | null {
   const fleet = useFleetMode()
@@ -84,21 +107,20 @@ function useChannelGroups(): ChannelGroup[] | null {
   return useMemo(() => {
     if (!fleet || !overview || !local) return null
     const others = overview.devices
-      .map((device): ChannelGroup | null => {
-        const threads = remote[device.deviceId]
-        if (!threads?.singleThread) return null
-        const channels = channelsOf(threads.routers)
-        if (!channels.length) return null
+      .map((device): ChannelGroup => {
+        const threads = remote[device.deviceId] ?? { routers: [], workers: [] }
+        const single = remote[device.deviceId]?.singleThread ?? false
         return {
           owner: device.deviceId,
           key: device.deviceId,
           name: device.name,
           status: device.status,
-          channels,
+          main: { single },
+          // A Mac that runs plain threads lists them in its own sidebar, not as channels.
+          channels: single ? channelsOf(threads.routers) : [],
           threads
         }
       })
-      .filter((group): group is ChannelGroup => group !== null)
       .sort(
         (a, b) =>
           Number(a.status === 'offline') - Number(b.status === 'offline') ||
@@ -111,6 +133,7 @@ function useChannelGroups(): ChannelGroup[] | null {
       key: overview.deviceId,
       name: overview.deviceName,
       status: 'online',
+      main: null,
       channels: channelsOf(local.routers),
       threads: local
     }
@@ -149,6 +172,40 @@ function ChannelRow({
       onClick={() => void openChannel(owner, channel.id)}
     >
       <HashIcon size={15} />
+      <span>{name}</span>
+      {state ? <i className={state} aria-hidden /> : null}
+    </button>
+  )
+}
+
+/**
+ * A paired Mac's own conversation, first in its group: it switches the window to that Mac.
+ * A Mac that runs plain threads gets a Threads row that opens its thread list.
+ */
+function DeviceMainRow({ group, disabled }: { group: ChannelGroup; disabled: boolean }) {
+  const { t } = useTranslation()
+  const single = group.main?.single ?? false
+  const shown = useViewingStore((s) => s.deviceId === group.owner)
+  const inChannel = useCurrentChannel() !== null
+  const current = useAppStore((s) => s.view === 'chat') && shown && !inChannel
+  const state = useMemo(
+    () => (single ? conversationState(group.threads) : null),
+    [single, group.threads]
+  )
+  const name = t(single ? 'singleThread.conversation' : 'thread.title')
+  return (
+    <button
+      type="button"
+      className="router-thread router-channel"
+      aria-current={current || undefined}
+      aria-label={state ? t(`thread.state.${state}`, { title: name }) : name}
+      disabled={disabled}
+      onClick={() => {
+        if (viewingDevice() !== group.owner) void useAppStore.getState().viewDevice(group.owner)
+        else useAppStore.getState().newThread()
+      }}
+    >
+      {single ? <HashtagIcon size={15} /> : <ListIcon size={15} />}
       <span>{name}</span>
       {state ? <i className={state} aria-hidden /> : null}
     </button>
@@ -238,7 +295,11 @@ function ChannelGroupList({
     () => group.channels.map((channel) => channelState(channel, group.threads)),
     [group.channels, group.threads]
   )
-  const state = busiest(states)
+  const mainState = useMemo(
+    () => (group.main?.single ? conversationState(group.threads) : null),
+    [group.main, group.threads]
+  )
+  const state = busiest([mainState, ...states])
   const listId = useId()
   return (
     <div className="router-channel-group">
@@ -258,7 +319,7 @@ function ChannelGroupList({
             <i className={state} role="img" aria-label={t(`remote.switcher.${state}`)} />
           ) : null}
         </button>
-        {offline ? null : (
+        {offline || (group.main && !group.main.single) ? null : (
           <IconButton
             size="sm"
             className="router-channel-group-new"
@@ -272,6 +333,7 @@ function ChannelGroupList({
       </div>
       {folded ? null : (
         <div id={listId} className="router-sidebar-list">
+          {group.main ? <DeviceMainRow group={group} disabled={offline} /> : null}
           {group.channels.map((channel, index) => (
             <ChannelRow
               key={channel.id}
@@ -346,6 +408,28 @@ function useShownDeviceName(): string | null {
   return useRemoteStore(
     (s) =>
       (deviceId ? s.overview?.devices.find((d) => d.deviceId === deviceId)?.name : null) ?? null
+  )
+}
+
+/**
+ * The one conversation's name in the top bar while the window shows another Mac, with that
+ * Mac's name: the sidebar has no device switcher in single-thread mode to say where it is.
+ */
+export function ConversationHeading() {
+  const { t } = useTranslation()
+  const device = useShownDeviceName()
+  if (!device) return null
+  return (
+    <div className="router-thread-heading router-channel-heading">
+      <strong>
+        <HashtagIcon size={16} />
+        {t('singleThread.conversation')}
+      </strong>
+      <span className="router-channel-device">
+        <LaptopIcon size={13} />
+        {device}
+      </span>
+    </div>
   )
 }
 
