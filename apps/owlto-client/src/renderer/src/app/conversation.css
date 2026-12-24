@@ -526,3 +526,10 @@
   border-color: var(--owl-field-focus-border);
   box-shadow: var(--owl-field-focus-shadow);
 }
+/* A link to a note that is gone reads muted and struck through. */
+.owlto-markdown .owlto-note-link[data-missing] {
+  color: var(--color-muted-foreground);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  cursor: default;
+}

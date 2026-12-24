@@ -5,8 +5,9 @@ import { CheckIcon, CopyIcon, ExternalLinkIcon } from '@renderer/components/ui/i
 import { AnchoredPopover, type PopoverPoint } from '@renderer/components/ui/popover'
 import { type ComponentProps, type MouseEvent, type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NoteLink } from '../cards/NoteLink'
 import { FileLink, InlineFileCode } from '../files/FileLink'
-import { fileHrefPath } from '../files/remark-file-links'
+import { fileHrefPath, noteHrefId } from '../files/remark-file-links'
 
 const WEB_URL = /^https?:\/\//i
 
@@ -20,7 +21,7 @@ const isMac = () => document.documentElement.dataset.platform === 'darwin'
 /**
  * A Markdown link in agent output. A web link asks first in a popover anchored to the
  * link; Cmd-click (Ctrl-click off macOS) opens it right away. A local file opens in the
- * right sidebar's file viewer. Anything else, including a link still streaming in, is
+ * right sidebar's file viewer, and a link to a note opens that note there. Anything else, including a link still streaming in, is
  * plain text.
  */
 export function MarkdownLink({
@@ -31,6 +32,8 @@ export function MarkdownLink({
   /** False when the surrounding layout already shows the site's icon, as the artifacts list does. */
   siteIcon?: boolean
 }) {
+  const noteId = noteHrefId(href)
+  if (noteId) return <NoteLink noteId={noteId}>{children}</NoteLink>
   const filePath = fileHrefPath(href) ?? (isLocalHref(href) ? href : null)
   if (filePath !== null)
     return (

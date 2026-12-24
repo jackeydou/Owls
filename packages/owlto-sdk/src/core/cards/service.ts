@@ -15,6 +15,7 @@ import {
   type cardCaptureSchema,
   type cardSaveSchema
 } from '../../shared/cards.js'
+import { findByTitle, noteLinkIds, titleKey, wikiLinkTitles } from '../../shared/note-links.js'
 import { OwltoError } from '../app/errors.js'
 import {
   checkNoteAssetFiles,
@@ -79,7 +80,16 @@ export type AgentNoteRead = AgentNoteSummary & {
   filesTruncated?: true
   /** The text of the files asked for, in the order asked. */
   contents?: { path: string; content: string; truncated?: true }[]
+  /** Notes this note links to, in the order the body first links them. */
+  links: AgentNoteLink[]
+  /** Notes whose bodies link to this one, newest change first. */
+  linkedFrom: AgentNoteLink[]
 }
+/** A linked note as read_note names it; `missing` when no live note has that id or title. */
+export type AgentNoteLink =
+  | { noteId: string; title: string }
+  | { noteId: string; missing: true }
+  | { title: string; missing: true }
 
 const summary = (card: Card): AgentNoteSummary => ({
   noteId: card.id,
@@ -88,6 +98,34 @@ const summary = (card: Card): AgentNoteSummary => ({
   created: card.createdAt,
   updated: card.updatedAt
 })
+
+/** A note's links both ways, for read_note. */
+function noteLinks(card: Card, live: Card[]): Pick<AgentNoteRead, 'links' | 'linkedFrom'> {
+  const byId = new Map(live.map((other) => [other.id, other]))
+  const links: AgentNoteLink[] = noteLinkIds(card.body).map((noteId) => {
+    const target = byId.get(noteId)
+    return target ? { noteId, title: target.title } : { noteId, missing: true as const }
+  })
+  for (const title of wikiLinkTitles(card.body)) {
+    const target = findByTitle(live, title)
+    if (!target) links.push({ title, missing: true })
+    else if (!links.some((link) => 'noteId' in link && link.noteId === target.id))
+      links.push({ noteId: target.id, title: target.title })
+  }
+  const key = titleKey(card.title)
+  const linkedFrom = live
+    .filter(
+      (other) =>
+        other.id !== card.id &&
+        (noteLinkIds(other.body).includes(card.id) ||
+          wikiLinkTitles(other.body).some(
+            (title) => titleKey(title) === key && findByTitle(live, title)?.id === card.id
+          ))
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
+    .map((other) => ({ noteId: other.id, title: other.title }))
+  return { links, linkedFrom }
+}
 
 /** A refusal names one kind of problem; the first kind found here is the one reported. */
 const REFUSAL_ORDER: CardRemoveRefusal[] = ['missing', 'not_downloaded', 'changed']
@@ -347,12 +385,14 @@ export class CardService {
           ...(file.truncated ? { truncated: true as const } : {})
         }
       })
+      const live = this.deps.store.cards().filter((other) => other.status === 'active')
       return {
         ...summary(card),
         body: card.body,
         files: listed.files,
         ...(listed.truncated ? { filesTruncated: true as const } : {}),
-        ...(contents.length ? { contents } : {})
+        ...(contents.length ? { contents } : {}),
+        ...noteLinks(card, live)
       }
     } catch (error) {
       throw withoutPaths(error)

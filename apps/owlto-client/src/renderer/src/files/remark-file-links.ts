@@ -1,4 +1,5 @@
 import { isLocalHref } from '@owlto/sdk/shared/file-preview'
+import { noteIdFromUrl } from '@owlto/sdk/shared/note-links'
 import { defaultRemarkPlugins } from 'streamdown'
 import { remarkMathSpans } from '../app/math-spans'
 
@@ -21,15 +22,28 @@ export function fileHrefPath(href: string): string | null {
   }
 }
 
+/** Note links leave the tree as `#owlto-note:<id>`, for the same reason: hardening blocks `owlto:`. */
+export const NOTE_HREF_PREFIX = '#owlto-note:'
+
+/** The note id a rewritten (or a plain `owlto://note/…`) link points at. */
+export function noteHrefId(href: string): string | null {
+  if (href.startsWith(NOTE_HREF_PREFIX))
+    return noteIdFromUrl(`owlto://note/${href.slice(NOTE_HREF_PREFIX.length)}`)
+  return noteIdFromUrl(href)
+}
+
 type MarkdownNode = { type: string; url?: string; children?: MarkdownNode[] }
 
 function rewrite(node: MarkdownNode): void {
-  if ((node.type === 'link' || node.type === 'definition') && node.url && isLocalHref(node.url))
-    node.url = fileHref(node.url)
+  if ((node.type === 'link' || node.type === 'definition') && node.url) {
+    const noteId = noteIdFromUrl(node.url)
+    if (noteId) node.url = `${NOTE_HREF_PREFIX}${noteId}`
+    else if (isLocalHref(node.url)) node.url = fileHref(node.url)
+  }
   for (const child of node.children ?? []) rewrite(child)
 }
 
-/** The remark plugin that marks local file links before hardening runs. */
+/** The remark plugin that marks local file and note links before hardening runs. */
 function remarkFileLinks() {
   return (tree: MarkdownNode) => rewrite(tree)
 }

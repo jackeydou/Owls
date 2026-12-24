@@ -184,7 +184,13 @@ export function CardEditor({ cardId }: { cardId: string }) {
   const card = useCardsStore((s) => s.cards.find((c) => c.id === cardId))
   const filter = useCardsStore((s) => s.filter)
   const boardId = useCardsStore((s) => s.boardId)
-  const { openCard, adoptCard, place } = useCardsStore()
+  const { back, adoptCard, place } = useCardsStore()
+  // Back from a followed link names the note it returns to; otherwise it goes to the list.
+  const backTitle = useCardsStore((s) => {
+    const previous = s.trail.at(-1)
+    return previous ? (s.cards.find((c) => c.id === previous)?.title ?? null) : null
+  })
+  const backLabel = backTitle ? t('cards.backTo', { title: backTitle }) : t('cards.back')
   const projects = useAppStore((s) => s.projects)
   const creating = cardId === NEW_CARD
   const [title, setTitle] = useState(card?.title ?? '')
@@ -214,10 +220,10 @@ export function CardEditor({ cardId }: { cardId: string }) {
         <IconButton
           size="sm"
           className="card-editor-back"
-          label={t('cards.back')}
-          tooltip={t('cards.back')}
+          label={backLabel}
+          tooltip={backLabel}
           icon={<ArrowLeftIcon size={16} />}
-          onClick={() => openCard(null)}
+          onClick={back}
         />
         <span className="card-editor-meta">
           {card ? t('cards.edited', { time: relative(card.updatedAt, now) }) : t('cards.newNote')}

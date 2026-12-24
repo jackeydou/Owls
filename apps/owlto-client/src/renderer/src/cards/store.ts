@@ -45,6 +45,8 @@ type State = {
   boardId: string | null
   /** The card open in the editor panel. */
   openCardId: string | null
+  /** Notes left by following links, oldest first; Back returns to the last one. */
+  trail: string[]
   /** Bumps each time a card is opened, so the editor starts fresh; adopting a new card's id keeps it. */
   editorSession: number
   /** Cards picked to send, in the order they were picked. */
@@ -61,6 +63,10 @@ type State = {
   setFilter(filter: Partial<CardFilter>): void
   showBoard(boardId: string | null): void
   openCard(cardId: string | null): void
+  /** Opens a linked note, keeping the open one to come back to. */
+  followLink(cardId: string): void
+  /** Back from a followed link to the note before it; with none, closes the editor. */
+  back(): void
   /** Points the open editor at the card it just created, without reopening it. */
   adoptCard(cardId: string): void
   toggleSelected(cardId: string): void
@@ -108,6 +114,7 @@ export const useCardsStore = create<State>((set, get) => {
     filter: { tag: null, query: '' },
     boardId: null,
     openCardId: null,
+    trail: [],
     editorSession: 0,
     selected: [],
     capturing: null,
@@ -136,6 +143,7 @@ export const useCardsStore = create<State>((set, get) => {
           state.openCardId && (state.openCardId === NEW_CARD || live.has(state.openCardId))
             ? state.openCardId
             : null,
+        trail: state.trail.filter((id) => live.has(id)),
         deleting: pruneDeleting(state.deleting, live),
         boardId:
           state.boardId && boards.some((board) => board.id === state.boardId) ? state.boardId : null
@@ -144,7 +152,23 @@ export const useCardsStore = create<State>((set, get) => {
     setFilter: (filter) => set((state) => ({ filter: { ...state.filter, ...filter } })),
     showBoard: (boardId) => set({ boardId }),
     openCard: (openCardId) =>
-      set((state) => ({ openCardId, editorSession: state.editorSession + 1 })),
+      set((state) => ({ openCardId, trail: [], editorSession: state.editorSession + 1 })),
+    followLink: (cardId) =>
+      set((state) => {
+        if (state.openCardId === cardId) return {}
+        const from = state.openCardId && state.openCardId !== NEW_CARD ? state.openCardId : null
+        return {
+          openCardId: cardId,
+          trail: from ? [...state.trail, from] : [],
+          editorSession: state.editorSession + 1
+        }
+      }),
+    back: () =>
+      set((state) => ({
+        openCardId: state.trail.at(-1) ?? null,
+        trail: state.trail.slice(0, -1),
+        editorSession: state.editorSession + 1
+      })),
     adoptCard: (openCardId) => set({ openCardId }),
     toggleSelected: (cardId) =>
       set((state) => ({
@@ -187,7 +211,8 @@ export const useCardsStore = create<State>((set, get) => {
         deleting: mine(state) ? settleDeleting(cardIds, result) : state.deleting,
         cards: state.cards.filter((card) => !gone.has(card.id)),
         selected: state.selected.filter((id) => !gone.has(id)),
-        openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId
+        openCardId: state.openCardId && gone.has(state.openCardId) ? null : state.openCardId,
+        trail: state.trail.filter((id) => !gone.has(id))
       }))
       await get().load()
       return result.stopped === null

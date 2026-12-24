@@ -2,13 +2,27 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown'
 import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
-import { type Ref, useEffect, useImperativeHandle, useRef } from 'react'
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { resolveNoteLink } from '../note-links'
+import { useCardsStore } from '../store'
 import { noteDirectiveNote, noteDirectivePreview } from './directive-widget'
 import { toggleInlineMark } from './format-commands'
 import { markdownLivePreview } from './live-preview'
 import { mathPreview } from './math-widget'
 import { mermaidPreview } from './mermaid-widget'
+import { NoteLinkPicker, type OpenPicker } from './NoteLinkPicker'
+import {
+  insertNoteLink,
+  linkQuery,
+  noteLinks,
+  notesChanged,
+  type PickerKeys
+} from './note-link-widget'
 import './note-editor.css'
+
+const samePicker = (a: OpenPicker | null, b: OpenPicker | null) =>
+  a === b ||
+  (a !== null && b !== null && a.query === b.query && a.x === b.x && a.y === b.y && a.top === b.top)
 
 export type NoteBodyEditorHandle = { focus: () => void }
 
@@ -43,6 +57,8 @@ export function NoteBodyEditor({
   changed.current = onChange
   const seed = useRef({ value, maxLength, label, hint, noteId })
   const noteSlot = useRef(new Compartment())
+  const [picker, setPicker] = useState<OpenPicker | null>(null)
+  const pickerKeys = useRef<PickerKeys>(() => false)
 
   useImperativeHandle(ref, () => ({
     focus: () => {
@@ -69,6 +85,10 @@ export function NoteBodyEditor({
           noteDirectivePreview,
           mathPreview,
           mermaidPreview,
+          noteLinks(
+            () => (target) => resolveNoteLink(useCardsStore.getState().cards, target) !== null,
+            () => pickerKeys.current
+          ),
           EditorView.lineWrapping,
           placeholder(initial.hint),
           EditorView.contentAttributes.of({ 'aria-label': initial.label, spellcheck: 'false' }),
@@ -86,12 +106,22 @@ export function NoteBodyEditor({
           ]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) changed.current(update.state.doc.toString())
+            const query = update.view.hasFocus ? linkQuery(update.state) : null
+            const at = query ? update.view.coordsAtPos(query.from) : null
+            const next =
+              query && at ? { query: query.query, x: at.left, y: at.bottom, top: at.top } : null
+            setPicker((prev) => (samePicker(prev, next) ? prev : next))
           })
         ]
       })
     })
     view.current = editor
+    // A note added, renamed, or deleted elsewhere changes which links reach a note.
+    const offCards = useCardsStore.subscribe((state, prev) => {
+      if (state.cards !== prev.cards) editor.dispatch({ effects: notesChanged.of(null) })
+    })
     return () => {
+      offCards()
       editor.destroy()
       view.current = null
     }
@@ -103,5 +133,19 @@ export function NoteBodyEditor({
     })
   }, [noteId])
 
-  return <div ref={host} className="note-body-editor" />
+  return (
+    <>
+      <div ref={host} className="note-body-editor" />
+      {picker ? (
+        <NoteLinkPicker
+          picker={picker}
+          exclude={noteId}
+          keys={pickerKeys}
+          onPick={(note) => {
+            if (view.current) insertNoteLink(view.current, note)
+          }}
+        />
+      ) : null}
+    </>
+  )
 }

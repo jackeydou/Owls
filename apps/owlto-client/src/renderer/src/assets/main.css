@@ -872,7 +872,9 @@
   }
 
   .markdown-body
-    a[href]:not([data-owlto-local-file="true"]):not([data-owlto-web-link="true"])::before,
+    a[href]:not([data-owlto-local-file="true"]):not([data-owlto-web-link="true"]):not(
+      [data-owlto-note-link="true"]
+    )::before,
   .markdown-body button[data-streamdown="link"]::before {
     position: absolute;
     /* Center on the first line box, whatever line-height the surrounding text uses. */
@@ -891,7 +893,8 @@
     text-underline-offset: 2px;
   }
 
-  .markdown-body .owlto-markdown-local-file-icon {
+  .markdown-body .owlto-markdown-local-file-icon,
+  .markdown-body .owlto-note-link-icon {
     position: absolute;
     top: 0.25em;
     left: 0;
