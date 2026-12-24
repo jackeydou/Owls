@@ -639,6 +639,17 @@ export const HashIcon = createIcon(
     <path d="M10.75 2.25 L9.25 13.75" />
   </g>
 )
+/** The all-in-one conversation of single-thread mode: a hash drawn a little wider than HashIcon's. */
+export const HashtagIcon = createIcon(
+  'Hashtag',
+  'outline',
+  <g>
+    <path d="M2.75 6 L13.25 6" />
+    <path d="M2.75 10 L13.25 10" />
+    <path d="M7 2.25 L5.75 13.75" />
+    <path d="M10.25 2.25 L9 13.75" />
+  </g>
+)
 export const TagIcon = createIcon(
   'Tag',
   'outline',
