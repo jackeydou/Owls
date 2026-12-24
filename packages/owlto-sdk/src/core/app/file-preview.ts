@@ -59,18 +59,35 @@ async function probe(path: string): Promise<'found' | 'missing' | 'denied'> {
 }
 
 /**
- * The absolute path a reference names. An absolute or `~` path stands as written; a relative
- * one is tried under each base folder in order. The first that exists wins; one the OS would
- * not check (`denied`) is kept only in case no later base has the file, so a folder without
- * search permission in an early base cannot hide a readable file in a later one.
+ * A folder that is gone and where its files are now, such as a removed worker's worktree
+ * and the same place in the project's own checkout.
+ */
+export type MovedFolder = { from: string; to: string }
+
+/**
+ * The absolute path a reference names. An absolute or `~` path stands as written, unless it
+ * is missing and inside a moved folder, where it is tried at the folder's new place. A
+ * relative one is tried under each base folder in order. The first that exists wins; one
+ * the OS would not check (`denied`) is kept only in case no later base has the file, so a
+ * folder without search permission in an early base cannot hide a readable file in a later one.
  */
 export async function resolveFileRef(
   ref: string,
-  bases: readonly string[]
+  bases: readonly string[],
+  moved: readonly MovedFolder[] = []
 ): Promise<{ path: string; line: number | null } | null> {
   const parsed = parseFileRef(ref)
   const path = expandHome(parsed.path)
-  if (isAbsolute(path)) return { path: normalizePath(path), line: parsed.line }
+  if (isAbsolute(path)) {
+    const written = normalizePath(path)
+    if ((await probe(written)) !== 'missing') return { path: written, line: parsed.line }
+    for (const folder of moved) {
+      if (!isWithin(written, folder.from)) continue
+      const candidate = normalizePath(join(folder.to, relative(folder.from, written)))
+      if ((await probe(candidate)) === 'found') return { path: candidate, line: parsed.line }
+    }
+    return { path: written, line: parsed.line }
+  }
   let denied: string | null = null
   for (const base of bases) {
     const candidate = normalizePath(join(base, path))
@@ -183,6 +200,31 @@ function textOf(data: Buffer, cut: boolean): { text: string; truncated: boolean 
 /** Finds the worker preview a file is, by the resolved path of the file actually open. */
 export type TaskPreviewLookup = (realPath: string) => Promise<TaskPreview | null>
 
+/** Where the viewer looks beyond the bases and roots. */
+export type PreviewOptions = {
+  /** Places read only through a resolved anchor; see `containingRoot`. */
+  reserved?: readonly string[]
+  /** Folders that are gone, tried at their new place for an absolute path inside them. */
+  moved?: readonly MovedFolder[]
+}
+
+/**
+ * Whether the viewer would open what a reference names: it is found under a base (or as
+ * written) and lies under a root. Only checks, reads nothing, so a message can show the
+ * references that open as links and leave the rest as plain code.
+ */
+export async function fileRefOpens(
+  ref: string,
+  bases: readonly string[],
+  roots: readonly PreviewRoot[],
+  options: PreviewOptions = {}
+): Promise<boolean> {
+  const { reserved = [], moved = [] } = options
+  const resolved = await resolveFileRef(ref, bases, moved)
+  if (!resolved || (await probe(resolved.path)) !== 'found') return false
+  return (await containingRoot(resolved.path, roots, reserved)) !== null
+}
+
 /**
  * Reads the file or folder a reference names for the viewer, once it is found under one
  * of the bases (for a relative path) and checked to be under one of the roots. A file is
@@ -193,10 +235,10 @@ export async function previewFileRef(
   ref: string,
   bases: readonly string[],
   roots: readonly PreviewRoot[],
-  options: { lookup?: TaskPreviewLookup | null; reserved?: readonly string[] } = {}
+  options: PreviewOptions & { lookup?: TaskPreviewLookup | null } = {}
 ): Promise<FilePreviewResult> {
-  const { lookup = null, reserved = [] } = options
-  const resolved = await resolveFileRef(ref, bases)
+  const { lookup = null, reserved = [], moved = [] } = options
+  const resolved = await resolveFileRef(ref, bases, moved)
   if (!resolved) return { status: 'missing', ref }
   const present = await probe(resolved.path)
   if (present === 'missing') return { status: 'missing', ref }

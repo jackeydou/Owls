@@ -1,6 +1,7 @@
 import { type FileBase, looksLikeFilePath } from '@owlto/sdk/shared/file-preview'
 import { type ComponentProps, createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useFileRefOpens } from './ref-check'
 import { useFilesStore } from './store'
 
 /**
@@ -34,18 +35,25 @@ export function FileLink({
   )
 }
 
-/** Inline code that reads as a file path, such as `src/main/app/ipc.ts:134`, becomes a FileLink. */
+/**
+ * Inline code that reads as a file path, such as `src/main/app/ipc.ts:134`, becomes a FileLink
+ * once the viewer is known to open it; names that open nothing, such as a file in a container
+ * or an API route, stay plain code.
+ */
 export function InlineFileCode({ children, className, node: _node, ...rest }: InlineCodeProps) {
   const text = typeof children === 'string' ? children : null
-  if (text === null || !looksLikeFilePath(text))
+  const candidate = text !== null && looksLikeFilePath(text) ? text : null
+  const base = useContext(FileBaseContext)
+  const opens = useFileRefOpens(candidate, base)
+  if (candidate === null || !opens)
     return (
       <code className={className} {...rest}>
         {children}
       </code>
     )
   return (
-    <FileLink path={text} className="owlto-file-code">
-      <code className={className}>{text}</code>
+    <FileLink path={candidate} className="owlto-file-code">
+      <code className={className}>{candidate}</code>
     </FileLink>
   )
 }

@@ -92,6 +92,7 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
     openInApps: () => t.invoke('owlto:open-in-apps'),
     openWorkerIn: (input) => t.invoke('owlto:open-worker-in', input),
     previewFile: (input) => t.invoke('owlto:file-preview', input),
+    checkFileRefs: (input) => t.invoke('owlto:file-refs-check', input),
     openFileIn: (input) => t.invoke('owlto:open-file-in', input),
     routerProviders: () => t.invoke('owlto:router-providers'),
     setRouterKey: (input) => t.invoke('owlto:router-set-key', input),

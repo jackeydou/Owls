@@ -3,7 +3,7 @@ import type { AppEvent, AppSnapshot, Reply, Router, ThreadItem } from './app.js'
 import { deviceIdSchema, respondSchema } from './app.js'
 import { ATTACHMENT_MAX_BYTES, type Attachment, stageAttachmentSchema } from './attachments.js'
 import type { FilePreviewResult } from './file-preview.js'
-import { fileTargetSchema } from './file-preview.js'
+import { fileRefsCheckSchema, fileTargetSchema } from './file-preview.js'
 import {
   type PeerAskSummary,
   type PeerLink,
@@ -372,6 +372,8 @@ export const remoteMethodSchemas = {
   dropPendingMessage: pendingMessageActionSchema,
   respond: respondSchema,
   previewFile: fileTargetSchema,
+  /** Added with checked file links: an older host answers it as an unknown method. */
+  checkFileRefs: fileRefsCheckSchema,
   resolvePeerAsk: resolvePeerAskSchema,
   /** Added after the first beta: an older host answers it as an unknown method. */
   peerAsks: z.undefined(),
@@ -404,6 +406,7 @@ export type RemoteResults = {
   dropPendingMessage: void
   respond: void
   previewFile: FilePreviewResult
+  checkFileRefs: boolean[]
   resolvePeerAsk: null
   peerAsks: PeerAskSummary[]
   createChannel: Router

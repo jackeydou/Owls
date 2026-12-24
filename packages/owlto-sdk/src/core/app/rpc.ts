@@ -25,7 +25,7 @@ import {
   cardSaveSchema
 } from '../../shared/cards.js'
 import { feedbackInputSchema } from '../../shared/feedback.js'
-import { fileTargetSchema } from '../../shared/file-preview.js'
+import { fileRefsCheckSchema, fileTargetSchema } from '../../shared/file-preview.js'
 import { gitHubTokenSchema } from '../../shared/github.js'
 import {
   memoryCategoryActionSchema,
@@ -245,6 +245,7 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
     if (confirmed) host.removeWorker(request)
   })
   handle('file-preview', (input) => host.previewFile(fileTargetSchema.parse(input)))
+  handle('file-refs-check', (input) => host.checkFileRefs(fileRefsCheckSchema.parse(input)))
   handle('router-providers', () => host.routerProviders())
   handle('router-set-key', (input) => host.setRouterKey(setRouterKeySchema.parse(input)))
   handle('router-remove-key', (input) => host.removeRouterKey(owltoProviderSchema.parse(input)))

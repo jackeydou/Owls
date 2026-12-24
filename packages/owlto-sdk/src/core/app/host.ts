@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import type { z } from 'zod'
 import type { AgentLatestVersions } from '../../shared/agent-updates.js'
 import type {
@@ -41,7 +41,12 @@ import type {
   cardSaveSchema
 } from '../../shared/cards.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from '../../shared/feedback.js'
-import type { FileBase, FilePreviewResult, FileTarget } from '../../shared/file-preview.js'
+import type {
+  FileBase,
+  FilePreviewResult,
+  FileRefsCheck,
+  FileTarget
+} from '../../shared/file-preview.js'
 import type { GitHubAccount } from '../../shared/github.js'
 import type {
   MemoryCategoryAction,
@@ -70,6 +75,7 @@ import type {
   RenameThread,
   ResolveBatch,
   RouterProviderInfo,
+  RouterWorker,
   SendRouterMessage,
   SetRouterKey,
   ThreadItemsRequest,
@@ -101,7 +107,13 @@ import { AgentVersionChecker, runAgentUpdate } from './agent-versions.js'
 import { AttachmentStore } from './attachments.js'
 import { atOrUnder } from './contained-file.js'
 import { OwltoError } from './errors.js'
-import { containingRoot, type PreviewRoot, previewFileRef } from './file-preview.js'
+import {
+  containingRoot,
+  fileRefOpens,
+  type MovedFolder,
+  type PreviewRoot,
+  previewFileRef
+} from './file-preview.js'
 import type { UserProfile } from './profile.js'
 import { cloneGitHubProject, createQuickProject } from './project-sources.js'
 import {
@@ -487,13 +499,25 @@ export class OwltoHost {
    * resolves again. When the root is missing or redirected there is no anchor, so nothing
    * there can be read, rather than an overlapping project taking over.
    */
-  private async previewScope(): Promise<{ roots: PreviewRoot[]; reserved: string[] }> {
-    const { projects, sessions } = this.snapshot()
+  private async previewScope(): Promise<{
+    roots: PreviewRoot[]
+    reserved: string[]
+    moved: MovedFolder[]
+  }> {
+    const { projects, sessions, workers } = this.snapshot()
     const workspace = this.workspaceFolder()
+    const live = new Set(sessions.map((s) => s.id))
+    // A removed worker's worktree stays while it has uncommitted changes; once it is gone,
+    // a path in it is looked up at the same place in the project's own checkout.
+    const former = workers
+      .filter((w) => !live.has(w.sessionId))
+      .flatMap((w) => (w.workspace.kind === 'worktree' ? [w.workspace] : []))
+      .sort((a, b) => a.path.localeCompare(b.path))
     const own: PreviewRoot[] = [
       ...projects.map((p) => ({ path: p.path, name: p.name })),
       { path: workspace, name: basename(workspace) || workspace },
-      ...sessions.map((s) => ({ path: s.cwd, name: basename(s.cwd) || s.cwd }))
+      ...sessions.map((s) => ({ path: s.cwd, name: basename(s.cwd) || s.cwd })),
+      ...former.map((w) => ({ path: w.path, name: basename(w.path) || w.path }))
     ]
     const location = this.router?.artifactsLocation() ?? null
     const roots: PreviewRoot[] = []
@@ -503,7 +527,8 @@ export class OwltoHost {
     if (artifacts) roots.push({ path: artifacts, name: basename(artifacts), resolved: true })
     const skill = this.miniappSkillFolder()
     if (skill) roots.push({ path: skill, name: MINIAPP_SKILL_NAME })
-    return { roots, reserved: location ? [location] : [] }
+    const moved = former.map((w) => ({ from: w.path, to: w.repo }))
+    return { roots, reserved: location ? [location] : [], moved }
   }
   /** The bundled mini app skill's folder, readable in the viewer while mini apps are on. */
   private miniappSkillFolder(): string | null {
@@ -517,24 +542,57 @@ export class OwltoHost {
       const skill = this.miniappSkillFolder()
       return skill ? [skill] : []
     }
-    if (base.kind === 'file') return [dirname(base.path)]
-    if (base.kind === 'worker') return [this.workerFolder(base)]
+    if (base.kind === 'file')
+      return [
+        ...new Set([dirname(base.path), ...(base.parent ? this.previewBases(base.parent) : [])])
+      ]
     const { workers, sessions, projects } = this.snapshot()
+    const cwds = new Map(sessions.map((s) => [s.id, s.cwd]))
+    if (base.kind === 'worker') {
+      const worker = workers.find((w) => w.id === base.workerId && w.routerId === base.routerId)
+      return worker ? this.workerFolders(worker, cwds.get(worker.sessionId), projects) : []
+    }
+    // Removed workers come after the others: their kept worktrees, then their projects.
+    const removed = (w: RouterWorker) => Number(w.status === 'removed')
     const folders = workers
-      .filter((w) => w.routerId === base.routerId && w.status !== 'removed')
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((w) => sessions.find((s) => s.id === w.sessionId)?.cwd)
-      .filter((cwd): cwd is string => typeof cwd === 'string')
+      .filter((w) => w.routerId === base.routerId)
+      .sort((a, b) => removed(a) - removed(b) || b.updatedAt.localeCompare(a.updatedAt))
+      .flatMap((w) => this.workerFolders(w, cwds.get(w.sessionId), projects))
     return [...new Set([...folders, this.workspaceFolder(), ...projects.map((p) => p.path)])]
+  }
+  /**
+   * The folders a worker's files are in: the folder it works in, or once it is removed, its
+   * worktree if it was kept and then the same folder in the project's own checkout.
+   */
+  private workerFolders(
+    worker: RouterWorker,
+    cwd: string | undefined,
+    projects: readonly { id: string; path: string }[]
+  ): string[] {
+    if (cwd) return [cwd]
+    const { workspace } = worker
+    if (workspace.kind === 'worktree')
+      return [workspace.cwd, join(workspace.repo, relative(workspace.path, workspace.cwd))]
+    const project = projects.find((p) => p.id === worker.projectId)
+    return [project?.path ?? this.workspaceFolder()]
   }
   /** A file a message points at, read for the viewer; a worker's preview artifact says so. */
   async previewFile(target: FileTarget): Promise<FilePreviewResult> {
     const router = this.router
-    const { roots, reserved } = await this.previewScope()
+    const { roots, reserved, moved } = await this.previewScope()
     return previewFileRef(target.ref, this.previewBases(target.base), roots, {
       lookup: router ? (realPath) => router.taskPreview(realPath) : null,
-      reserved
+      reserved,
+      moved
     })
+  }
+  /** Which of a message's references the viewer would open, in the order given. */
+  async checkFileRefs(input: FileRefsCheck): Promise<boolean[]> {
+    const { roots, reserved, moved } = await this.previewScope()
+    const bases = this.previewBases(input.base)
+    return Promise.all(
+      input.refs.map((ref) => fileRefOpens(ref, bases, roots, { reserved, moved }))
+    )
   }
   /** The path of a previewed file once it is checked to be under a root, for opening elsewhere. */
   async previewedPath(path: string): Promise<string> {

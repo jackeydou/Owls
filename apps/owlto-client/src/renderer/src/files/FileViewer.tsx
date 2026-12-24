@@ -1,4 +1,4 @@
-import type { FilePreview } from '@owlto/sdk/shared/file-preview'
+import type { FileBase, FilePreview } from '@owlto/sdk/shared/file-preview'
 import type { OpenInApp } from '@owlto/sdk/shared/open-in'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
@@ -279,10 +279,13 @@ function TaskPreviewFrame({
 
 function PreviewBody({
   preview,
+  opener,
   source,
   task
 }: {
   preview: FilePreview
+  /** Where the file was opened from, which links inside it are also looked up under. */
+  opener: FileBase
   source: boolean
   task: PreviewSwitch | null
 }) {
@@ -323,7 +326,7 @@ function PreviewBody({
         </p>
       ) : null}
       {MARKDOWN.test(preview.name) && !source ? (
-        <FileMarkdown text={body.text} path={preview.path} />
+        <FileMarkdown text={body.text} path={preview.path} opener={opener} />
       ) : (
         <CodeView text={body.text} line={preview.line} />
       )}
@@ -368,7 +371,13 @@ function TabBody({
       </div>
     )
   return result ? (
-    <PreviewBody key={result.preview.path} preview={result.preview} source={source} task={task} />
+    <PreviewBody
+      key={result.preview.path}
+      preview={result.preview}
+      opener={tab.target.base}
+      source={source}
+      task={task}
+    />
   ) : null
 }
 

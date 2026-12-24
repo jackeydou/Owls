@@ -46,7 +46,7 @@ import {
 import { deviceIconSchema } from './device-icons.js'
 import { handoffItemSchema } from './devices.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from './feedback.js'
-import type { FilePreviewResult, FileTarget, OpenFileIn } from './file-preview.js'
+import type { FilePreviewResult, FileRefsCheck, FileTarget, OpenFileIn } from './file-preview.js'
 import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
 import {
   defaultMemorySettings,
@@ -900,6 +900,8 @@ export interface OwltoAPI {
   openWorkerIn(input: OpenWorkerIn): Promise<Reply<void>>
   /** Reads a file a message points at for the right sidebar's file viewer. */
   previewFile(input: FileTarget): Promise<Reply<FilePreviewResult>>
+  /** Which references in a message the file viewer would open, so only those show as links. */
+  checkFileRefs(input: FileRefsCheck): Promise<Reply<boolean[]>>
   /** Opens a previewed file in an installed app; Finder reveals it in its folder. */
   openFileIn(input: OpenFileIn): Promise<Reply<void>>
   routerProviders(): Promise<Reply<RouterProviderInfo[]>>
