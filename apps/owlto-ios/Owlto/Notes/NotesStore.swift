@@ -78,6 +78,12 @@ final class NotesStore {
 
   func note(_ url: URL) -> NoteItem? { items[url] }
 
+  /// The file of the note with this id, as its frontmatter names it. With copies that share
+  /// an id, the one changed most recently.
+  func noteURL(id: String) -> URL? {
+    notes.first { $0.file?.id == id }?.url
+  }
+
   /// Finds the container and starts watching the folder. Calling it again after iCloud was
   /// unavailable checks again (the user may have signed in meanwhile).
   func start() async {

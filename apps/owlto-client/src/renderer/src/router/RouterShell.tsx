@@ -131,7 +131,7 @@ function stepBack() {
     // Escape in a note's fields leaves the field, so an unsaved edit is not closed away.
     const focused = document.activeElement
     if (focused instanceof HTMLElement && focused.closest('.card-editor')) return focused.blur()
-    return cards.openCard(null)
+    return cards.back()
   }
   if (view === 'cards') {
     if (cards.selected.length) cards.setSelected([])

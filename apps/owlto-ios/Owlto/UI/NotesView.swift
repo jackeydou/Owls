@@ -32,9 +32,19 @@ struct NotesView: View {
         }
     }
     .task { await store.start() }
+    // A tapped note link waits here until the notes are listed.
+    .onChange(of: nav.openNote, initial: true) { openLinkedNote() }
+    .onChange(of: store.notes) { openLinkedNote() }
     .onChange(of: nav.newNoteTick) {
       if store.state == .ready { composing = true }
     }
+  }
+
+  private func openLinkedNote() {
+    guard let id = nav.openNote, store.state != .loading else { return }
+    nav.openNote = nil
+    guard let url = store.noteURL(id: id) else { return }
+    path.append(NoteRoute(url: url))
   }
 
   @ViewBuilder

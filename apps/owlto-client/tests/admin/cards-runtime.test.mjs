@@ -739,6 +739,35 @@ test('an agent lists notes by tag or words and reads one whole', (t) => {
   assert.throws(() => service.readForAgent('c_gone'), { code: 'request_unavailable' })
 })
 
+test('read_note names the notes a note links to and the notes that link to it', (t) => {
+  const { service } = setup(t)
+  const plan = add(service, 'Trip plan')
+  const hotel = add(service, 'Hotel', `Booked for the [trip](owlto://note/${plan.id}).`)
+  const gone = 'c_0123456789ab'
+  service.save({
+    action: 'update',
+    id: plan.id,
+    title: 'Trip plan',
+    body: [
+      `See [where we stay](owlto://note/${hotel.id}) and [old](owlto://note/${gone}).`,
+      `Again [hotel](owlto://note/${hotel.id}), then [[hotel]] and [[Packing list]].`,
+      '`[code](owlto://note/c_aaaaaaaaaaaa)` is an example, not a link.'
+    ].join('\n'),
+    tags: [],
+    projectId: null
+  })
+  const read = service.readForAgent(plan.id)
+  assert.deepEqual(read.links, [
+    { noteId: hotel.id, title: 'Hotel' },
+    { noteId: gone, missing: true },
+    { title: 'Packing list', missing: true }
+  ])
+  assert.deepEqual(read.linkedFrom, [{ noteId: hotel.id, title: 'Hotel' }])
+  assert.deepEqual(service.readForAgent(hotel.id).linkedFrom, [
+    { noteId: plan.id, title: 'Trip plan' }
+  ])
+})
+
 test('a note iCloud has not downloaded stays, with its name and its board place', (t) => {
   const { service, store, notes } = setup(t)
   const card = add(service, 'Trip', 'pack')

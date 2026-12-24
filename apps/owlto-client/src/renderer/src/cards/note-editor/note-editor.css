@@ -227,3 +227,23 @@
 .note-body-editor .cm-md-math-block .katex-display {
   margin: 0;
 }
+
+/* A link to another note; a note that is gone reads muted and struck through. */
+.note-body-editor .cm-md-note-link {
+  cursor: pointer;
+}
+.note-body-editor .cm-md-note-link-missing,
+.note-body-editor .cm-md-note-link-missing .cm-md-link {
+  color: var(--color-muted-foreground);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/* The `[[` picker floats over the page at the caret, outside the sidebar's scroll box. */
+.router-mentions.note-link-picker {
+  position: fixed;
+  z-index: 90;
+  bottom: auto;
+  width: 320px;
+  -webkit-app-region: no-drag;
+}

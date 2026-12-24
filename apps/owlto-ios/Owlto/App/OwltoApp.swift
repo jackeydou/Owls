@@ -46,6 +46,14 @@ struct RootView: View {
       .id(skin)
       .environment(\.skin, skin)
       .environment(nav)
+      // A link to a note, in a message or in another note, opens it on Notes.
+      .environment(\.openURL, OpenURLAction { url in
+        guard let id = NoteLink.noteId(from: url) else { return .systemAction }
+        guard notesTab else { return .discarded }
+        nav.tab = .notes
+        nav.openNote = id
+        return .handled
+      })
       .onChange(of: colorMode, initial: true) { _, mode in mode.apply() }
       .onChange(of: notesTab, initial: true) { _, on in
         if !on && nav.tab == .notes { nav.tab = .threads }

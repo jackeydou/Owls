@@ -1,0 +1,1 @@
+- Notes: link one note to another with [[ in the note editor; links open the note in the sidebar from notes and messages on Mac and iOS, and agents can write and follow them.

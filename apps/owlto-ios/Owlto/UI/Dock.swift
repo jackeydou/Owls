@@ -14,6 +14,8 @@ final class AppNav {
   var openThread: ThreadRoute?
   /// A single-thread Mac's channel to open on Threads, picked in the devices sheet.
   var openChannel: ChannelRoute?
+  /// A note to open on Notes, by id, from a link tapped in a message or another note.
+  var openNote: String?
   /// A thread is being created on the Mac; the dock's button spins meanwhile.
   var creatingThread = false
 }
