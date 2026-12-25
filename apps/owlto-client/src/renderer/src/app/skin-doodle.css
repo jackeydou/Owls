@@ -248,16 +248,14 @@ html[data-skin="doodle"] :is(.ProseMirror, textarea, input) {
   caret-color: var(--doodle-coral);
 }
 
-/* Markdown code. */
+/* Markdown code is set apart by its background alone, never an outline. */
 html[data-skin="doodle"] .owlto-markdown :not(pre) > code {
-  border: var(--doodle-border-thin);
   border-radius: var(--owl-radius-sm);
-  background: var(--doodle-card);
+  background: var(--doodle-tint);
   font-family: var(--font-mono);
 }
-html[data-skin="doodle"] .owlto-markdown pre {
-  border: var(--doodle-border);
-  box-shadow: var(--doodle-shadow);
+html[data-skin="doodle"] .owlto-markdown [data-streamdown="code-block"] {
+  background: color-mix(in srgb, var(--doodle-tint) 60%, var(--doodle-bg));
 }
 
 /* Keep Button's native press feedback and variant colors. */
@@ -272,16 +270,17 @@ html[data-skin="doodle"]
   border-radius: 9px 7px 10px 8px / 8px 10px 7px 9px;
   box-shadow: var(--doodle-shadow-sm);
 }
-html[data-skin="doodle"] :is([data-variant="default"], .router-editor-send) {
+html[data-skin="doodle"] [data-variant="default"] {
   background-color: var(--color-accent);
   background-image: var(--doodle-grain);
   background-size: 180px 180px;
   color: var(--color-accent-foreground);
 }
-html[data-skin="doodle"] .router-editor-send kbd {
-  color: inherit;
+/* Single-thread mode's Send stays round. */
+html[data-skin="doodle"] .inbox-composer .owlto-send {
+  border-radius: 50%;
 }
-html[data-skin="doodle"] :is([data-variant="default"], .router-editor-send):hover:not(:disabled) {
+html[data-skin="doodle"] [data-variant="default"]:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--color-accent) 88%, var(--doodle-ink));
 }
 html[data-skin="doodle"] [data-variant="destructive"] {
