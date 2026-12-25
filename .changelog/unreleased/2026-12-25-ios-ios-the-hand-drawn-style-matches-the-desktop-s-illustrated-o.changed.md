@@ -1,0 +1,1 @@
+- iOS: The Hand-drawn style matches the desktop's illustrated owls and paper colors, and the Night Shift style is removed; phones using it switch to Standard. (#401)

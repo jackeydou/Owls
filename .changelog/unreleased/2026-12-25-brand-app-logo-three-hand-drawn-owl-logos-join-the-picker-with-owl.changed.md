@@ -1,0 +1,1 @@
+- App logo: Three hand-drawn owl logos join the picker, with Owl Circle as the new default on macOS and iOS; the three Trio logos are gone, and anyone using one moves to Owl Circle. (#401)
