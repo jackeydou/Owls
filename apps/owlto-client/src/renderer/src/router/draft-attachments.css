@@ -323,7 +323,7 @@ button.draft-attachment-body:active {
   }
 }
 
-/* Doodle skin: tiles get ink outlines and a hard shadow, the drop target a thick dashed ink line. */
+/* Hand-drawn skin */
 html[data-skin="doodle"] .draft-attachment-body {
   border: var(--doodle-border-thin);
   background: var(--doodle-card);
@@ -355,8 +355,7 @@ html[data-skin="doodle"] .file-drop-card {
 html[data-skin="doodle"] .file-drop-card strong {
   font-family: var(--doodle-display);
   font-size: var(--owl-text-base);
-  font-style: italic;
-  font-weight: 700;
+  font-weight: 600;
 }
 html[data-skin="doodle"] .file-drop-icon {
   border: var(--doodle-border-thin);

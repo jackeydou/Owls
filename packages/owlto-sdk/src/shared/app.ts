@@ -413,10 +413,7 @@ export const defaultLayoutSettings: LayoutSettings = {
   threadDevices: null,
   channelGroups: {}
 }
-/**
- * The app's look: `standard`, or `doodle`, the hand-drawn style of the Owlto website.
- * A skin changes only colors, borders, shadows, and fonts, never the layout.
- */
+/** The hand-drawn skin keeps the original `doodle` preference across upgrades. */
 export const skinSchema = z.enum(['standard', 'doodle'])
 export type Skin = z.infer<typeof skinSchema>
 export const guideSchema = z

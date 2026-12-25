@@ -1,0 +1,1 @@
+- Appearance: The Hand-drawn style replaces Doodle with illustrated owl avatars, warm paper and midnight blue themes, and typing animations that respect reduced motion. (#400)

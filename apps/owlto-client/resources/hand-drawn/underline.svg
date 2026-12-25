@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 24" preserveAspectRatio="none">
+  <filter id="chalk"><feTurbulence baseFrequency=".35" numOctaves="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="3"/></filter>
+  <g filter="url(#chalk)" fill="#edaf31">
+    <path d="M3 16Q77 -5 222 6L237 10Q115 6 11 21Z"/>
+    <path d="M53 20Q116 6 214 13L218 16Q120 13 53 22Z"/>
+  </g>
+</svg>

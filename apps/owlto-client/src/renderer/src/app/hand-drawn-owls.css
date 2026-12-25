@@ -1,0 +1,64 @@
+/* The profile upload and the standard skin always keep their own images. */
+html[data-skin="doodle"] {
+  & .owlto-user-avatar[data-avatar="owl"] {
+    content: url("../../../../resources/hand-drawn/user.webp");
+    border-radius: 0;
+  }
+
+  &
+    :is(
+      .owlto-owl-avatar[data-speaker="router"],
+      .owlto-router-card-owl,
+      [data-assistant-owl="barn"]
+    ) {
+    content: url("../../../../resources/hand-drawn/router.webp");
+  }
+  & :is(.owlto-owl-avatar[data-speaker="claude-code"], [data-assistant-owl="scops"]) {
+    content: url("../../../../resources/hand-drawn/claude-code.webp");
+  }
+  & :is(.owlto-owl-avatar[data-speaker="codex"], [data-assistant-owl="snowy"]) {
+    content: url("../../../../resources/hand-drawn/codex.webp");
+  }
+  & [data-assistant-owl="router"] {
+    content: url("../../../../resources/hand-drawn/gray.svg");
+  }
+  & .owlto-owl-avatar[data-speaker="cursor"] {
+    content: url("../../../../resources/hand-drawn/cursor.webp");
+  }
+  & .owlto-owl-avatar[data-speaker="antigravity"] {
+    content: url("../../../../resources/hand-drawn/antigravity.webp");
+  }
+  & .owlto-owl-avatar[data-speaker="dreaming"] {
+    content: url("../../../../resources/hand-drawn/dreaming.webp");
+  }
+}
+html[data-theme="dark"][data-skin="doodle"]
+  :is(.owlto-owl-avatar, .owlto-user-avatar[data-avatar="owl"]) {
+  filter: drop-shadow(0 0 1px #ffedd697);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-skin="doodle"] .owlto-owl-avatar[data-speaker="dreaming"] {
+    animation: owl-doze 3s ease-in-out infinite;
+  }
+  html[data-skin="doodle"] .owlto-owl-waking .owlto-owl-avatar {
+    animation: owl-blink 2.4s steps(1) infinite;
+  }
+}
+@keyframes owl-blink {
+  0%,
+  76% {
+    content: url("../../../../resources/hand-drawn/dreaming.webp");
+  }
+  24%,
+  82%,
+  100% {
+    content: url("../../../../resources/hand-drawn/router.webp");
+  }
+}
+@keyframes owl-doze {
+  50% {
+    translate: 0 -2px;
+    rotate: 6deg;
+  }
+}

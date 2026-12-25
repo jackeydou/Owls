@@ -1,80 +1,76 @@
-/*
- * Doodle skin (settings.skin = 'doodle'), the look of the Owlto website: cream paper,
- * thick ink outlines, hard offset shadows, condensed italic labels, and colored dots.
- *
- * A skin only re-colors and re-draws: it must not change layout, so nothing here sets
- * width, height, margin, padding, gap, or display on existing elements, except the small
- * inner padding status pills need. Radii keep the shared --owl-radius-* scale, focus keeps
- * the soft focus tokens (amber here, never black), and icons are untouched.
- *
- * Every rule is scoped to html[data-skin="doodle"], which App.tsx sets from settings. Rules are
- * unlayered, so they win over the Tailwind theme, base, and utility layers.
- */
+@import "./hand-drawn-owls.css";
+@import "./working-owls.css";
+@import "./hand-drawn-thread.css";
+
+/* Keep the existing preference key so the new skin also applies to saved profiles. */
+@font-face {
+  font-family: "Caveat Brush";
+  src: url("../../../../resources/hand-drawn/caveat-brush.woff2") format("woff2");
+  font-display: swap;
+}
 
 html[data-skin="doodle"] {
-  --doodle-ink: #151515;
-  --doodle-line: #151515;
-  --doodle-bg: #fffaf0;
-  --doodle-bg-2: #fff3d9;
-  --doodle-card: #ffffff;
-  --doodle-tint: #fff3cf;
-  --doodle-fg: #151515;
-  --doodle-muted: #5f5a4e;
-  --doodle-on-ink: #fff9ec;
-  --doodle-amber: #ffb000;
-  --doodle-coral: #e8785a;
-  --doodle-indigo: #7c8cff;
-  --doodle-teal: #5fb3a1;
-  --doodle-green: #2e9e58;
-  --doodle-red: #e0483e;
-  --doodle-border: 2px solid var(--doodle-line);
-  --doodle-border-thin: 1.5px solid var(--doodle-line);
-  --doodle-shadow-sm: 2px 2px 0 var(--doodle-line);
-  --doodle-shadow: 3px 3px 0 var(--doodle-line);
-  --doodle-shadow-lg: 5px 5px 0 var(--doodle-line);
-  --doodle-lift: translate(-1px, -1px);
-  --doodle-press: translate(2px, 2px);
-  --doodle-display:
-    "Avenir Next Condensed", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-
-  --font-sans:
-    "Avenir Next", Avenir, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    system-ui, sans-serif;
-  --font-display: var(--doodle-display);
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --doodle-ink: #263533;
+  --doodle-line: #99a59a;
+  --doodle-bg: #fcf9ef;
+  --doodle-bg-2: #eaf0e6;
+  --doodle-card: #fffef9;
+  --doodle-tint: #eeeede;
+  --doodle-fg: var(--doodle-ink);
+  --doodle-muted: #626e66;
+  --doodle-amber: #f6bc4b;
+  --doodle-coral: #a34f2b;
+  --doodle-indigo: #43577c;
+  --doodle-teal: #50827c;
+  --doodle-green: #377355;
+  --doodle-red: #b03931;
+  --doodle-grain: -webkit-cross-fade(
+    url("../../../../resources/hand-drawn/grain.svg"),
+    linear-gradient(transparent, transparent),
+    55%
+  );
+  --doodle-border: 1px solid var(--doodle-line);
+  --doodle-border-thin: 1px solid var(--color-border-strong);
+  --doodle-shade: #253c3116;
+  --doodle-shadow-sm: 0 1px 2px var(--doodle-shade);
+  --doodle-shadow: 0 1px 2px var(--doodle-shade), 0 5px 16px var(--doodle-shade);
+  --doodle-shadow-lg: 0 3px 3px var(--doodle-shade), 0 10px 28px var(--doodle-shade);
+  --doodle-lift: translateY(-1px);
+  --doodle-press: translateY(1px);
+  --doodle-display: "Avenir Next", "PingFang SC", system-ui, sans-serif;
+  --doodle-brush: "Caveat Brush", "Kaiti SC", "STKaiti", var(--doodle-display);
 
   --color-background: var(--doodle-bg);
   --color-foreground: var(--doodle-fg);
   --color-muted: var(--doodle-muted);
   --color-muted-foreground: var(--doodle-muted);
-  --color-accent: var(--doodle-ink);
-  --color-accent-foreground: var(--doodle-on-ink);
+  --color-accent: #235d54;
+  --color-accent-foreground: #fffef6;
   --color-card: var(--doodle-card);
   --color-card-muted: var(--doodle-tint);
   --color-card-elevated: var(--doodle-card);
   --color-card-elevated-hover: var(--doodle-tint);
-  --color-border: color-mix(in srgb, var(--doodle-line) 18%, transparent);
-  --color-border-strong: color-mix(in srgb, var(--doodle-line) 40%, transparent);
-  --color-border-light: color-mix(in srgb, var(--doodle-line) 10%, transparent);
+  --color-border: color-mix(in srgb, var(--doodle-line) 38%, transparent);
+  --color-border-strong: color-mix(in srgb, var(--doodle-line) 72%, transparent);
+  --color-border-light: color-mix(in srgb, var(--doodle-line) 23%, transparent);
   --color-user: var(--doodle-tint);
   --color-assistant: var(--doodle-bg);
   --color-destructive: var(--doodle-red);
   --color-success: var(--doodle-green);
-  --color-warning: #c77700;
+  --color-warning: #965918;
   --color-sidebar: var(--doodle-bg-2);
   --color-sidebar-hover: color-mix(in srgb, var(--doodle-amber) 16%, transparent);
-  --color-sidebar-active: color-mix(in srgb, var(--doodle-amber) 34%, transparent);
+  --color-sidebar-active: color-mix(in srgb, var(--doodle-amber) 50%, transparent);
 
-  --owl-focus-ring: color-mix(in srgb, var(--doodle-amber) 80%, transparent);
-  --owl-field-focus-border: var(--doodle-amber);
-  --owl-field-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--doodle-amber) 30%, transparent);
-  --owl-link: #3d4fd6;
-  --owl-link-hover: #2a37a8;
+  --owl-focus-ring: color-mix(in srgb, var(--doodle-teal) 50%, transparent);
+  --owl-field-focus-border: var(--doodle-teal);
+  --owl-field-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--doodle-teal) 16%, transparent);
+  --owl-link: #37598c;
+  --owl-link-hover: #213f70;
   --owlto-composer-shadow: var(--doodle-shadow);
 
   --owl-run: var(--doodle-green);
-  --owl-wait: #c77700;
+  --owl-wait: #965918;
   --owl-bad: var(--doodle-red);
   --owl-tag-done-bg: #dcf2e3;
   --owl-tag-done-fg: #17603a;
@@ -91,37 +87,44 @@ html[data-skin="doodle"] {
   --owl-hue-3: var(--doodle-teal);
   --owl-hue-4: var(--doodle-amber);
 
-  /* Overview map and Notes: outlines and hard shadows drawn as box-shadows, so no box grows. */
+  /* Keep the map and note outlines outside the layout. */
   --owl-map-bg: var(--doodle-bg);
   --owl-map-dot: color-mix(in srgb, var(--doodle-line) 14%, transparent);
   --owl-map-node-border: var(--doodle-line);
   --owl-map-node-shadow: var(--doodle-shadow);
-  --owl-card-shadow: 0 0 0 2px var(--doodle-line), var(--doodle-shadow);
-  --owl-card-shadow-hover: 0 0 0 2px var(--doodle-line), 4px 4px 0 var(--doodle-line);
-  --owl-float-shadow: 0 0 0 2px var(--doodle-line), var(--doodle-shadow-lg);
+  --owl-card-shadow: 0 0 0 1px var(--color-border-strong), var(--doodle-shadow);
+  --owl-card-shadow-hover: 0 0 0 1px var(--color-border-strong), var(--doodle-shadow-lg);
+  --owl-float-shadow: 0 0 0 1px var(--color-border-strong), var(--doodle-shadow-lg);
   --owl-board-bg: var(--doodle-bg);
   --pele-border: var(--doodle-line);
 }
 
 html[data-skin="doodle"][data-theme="dark"] {
-  --doodle-line: #090c18;
-  --doodle-bg: #1b2440;
-  --doodle-bg-2: #161e37;
-  --doodle-card: #2a365e;
-  --doodle-tint: #33416f;
-  --doodle-fg: #fff9ec;
-  --doodle-muted: #b3bcd6;
-  --doodle-on-ink: #fff9ec;
-
-  --color-accent: var(--doodle-fg);
+  --doodle-line: #586b7b;
+  --doodle-bg: #1b263b;
+  --doodle-bg-2: #141f31;
+  --doodle-card: #26364e;
+  --doodle-tint: #34455c;
+  --doodle-fg: #f7efdd;
+  --doodle-muted: #bbc7d1;
+  --doodle-shade: #080e183d;
+  --doodle-amber: #fac065;
+  --doodle-coral: #ffa674;
+  --doodle-indigo: #b2cdfa;
+  --doodle-teal: #8ec4af;
+  --doodle-red: #ff9486;
+  --doodle-green: #8ec9a5;
+  --color-warning: #f4c16d;
+  --owl-wait: #f4c16d;
+  --color-accent: #f5be57;
   --color-accent-foreground: var(--doodle-bg);
   --color-border: color-mix(in srgb, var(--doodle-fg) 14%, transparent);
   --color-border-strong: color-mix(in srgb, var(--doodle-fg) 28%, transparent);
   --color-border-light: color-mix(in srgb, var(--doodle-fg) 8%, transparent);
   --color-sidebar-hover: color-mix(in srgb, var(--doodle-fg) 7%, transparent);
   --color-sidebar-active: color-mix(in srgb, var(--doodle-amber) 24%, transparent);
-  --owl-link: #a8b3ff;
-  --owl-link-hover: #cdd3ff;
+  --owl-link: #b2cdfa;
+  --owl-link-hover: #dae7ff;
   --owl-tag-done-bg: #1f5a3a;
   --owl-tag-done-fg: #c9f2d6;
   --owl-tag-run-bg: #5c4410;
@@ -142,61 +145,40 @@ html[data-skin="doodle"][data-theme="dark"] {
   }
 }
 
-html[data-skin="doodle"] body {
-  font-weight: 500;
+html[data-skin="doodle"] :is(.owlto-app, .router-sidebar, .router-projects, .owlto-settings-nav) {
+  background-image: var(--doodle-grain);
+  background-size: 180px 180px;
 }
 
 html[data-skin="doodle"] ::selection {
-  background: color-mix(in srgb, var(--doodle-amber) 45%, transparent);
+  background: color-mix(in srgb, var(--doodle-amber) 42%, transparent);
 }
 
-/* Panes: ink rules between the sidebars, the title bar, and the content. */
-html[data-skin="doodle"] :is(.router-sidebar, .owlto-settings-nav) {
-  border-right: var(--doodle-border);
-}
-html[data-skin="doodle"] .router-projects {
-  border-left: var(--doodle-border);
+/* A swipe of ochre behind the active row. Keep the foreground and focus ring intact. */
+html[data-skin="doodle"]
+:is(.router-sidebar-item, .router-thread, .router-project)[aria-current="true"] {
+  position: relative;
+  isolation: isolate;
+  background: none;
 }
 html[data-skin="doodle"]
-  :is(.owlto-topbar, .router-panel > header, .worker-panel > header, .card-editor > header) {
-  border-bottom: var(--doodle-border);
-}
-html[data-skin="doodle"] .router-panel {
-  border-left: var(--doodle-border);
-}
-html[data-skin="doodle"] :is(.worker-panel, .card-editor) {
-  border-top: var(--doodle-border);
+  :is(.router-sidebar-item, .router-thread, .router-project)[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--color-sidebar-active);
+  mask: url("../../../../resources/hand-drawn/stroke.svg") center / 100% 100%;
 }
 
-/* Section labels: the website's condensed italic capitals. */
 html[data-skin="doodle"]
-:is(
-  .router-sidebar-threads h2,
-  .router-projects-head h2,
-  .router-right-pane:not(.worker-panel) > header h2,
-  .owlto-settings-group
-) {
-  color: var(--color-muted-foreground);
-  font-family: var(--doodle-display);
-  font-size: var(--owl-text-sm);
-  font-style: italic;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-html[data-skin="doodle"][lang="zh-CN"]
-  :is(
-    .router-sidebar-threads h2,
-    .router-projects-head h2,
-    .router-right-pane:not(.worker-panel) > header h2,
-    .owlto-settings-group
-  ) {
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  :is(.router-sidebar-threads h2, .router-projects-head h2, .owlto-settings-group) {
+  color: var(--color-accent);
+  font-weight: 600;
+  letter-spacing: 0.03em;
 }
 
-/* Project letters and status dots get an ink outline, like the website's dot badges. */
 html[data-skin="doodle"] .router-project > b {
   border: var(--doodle-border-thin);
   background: var(--doodle-card);
@@ -205,34 +187,12 @@ html[data-skin="doodle"] .router-project > b {
 html[data-skin="doodle"] .router-project[aria-current="true"] > b {
   box-shadow: var(--doodle-shadow-sm);
 }
-html[data-skin="doodle"] :is(.router-thread, .router-project) > i,
-html[data-skin="doodle"] .router-dot,
-html[data-skin="doodle"] .remote-relay-card > .remote-status {
-  box-shadow: 0 0 0 1.5px var(--doodle-line);
-}
-
-/* Avatars sit in an ink ring. */
-html[data-skin="doodle"] .router-row-avatar > :is(.owlto-owl-avatar, .owlto-user-avatar) {
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--doodle-line);
-}
-
-/* Starting up: the owl keeps its ink ring and a dashed ink ring runs around it. */
-html[data-skin="doodle"] .router-row-avatar .owlto-owl-waking > .owlto-owl-avatar {
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--doodle-line);
-}
-html[data-skin="doodle"] .owlto-owl-waking::after {
-  inset: -5px;
-  border: 2px dashed var(--doodle-line);
-  animation-duration: 2.4s;
-}
 
 /* Dispatched workers: the status turns into an outlined pill. */
 html[data-skin="doodle"] .router-dispatch-row small {
   padding: 0 8px;
   border: var(--doodle-border-thin);
-  border-radius: 999px;
+  border-radius: 9px 6px 8px 6px / 6px 9px 6px 8px;
   background: var(--owl-tag-done-bg);
   color: var(--owl-tag-done-fg);
   font-size: var(--owl-text-2xs);
@@ -263,8 +223,7 @@ html[data-skin="doodle"] .router-worker-link {
   box-shadow: inset 0 0 0 1.5px var(--doodle-line);
 }
 
-/* Composers: the worker and map composers become chunky outlined cards. The thread editor
-   stays the page itself, with no box, as in the standard skin. Every editor's caret is amber. */
+/* The thread editor stays on the page. Detached composers sit on a sheet of paper. */
 html[data-skin="doodle"] .owlto-composer {
   border: var(--doodle-border);
   border-radius: var(--owlto-composer-radius);
@@ -272,37 +231,34 @@ html[data-skin="doodle"] .owlto-composer {
   box-shadow: var(--doodle-shadow);
 }
 html[data-skin="doodle"] .owlto-composer:focus-within {
-  border-color: var(--doodle-line);
+  border-color: var(--owl-field-focus-border);
   box-shadow: var(--doodle-shadow), var(--owl-field-focus-shadow);
 }
-/* The thread bar floats like the composers: an outlined card with a hard shadow. */
+
 html[data-skin="doodle"] .thread-bar-pill {
   border: var(--doodle-border);
   background: var(--doodle-card);
-  box-shadow: var(--doodle-shadow);
-  color: var(--doodle-muted);
+  box-shadow: var(--doodle-shadow-sm);
+  color: var(--doodle-fg);
 }
 html[data-skin="doodle"] .thread-bar-pill > * + *::before {
   background: var(--doodle-line);
 }
 html[data-skin="doodle"] :is(.ProseMirror, textarea, input) {
-  caret-color: var(--doodle-amber);
+  caret-color: var(--doodle-coral);
 }
 
-/* Markdown code. */
+/* Markdown code is set apart by its background alone, never an outline. */
 html[data-skin="doodle"] .owlto-markdown :not(pre) > code {
-  border: var(--doodle-border-thin);
   border-radius: var(--owl-radius-sm);
-  background: var(--doodle-card);
+  background: var(--doodle-tint);
   font-family: var(--font-mono);
 }
-html[data-skin="doodle"] .owlto-markdown pre {
-  border: var(--doodle-border);
-  box-shadow: var(--doodle-shadow);
+html[data-skin="doodle"] .owlto-markdown [data-streamdown="code-block"] {
+  background: color-mix(in srgb, var(--doodle-tint) 60%, var(--doodle-bg));
 }
 
-/* Shared buttons (components/ui/button.tsx). Pressing pushes the button into its shadow,
-   which keeps the click feedback the UX rule asks for. */
+/* Keep Button's native press feedback and variant colors. */
 html[data-skin="doodle"]
 :is(
   [data-variant="default"],
@@ -311,55 +267,27 @@ html[data-skin="doodle"]
   [data-variant="danger"],
   [data-variant="destructive"]
 ) {
-  border: var(--doodle-border);
-  box-shadow: var(--doodle-shadow);
-  transition:
-    transform 120ms ease,
-    box-shadow 120ms ease,
-    background-color 120ms ease;
-}
-html[data-skin="doodle"]
-  :is(
-    [data-variant="default"],
-    [data-variant="outline"],
-    [data-variant="secondary"],
-    [data-variant="danger"],
-    [data-variant="destructive"]
-  ):hover:not(:disabled) {
-  transform: var(--doodle-lift);
-  box-shadow: 4px 4px 0 var(--doodle-line);
-}
-html[data-skin="doodle"]
-  :is(
-    [data-variant="default"],
-    [data-variant="outline"],
-    [data-variant="secondary"],
-    [data-variant="danger"],
-    [data-variant="destructive"]
-  ):active:not(:disabled) {
-  transform: var(--doodle-press);
-  box-shadow: 1px 1px 0 var(--doodle-line);
+  border-radius: 9px 7px 10px 8px / 8px 10px 7px 9px;
+  box-shadow: var(--doodle-shadow-sm);
 }
 html[data-skin="doodle"] [data-variant="default"] {
-  background: var(--doodle-amber);
-  color: var(--doodle-ink);
+  background-color: var(--color-accent);
+  background-image: var(--doodle-grain);
+  background-size: 180px 180px;
+  color: var(--color-accent-foreground);
+}
+/* Single-thread mode's Send stays round. */
+html[data-skin="doodle"] .inbox-composer .owlto-send {
+  border-radius: 50%;
 }
 html[data-skin="doodle"] [data-variant="default"]:hover:not(:disabled) {
-  background: #ffbd2e;
-}
-html[data-skin="doodle"] :is([data-variant="outline"], [data-variant="secondary"]) {
-  background: var(--doodle-card);
-  color: var(--color-foreground);
-}
-html[data-skin="doodle"]
-  :is([data-variant="outline"], [data-variant="secondary"]):hover:not(:disabled) {
-  background: var(--doodle-tint);
-}
-html[data-skin="doodle"] [data-variant="danger"] {
-  background: var(--doodle-card);
+  background-color: color-mix(in srgb, var(--color-accent) 88%, var(--doodle-ink));
 }
 html[data-skin="doodle"] [data-variant="destructive"] {
-  background: var(--doodle-red);
+  background-color: #aa362c;
+}
+html[data-skin="doodle"] [data-variant="destructive"]:hover:not(:disabled) {
+  background-color: #902b23;
 }
 
 /* Floating surfaces: menus, popovers, dialogs, tooltips, and select pickers. */
@@ -410,19 +338,19 @@ html[data-skin="doodle"] .owlto-switch:not([aria-checked="true"]) .owlto-switch-
   background: var(--doodle-tint);
 }
 
-/* Page titles take the website's heading face. */
 html[data-skin="doodle"] .owlto-settings-section > h2 {
-  font-family: var(--doodle-display);
-  font-style: italic;
-  font-weight: 800;
+  font-family: var(--doodle-brush);
+  font-weight: 400;
   letter-spacing: 0;
-}
-html[data-skin="doodle"][lang="zh-CN"] .owlto-settings-section > h2 {
-  font-style: normal;
-  font-weight: 700;
+  width: fit-content;
+  background:
+    url("../../../../resources/hand-drawn/underline.svg") bottom left / 100% 5px no-repeat;
 }
 html[data-skin="doodle"] .router-thread-heading strong {
-  font-weight: 700;
+  font-weight: 600;
+  background:
+    url("../../../../resources/hand-drawn/underline.svg") bottom left / min(100%, 180px) 3px
+    no-repeat;
 }
 
 /* Choice tiles in Settings. */
@@ -440,19 +368,19 @@ html[data-skin="doodle"] .owlto-logo-option:has(:checked) {
 html[data-skin="doodle"] .map-node.project,
 html[data-skin="doodle"] .map-node.project.quiet {
   box-shadow:
-    inset 0 0 0 2px var(--doodle-line),
+    inset 0 0 0 1px var(--color-border-strong),
     var(--doodle-shadow);
 }
 html[data-skin="doodle"] .map-node.project:hover {
   box-shadow:
-    inset 0 0 0 2px var(--doodle-line),
-    4px 4px 0 var(--doodle-line);
+    inset 0 0 0 1px var(--color-border-strong),
+    var(--doodle-shadow-lg);
 }
 html[data-skin="doodle"] .map-node.project[aria-selected="true"] {
   background: color-mix(in srgb, var(--doodle-amber) 14%, var(--doodle-card));
   box-shadow:
-    inset 0 0 0 2px var(--doodle-line),
-    4px 4px 0 var(--doodle-line);
+    inset 0 0 0 1px var(--color-border-strong),
+    var(--doodle-shadow-lg);
 }
 html[data-skin="doodle"] .map-node.worker:is(.live, .wait, .bad, [aria-selected="true"]) {
   border-color: var(--doodle-line);
@@ -492,7 +420,7 @@ html[data-skin="doodle"]
 }
 html[data-skin="doodle"] .projects-card:hover {
   border-color: var(--doodle-line);
-  box-shadow: 4px 4px 0 var(--doodle-line);
+  box-shadow: var(--doodle-shadow-lg);
 }
 html[data-skin="doodle"] .projects-empty {
   border: 2px dashed var(--doodle-line);
@@ -527,7 +455,7 @@ html[data-skin="doodle"] :is(.owlto-setting-textarea, .memory-search, .cards-sea
 html[data-skin="doodle"] :is(.router-forward textarea, .cards-dialog form > label input) {
   border-color: var(--doodle-line);
 }
-/* Settings path lines: an inked field like the website's inputs; its buttons stay flat. */
+/* Path fields keep their action buttons flat. */
 html[data-skin="doodle"] .owlto-path-field {
   border: var(--doodle-border-thin);
   background: var(--doodle-card);
@@ -542,7 +470,7 @@ html[data-skin="doodle"] input:is([type="radio"], [type="checkbox"]) {
   accent-color: var(--doodle-amber);
 }
 
-/* Requests waiting on the user: the website demo's dashed "Needs your OK" strip. The border
+/* Requests waiting on the user. The border
    grows by 1px, so the padding gives that pixel back and the card keeps its size. */
 html[data-skin="doodle"] .owlto-request {
   padding: 7px 9px 7px 11px;
@@ -553,9 +481,8 @@ html[data-skin="doodle"] .owlto-request-head > .owlto-icon {
   display: none;
 }
 html[data-skin="doodle"] .owlto-request-label {
-  font: italic 800 var(--owl-text-sm) / 1.2 var(--doodle-display);
+  font: 600 var(--owl-text-sm) / 1.2 var(--doodle-display);
   letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 html[data-skin="doodle"] .owlto-request-subject {
   font-weight: 600;
@@ -575,15 +502,14 @@ html[data-skin="doodle"] .owlto-request-detail {
   color: var(--doodle-muted);
 }
 html[data-skin="doodle"] .owlto-request [data-request-action="accept"] {
-  background: var(--doodle-green);
+  background: #377355;
   color: #fff;
 }
 html[data-skin="doodle"] .owlto-request [data-request-action="accept"]:hover:not(:disabled) {
-  background: #36ad63;
+  background: #306649;
 }
 
-/* Working dots and the Router's Stop: outlined pills like the website's badges. Stop keeps the
-   shared button lift and press. */
+/* Working dots and Stop */
 html[data-skin="doodle"] .owlto-working-dots {
   border: var(--doodle-border-thin);
   background: var(--doodle-card);
@@ -595,8 +521,7 @@ html[data-skin="doodle"] .router-working-stop {
   font-weight: 700;
 }
 
-/* The Browser panel: inked tabs and address bar, the amber "needs you" strip in the website's
-   dashed style. The ring around a driven page keeps its agent's color. */
+/* Browser tabs and handoff. The ring around a driven page keeps its agent color. */
 html[data-skin="doodle"] {
   --owl-browser-handoff: var(--doodle-amber);
   --owl-browser-handoff-bg: var(--doodle-tint);
@@ -625,22 +550,20 @@ html[data-skin="doodle"] .browser-status:is([data-control="handoff"], [data-cont
   outline-offset: -2px;
 }
 html[data-skin="doodle"] .browser-status:is([data-control="handoff"], [data-control="ask"]) strong {
-  font: italic 800 var(--owl-text-sm) / 1.2 var(--doodle-display);
+  font: 600 var(--owl-text-sm) / 1.2 var(--doodle-display);
   letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 html[data-skin="doodle"] .browser-status[data-control="handoff"] button,
 html[data-skin="doodle"] .browser-ask-actions button:last-child {
-  background: var(--doodle-green);
+  background: #377355;
   color: #fff;
 }
 html[data-skin="doodle"] .browser-viewport {
   border-top: var(--doodle-border-thin);
 }
 html[data-skin="doodle"] .router-dispatch-row .router-dispatch-needs {
-  font: italic 800 var(--owl-text-xs) / 1.2 var(--doodle-display);
+  font: 600 var(--owl-text-xs) / 1.2 var(--doodle-display);
   letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 html[data-skin="doodle"] .router-dispatch-row .router-dispatch-needs::before {
   box-shadow: 0 0 0 1.5px var(--doodle-line);
@@ -664,9 +587,8 @@ html[data-skin="doodle"] .owlto-update-countdown-bar {
 }
 /* Mention menu headings read like the sidebar's section labels. */
 html[data-skin="doodle"] .router-mentions-head {
-  font: italic 800 var(--owl-text-2xs) / 1.4 var(--doodle-display);
+  font: 600 var(--owl-text-2xs) / 1.4 var(--doodle-display);
   letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 html[data-skin="doodle"] .router-mentions-group + .router-mentions-group {
   border-top: 1px dashed var(--doodle-line);

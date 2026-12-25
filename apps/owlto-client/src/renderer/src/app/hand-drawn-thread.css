@@ -1,0 +1,12 @@
+html[data-skin="doodle"] .router-sidebar-action > svg {
+  stroke-width: 1.35;
+}
+html[data-skin="doodle"] .router-sidebar-threads header h2 {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--doodle-amber);
+}
+html[data-skin="doodle"] .router-topbar {
+  border-bottom-color: var(--color-border-light);
+}
