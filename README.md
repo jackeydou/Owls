@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/owlto-client/resources/app-logos/trio-white.png" width="144" alt="Owlto logo">
+  <img src="apps/owlto-client/resources/icon.png" width="144" alt="Owlto logo">
 </p>
 
 <h1 align="center">Owlto</h1>
@@ -78,9 +78,9 @@ When an owl is busy, you'll see it typing away on its laptop:
   nine owl logos for your Dock.
 
 <p>
-  <img src="apps/owlto-client/resources/app-logos/duo-white.svg" width="72" alt="Pair logo">
-  <img src="apps/owlto-client/resources/app-logos/lean-cream.svg" width="72" alt="Huddle logo">
-  <img src="apps/owlto-client/resources/app-logos/trio-night.svg" width="72" alt="Trio logo">
+  <img src="apps/owlto-client/resources/app-logos/circle.png" width="72" alt="Owl Circle logo">
+  <img src="apps/owlto-client/resources/app-logos/peek.png" width="72" alt="Peekaboo logo">
+  <img src="apps/owlto-client/resources/app-logos/flip.png" width="72" alt="Upside Down logo">
 </p>
 
 ## Install
