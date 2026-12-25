@@ -16,7 +16,7 @@ import SwiftUI
 ///                                                                       between devices
 ///   -OwltoDevThread <title>                                             with thread or worker:
 ///                                                                       the thread with this title
-///   -skin standard|doodle|night                                         override the Style setting
+///   -skin standard|doodle                                               override the Style setting
 ///   -notesTab YES|NO                                                    override the Notes tab switch
 enum DevLaunch {
   static var pendingOpen: String? = UserDefaults.standard.string(forKey: "OwltoDevOpen")

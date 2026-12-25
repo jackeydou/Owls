@@ -28,7 +28,7 @@ struct OwltoApp: App {
 struct RootView: View {
   @Environment(RemoteHub.self) private var hub
   @State private var nav = AppNav()
-  @AppStorage(Skin.storageKey) private var skin: Skin = .night
+  @AppStorage(Skin.storageKey) private var skin: Skin = .standard
   @AppStorage(ColorMode.storageKey) private var colorMode: ColorMode = .system
   @AppStorage(NotesTab.storageKey) private var notesTab = false
 
@@ -45,6 +45,7 @@ struct RootView: View {
     content
       .id(skin)
       .environment(\.skin, skin)
+      .modifier(SkinInk(skin: skin))
       .environment(nav)
       // A link to a note, in a message or in another note, opens it on Notes.
       .environment(\.openURL, OpenURLAction { url in
@@ -65,6 +66,7 @@ struct RootView: View {
         NavigationStack { SettingsView() }
           .id(skin)
           .environment(\.skin, skin)
+          .modifier(SkinInk(skin: skin))
           .environment(nav)
       }
     #if DEBUG

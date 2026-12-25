@@ -38,7 +38,7 @@ struct FoldDeck: View {
           SectionLabel(verbatim: String(AttributedString(localized: "Sent ^[\(workers.count) worker](inflect: true)").characters))
             .padding(.horizontal, 4)
           ForEach(workers) { worker in
-            DispatchRow(hostId: hostId, worker: worker, pending: store?.pendingRequests(for: worker).count ?? 0, project: store?.project(worker.projectId)?.name)
+            DispatchRow(hostId: hostId, worker: worker, pending: store?.pendingRequests(for: worker).count ?? 0)
           }
         }
       }

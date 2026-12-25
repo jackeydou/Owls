@@ -223,7 +223,7 @@ private struct MarkdownCodeBlock: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .owlCard(Theme.code, radius: 8, stroke: Theme.border, shadow: 0)
+    .codeCard(radius: 8, stroke: Theme.border)
   }
 
   private func copy() {

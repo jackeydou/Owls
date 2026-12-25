@@ -11,7 +11,6 @@ struct TimelineRow: View {
   var quote: (String) -> Void
   var onError: (Error) -> Void
   @Environment(RemoteHub.self) private var hub
-  @Environment(\.skin) private var skin
 
   private var store: HostStore? { hub.stores[hostId] }
 
@@ -62,27 +61,12 @@ struct TimelineRow: View {
       }
     case .dispatch(let workerIds):
       let workers = workerIds.compactMap { store?.worker($0) }.filter { $0.status != .removed }
-      if skin == .night {
-        // The flight out: a dashed line from the Router down past each worker it sent.
-        VStack(alignment: .leading, spacing: 10) {
-          SectionLabel(verbatim: String(AttributedString(localized: "Sent ^[\(workers.count) worker](inflect: true)").characters))
-          ForEach(workers) { worker in
-            DispatchRow(hostId: hostId, worker: worker, pending: store?.pendingRequests(for: worker).count ?? 0, project: store?.project(worker.projectId)?.name)
-          }
+      VStack(alignment: .leading, spacing: 2) {
+        ForEach(workers) { worker in
+          DispatchRow(hostId: hostId, worker: worker, pending: store?.pendingRequests(for: worker).count ?? 0)
         }
-        .padding(.leading, 18)
-        .overlay(alignment: .leading) {
-          DashedRail().stroke(Theme.connector, style: StrokeStyle(lineWidth: 2, dash: [5, 5])).frame(width: 2)
-        }
-        .padding(.leading, 13)
-      } else {
-        VStack(alignment: .leading, spacing: 2) {
-          ForEach(workers) { worker in
-            DispatchRow(hostId: hostId, worker: worker, pending: store?.pendingRequests(for: worker).count ?? 0)
-          }
-        }
-        .padding(.leading, 38)
       }
+      .padding(.leading, 38)
     case .steps(let items):
       StepsRow(items: items, expanded: Binding(
         get: { expandedSteps.contains(entry.id) },
@@ -102,7 +86,7 @@ struct TimelineRow: View {
         UserMessageText(text: item.text)
           .padding(.horizontal, 12)
           .padding(.vertical, 9)
-          .owlCard(Theme.userBubble, radius: skin == .night ? 20 : 12, shadow: 0)
+          .owlCard(Theme.userBubble, radius: 12, shadow: 0)
           .messageActions(text: item.text, quote: quote)
       }
     }

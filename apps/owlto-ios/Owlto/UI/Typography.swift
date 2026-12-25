@@ -2,17 +2,17 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// Night Shift's type: Bricolage Grotesque for titles and JetBrains Mono for small facts such
-/// as times, counts, and section labels. Body text stays the system font. The font files are
-/// in `Owlto/Fonts` with their Open Font License texts; they are registered here on first use
-/// rather than through Info.plist. If one is missing, the system's heavy and monospaced
-/// designs stand in.
+/// The app's own type: Caveat Brush for Hand-drawn's titles, as on the desktop and the website
+/// (Chinese titles use PingFang SC), and JetBrains Mono for small facts such as times and
+/// counts in both skins. Body text stays the system font. The font files are in `Owlto/Fonts`
+/// with their Open Font License texts; they are registered here on first use rather than
+/// through Info.plist. If one is missing, the system's bold and monospaced designs stand in.
 enum OwlFont {
-  private static let displayName = "BricolageGrotesque-ExtraBold"
+  private static let brushName = "CaveatBrush-Regular"
   private static let monoName = "JetBrainsMono-Medium"
   private static let monoBoldName = "JetBrainsMono-Bold"
   private static let available: Set<String> = {
-    Set([displayName, monoName, monoBoldName].filter { name in
+    Set([brushName, monoName, monoBoldName].filter { name in
       if UIFont(name: name, size: 12) != nil { return true }
       guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { return false }
       CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -20,9 +20,18 @@ enum OwlFont {
     })
   }()
 
-  static func display(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-    if available.contains(displayName) { return .custom(displayName, size: size, relativeTo: style) }
-    return .system(size: UIFontMetrics(forTextStyle: style.uiKit).scaledValue(for: size), weight: .heavy)
+  /// Scaled when it is made, so a view using it reads `dynamicTypeSize` to follow changes.
+  static func brush(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+    Font(uiBrush(size, relativeTo: style.uiKit))
+  }
+
+  /// Caveat Brush, with Chinese in a weight that holds its own next to it.
+  static func uiBrush(_ size: CGFloat, relativeTo style: UIFont.TextStyle) -> UIFont {
+    let metrics = UIFontMetrics(forTextStyle: style)
+    guard available.contains(brushName) else { return metrics.scaledFont(for: .systemFont(ofSize: size, weight: .bold)) }
+    let chinese = UIFontDescriptor(fontAttributes: [.name: "PingFangSC-Semibold"])
+    let descriptor = UIFontDescriptor(fontAttributes: [.name: brushName, .cascadeList: [chinese]])
+    return metrics.scaledFont(for: UIFont(descriptor: descriptor, size: size))
   }
 
   /// The 11pt label size.

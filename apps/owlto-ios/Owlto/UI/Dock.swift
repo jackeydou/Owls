@@ -113,7 +113,7 @@ private struct DockInset<Accessory: View>: ViewModifier {
 /// little above what it holds down through the bottom safe area: the page scrolling under it
 /// shows through as blurred color, not as readable text. SwiftUI's materials carry a gray
 /// tint that reads as a gray band on a white page, so this uses UIKit's plain light or dark
-/// blur, with a little of the page's own color over it (the Doodle skin's paper is cream).
+/// blur, with a little of the page's own color over it (Hand-drawn's paper is warm).
 struct BottomBackdrop: View {
   /// How far above its content the backdrop begins.
   static let lead: CGFloat = 12

@@ -1,8 +1,8 @@
 # Owlto website
 
-The marketing site for Owlto: a zero-dependency static site, generated once per
-locale so every language ships as plain HTML that search engines and AI answer
-engines can read without running JavaScript.
+The marketing site for Owlto: a zero-dependency static site in
+English, shipped as plain HTML that search engines and AI answer engines can read
+without running JavaScript.
 
 ## Commands
 
@@ -11,8 +11,8 @@ Run from the repo root:
 ```bash
 pnpm --filter owlto-website dev     # build + serve on http://127.0.0.1:4321, rebuilds on reload
 pnpm --filter owlto-website build   # write the site to apps/owlto-website/dist
-pnpm --filter owlto-website check   # build, then check links, anchors, canonicals, hreflang, and the sitemap
-pnpm --filter owlto-website og      # re-render public/assets/og.png (needs Google Chrome)
+pnpm --filter owlto-website check   # build, then check links, anchors, canonicals, and the sitemap
+pnpm --filter owlto-website og      # re-render og.png (needs Google Chrome)
 pnpm --filter owlto-website deploy:cf   # build, then deploy dist/ to Cloudflare
 ```
 
@@ -35,34 +35,47 @@ hosted on any other static host or CDN.
 ## Layout
 
 - `src/site.mjs`: site constants. **`SITE_URL` must match the origin the site is
-  served from.** Canonical links, hreflang, the sitemap, Open Graph URLs,
+  served from.** Canonical links, the sitemap, Open Graph URLs,
   JSON-LD, and `llms.txt` all derive from it.
-- `src/content/en.mjs`, `src/content/zh.mjs`: all copy, key for key. Keep the
+- `src/content/en.mjs`: all copy. Keep the
   facts in sync with the root `README.md`.
 - `src/page.mjs`: the home page template, plus the shared header and footer.
-  `src/owl.mjs`: the inline hero owls.
-- `src/docs/<locale>/*.md`: the docs pages, one Markdown file per page (see
+  `src/owl.mjs`: the interactive hero and the portraits in the demos. The home
+  page and social preview use the same hero template. Run `pnpm --filter
+  owlto-website og` after changing the artwork, headline, or typography.
+- `src/docs/en/*.md`: the docs pages, one Markdown file per page (see
   below). `src/docs.mjs` loads and renders them; `src/markdown.mjs` is the small
   Markdown renderer they use.
-- `src/changelog.mjs`: the changelog page at `/changelog/` and `/zh/changelog/`
+- `src/changelog.mjs`: the changelog page at `/changelog/`
   plus the Atom feed at `/changelog/feed.xml`, all built from the repository's
   root `CHANGELOG.md` (see below).
-- `public/assets/`: `styles.css`, `app.js`, and the rendered `og.png`.
-- `build.mjs`: renders `/` (English), `/zh/` (Simplified Chinese), and every
-  docs page under `/docs/` and `/zh/docs/`, copies owl
-  avatars and logos from `apps/owlto-client/resources`, and writes the
-  discovery files below.
+- `public/assets/`: `styles.css`, `app.js`, the rendered `og.png`, and the brand
+  icons, made from the app's logos in `apps/owlto-client/resources/app-logos`:
+  `favicon.png` and `logos/peek.webp` (header), `logos/flip.webp` (footer), and
+  `logo.png`, the full-bleed Owl Circle for touch icons and structured data.
+- `src/storybook.mjs`, `src/sketch.mjs`, `src/content/storybook.mjs`, and
+  `storybook/`: a storybook redesign of the home page, for review. `dev` serves it at
+  `/storybook/`, and `node build.mjs --preview` builds it; a plain
+  build, and so a deploy, leaves it out.
+- `build.mjs`: renders `/` and every docs page under `/docs/`, copies the shared
+  illustrations, paper texture, and locally hosted Caveat Brush font (SIL OFL)
+  from `apps/owlto-client/resources`, and writes the discovery files below.
+  The site's own art is in `public/assets/owls` (the desktop's painted owls at 560px;
+  the `-face` files have no eyes, and `src/owl.mjs` draws moving pupils at the eye
+  positions it lists, so keep the two aligned) and `public/assets/art` (the hero's sky
+  and branch). Colors in `styles.css` follow the desktop's `skin-doodle.css`.
 
 ## SEO and AEO output
 
 | File | Purpose |
 | --- | --- |
-| `index.html`, `zh/index.html` | Pre-rendered pages with canonical, hreflang, Open Graph, and Twitter tags |
-| `docs/**/index.html`, `zh/docs/**/index.html` | Docs pages with the same tags, a breadcrumb, and an "On this page" outline |
+| `index.html` | Pre-rendered page with canonical, Open Graph, and Twitter tags |
+| `docs/**/index.html` | Docs pages with the same tags, a breadcrumb, and an "On this page" outline |
 | JSON-LD in each page | Home: `SoftwareApplication`, `FAQPage`, `HowTo`, `Organization`, `WebSite`, `SoftwareSourceCode`. Docs: `TechArticle` (or `CollectionPage` for the docs home) and `BreadcrumbList` |
-| `sitemap.xml` | Every page in both locales with hreflang alternates |
+| `sitemap.xml` | Every page |
+| `_redirects` | Sends links to the removed Chinese pages (`/zh/...`) to the English ones |
 | `robots.txt` | Allows all crawlers, names the AI crawlers explicitly, links the sitemap |
-| `llms.txt`, `llms-full.txt`, `zh/llms-full.txt` | Link-first summary and full text for language models |
+| `llms.txt`, `llms-full.txt` | Link-first summary and full text for language models |
 
 The FAQ, the comparison table, and the "What is Owlto?" answer are written as
 short, self-contained statements so answer engines can quote them. When a fact
@@ -71,8 +84,7 @@ files and rebuild; the HTML, JSON-LD, and `llms*.txt` stay in sync.
 
 ## Docs
 
-Each docs page is a Markdown file in `src/docs/en/` with a partner of the same
-name in `src/docs/zh/`; the build fails if the two folders don't match, if a
+Each docs page is a Markdown file in `src/docs/en/`; the build fails if a
 `related` page doesn't exist, or if a `/docs/...` link points at a missing page.
 `index.md` is the docs home at `/docs/`; `quickstart.md` becomes
 `/docs/quickstart/`.
@@ -92,14 +104,12 @@ footer: true        # optional, list the page in the site footer
 
 The Markdown subset: `##`/`###` headings, paragraphs, `-` and `1.` lists,
 fenced code blocks (rendered with a copy button), pipe tables, `> **Note:**`
-callouts (also Tip, Warning, Important, and 注意, 提示, 警告, 重要), `**bold**`,
-`` `code` ``, and links. Write site links without the locale, such as
-`/docs/quickstart/#step-2-ask-the-router`; they resolve per locale. Chinese
-headings get Chinese anchor ids, so link to them by their own text.
+callouts (also Tip, Warning, Important), `**bold**`,
+`` `code` ``, and links. Write site links from the root, such as
+`/docs/quickstart/#step-2-ask-the-router`.
 
 Docs describe the app as it is: check behavior and UI labels against
-`apps/owlto-client` (and its i18n files for the exact English and Chinese
-labels) before writing, and bump `updated` when you re-check a page.
+`apps/owlto-client` (and its i18n files for the exact labels) before writing, and bump `updated` when you re-check a page.
 
 ## Changelog
 
@@ -109,11 +119,5 @@ The changelog page has no copy of its own: the build reads the root
 `Unreleased` and other headings are skipped. `### Highlights` lead each release,
 and `### Changes` and `### Fixes` fold under "All changes" (open for the latest
 release). Trailing PR numbers such as `(#182)` are dropped, and an `Area:`
-prefix becomes a small label. Entries stay in English on the Chinese page.
+prefix becomes a small label.
 Redeploy the site after a release so the page picks up the new version.
-
-## Adding a locale
-
-Add an entry to `LOCALES` in `src/site.mjs`, add `src/content/<code>.mjs` with
-the same keys, add `src/docs/<code>/` with the same pages, and register the
-content in `CONTENT` in `build.mjs`.

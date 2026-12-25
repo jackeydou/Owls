@@ -339,7 +339,7 @@ struct ThreadRow: View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
         Text(router.title ?? String(localized: "New thread"))
-          .font(.callout.weight(skin == .doodle ? .heavy : .semibold))
+          .font(.callout.weight(.semibold))
           .lineLimit(1)
           .foregroundStyle(Theme.foreground)
         HStack(spacing: 5) {

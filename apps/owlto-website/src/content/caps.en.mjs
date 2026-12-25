@@ -1,5 +1,5 @@
 // Capability scenes (English): the few things Owlto itself adds on top of the
-// coding agents, each told by one looping animation. Mirrors caps.zh.mjs.
+// coding agents, each told by one looping animation.
 export default {
   kicker: 'And then some',
   title: 'Four things you can stop worrying about.',

@@ -197,10 +197,9 @@ Ready-made sets are in `app-store/` (not part of any build):
   from the app icon between two iPhones, no text, so App Store overlays stay readable.
 - `app-store/raw/` — the same screens without captions, if you prefer plain screenshots.
 - `app-store/app-icon-1024.png` — the 1024 × 1024 icon (no alpha); Xcode uploads it from
-  the asset catalog, this copy is for reference. It is the desktop's
-  `resources/app-logos/lean-cream.svg` cropped to its tile (`viewBox="100 100 824 824"`),
-  with the corner radius and hairline outline removed, rendered opaque: iOS rounds the
-  corners itself and rejects icons with transparency.
+  the asset catalog, this copy is for reference. It is the
+  square, opaque original of the desktop's default logo, `resources/app-logos/circle.png`:
+  iOS rounds the corners itself and rejects icons with transparency.
 
 They were taken in the iOS 27.0 simulator against `scripts/dev-host.mjs` (sample threads
 with English copy for the `en` set, device name `MacBook Pro`), with the status bar fixed

@@ -13,19 +13,7 @@ export const ISSUES_URL = `${REPO_URL}/issues`
 export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`
 export const CONTRIBUTING_URL = `${REPO_URL}/blob/main/CONTRIBUTING.md`
 
-// Locale routes. `path` is the directory under the site root, `prefix` the
-// relative path from that directory back to the root (assets stay relative so
-// the site works on a sub-path such as GitHub Pages project sites).
-export const LOCALES = [
-  { code: 'en', htmlLang: 'en', ogLocale: 'en_US', path: '', prefix: './', label: 'English' },
-  {
-    code: 'zh',
-    htmlLang: 'zh-Hans',
-    ogLocale: 'zh_CN',
-    path: 'zh/',
-    prefix: '../',
-    label: '简体中文'
-  }
-]
-
-export const localeUrl = (locale) => `${SITE_URL}/${locale.path}`
+// The site is English only. `prefix` is the relative path from the home page to the
+// site root (assets stay relative so the site works on a sub-path such as GitHub
+// Pages project sites).
+export const LOCALE = { code: 'en', htmlLang: 'en', ogLocale: 'en_US', prefix: './' }

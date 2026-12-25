@@ -262,7 +262,7 @@ extension AttentionItem {
     }
   }
 
-  /// The fill behind `kindLabel` in Doodle's outlined pill.
+  /// The fill behind `kindLabel` in Hand-drawn's pill.
   var tintFill: Color {
     switch self {
     case .request(_, _, _, let request, _): return request.kind == .question ? Theme.infoTint : Theme.warningTint
@@ -293,7 +293,7 @@ struct AttentionRow: View {
       OwlAvatar(speaker: item.speaker, size: compact ? 32 : 40).statusBadge(item.dot, size: compact ? 10 : 12)
       VStack(alignment: .leading, spacing: 3) {
         HStack(alignment: .firstTextBaseline) {
-          Text(item.threadTitle).font((compact ? Font.subheadline : .body).weight(skin == .doodle ? .heavy : .semibold)).lineLimit(1)
+          Text(item.threadTitle).font((compact ? Font.subheadline : .body).weight(.semibold)).lineLimit(1)
           Spacer(minLength: 8)
           if let hostName { Text(hostName).font(.caption).foregroundStyle(Theme.tertiary) }
           if extra > 0 { Text("+\(extra)").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary) }
@@ -430,7 +430,7 @@ struct AttentionSheet: View {
           .textSelection(.enabled)
           .padding(12)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .owlCard(Theme.code, radius: 10)
+          .codeCard(radius: 10)
       }
       VStack(spacing: 10) {
         AsyncButton(action: { try await respond(hostId, sessionId, request, "accept") }, onError: { error = describe($0) }) { Text("Allow") }

@@ -62,7 +62,7 @@ struct MermaidBlockView: View {
       .padding(.bottom, 10)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .owlCard(Theme.code, radius: 8, stroke: Theme.border, shadow: 0)
+    .codeCard(radius: 8, stroke: Theme.border)
     .animation(.easeOut(duration: 0.12), value: height)
   }
 

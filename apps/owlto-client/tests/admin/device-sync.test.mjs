@@ -130,14 +130,28 @@ test('the device id is made once and kept across restarts', (t) => {
   assert.equal(again.store.deviceId, first.store.deviceId)
 })
 
+test('new profiles use the owl circle and keep the selected logo across restarts', (t) => {
+  const path = join(tempDir(t), 'owlto.db')
+  let current = openStore(t, path)
+  assert.equal(current.store.settings().appLogo, 'circle')
+  for (const appLogo of ['peek', 'flip', 'lean-cream', 'circle']) {
+    current.store.saveSettings({ ...current.store.settings(), appLogo })
+    current.client.close()
+    current = openStore(t, path)
+    assert.equal(current.store.settings().appLogo, appLogo)
+  }
+})
+
 test('settings saved with a logo that no longer exists load with the default logo', (t) => {
   const path = join(tempDir(t), 'owlto.db')
   const first = openStore(t, path)
-  first.store.saveSettings({ ...first.store.settings(), appLogo: 'trio-night' })
-  assert.equal(first.store.settings().appLogo, 'trio-night')
-  first.client.prepare("UPDATE settings SET value = json_set(value, '$.appLogo', 'solid')").run()
+  first.store.saveSettings({ ...first.store.settings(), appLogo: 'duo-night' })
+  assert.equal(first.store.settings().appLogo, 'duo-night')
+  first.client
+    .prepare("UPDATE settings SET value = json_set(value, '$.appLogo', 'trio-night')")
+    .run()
   first.client.close()
-  assert.equal(openStore(t, path).store.settings().appLogo, 'lean-cream')
+  assert.equal(openStore(t, path).store.settings().appLogo, 'circle')
 })
 
 test('saves log each record under the next device sequence, apart from the change version', (t) => {

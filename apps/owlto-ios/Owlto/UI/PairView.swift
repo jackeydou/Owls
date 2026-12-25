@@ -160,14 +160,13 @@ struct PairView: View {
   private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
     HStack(alignment: .top, spacing: 12) {
       if skin == .doodle {
-        // The website numbers its steps in amber, indigo, and teal.
-        let colors = [Theme.doodleAmber, Theme.doodleIndigo, Theme.doodleTeal]
+        // The website numbers its steps in the owls' pigments.
+        let colors = [Theme.doodleCoral, Theme.doodleIndigo, Theme.doodleTeal]
         Text("\(number)")
-          .font(.caption.weight(.heavy))
-          .foregroundStyle(Theme.onPrimary)
+          .font(.caption.weight(.bold))
+          .foregroundStyle(Theme.background)
           .frame(width: 22, height: 22)
           .background(colors[(number - 1) % colors.count], in: Circle())
-          .overlay(Circle().strokeBorder(Theme.border, lineWidth: 2))
       } else {
         Text("\(number)")
           .font(.caption.weight(.bold))
@@ -181,18 +180,18 @@ struct PairView: View {
 
   private func labeled<Content: View>(_ title: LocalizedStringKey, focused: Bool, @ViewBuilder content: () -> Content) -> some View {
     let doodle = skin == .doodle
-    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    let shape = HandDrawnRect(radius: 10)
     return VStack(alignment: .leading, spacing: 6) {
-      Text(title).font(.footnote.weight(doodle ? .heavy : .medium)).foregroundStyle(Theme.secondary)
+      Text(title).font(.footnote.weight(doodle ? .semibold : .medium)).foregroundStyle(Theme.secondary)
       content()
         .padding(.horizontal, 14)
         .frame(minHeight: 48)
         .owlCard(Theme.elevated, radius: 10, stroke: Theme.border, shadow: 0)
         .overlay {
-          // Doodle shows focus on the field's border in amber, never a black ring.
+          // Hand-drawn shows focus on the field's border in amber, never a black ring.
           if doodle && focused {
-            shape.strokeBorder(Theme.doodleAmber, lineWidth: 2)
-              .background(shape.stroke(Theme.doodleAmber.opacity(0.3), lineWidth: 6))
+            shape.strokeBorder(Theme.doodleAmber, lineWidth: 1.5)
+              .background(shape.stroke(Theme.doodleAmber.opacity(0.3), lineWidth: 5))
           }
         }
         .tint(doodle ? Theme.doodleAmber : nil)

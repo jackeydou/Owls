@@ -42,9 +42,7 @@ struct AsyncButton<Label: View>: View {
 }
 
 /// Primary and secondary button looks from the desktop app: ink fill, or a quiet tinted fill.
-/// Night Shift makes them pills, with moon amber for the main action.
-/// Doodle draws them as outlined cards with a hard shadow that the press pushes into, with
-/// amber for the main action.
+/// Hand-drawn gives them slightly uneven corners, a pencil line, and a soft shadow.
 struct OwltoButtonStyle: ButtonStyle {
   enum Kind { case primary, secondary, danger }
   var kind: Kind = .primary
@@ -62,10 +60,10 @@ struct OwltoButtonStyle: ButtonStyle {
         .font(font)
         .frame(maxWidth: .infinity, minHeight: height)
         .foregroundStyle(foreground)
-        .background(background, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
           if kind == .danger {
-            RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.danger.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.danger.opacity(0.35), lineWidth: 1)
           }
         }
         .opacity(isEnabled ? 1 : 0.5)
@@ -75,22 +73,20 @@ struct OwltoButtonStyle: ButtonStyle {
   }
 
   private func doodle(_ configuration: Configuration) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    let shape = HandDrawnRect(radius: 12)
     let pressed = configuration.isPressed
     return configuration.label
-      .font(font.weight(kind == .primary ? .heavy : .bold))
+      .font(font.weight(.semibold))
       .frame(maxWidth: .infinity, minHeight: height)
       .foregroundStyle(doodleForeground)
-      .background(doodleBackground, in: shape)
-      .overlay(shape.strokeBorder(Theme.border, lineWidth: 2))
-      .offset(x: pressed ? 2 : 0, y: pressed ? 2 : 0)
-      .background(shape.fill(Theme.border).offset(x: 3, y: 3))
+      .background { shape.fill(doodleBackground).shadow(color: pressed ? .clear : Theme.doodleShade, radius: 4, y: 2) }
+      .overlay {
+        if kind != .primary { shape.strokeBorder(kind == .danger ? Theme.danger.opacity(0.35) : Theme.border, lineWidth: 1) }
+      }
       .opacity(isEnabled ? 1 : 0.5)
-      .animation(.easeOut(duration: 0.08), value: pressed)
+      .scaleEffect(pressed ? 0.97 : 1)
+      .animation(.easeOut(duration: 0.12), value: pressed)
   }
-
-  /// Night Shift's buttons are pills.
-  private var radius: CGFloat { skin == .night ? height / 2 : 12 }
 
   private var foreground: Color {
     switch kind {
@@ -103,7 +99,7 @@ struct OwltoButtonStyle: ButtonStyle {
   private var background: Color {
     switch kind {
     case .primary: return Theme.primary
-    case .secondary: return skin == .night ? Theme.chip : Theme.fill
+    case .secondary: return Theme.fill
     case .danger: return .clear
     }
   }
@@ -210,7 +206,7 @@ struct Composer: View {
     .padding(.leading, 14)
     .padding(.trailing, 6)
     .padding(.vertical, 4)
-    .owlCard(Theme.elevated, radius: skin == .night ? 26 : 16, stroke: skin == .night ? nil : Theme.border)
+    .owlCard(Theme.elevated, radius: 16, stroke: Theme.border)
     .shadow(color: .black.opacity(skin == .doodle ? 0 : 0.04), radius: 6, y: 2)
     .tint(skin == .doodle ? Theme.doodleAmber : nil)
     .padding(.horizontal, 12)
@@ -246,12 +242,11 @@ struct Composer: View {
       icon
         .foregroundStyle(canSend ? Theme.onPrimary : Theme.secondary)
         .background(canSend ? Theme.primary : Theme.elevated, in: Circle())
-        .overlay(Circle().strokeBorder(Theme.border, lineWidth: 2))
-        .background(Circle().fill(Theme.border).offset(x: 2, y: 2))
+        .overlay { if !canSend { Circle().strokeBorder(Theme.border, lineWidth: 1) } }
     } else {
       icon
         .foregroundStyle(canSend ? Theme.onPrimary : Theme.secondary)
-        .background(canSend ? Theme.primary : (skin == .night ? Theme.chip : Theme.fill), in: Circle())
+        .background(canSend ? Theme.primary : Theme.fill, in: Circle())
     }
   }
 
@@ -332,14 +327,14 @@ struct Chip: View {
   var body: some View {
     let doodle = skin == .doodle
     Text(text)
-      .font((monospaced ? Font.caption.monospaced() : .caption).weight(doodle ? .bold : .regular))
+      .font((monospaced ? Font.caption.monospaced() : .caption).weight(doodle ? .medium : .regular))
       .foregroundStyle(color)
       .lineLimit(1)
       .padding(.horizontal, 8)
       .frame(height: 22)
       .background(doodle ? Theme.elevated : Theme.fill, in: Capsule())
       .overlay {
-        if doodle { Capsule().strokeBorder(Theme.border, lineWidth: 1.5) }
+        if doodle { Capsule().strokeBorder(Theme.border, lineWidth: 1) }
       }
   }
 }

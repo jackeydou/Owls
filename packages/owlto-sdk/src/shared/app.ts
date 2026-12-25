@@ -307,18 +307,18 @@ export const threadItemSchema = z.object({
   rev: z.number().int().nonnegative().nullable()
 })
 export const appLogoSchema = z.enum([
+  'circle',
+  'peek',
+  'flip',
   'duo-white',
   'duo-night',
   'duo-cream',
   'lean-white',
   'lean-night',
-  'lean-cream',
-  'trio-white',
-  'trio-night',
-  'trio-cream'
+  'lean-cream'
 ])
 /** Also the artwork of the shipped bundle icon, which Finder keeps showing. */
-export const defaultAppLogo = 'lean-cream' satisfies z.infer<typeof appLogoSchema>
+export const defaultAppLogo = 'circle' satisfies z.infer<typeof appLogoSchema>
 /** Width bounds, in CSS pixels, for each pane the user can drag wider or narrower. */
 export const paneWidthBounds = {
   sidebar: { min: 200, max: 440, initial: 264 },
