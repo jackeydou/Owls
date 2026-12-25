@@ -1,0 +1,32 @@
+/* The WebP contains the whole typing motion. Keep the laptop steady. */
+html[data-skin="doodle"] .owlto-owl-avatar[data-working] {
+  animation: none;
+  object-fit: contain;
+  object-position: center;
+  content: var(--owl-typing-still);
+
+  @media (prefers-reduced-motion: no-preference) {
+    content: var(--owl-typing);
+  }
+
+  &[data-speaker="router"] {
+    --owl-typing: url("../../../../resources/owl-avatars/working/hand-drawn/router.webp");
+    --owl-typing-still: url("../../../../resources/owl-avatars/working/hand-drawn/router-still.webp");
+  }
+  &[data-speaker="claude-code"] {
+    --owl-typing: url("../../../../resources/owl-avatars/working/hand-drawn/claude-code.webp");
+    --owl-typing-still: url("../../../../resources/owl-avatars/working/hand-drawn/claude-code-still.webp");
+  }
+  &[data-speaker="codex"] {
+    --owl-typing: url("../../../../resources/owl-avatars/working/hand-drawn/codex.webp");
+    --owl-typing-still: url("../../../../resources/owl-avatars/working/hand-drawn/codex-still.webp");
+  }
+  &[data-speaker="cursor"] {
+    --owl-typing: url("../../../../resources/owl-avatars/working/hand-drawn/cursor.webp");
+    --owl-typing-still: url("../../../../resources/owl-avatars/working/hand-drawn/cursor-still.webp");
+  }
+  &[data-speaker="antigravity"] {
+    --owl-typing: url("../../../../resources/owl-avatars/working/hand-drawn/antigravity.webp");
+    --owl-typing-still: url("../../../../resources/owl-avatars/working/hand-drawn/antigravity-still.webp");
+  }
+}

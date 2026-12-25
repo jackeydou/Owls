@@ -61,12 +61,14 @@ export function RouterChat() {
 /** One thread with its Router, or a new thread's first line. */
 function ThreadChat() {
   const threadId = useAppStore((s) => s.threadId)
+  const handDrawn = useAppStore((s) => s.settings.skin === 'doodle')
   const loadItems = useRouterStore((s) => s.loadItems)
   const router = useRouterStore((s) => s.routers.find((r) => r.id === threadId))
   const projectName = useAppStore((s) => s.projects.find((p) => p.id === router?.projectId)?.name)
   const { t } = useTranslation()
   const untitled = useThreadTitle()
   const setup = useRouterSetup(router)
+  const showWelcome = handDrawn && !router
   const locked = useDreamLocked(router?.id)
   // Agents connect as the app starts, so a working setup must not flash a setup notice.
   const starting = useStartingAgent(setup)
@@ -108,6 +110,11 @@ function ThreadChat() {
           editor={
             // A thread the user sent to Dreaming takes no input until the run ends.
             <div className="router-editor-lock" inert={locked}>
+              {showWelcome ? (
+                <div className="router-welcome">
+                  {!setup && !starting ? <h1>{t('thread.welcome')}</h1> : null}
+                </div>
+              ) : null}
               {starting ? (
                 <RouterStarting agent={starting} />
               ) : setup ? (
@@ -116,6 +123,7 @@ function ThreadChat() {
               {router ? <RequestTray routerId={router.id} /> : null}
               <ThreadEditor
                 key={draftKey}
+                showSendWhenEmpty={showWelcome}
                 draftKey={draftKey}
                 router={router}
                 attachments={attachments}

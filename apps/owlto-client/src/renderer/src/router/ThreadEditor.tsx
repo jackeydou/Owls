@@ -19,9 +19,11 @@ import { ThreadRow } from './ThreadRow'
 export function ThreadEditor({
   router,
   draftKey,
+  showSendWhenEmpty,
   attachments
 }: {
   router: Router | undefined
+  showSendWhenEmpty: boolean
   /** Where the unsent draft waits while the user is elsewhere. */
   draftKey: string
   /** Files for the message, dropped anywhere on the page or pasted here. */
@@ -84,7 +86,7 @@ export function ThreadEditor({
           onPick={draft.pick}
         />
         <div className="router-editor-foot">
-          {!blank ? (
+          {!blank || showSendWhenEmpty ? (
             <Button
               size="sm"
               variant="ghost"

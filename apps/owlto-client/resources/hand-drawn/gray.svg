@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <filter id="grain"><feTurbulence baseFrequency=".3" numOctaves="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="2.4"/></filter>
+  <g filter="url(#grain)" stroke="#303033" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#999eac" d="M10 65Q14 14 66 15Q112 16 119 65L114 61Q123 80 111 93L110 85Q104 110 80 112L82 108Q52 121 32 103L34 109Q8 95 12 65Z"/>
+    <path fill="#ffefd9" stroke-width="3" d="M63 53C48 22 10 40 23 76Q28 90 63 101Q110 86 105 58C104 34 76 28 63 53Z"/>
+    <circle cx="45" cy="61" r="5"/><circle cx="82" cy="61" r="5"/>
+    <path fill="#efb637" stroke-width="3" d="M57 71Q64 69 71 71L64 83Z"/>
+  </g>
+</svg>

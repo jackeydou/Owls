@@ -67,6 +67,7 @@ export function AssistantAvatar({
     <img
       className={cn('owl-assistant-avatar', className)}
       src={OWLS[assistant.owl]}
+      data-assistant-owl={assistant.owl}
       width={size}
       height={size}
       style={{ backgroundColor: ASSISTANT_COLORS[assistant.color] }}

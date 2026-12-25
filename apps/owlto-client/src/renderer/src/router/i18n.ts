@@ -1,6 +1,7 @@
 export const routerEn = {
   'thread.title': 'Threads',
   'thread.new': 'New thread',
+  'thread.welcome': 'What shall we work on?',
   'thread.none': 'No threads yet',
   'thread.untitled': 'New thread',
   'thread.loading': 'Loading this thread…',
@@ -415,6 +416,7 @@ export const routerEn = {
 export const routerZh: Record<keyof typeof routerEn, string> = {
   'thread.title': '对话',
   'thread.new': '新对话',
+  'thread.welcome': '今天想一起做点什么？',
   'thread.none': '还没有对话',
   'thread.untitled': '新对话',
   'thread.loading': '正在加载这段对话…',

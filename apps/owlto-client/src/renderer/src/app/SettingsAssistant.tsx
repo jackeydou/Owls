@@ -88,6 +88,7 @@ export function LocalAssistantSettings() {
                 />
                 <img
                   src={assistantOwlSrc(owl)}
+                  data-assistant-owl={owl}
                   alt=""
                   style={{ backgroundColor: ASSISTANT_COLORS[assistant.color] }}
                 />

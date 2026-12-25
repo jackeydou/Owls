@@ -1,0 +1,133 @@
+html[data-skin="doodle"] .router-sidebar-action {
+  gap: 10px;
+  height: 35px;
+  padding-inline: 11px;
+  font-weight: 500;
+}
+html[data-skin="doodle"] .router-sidebar-action > svg {
+  stroke-width: 1.35;
+}
+html[data-skin="doodle"] .router-sidebar-usage {
+  margin-top: 13px;
+}
+html[data-skin="doodle"] .router-sidebar-threads header {
+  margin-bottom: 5px;
+}
+html[data-skin="doodle"] .router-sidebar-threads header h2 {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--doodle-amber);
+}
+html[data-skin="doodle"] .router-topbar {
+  border-bottom-color: var(--color-border-light);
+}
+
+/* Anchor the first line to the illustration, even when the draft stops being empty. */
+html[data-skin="doodle"] .owlto-conversation:has(.router-welcome) {
+  max-width: 778px;
+  padding-block-start: clamp(32px, 20vh - 44px, 240px);
+}
+html[data-skin="doodle"] .router-welcome {
+  margin: 0 auto 28px;
+  text-align: center;
+  user-select: none;
+  pointer-events: none;
+}
+html[data-skin="doodle"] .router-welcome::before {
+  content: "";
+  display: block;
+  width: min(86%, 478px, 61vh);
+  margin: auto;
+  aspect-ratio: 3;
+  background: url("../../../../resources/hand-drawn/five-owls.webp") center / contain no-repeat;
+}
+html[data-skin="doodle"] .router-welcome h1 {
+  margin: 8px 0 0;
+  font: 400 clamp(26px, 4.3vh, 38px) / 1.25 var(--doodle-brush);
+  color: var(--doodle-fg);
+  text-wrap: balance;
+}
+html[data-skin="doodle"] .router-welcome:empty::before {
+  width: min(75%, 394px, 48vh);
+}
+html[data-theme="dark"][data-skin="doodle"] .router-welcome::before {
+  filter: drop-shadow(0 0 1px #ffedd678);
+}
+html[data-skin="doodle"] .owlto-conversation:has(.router-welcome:empty) {
+  padding-block-start: clamp(18px, 14vh - 46px, 160px);
+}
+
+html[data-skin="doodle"] .router-editor-lock > .router-row.user {
+  border-radius: 16px 14px 18px 13px / 13px 18px 14px 17px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--doodle-card);
+  padding: 16px 17px 10px;
+  box-shadow: var(--doodle-shadow-sm);
+}
+html[data-skin="doodle"] .router-editor-lock > .router-row.user:focus-within {
+  border-color: var(--owl-field-focus-border);
+  box-shadow: var(--owl-field-focus-shadow), var(--doodle-shadow);
+}
+html[data-skin="doodle"] .router-welcome ~ .router-row.user .owlto-user-avatar[data-avatar="owl"] {
+  width: 30px;
+  height: 30px;
+  max-width: none;
+}
+html[data-skin="doodle"] .router-editor-send {
+  margin-left: auto;
+  border-radius: 11px 8px 10px 8px;
+  padding-inline: 16px;
+}
+html[data-skin="doodle"] .router-editor-send:disabled {
+  background: var(--doodle-tint);
+  color: var(--doodle-muted);
+  opacity: 1;
+}
+html[data-skin="doodle"] .router-welcome ~ .router-row.user {
+  padding: 20px 20px 14px;
+  box-shadow: var(--doodle-shadow);
+}
+html[data-skin="doodle"] .router-welcome ~ .router-row.user .router-editor-foot {
+  margin-top: 21px;
+}
+html[data-skin="doodle"] .owlto-conversation-column:has(.router-welcome) .thread-bar {
+  padding-inline: 12px;
+  text-align: center;
+}
+html[data-skin="doodle"] .thread-bar-pill {
+  border-color: var(--color-border);
+  border-radius: 16px;
+  padding: 5px 8px;
+}
+html[data-skin="doodle"] .thread-agent-chip .owlto-owl-avatar {
+  width: 21px;
+  height: 21px;
+}
+html[data-skin="doodle"] .router-row.user .owlto-user-message {
+  background: color-mix(in srgb, var(--doodle-amber) 12%, transparent);
+  border-radius: 4px 11px 9px 12px;
+  margin-block: -5px;
+  padding: 5px 12px;
+  width: fit-content;
+  max-width: 100%;
+}
+@media (max-height: 575px) {
+  html[data-skin="doodle"] .owlto-conversation:has(.router-welcome) {
+    padding-block-start: 20px;
+  }
+  html[data-skin="doodle"] .router-welcome {
+    margin-bottom: 14px;
+  }
+  html[data-skin="doodle"] .router-welcome::before {
+    width: min(80%, 52vh);
+  }
+  html[data-skin="doodle"] .router-welcome:empty {
+    display: none;
+  }
+}
+@media (max-height: 440px) {
+  html[data-skin="doodle"] .router-welcome::before {
+    display: none;
+  }
+}
