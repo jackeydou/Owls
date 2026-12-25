@@ -100,10 +100,10 @@ struct RoostPanel: View {
         Circle().fill(Theme.moon).frame(width: 112, height: 112).offset(x: 26, y: -30)
       }
       .overlay(alignment: .topTrailing) {
-        Circle().fill(Theme.onNight).frame(width: 4, height: 4).offset(x: -136, y: 26)
+        Circle().fill(Theme.star).frame(width: 4, height: 4).offset(x: -136, y: 26)
       }
       .overlay(alignment: .topTrailing) {
-        Circle().fill(Theme.onNightMuted).frame(width: 3, height: 3).offset(x: -106, y: 62)
+        Circle().fill(Theme.star.opacity(0.7)).frame(width: 3, height: 3).offset(x: -106, y: 62)
       }
       .accessibilityHidden(true)
   }
@@ -116,7 +116,7 @@ struct RoostPanel: View {
           Text(verbatim: owl.project ?? "")
             .font(OwlFont.mono)
             .lineLimit(1)
-            .foregroundStyle(owl.needsYou ? Theme.moon : Theme.onNightMuted)
+            .foregroundStyle(owl.needsYou ? Theme.onNightAccent : Theme.onNightMuted)
         }
         .frame(width: 58)
       }
@@ -146,7 +146,7 @@ struct RoostPanel: View {
         Text("All owls").font(.footnote.weight(.semibold))
         Image(systemName: "chevron.right").font(.caption2.weight(.bold))
       }
-      .foregroundStyle(Theme.moon)
+      .foregroundStyle(Theme.onNightAccent)
       .padding(.trailing, 16)
       .offset(y: 162)
     }

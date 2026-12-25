@@ -10,7 +10,7 @@ struct SettingsView: View {
   @State private var pairing = false
   @State private var removing: PairedHost?
   @State private var showOthers = false
-  @AppStorage(Skin.storageKey) private var skin: Skin = .night
+  @AppStorage(Skin.storageKey) private var skin: Skin = .standard
   @AppStorage(ColorMode.storageKey) private var colorMode: ColorMode = .system
   @AppStorage(NotesTab.storageKey) private var notesTab = false
 
@@ -293,12 +293,9 @@ private struct StylePreview: View {
     .padding(10)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     .background(color(page))
-    .overlay(alignment: .topTrailing) {
-      if skin == .night { Circle().fill(Theme.moon).frame(width: 34, height: 34).offset(x: 10, y: -12) }
-    }
     .clipShape(shape)
     .overlay {
-      if skin == .doodle { shape.strokeBorder(color(0x151515), lineWidth: 2) }
+      if skin == .doodle { shape.strokeBorder(color(0x99A59A), lineWidth: 1) }
     }
     .accessibilityHidden(true)
   }
@@ -306,24 +303,21 @@ private struct StylePreview: View {
   private var page: UInt32 {
     switch skin {
     case .standard: return 0xFFFFFF
-    case .doodle: return 0xFFFAF0
-    case .night: return 0x151A36
+    case .doodle: return 0xFCF9EF
     }
   }
 
   private var ink: UInt32 {
     switch skin {
     case .standard: return 0x1A1C1F
-    case .doodle: return 0x151515
-    case .night: return 0xF4F1E6
+    case .doodle: return 0x235D54
     }
   }
 
   private var accent: UInt32 {
     switch skin {
     case .standard: return 0xB4B4B4
-    case .doodle: return 0xFFB000
-    case .night: return 0xAEB4D0
+    case .doodle: return 0xF6BC4B
     }
   }
 

@@ -769,16 +769,6 @@
         }
       }
     },
-    "Doodle": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "涂鸦"
-          }
-        }
-      }
-    },
     "Downloading from iCloud…": {
       "localizations": {
         "zh-Hans": {
@@ -955,6 +945,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "HTML 页面"
+          }
+        }
+      }
+    },
+    "Hand-drawn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手绘"
           }
         }
       }
@@ -1336,16 +1336,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "接下来"
-          }
-        }
-      }
-    },
-    "Night Shift": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "夜班"
           }
         }
       }
@@ -3000,16 +2990,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的回答"
-          }
-        }
-      }
-    },
-    "^[%lld file](inflect: true)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个文件"
           }
         }
       }

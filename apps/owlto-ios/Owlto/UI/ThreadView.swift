@@ -275,7 +275,6 @@ struct SpeakerRow<Content: View>: View {
   /// Continues the same speaker's turn, so the avatar and name are not repeated.
   var follows = false
   @ViewBuilder var content: () -> Content
-  @Environment(\.skin) private var skin
 
   var body: some View {
     HStack(alignment: .top, spacing: 10) {
@@ -286,12 +285,7 @@ struct SpeakerRow<Content: View>: View {
       }
       VStack(alignment: .leading, spacing: 4) {
         if !follows {
-          if skin == .night {
-            Text(name).font(OwlFont.monoBold).tracking(1.2).textCase(.uppercase).foregroundStyle(Theme.secondary)
-              .frame(minHeight: 28, alignment: .leading)
-          } else {
-            Text(name).font(.footnote.weight(.semibold)).frame(minHeight: 28, alignment: .leading)
-          }
+          Text(name).font(.footnote.weight(.semibold)).frame(minHeight: 28, alignment: .leading)
         }
         content()
       }
@@ -305,46 +299,14 @@ struct DispatchRow: View {
   let hostId: String
   let worker: Worker
   let pending: Int
-  /// The worker's project, shown under its name on Night Shift's card.
-  var project: String?
   @Environment(\.skin) private var skin
 
-  @ViewBuilder
   var body: some View {
-    if skin == .night {
-      NavigationLink(value: WorkerRoute(hostId: hostId, workerId: worker.id)) {
-        HStack(spacing: 12) {
-          OwlAvatar(speaker: OwlSpeaker(worker.provider), working: worker.isWorking, size: 40)
-          VStack(alignment: .leading, spacing: 6) {
-            Text(worker.label).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(Theme.foreground)
-            HStack(spacing: 8) {
-              StatusText(worker.stateLabel(pendingRequests: pending), tone: worker.tone(pendingRequests: pending))
-              if let project, !project.isEmpty {
-                Text(project).font(OwlFont.mono).lineLimit(1).foregroundStyle(Theme.secondary)
-              }
-            }
-          }
-          Spacer(minLength: 8)
-          Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 14)
-        .padding(.vertical, 12)
-        .owlCard(Theme.card, radius: 20, stroke: pending > 0 ? Theme.moon : nil)
-      }
-      .buttonStyle(PressStyle())
-      .accessibilityLabel(Text("\(worker.label), \(worker.stateLabel(pendingRequests: pending))"))
-    } else {
-      plain
-    }
-  }
-
-  private var plain: some View {
     NavigationLink(value: WorkerRoute(hostId: hostId, workerId: worker.id)) {
       HStack(spacing: 8) {
         Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(Theme.connector)
         OwlAvatar(speaker: OwlSpeaker(worker.provider), working: worker.isWorking, size: 24)
-        Text(worker.label).font(.subheadline.weight(skin == .doodle ? .bold : .medium)).lineLimit(1).foregroundStyle(Theme.foreground)
+        Text(worker.label).font(.subheadline.weight(.medium)).lineLimit(1).foregroundStyle(Theme.foreground)
         Spacer(minLength: 8)
         StatusText(worker.stateLabel(pendingRequests: pending), tone: worker.tone(pendingRequests: pending))
       }
@@ -353,21 +315,11 @@ struct DispatchRow: View {
       .background(pending > 0 ? (skin == .doodle ? Theme.elevated : Theme.fill) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
       .overlay {
         if pending > 0 && skin == .doodle {
-          RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.border, lineWidth: 1.5)
+          RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.border, lineWidth: 1)
         }
       }
     }
     .accessibilityLabel(Text("\(worker.label), \(worker.stateLabel(pendingRequests: pending))"))
-  }
-}
-
-/// A vertical line down the leading edge, for the dashed flight path beside dispatched workers.
-struct DashedRail: Shape {
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-    path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-    return path
   }
 }
 
@@ -465,7 +417,7 @@ struct TimelineEntry: Identifiable {
 }
 
 /// The outlined Stop pill after the Router's working dots, the desktop's `router-working-stop`.
-/// Doodle inks its outline and bolds the label.
+/// Hand-drawn sets it on paper in the main ink.
 private struct StopPill: View {
   @Environment(\.skin) private var skin
 
@@ -473,13 +425,13 @@ private struct StopPill: View {
     let doodle = skin == .doodle
     HStack(spacing: 5) {
       Image(systemName: "stop.fill").font(.system(size: 8, weight: .bold))
-      Text("Stop").font(.caption.weight(doodle ? .bold : .medium))
+      Text("Stop").font(.caption.weight(.medium))
     }
     .foregroundStyle(doodle ? Theme.foreground : Theme.secondary)
     .frame(height: 24)
     .padding(.horizontal, 9)
     .background(doodle ? Theme.elevated : .clear, in: Capsule())
-    .overlay(Capsule().strokeBorder(Theme.border, lineWidth: doodle ? 1.5 : 1))
+    .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
   }
 }
 

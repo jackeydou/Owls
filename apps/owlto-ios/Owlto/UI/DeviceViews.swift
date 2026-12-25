@@ -10,7 +10,7 @@ struct DeviceStatusDot: View {
     Circle()
       .fill(Self.color(status))
       .frame(width: skin == .doodle ? size + 2 : size, height: skin == .doodle ? size + 2 : size)
-      .overlay { if skin == .doodle { Circle().stroke(Theme.border, lineWidth: 1.5) } }
+      .overlay { if skin == .doodle { Circle().stroke(Theme.border, lineWidth: 1) } }
       .accessibilityHidden(true)
   }
 

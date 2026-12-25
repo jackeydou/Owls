@@ -1,14 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The app's look. Standard and Doodle are the desktop's `settings.skin`; Night Shift is the
-/// phone's own and the default. Standard follows the desktop's
-/// `assets/main.css`; Doodle follows `skin-doodle.css` and the Owlto website: cream paper,
-/// 2pt ink outlines, hard offset shadows, an amber main action, condensed titles, and outlined
-/// status pills. Like on the desktop, a skin changes colors, outlines, shadows, and title
-/// fonts, never the layout. The phone keeps its own choice; it is not synced from the Mac.
+/// The app's look. Standard and Hand-drawn (`doodle`, the key the desktop also kept) are the
+/// desktop's `settings.skin`; Standard is the default, as there. Standard follows the desktop's
+/// `assets/main.css`; Hand-drawn follows `skin-doodle.css` and the Owlto website:
+/// warm paper, soft pencil outlines and shadows, brush-lettered titles, and painted owls. Like on
+/// the desktop, a skin changes colors, art, outlines, shadows, and title fonts, never the
+/// layout. The phone keeps its own choice; it is not synced from the Mac.
 enum Skin: String, CaseIterable, Identifiable {
-  case standard, doodle, night
+  case standard, doodle
 
   static let storageKey = "skin"
 
@@ -17,8 +17,7 @@ enum Skin: String, CaseIterable, Identifiable {
   var label: LocalizedStringKey {
     switch self {
     case .standard: return "Standard"
-    case .doodle: return "Doodle"
-    case .night: return "Night Shift"
+    case .doodle: return "Hand-drawn"
     }
   }
 
@@ -26,7 +25,7 @@ enum Skin: String, CaseIterable, Identifiable {
   /// environment, so `RootView` mirrors the stored setting here (see `activate`) and rebuilds
   /// its views when it changes, which makes every color resolve again.
   nonisolated(unsafe) private(set) static var current: Skin =
-    Skin(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .night
+    Skin(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .standard
 
   /// Whether `SkinAppearance` has styled UIKit's bars in this process yet.
   @MainActor private static var appliedToBars = false
@@ -38,17 +37,17 @@ enum Skin: String, CaseIterable, Identifiable {
     guard skin != current || !appliedToBars else { return }
     let changed = skin != current
     current = skin
-    // Standard keeps UIKit's own bars untouched unless Doodle restyled them earlier.
+    // Standard keeps UIKit's own bars untouched unless Hand-drawn restyled them earlier.
     if skin == .doodle || changed { SkinAppearance.apply(skin) }
     appliedToBars = true
   }
 }
 
 extension EnvironmentValues {
-  @Entry var skin: Skin = .night
+  @Entry var skin: Skin = .standard
 }
 
-/// Doodle's navigation and tab bars: warm paper with a 2pt ink rule and condensed titles.
+/// Hand-drawn's navigation and tab bars: sage paper, a hairline, and brush-lettered titles.
 /// UIKit bars read their appearance proxies when they are created, so this runs before
 /// `RootView` rebuilds its views for a new skin.
 @MainActor
@@ -66,15 +65,13 @@ enum SkinAppearance {
     }
 
     let ink = UIColor(Theme.foreground)
-    let rule = ruleImage()
 
     let bar = UINavigationBarAppearance()
     bar.configureWithOpaqueBackground()
     bar.backgroundColor = UIColor(Theme.chrome)
     bar.shadowColor = UIColor(Theme.border)
-    bar.shadowImage = rule
-    bar.titleTextAttributes = [.font: scaled("AvenirNext-Bold", 17, .headline), .foregroundColor: ink]
-    bar.largeTitleTextAttributes = [.font: scaled("AvenirNextCondensed-Heavy", 34, .largeTitle), .foregroundColor: ink]
+    bar.titleTextAttributes = [.font: OwlFont.uiBrush(21, relativeTo: .headline), .foregroundColor: ink]
+    bar.largeTitleTextAttributes = [.font: OwlFont.uiBrush(40, relativeTo: .largeTitle), .foregroundColor: ink]
 
     // At the top of a page the large title sits on the page's own paper, with no rule.
     let edge = UINavigationBarAppearance()
@@ -90,13 +87,12 @@ enum SkinAppearance {
     tab.configureWithOpaqueBackground()
     tab.backgroundColor = UIColor(Theme.chrome)
     tab.shadowColor = UIColor(Theme.border)
-    tab.shadowImage = rule
     for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
-      let font = scaled("AvenirNext-DemiBold", 10, .caption2)
+      let font = label(.medium)
       item.normal.iconColor = UIColor(Theme.secondary)
       item.normal.titleTextAttributes = [.font: font, .foregroundColor: UIColor(Theme.secondary)]
       item.selected.iconColor = ink
-      item.selected.titleTextAttributes = [.font: scaled("AvenirNext-Heavy", 10, .caption2), .foregroundColor: ink]
+      item.selected.titleTextAttributes = [.font: label(.semibold), .foregroundColor: ink]
       item.normal.badgeBackgroundColor = UIColor(Theme.primary)
       item.normal.badgeTextAttributes = [.foregroundColor: UIColor(Theme.onPrimary)]
     }
@@ -104,41 +100,52 @@ enum SkinAppearance {
     tabs.scrollEdgeAppearance = tab
   }
 
-  /// A 2pt template line; the bar tints it with `shadowColor`, so it follows dark mode.
-  private static func ruleImage() -> UIImage {
-    UIGraphicsImageRenderer(size: CGSize(width: 1, height: 2)).image { context in
-      UIColor.black.setFill()
-      context.fill(CGRect(x: 0, y: 0, width: 1, height: 2))
-    }
-    .withRenderingMode(.alwaysTemplate)
-  }
-
-  private static func scaled(_ name: String, _ size: CGFloat, _ style: UIFont.TextStyle) -> UIFont {
-    let font = UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: .bold)
-    return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+  private static func label(_ weight: UIFont.Weight) -> UIFont {
+    UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 10, weight: weight))
   }
 }
 
-/// A surface: in Standard a fill with an optional hairline; in Doodle the same fill with a 2pt
-/// ink outline and a hard offset shadow. The shadow is drawn behind the view, so nothing grows.
+/// A rounded rectangle whose corners differ a little, as a hand draws them.
+struct HandDrawnRect: InsettableShape {
+  var radius: CGFloat
+  var inset: CGFloat = 0
+
+  func path(in rect: CGRect) -> Path {
+    let r = max(0, min(radius, min(rect.width, rect.height) / 2 / 1.12) - inset)
+    return UnevenRoundedRectangle(
+      topLeadingRadius: r * 1.1, bottomLeadingRadius: r * 1.02,
+      bottomTrailingRadius: r * 1.12, topTrailingRadius: r * 0.84, style: .continuous
+    )
+    .path(in: rect.insetBy(dx: inset, dy: inset))
+  }
+
+  func inset(by amount: CGFloat) -> HandDrawnRect {
+    HandDrawnRect(radius: radius, inset: inset + amount)
+  }
+}
+
+/// A surface: in Standard a fill with an optional hairline; in Hand-drawn the same fill with a
+/// soft pencil line and shadow. The shadow is drawn behind the view, so nothing grows.
 struct OwlCard: ViewModifier {
   var fill: Color
   var radius: CGFloat
-  /// Standard's outline; Doodle always outlines in ink.
+  /// Standard's outline; Hand-drawn outlines every card, in this color if there is one.
   var stroke: Color?
-  /// How far Doodle's hard shadow falls; 0 for none.
+  /// How deep Hand-drawn's shadow is; 0 for none.
   var shadow: CGFloat
   var dashed: Bool
   @Environment(\.skin) private var skin
 
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     if skin == .doodle {
+      let shape = HandDrawnRect(radius: radius)
       content
-        .background(fill, in: shape)
-        .overlay(shape.strokeBorder(Theme.border, style: StrokeStyle(lineWidth: 2, dash: dashed ? [6, 4] : [])))
-        .background(shape.fill(Theme.border).offset(x: shadow, y: shadow))
+        .background {
+          shape.fill(fill).shadow(color: shadow > 0 ? Theme.doodleShade : .clear, radius: shadow * 2, y: shadow)
+        }
+        .overlay(shape.strokeBorder(stroke ?? Theme.border, style: StrokeStyle(lineWidth: 1, dash: dashed ? [6, 4] : [])))
     } else {
+      let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
       content
         .background(fill, in: shape)
         .overlay {
@@ -153,13 +160,17 @@ extension View {
     modifier(OwlCard(fill: fill, radius: radius, stroke: stroke, shadow: shadow, dashed: dashed))
   }
 
-  /// A title in Doodle's condensed display face; `standard` otherwise.
+  /// A block of code or a diagram. Hand-drawn gives it a background only, as on the desktop.
+  func codeCard(radius: CGFloat, stroke: Color? = nil) -> some View {
+    modifier(CodeCard(radius: radius, stroke: stroke))
+  }
+
+  /// A title in the skin's display face; `standard` in Standard.
   func displayFont(_ standard: Font, size: CGFloat, relativeTo style: Font.TextStyle) -> some View {
     modifier(DisplayFont(standard: standard, size: size, style: style))
   }
 
-  /// The skin's own page behind a list (cream paper in Doodle, the night in Night Shift's dark
-  /// mode). Standard keeps the system list.
+  /// The skin's own page behind a list (warm paper in Hand-drawn). Standard keeps the system list.
   func skinnedList(grouped: Bool = false) -> some View {
     modifier(SkinnedList(grouped: grouped))
   }
@@ -170,16 +181,36 @@ extension View {
   }
 }
 
+private struct CodeCard: ViewModifier {
+  let radius: CGFloat
+  let stroke: Color?
+  @Environment(\.skin) private var skin
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    content
+      .background(Theme.code, in: shape)
+      .overlay {
+        if let stroke, skin != .doodle { shape.stroke(stroke) }
+      }
+  }
+}
+
 private struct DisplayFont: ViewModifier {
   let standard: Font
   let size: CGFloat
   let style: Font.TextStyle
   @Environment(\.skin) private var skin
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   func body(content: Content) -> some View {
+    // Read so that the brush font, scaled when it is made, is made again.
+    let _ = dynamicTypeSize
     switch skin {
-    case .doodle: content.font(.custom("AvenirNextCondensed-Heavy", size: size, relativeTo: style)).tracking(0.3)
-    case .night: content.font(OwlFont.display(size, relativeTo: style)).tracking(size >= 30 ? -0.8 : -0.3)
+    case .doodle:
+      content.font(OwlFont.brush(size * 1.15, relativeTo: style)).foregroundStyle(Theme.foreground)
+        // The brush font's lines are taller; take that back so nothing below moves.
+        .padding(.vertical, -0.13 * size)
     case .standard: content.font(standard)
     }
   }
@@ -190,7 +221,7 @@ private struct SkinnedList: ViewModifier {
   @Environment(\.skin) private var skin
 
   func body(content: Content) -> some View {
-    if skin != .standard {
+    if skin == .doodle {
       content
         .scrollContentBackground(.hidden)
         .background(grouped ? Theme.groupedBackground : Theme.background)
@@ -205,7 +236,7 @@ private struct SkinnedRow: ViewModifier {
   @Environment(\.skin) private var skin
 
   func body(content: Content) -> some View {
-    if skin != .standard {
+    if skin == .doodle {
       content.listRowBackground(fill).listRowSeparatorTint(Theme.border)
     } else {
       content
@@ -213,14 +244,12 @@ private struct SkinnedRow: ViewModifier {
   }
 }
 
-/// A worker's or Mac's state: colored text in Standard, an outlined pill in Doodle.
+/// A worker's or Mac's state: colored text in Standard, a tinted pill in Hand-drawn.
 struct StatusText: View {
   let text: String
   let color: Color
   var tint: Color = Theme.elevated
   var font: Font = .caption
-  /// Waiting on the user: Night Shift fills the pill with the main action's amber.
-  var waiting = false
   @Environment(\.skin) private var skin
 
   init(_ text: String, tone: Tone, font: Font = .caption) {
@@ -228,7 +257,6 @@ struct StatusText: View {
     self.color = tone.text
     self.tint = tone == .idle ? Theme.chip : tone.tint
     self.font = font
-    self.waiting = tone == .waiting
   }
 
   init(_ text: String, color: Color, tint: Color, font: Font = .caption) {
@@ -241,22 +269,13 @@ struct StatusText: View {
   var body: some View {
     if skin == .doodle {
       Text(text)
-        .font(.caption2.weight(.heavy))
+        .font(.caption2.weight(.semibold))
         .foregroundStyle(color)
         .lineLimit(1)
         .padding(.horizontal, 8)
         .frame(height: 20)
         .background(tint, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1.5))
-        .fixedSize()
-    } else if skin == .night {
-      Text(text)
-        .font(OwlFont.monoBold)
-        .foregroundStyle(waiting ? Theme.onPrimary : color)
-        .lineLimit(1)
-        .padding(.horizontal, 10)
-        .frame(height: 24)
-        .background(waiting ? Theme.primary : tint, in: Capsule())
+        .overlay(Capsule().strokeBorder(color.opacity(0.25), lineWidth: 1))
         .fixedSize()
     } else {
       Text(text).font(font).foregroundStyle(color)
@@ -264,8 +283,17 @@ struct StatusText: View {
   }
 }
 
-/// A small heading over a group of rows or a section of a page. Doodle sets it heavy and
-/// letter-spaced in the muted ink.
+/// Words without a color of their own: Hand-drawn writes them in its ink instead of pure black.
+struct SkinInk: ViewModifier {
+  let skin: Skin
+
+  func body(content: Content) -> some View {
+    if skin == .doodle { content.foregroundStyle(Theme.foreground) } else { content }
+  }
+}
+
+/// A small heading over a group of rows or a section of a page. Hand-drawn sets it
+/// semibold in the muted ink.
 struct SectionLabel: View {
   let text: Text
   var font: Font = .caption.weight(.semibold)
@@ -286,16 +314,14 @@ struct SectionLabel: View {
 
   var body: some View {
     if skin == .doodle {
-      text.font(.footnote.weight(.heavy)).tracking(0.8).foregroundStyle(Theme.secondary).textCase(nil)
-    } else if skin == .night {
-      text.font(OwlFont.mono).tracking(1.2).textCase(.uppercase).foregroundStyle(color)
+      text.font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary).textCase(nil)
     } else {
       text.font(font).foregroundStyle(color)
     }
   }
 }
 
-/// A round icon button: a hairline circle in Standard, an outlined card with a hard shadow in Doodle.
+/// A round icon button: a hairline circle in Standard, a soft paper button in Hand-drawn.
 struct RoundIcon: View {
   let systemName: String
   var size: CGFloat = 30
@@ -309,11 +335,10 @@ struct RoundIcon: View {
       .frame(width: size, height: size)
     if skin == .doodle {
       icon
-        .background(Theme.elevated, in: Circle())
-        .overlay(Circle().strokeBorder(Theme.border, lineWidth: 2))
-        .background(Circle().fill(Theme.border).offset(x: 2, y: 2))
+        .background { Circle().fill(Theme.elevated).shadow(color: Theme.doodleShade, radius: 3, y: 1) }
+        .overlay(Circle().strokeBorder(Theme.border, lineWidth: 1))
     } else {
-      icon.background(skin == .night ? Theme.raised : .clear, in: Circle()).overlay(Circle().stroke(Theme.border))
+      icon.overlay(Circle().stroke(Theme.border))
     }
   }
 }

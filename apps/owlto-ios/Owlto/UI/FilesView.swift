@@ -99,7 +99,7 @@ struct DiffView: View {
             } label: {
               HStack(spacing: 8) {
                 Image(systemName: collapsed.contains(file.id) ? "chevron.right" : "chevron.down").font(.caption2.weight(.bold))
-                Text(file.path).font(.footnote.monospaced().weight(skin == .doodle ? .bold : .medium)).lineLimit(1).truncationMode(.head)
+                Text(file.path).font(.footnote.monospaced().weight(skin == .doodle ? .semibold : .medium)).lineLimit(1).truncationMode(.head)
                 Spacer()
                 Text("+\(file.added)").foregroundStyle(Theme.success)
                 Text("−\(file.removed)").foregroundStyle(Theme.danger)

@@ -14,7 +14,8 @@ enum OwlSpeaker: Equatable {
   }
 }
 
-/// The owls from `apps/owlto-client/resources/owl-avatars`, drawn from the same SVG paths.
+/// The owls. Hand-drawn shows the painted ones (`HandDrawnOwl`); the other skins draw the owls
+/// from `apps/owlto-client/resources/owl-avatars`, drawn from the same SVG paths.
 /// A working owl types on a laptop: it bobs, reads left to right, taps its wings, and blinks,
 /// as `owl-avatars/working/*.svg` animate. Motion stops when Reduce Motion is on.
 struct OwlAvatar: View {
@@ -26,7 +27,16 @@ struct OwlAvatar: View {
 
   private var animated: Bool { (working && speaker != .user && speaker != .dreaming) || speaker == .dreaming }
 
+  @ViewBuilder
   var body: some View {
+    if skin == .doodle {
+      HandDrawnOwl(speaker: speaker, working: working, size: size, still: reduceMotion)
+    } else {
+      drawn
+    }
+  }
+
+  private var drawn: some View {
     TimelineView(.animation(minimumInterval: 1 / 30, paused: !animated || reduceMotion)) { timeline in
       let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
       Canvas { context, canvasSize in
@@ -35,12 +45,6 @@ struct OwlAvatar: View {
       }
     }
     .frame(width: size, height: size)
-    .overlay {
-      // Doodle rings every owl in ink, as the website's avatars are.
-      if skin == .doodle {
-        Circle().strokeBorder(Theme.border, lineWidth: size < 26 ? 1.5 : 2)
-      }
-    }
     .accessibilityHidden(true)
   }
 }
