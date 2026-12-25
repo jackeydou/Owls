@@ -1,12 +1,10 @@
 import { esc, json } from './escape.mjs'
-import { owlSvg } from './owl.mjs'
+import { owlImg, owlSvg } from './owl.mjs'
 import {
   CONTRIBUTING_URL,
   DOWNLOAD_URL,
   ISSUES_URL,
   LICENSE_URL,
-  LOCALES,
-  localeUrl,
   RELEASES_URL,
   REPO_URL,
   SITE_URL
@@ -30,14 +28,8 @@ export const ICONS = {
 const CAP_IDS = ['tiers', 'board', 'memory', 'mini']
 
 function head({ t, locale, version }) {
-  const url = localeUrl(locale)
+  const url = `${SITE_URL}/`
   const p = locale.prefix
-  const alternates = LOCALES.map(
-    (l) => `<link rel="alternate" hreflang="${l.htmlLang}" href="${localeUrl(l)}">`
-  ).join('\n')
-  const ogAlternates = LOCALES.filter((l) => l !== locale)
-    .map((l) => `<meta property="og:locale:alternate" content="${l.ogLocale}">`)
-    .join('\n')
 
   const software = {
     '@type': 'SoftwareApplication',
@@ -53,7 +45,7 @@ function head({ t, locale, version }) {
     installUrl: DOWNLOAD_URL,
     releaseNotes: RELEASES_URL,
     license: 'https://www.gnu.org/licenses/agpl-3.0.html',
-    inLanguage: ['en', 'zh-Hans'],
+    inLanguage: 'en',
     image: `${SITE_URL}/assets/og.png`,
     screenshot: `${SITE_URL}/assets/og.png`,
     featureList: [...CAP_IDS.map((id) => t.caps[id].label), t.caps.fleet.label],
@@ -117,8 +109,6 @@ function head({ t, locale, version }) {
 <meta name="keywords" content="${esc(t.meta.keywords)}">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="${url}">
-${alternates}
-<link rel="alternate" hreflang="x-default" href="${localeUrl(LOCALES[0])}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Owlto">
 <meta property="og:title" content="${esc(t.meta.title)}">
@@ -129,15 +119,14 @@ ${alternates}
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(t.meta.ogAlt)}">
 <meta property="og:locale" content="${locale.ogLocale}">
-${ogAlternates}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(t.meta.title)}">
 <meta name="twitter:description" content="${esc(t.meta.description)}">
 <meta name="twitter:image" content="${SITE_URL}/assets/og.png">
-<meta name="theme-color" content="#FFF9EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1F2A44" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FCF9EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B263B" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="${p}assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${p}assets/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="${p}assets/logo.png">
 <link rel="manifest" href="${p}site.webmanifest">
 <link rel="alternate" type="text/plain" href="${p}llms.txt" title="llms.txt">
@@ -147,13 +136,10 @@ ${ogAlternates}
 </head>`
 }
 
-// Shared header. `home` is the relative path from the current page to its
-// locale's home page ('' on the home page itself); `otherHref` points at the
-// same page in the other locale; `current` marks the active top-level link.
-export function nav({ t, locale, home = '', otherHref, current = null, prefix }) {
+// Shared header. `home` is the relative path from the current page to the home page
+// ('' on the home page itself); `current` marks the active top-level link.
+export function nav({ t, locale, home = '', current = null, prefix }) {
   const p = prefix ?? locale.prefix
-  const other = LOCALES.find((l) => l !== locale)
-  const otherLink = otherHref ?? (`${p}${other.path}` || './')
   const links = [
     [`${home}#how`, t.nav.how, null],
     [`${home}#features`, t.nav.features, null],
@@ -165,14 +151,13 @@ export function nav({ t, locale, home = '', otherHref, current = null, prefix })
 <div class="progress" aria-hidden="true"><i></i></div>
 <header class="nav" data-nav>
   <a class="brand" href="${home || '#top'}" aria-label="Owlto">
-    <img src="${p}assets/logos/trio-white.svg" width="36" height="36" alt="">
+    <img src="${p}assets/logos/peek.webp" width="36" height="36" alt="">
     <span>Owlto</span>
   </a>
   <nav class="nav-links" aria-label="${esc(t.nav.menu)}">
     ${links.map(([href, label, id]) => `<a href="${href}"${id && id === current ? ' aria-current="page"' : ''}>${esc(label)}</a>`).join('\n    ')}
   </nav>
   <div class="nav-actions">
-    <a class="nav-lang" href="${otherLink}" hreflang="${other.htmlLang}" lang="${other.htmlLang}" aria-label="${esc(t.nav.language)}: ${esc(other.label)}">${other.code === 'zh' ? '中文' : 'EN'}</a>
     <button class="nav-icon" type="button" data-theme-toggle aria-label="${esc(t.nav.theme)}">${ICONS.sun}${ICONS.moon}</button>
     <a class="nav-icon nav-gh" href="${REPO_URL}" rel="noopener" aria-label="${esc(t.nav.github)}">${ICONS.github}</a>
     <a class="btn btn-sm" href="${DOWNLOAD_URL}" rel="noopener">${esc(t.nav.download)}</a>
@@ -180,21 +165,20 @@ export function nav({ t, locale, home = '', otherHref, current = null, prefix })
 </header>`
 }
 
-function hero({ t }) {
+export function hero({ t, locale }) {
   const flock = [
-    ['user', 0.78, 300],
-    ['claude-code', 0.86, 315],
-    ['router', 1, 335],
-    ['codex', 0.86, 315],
-    ['cursor', 0.78, 300]
+    ['user', 0.79],
+    ['codex', 0.94],
+    ['claude-code', 1.08],
+    ['router', 0.9],
+    ['cursor', 0.8]
   ]
   const [lineA, lineB] = t.hero.title
-  // The headline is English on every locale, so mark it as such for fonts and screen readers.
   return `<section class="hero" id="top">
-  <div class="sky" aria-hidden="true"><i class="moon"></i><i class="stars"></i><i class="stars stars-b"></i></div>
+  <div class="sky" aria-hidden="true"><i class="sun"></i><i class="flight"></i></div>
   <div class="hero-copy">
     <p class="kicker rise" style="--i:0">${esc(t.hero.kicker)}</p>
-    <h1 class="hero-title" lang="en">
+    <h1 class="hero-title">
       <span class="rise" style="--i:1">${esc(lineA)} <mark class="flip"><span class="flip-a">Owlto</span> <span class="flip-b">${esc(t.hero.auto)}</span></mark></span>
       <span class="rise" style="--i:2">${esc(lineB)}</span>
     </h1>
@@ -208,8 +192,8 @@ function hero({ t }) {
   <div class="flock" data-hoots="${esc(json(t.hero.hoots))}">
     ${flock
       .map(
-        ([id, scale, height], index) =>
-          `<button class="owl" type="button" style="--s:${scale};--i:${index}" aria-label="${esc(t.hero.owlLabels[id])}" data-owl>${owlSvg(id, height)}</button>`
+        ([id, scale], index) =>
+          `<button class="owl" type="button" style="--s:${scale};--i:${index}" aria-label="${esc(t.hero.owlLabels[id])}" data-owl>${owlSvg(locale.prefix, id)}</button>`
       )
       .join('\n    ')}
   </div>
@@ -276,7 +260,7 @@ function chaos({ t, locale }) {
       ).join('\n      ')}
       <div class="unified">
         <p class="unified-you">${esc(t.chaos.you)}</p>
-        <p class="unified-router"><img src="${p}assets/owls/working/router.svg" width="44" height="44" alt="" loading="lazy"><span>${esc(t.chaos.router)}</span></p>
+        <p class="unified-router">${owlImg(p, 'router', 44, true)}<span>${esc(t.chaos.router)}</span></p>
         <strong>${esc(t.chaos.after)}</strong>
       </div>
     </div>
@@ -294,14 +278,14 @@ function scene({ t, scenario, index, p }) {
       (
         worker
       ) => `<article class="wk" data-wave="${worker.wave}" data-project="${esc(worker.project)}" data-log="${esc(json(worker.log))}">
-            <img src="${p}assets/owls/working/${worker.owl}.svg" width="36" height="36" alt="" loading="lazy">
+            ${owlImg(p, worker.owl, 36, true)}
             <div class="wk-body"><b>${esc(worker.task)}</b><span><i class="dot dot-${projects.indexOf(worker.project)}"></i>${esc(worker.project)} · ${esc(worker.name)}</span><code>${esc(worker.log.at(-1))}</code></div>
             <span class="wk-state" data-queued="${esc(t.demo.queued)}" data-working="${esc(t.demo.working)}" data-done="${esc(t.demo.done)}">${esc(t.demo.done)}</span>
           </article>`
     )
     .join('\n          ')
   const routerSays = (step, text, extra = '') => `<div class="msg msg-router" data-step="${step}">
-          <img src="${p}assets/owls/router.svg" width="36" height="36" alt="" loading="lazy">
+          ${owlImg(p, 'router', 36)}
           <div><b>Router</b><p>${esc(text)}</p>${extra}</div>
         </div>`
   return `<div class="scene" data-scene="${index}"${index === 0 ? '' : ' hidden'}>
@@ -394,7 +378,7 @@ function capTiers({ c, p }) {
   const target = [0, 1, 3]
   return `<div class="tiers">
         <div class="tiers-tasks">
-          <p class="stage-cap"><img src="${p}assets/owls/router.svg" width="26" height="26" alt="" loading="lazy">${esc(c.inbox)}</p>
+          <p class="stage-cap">${owlImg(p, 'router', 26)}${esc(c.inbox)}</p>
           ${c.tasks.map((task, index) => `<div class="ttask ttask-${index + 1}"><b>${esc(task)}</b><span class="lv lv-${levels[index]}"><i></i><i></i><i></i></span></div>`).join('\n          ')}
         </div>
         <div class="tiers-axis"><span>${esc(c.hard)}</span><i></i><span>${esc(c.easy)}</span></div>
@@ -402,7 +386,7 @@ function capTiers({ c, p }) {
           ${c.rungs
             .map((rung, index) => {
               const task = target.indexOf(index)
-              return `<li class="rung${task < 0 ? '' : ` rung-t${task + 1}`}"><span class="rung-n">${index + 1}</span><img src="${p}assets/owls/${rung.owl}.svg" width="30" height="30" alt="" loading="lazy"><div><b>${esc(rung.agent)}</b><span>${esc(rung.model)}</span></div>${task < 0 ? '' : `<em>${esc(c.tasks[task])}</em>`}</li>`
+              return `<li class="rung${task < 0 ? '' : ` rung-t${task + 1}`}"><span class="rung-n">${index + 1}</span>${owlImg(p, rung.owl, 30)}<div><b>${esc(rung.agent)}</b><span>${esc(rung.model)}</span></div>${task < 0 ? '' : `<em>${esc(c.tasks[task])}</em>`}</li>`
             })
             .join('\n          ')}
         </ol>
@@ -422,7 +406,7 @@ function capBoard({ c, p }) {
             ${column.cards
               .map(([owl, task]) => {
                 n += 1
-                return `<div class="bcard bcard-${n}"><img src="${p}assets/owls/working/${owl}.svg" width="28" height="28" alt="" loading="lazy"><b>${esc(task)}</b><span class="pill" data-working="${esc(c.working)}" data-waiting="${esc(c.waiting)}" data-done="${esc(c.done)}"></span></div>`
+                return `<div class="bcard bcard-${n}">${owlImg(p, owl, 28, true)}<b>${esc(task)}</b><span class="pill" data-working="${esc(c.working)}" data-waiting="${esc(c.waiting)}" data-done="${esc(c.done)}"></span></div>`
               })
               .join('\n            ')}
           </div>`
@@ -437,11 +421,11 @@ function capBoard({ c, p }) {
 function capMemory({ c, p }) {
   return `<div class="mem">
         <div class="mem-old"><p class="stage-cap">${esc(c.old)}</p>${c.lines.map((line) => `<p class="mline">${esc(line)}</p>`).join('')}</div>
-        <div class="mem-owl"><img src="${p}assets/owls/dreaming.svg" width="64" height="64" alt="" loading="lazy"><span>${esc(c.sorting)}</span></div>
+        <div class="mem-owl">${owlImg(p, 'dreaming', 64)}<span>${esc(c.sorting)}</span></div>
         <ul class="mem-chips">${c.chips.map((chip, index) => `<li style="--i:${index}">${esc(chip)}</li>`).join('')}</ul>
         <div class="mem-new"><p class="stage-cap">${esc(c.fresh)}</p>
           <p class="bub-user">${esc(c.ask)}</p>
-          <p class="bub-router"><img src="${p}assets/owls/router.svg" width="30" height="30" alt="" loading="lazy"><span>${c.reply.map((part, index) => (index % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('')}</span></p>
+          <p class="bub-router">${owlImg(p, 'router', 30)}<span>${c.reply.map((part, index) => (index % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('')}</span></p>
         </div>
       </div>`
 }
@@ -450,8 +434,8 @@ function capMini({ c, p }) {
   return `<div class="mini">
         <div class="mini-chat">
           <p class="bub-user">${esc(c.ask)}</p>
-          <div class="mini-build"><img src="${p}assets/owls/working/claude-code.svg" width="34" height="34" alt="" loading="lazy"><div><b>${esc(c.building)}</b><i><u></u></i></div></div>
-          <p class="bub-router"><img src="${p}assets/owls/router.svg" width="30" height="30" alt="" loading="lazy"><span>${esc(c.ready)}</span></p>
+          <div class="mini-build">${owlImg(p, 'claude-code', 34, true)}<div><b>${esc(c.building)}</b><i><u></u></i></div></div>
+          <p class="bub-router">${owlImg(p, 'router', 30)}<span>${esc(c.ready)}</span></p>
           <div class="mini-keys"><kbd>⌥</kbd><kbd>Space</kbd></div>
         </div>
         <div class="mini-panel">
@@ -506,8 +490,7 @@ function capabilities({ t, locale }) {
 function fleet({ t, locale }) {
   const c = t.caps.fleet
   const p = locale.prefix
-  const router = (size) =>
-    `<img src="${p}assets/owls/router.svg" width="${size}" height="${size}" alt="" loading="lazy">`
+  const router = (size) => owlImg(p, 'router', size)
   const [phone, book, mini, server] = c.names.map(
     (name) => `<span class="fd-name">${esc(name)}</span>`
   )
@@ -635,9 +618,9 @@ function closing({ t, locale }) {
   return `<section class="cta-section">
   <div class="cta reveal">
     <div class="cta-logos" aria-hidden="true">
-      <img src="${p}assets/logos/duo-cream.svg" width="96" height="96" alt="" loading="lazy">
-      <img src="${p}assets/logos/trio-night.svg" width="120" height="120" alt="" loading="lazy">
-      <img src="${p}assets/logos/lean-white.svg" width="96" height="96" alt="" loading="lazy">
+      ${owlImg(p, 'codex', 96)}
+      ${owlImg(p, 'claude-code', 120)}
+      ${owlImg(p, 'router', 96)}
     </div>
     <h2>${esc(t.cta.title)}</h2>
     <p>${esc(t.cta.body)}</p>
@@ -650,16 +633,15 @@ function closing({ t, locale }) {
 </section>`
 }
 
-export function footer({ t, locale, home = '', otherHref, docs, prefix }) {
+export function footer({ t, locale, home = '', docs, prefix }) {
   const p = prefix ?? locale.prefix
-  const other = LOCALES.find((l) => l !== locale)
   const docLinks = docs
     .filter((doc) => doc.footer)
     .map((doc) => `<a href="${home}${doc.route}">${esc(doc.navTitle)}</a>`)
     .join('\n    ')
   return `<footer class="footer">
   <div class="footer-brand">
-    <a class="brand" href="${home || '#top'}"><img src="${p}assets/logos/trio-white.svg" width="36" height="36" alt=""><span>Owlto</span></a>
+    <a class="brand" href="${home || '#top'}"><img src="${p}assets/logos/flip.webp" width="36" height="36" alt=""><span>Owlto</span></a>
     <p>${esc(t.footer.tagline)}</p>
   </div>
   <nav aria-label="${esc(t.footer.product)}">
@@ -684,7 +666,6 @@ export function footer({ t, locale, home = '', otherHref, docs, prefix }) {
     <a href="${home}privacy/">${esc(t.footer.privacy)}</a>
     <a href="${CONTRIBUTING_URL}" rel="noopener">${esc(t.footer.contributing)}</a>
     <a href="${LICENSE_URL}" rel="noopener">${esc(t.footer.license)}</a>
-    <a href="${otherHref ?? (`${p}${other.path}` || './')}" hreflang="${other.htmlLang}" lang="${other.htmlLang}">${esc(other.label)}</a>
   </nav>
   <p class="footer-legal">${esc(t.footer.legal)} ${esc(t.footer.madeBy)}</p>
 </footer>`

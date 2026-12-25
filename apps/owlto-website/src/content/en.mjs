@@ -21,7 +21,6 @@ export default {
     download: 'Download',
     github: 'GitHub',
     theme: 'Switch between day and night',
-    language: 'Language',
     menu: 'Menu'
   },
   hero: {
@@ -451,8 +450,7 @@ export default {
     download: 'Download the latest version',
     feed: 'Subscribe (Atom feed)',
     updated: 'Latest release',
-    source: 'View CHANGELOG.md on GitHub',
-    languageNote: null
+    source: 'View CHANGELOG.md on GitHub'
   },
   legal: {
     updated: 'Last updated',

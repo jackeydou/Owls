@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { esc, json } from './escape.mjs'
 import { footer, nav } from './page.mjs'
-import { DOWNLOAD_URL, LOCALES, REPO_URL, SITE_URL } from './site.mjs'
+import { DOWNLOAD_URL, REPO_URL, SITE_URL } from './site.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CHANGELOG = path.join(here, '../../../CHANGELOG.md')
@@ -89,31 +89,27 @@ export function loadChangelog(file = CHANGELOG) {
   return releases
 }
 
-const formatDate = (locale, iso) =>
-  new Intl.DateTimeFormat(locale.code === 'zh' ? 'zh-CN' : 'en-US', {
+const formatDate = (iso) =>
+  new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
-    month: locale.code === 'zh' ? 'long' : 'short',
+    month: 'short',
     day: 'numeric',
     timeZone: 'UTC'
   }).format(new Date(`${iso}T00:00:00Z`))
 
-const formatMonth = (locale, iso) =>
-  new Intl.DateTimeFormat(locale.code === 'zh' ? 'zh-CN' : 'en-US', {
+const formatMonth = (iso) =>
+  new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: 'long',
     timeZone: 'UTC'
   }).format(new Date(`${iso}T00:00:00Z`))
 
-export const changelogUrl = (locale) => `${SITE_URL}/${locale.path}${CHANGELOG_ROUTE}`
+export const CHANGELOG_URL = `${SITE_URL}/${CHANGELOG_ROUTE}`
 
 function head({ t, locale, releases, prefix }) {
   const c = t.changelog
-  const url = changelogUrl(locale)
+  const url = CHANGELOG_URL
   const title = `${c.title} · Owlto`
-  const alternates = LOCALES.map(
-    (l) =>
-      `<link rel="alternate" hreflang="${l.htmlLang}" href="${SITE_URL}/${l.path}${CHANGELOG_ROUTE}">`
-  ).join('\n')
   const graph = [
     {
       '@type': 'CollectionPage',
@@ -131,7 +127,7 @@ function head({ t, locale, releases, prefix }) {
     {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Owlto', item: `${SITE_URL}/${locale.path}` },
+        { '@type': 'ListItem', position: 1, name: 'Owlto', item: `${SITE_URL}/` },
         { '@type': 'ListItem', position: 2, name: c.label, item: url }
       ]
     }
@@ -143,8 +139,6 @@ function head({ t, locale, releases, prefix }) {
 <meta name="description" content="${esc(c.description)}">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="${url}">
-${alternates}
-<link rel="alternate" hreflang="x-default" href="${SITE_URL}/${LOCALES[0].path}${CHANGELOG_ROUTE}">
 <link rel="alternate" type="application/atom+xml" title="${esc(c.title)}" href="${SITE_URL}/${CHANGELOG_ROUTE}feed.xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Owlto">
@@ -160,10 +154,10 @@ ${alternates}
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(c.description)}">
 <meta name="twitter:image" content="${SITE_URL}/assets/og.png">
-<meta name="theme-color" content="#FFF9EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1F2A44" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FCF9EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B263B" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="${prefix}assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${prefix}assets/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="${prefix}assets/logo.png">
 <link rel="manifest" href="${prefix}site.webmanifest">
 <script>(function(){try{var s=localStorage.getItem('owlto-theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}document.documentElement.classList.add('js')})()</script>
@@ -173,7 +167,7 @@ ${alternates}
 }
 
 // Sidebar: releases grouped by month, newest first.
-function sidebar({ t, locale, releases }) {
+function sidebar({ t, releases }) {
   const months = []
   for (const release of releases) {
     const key = release.date.slice(0, 7)
@@ -182,9 +176,9 @@ function sidebar({ t, locale, releases }) {
   }
   const groups = months
     .map(
-      (month) => `<p>${esc(formatMonth(locale, `${month.key}-01`))}</p>
+      (month) => `<p>${esc(formatMonth(`${month.key}-01`))}</p>
       <ul>${month.items
-        .map((release) => `<li><a href="#${release.id}" lang="en">${esc(release.version)}</a></li>`)
+        .map((release) => `<li><a href="#${release.id}">${esc(release.version)}</a></li>`)
         .join('')}</ul>`
     )
     .join('\n      ')
@@ -201,7 +195,7 @@ function sidebar({ t, locale, releases }) {
 const entry = ({ area, text }) =>
   `<li>${area ? `<span class="log-area">${esc(area)}</span> ` : ''}${esc(text)}</li>`
 
-function releaseCard({ t, locale, release, latest }) {
+function releaseCard({ t, release, latest }) {
   const c = t.changelog
   const list = (key, label) =>
     release[key].length
@@ -215,16 +209,16 @@ function releaseCard({ t, locale, release, latest }) {
   ].join('')
   return `<article class="log-release" id="${release.id}" aria-labelledby="${release.id}-title">
       <header class="log-head">
-        <h2 id="${release.id}-title"><a href="#${release.id}" lang="en">${esc(release.version)}</a></h2>
+        <h2 id="${release.id}-title"><a href="#${release.id}">${esc(release.version)}</a></h2>
         ${badges}
-        <time datetime="${release.date}">${esc(formatDate(locale, release.date))}</time>
+        <time datetime="${release.date}">${esc(formatDate(release.date))}</time>
       </header>
-      <div lang="en">
+      <div>
       ${release.highlights.length ? `<ul class="log-highlights">${release.highlights.map(entry).join('')}</ul>` : ''}
       ${
         details
           ? `<details class="log-details"${latest ? ' open' : ''}>
-        <summary lang="${locale.htmlLang}">${esc(c.details)} <span>${details}</span></summary>
+        <summary>${esc(c.details)} <span>${details}</span></summary>
         ${list('changes', c.changes)}
         ${list('fixes', c.fixes)}
       </details>`
@@ -237,17 +231,14 @@ function releaseCard({ t, locale, release, latest }) {
 export function renderChangelog({ t, locale, releases, docs }) {
   const c = t.changelog
   const home = '../'
-  const prefix = `${home}${locale.path ? '../' : ''}`
-  const other = LOCALES.find((l) => l !== locale)
-  const otherHref = `${prefix}${other.path}${CHANGELOG_ROUTE}`
-  const note = c.languageNote ? `<p class="callout callout-note">${esc(c.languageNote)}</p>` : ''
+  const prefix = home
   return `<!doctype html>
 <html lang="${locale.htmlLang}">
 ${head({ t, locale, releases, prefix })}
 <body class="docs-body">
-${nav({ t, locale, home, otherHref, current: 'changelog', prefix })}
+${nav({ t, locale, home, current: 'changelog', prefix })}
 <main id="main" class="docs">
-  ${sidebar({ t, locale, releases })}
+  ${sidebar({ t, releases })}
   <div class="docs-article log">
     <nav class="crumbs" aria-label="${esc(t.docs.breadcrumb)}"><a href="${home}">Owlto</a></nav>
     <h1>${esc(c.title)}</h1>
@@ -256,15 +247,14 @@ ${nav({ t, locale, home, otherHref, current: 'changelog', prefix })}
       <a class="btn btn-sm" href="${DOWNLOAD_URL}" rel="noopener">${esc(c.download)}</a>
       <a class="btn btn-sm btn-ghost" href="${prefix}${CHANGELOG_ROUTE}feed.xml">${esc(c.feed)}</a>
     </p>
-    ${note}
-    ${releases.map((release, index) => releaseCard({ t, locale, release, latest: index === 0 })).join('\n    ')}
+    ${releases.map((release, index) => releaseCard({ t, release, latest: index === 0 })).join('\n    ')}
     <footer class="docs-foot">
       <p class="docs-meta">${esc(c.updated)} <time datetime="${releases[0].date}">${releases[0].date}</time></p>
       <a href="${SOURCE_URL}" rel="noopener">${esc(c.source)}</a>
     </footer>
   </div>
 </main>
-${footer({ t, locale, home, otherHref, docs, prefix })}
+${footer({ t, locale, home, docs, prefix })}
 <script src="${prefix}assets/app.js" defer></script>
 </body>
 </html>
@@ -275,7 +265,7 @@ const xml = (value) => esc(value).replaceAll("'", '&apos;')
 
 // Atom feed of the latest releases (English), for feed readers and crawlers.
 export function changelogFeed(t, releases) {
-  const url = changelogUrl(LOCALES[0])
+  const url = CHANGELOG_URL
   const entries = releases
     .slice(0, 30)
     .map((release) => {

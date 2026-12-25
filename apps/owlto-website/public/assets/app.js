@@ -65,10 +65,11 @@ function initOwls() {
     svg: $('.owl-svg', button),
     pupils: $$('.owl-pupil', button)
   }))
-  const REACH = 26
+  const REACH = 12
 
   const look = framed((x, y) => {
     for (const { svg, pupils } of owls) {
+      if (!pupils.length) continue
       const box = svg.getBoundingClientRect()
       if (box.width === 0) continue
       // Eye line sits ~45% down the visible drawing.
@@ -104,6 +105,10 @@ function initOwls() {
       bubble.className = 'hoot'
       bubble.textContent = hoots[turn++ % hoots.length] ?? 'Hoo!'
       button.append(bubble)
+      if (reducedMotion) {
+        setTimeout(() => bubble.remove(), 1500)
+        return
+      }
       bubble.addEventListener('animationend', () => bubble.remove())
       button.classList.remove('is-hooting')
       void button.offsetWidth

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 285 230">
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".28" numOctaves="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="3"/></filter>
+  <g filter="url(#grain)" stroke="#37445c" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <path stroke-dasharray="7 9" stroke-width="3" d="M7 206C102 224 161 107 110 113C52 118 107 223 198 95"/>
+    <g stroke-width="5">
+      <path fill="#ffefd4" d="M154 53Q211 42 266 19L228 111L198 78Z"/>
+      <path fill="#7e9fb7" d="M191 73L194 102L209 87L199 78L266 19Z"/>
+      <path fill="#e8b248" d="M200 79L266 19L230 111Z"/>
+    </g>
+    <path stroke="#d56a2c" stroke-width="5" d="M135 17L143 30M113 45L132 49M119 72L134 66"/>
+    <path fill="#efb32f" stroke="#e5a32b" stroke-width="3" d="M226 157Q227 181 243 182Q226 185 224 206Q224 187 206 185Q223 181 226 157Z"/>
+  </g>
+</svg>

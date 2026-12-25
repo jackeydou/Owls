@@ -20,8 +20,7 @@ export function parseFrontmatter(source) {
   return { data, body: source.slice(match[0].length) }
 }
 
-// Heading ids: ASCII slugs for English; for other scripts keep the letters and
-// fall back to a positional id so anchors stay stable and unique.
+// Heading ids: a slug of the text, numbered when it repeats so anchors stay unique.
 export function slugify(text, used) {
   const base =
     text
@@ -62,10 +61,10 @@ export const plain = (text) =>
     .replace(/\*\*([^*]+)\*\*/g, '$1')
 
 const CALLOUTS = {
-  note: ['Note', '注意'],
-  tip: ['Tip', '提示'],
-  warning: ['Warning', '警告'],
-  important: ['Important', '重要']
+  note: ['Note'],
+  tip: ['Tip'],
+  warning: ['Warning'],
+  important: ['Important']
 }
 
 function calloutKind(firstLine) {

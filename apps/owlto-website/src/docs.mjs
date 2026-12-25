@@ -1,14 +1,13 @@
-// Docs pages: Markdown files in src/docs/<locale>/, one file per page.
+// Docs pages: Markdown files in src/docs/en/, one file per page.
 // `index.md` is the docs home at /docs/; every other file becomes
-// /docs/<file name>/. Each locale must ship the same set of files so every
-// page has a hreflang partner.
+// /docs/<file name>/.
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { esc, json } from './escape.mjs'
 import { parseFrontmatter, plain, renderMarkdown } from './markdown.mjs'
 import { footer, nav } from './page.mjs'
-import { LOCALES, REPO_URL, SITE_URL } from './site.mjs'
+import { REPO_URL, SITE_URL } from './site.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DOCS_DIR = path.join(here, 'docs')
@@ -16,7 +15,7 @@ const SOURCE_URL = `${REPO_URL}/blob/main/apps/owlto-website/src/docs`
 
 const REQUIRED = ['title', 'description', 'navTitle', 'group', 'order']
 
-// Loads and validates every page for one locale, sorted for navigation.
+// Loads and validates every page, sorted for navigation.
 export function loadDocs(locale, groupOrder) {
   const dir = path.join(DOCS_DIR, locale.code)
   const files = readdirSync(dir)
@@ -54,36 +53,22 @@ export function loadDocs(locale, groupOrder) {
   )
 }
 
-// Fails the build when locales drift apart or a page links to a missing page.
-export function checkDocs(docsByLocale) {
-  const [first, ...rest] = LOCALES
-  const slugs = docsByLocale[first.code].map((doc) => doc.slug).sort()
-  for (const locale of rest) {
-    const other = docsByLocale[locale.code].map((doc) => doc.slug).sort()
-    if (json(other) !== json(slugs)) {
-      throw new Error(
-        `docs: ${locale.code} pages ${other} do not match ${first.code} pages ${slugs}`
-      )
+// Fails the build when a page links to a missing page.
+export function checkDocs(docs) {
+  const known = new Set(docs.map((doc) => doc.slug))
+  for (const doc of docs) {
+    for (const slug of doc.related) {
+      if (!known.has(slug)) throw new Error(`docs/${doc.file}: unknown related page "${slug}"`)
     }
-  }
-  for (const locale of LOCALES) {
-    const known = new Set(docsByLocale[locale.code].map((doc) => doc.slug))
-    for (const doc of docsByLocale[locale.code]) {
-      for (const slug of doc.related) {
-        if (!known.has(slug))
-          throw new Error(`docs/${locale.code}/${doc.file}: unknown related page "${slug}"`)
-      }
-      for (const [, slug] of doc.body.matchAll(/\]\(\/docs\/([a-z0-9-]*)\/?(?:#[^)]*)?\)/g)) {
-        if (!known.has(slug))
-          throw new Error(`docs/${locale.code}/${doc.file}: broken link to /docs/${slug}/`)
-      }
+    for (const [, slug] of doc.body.matchAll(/\]\(\/docs\/([a-z0-9-]*)\/?(?:#[^)]*)?\)/g)) {
+      if (!known.has(slug)) throw new Error(`docs/${doc.file}: broken link to /docs/${slug}/`)
     }
   }
 }
 
-export const docUrl = (locale, doc) => `${SITE_URL}/${locale.path}${doc.route}`
+export const docUrl = (doc) => `${SITE_URL}/${doc.route}`
 
-// Relative path from a docs page back to its locale's home page.
+// Relative path from a docs page back to the home page.
 const homeFrom = (doc) => (doc.slug ? '../../' : '../')
 
 // Site-relative links in Markdown (`/docs/x/`, `/#faq`) are written without
@@ -94,15 +79,11 @@ function resolver(doc) {
 }
 
 function head({ t, locale, doc, docs, prefix }) {
-  const url = docUrl(locale, doc)
+  const url = docUrl(doc)
   const title = doc.slug ? `${doc.title} · ${t.docs.siteTitle}` : `${doc.title} · Owlto`
-  const alternates = LOCALES.map(
-    (l) =>
-      `<link rel="alternate" hreflang="${l.htmlLang}" href="${SITE_URL}/${l.path}${doc.route}">`
-  ).join('\n')
   const crumbs = [
-    { name: 'Owlto', item: `${SITE_URL}/${locale.path}` },
-    { name: t.docs.label, item: `${SITE_URL}/${locale.path}docs/` }
+    { name: 'Owlto', item: `${SITE_URL}/` },
+    { name: t.docs.label, item: `${SITE_URL}/docs/` }
   ]
   if (doc.slug) crumbs.push({ name: doc.navTitle, item: url })
   const graph = [
@@ -126,7 +107,7 @@ function head({ t, locale, doc, docs, prefix }) {
               .map((item) => ({
                 '@type': 'TechArticle',
                 name: item.title,
-                url: docUrl(locale, item)
+                url: docUrl(item)
               }))
           })
     },
@@ -147,8 +128,6 @@ function head({ t, locale, doc, docs, prefix }) {
 <meta name="description" content="${esc(doc.description)}">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="${url}">
-${alternates}
-<link rel="alternate" hreflang="x-default" href="${SITE_URL}/${LOCALES[0].path}${doc.route}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Owlto">
 <meta property="og:title" content="${esc(title)}">
@@ -163,10 +142,10 @@ ${alternates}
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(doc.description)}">
 <meta name="twitter:image" content="${SITE_URL}/assets/og.png">
-<meta name="theme-color" content="#FFF9EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1F2A44" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FCF9EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B263B" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="${prefix}assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${prefix}assets/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="${prefix}assets/logo.png">
 <link rel="manifest" href="${prefix}site.webmanifest">
 <script>(function(){try{var s=localStorage.getItem('owlto-theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}document.documentElement.classList.add('js')})()</script>
@@ -243,11 +222,7 @@ function indexCards({ t, docs, home }) {
 
 export function renderDoc({ t, locale, doc, docs }) {
   const home = homeFrom(doc)
-  // From the locale home back to the site root.
-  const root = `${home}${locale.path ? '../' : ''}`
-  const prefix = root
-  const other = LOCALES.find((l) => l !== locale)
-  const otherHref = `${root}${other.path}${doc.route}`
+  const prefix = home
   const { html, toc } = renderMarkdown(doc.body, {
     resolveHref: resolver(doc),
     copy: { label: t.start.copy, copied: t.start.copied }
@@ -266,7 +241,7 @@ export function renderDoc({ t, locale, doc, docs }) {
 <html lang="${locale.htmlLang}">
 ${head({ t, locale, doc, docs, prefix })}
 <body class="docs-body">
-${nav({ t, locale, home, otherHref, current: 'docs', prefix })}
+${nav({ t, locale, home, current: 'docs', prefix })}
 <main id="main" class="docs">
   ${sidebar({ t, doc, docs, home })}
   <article class="docs-article">
@@ -287,7 +262,7 @@ ${html}
     </footer>
   </article>
 </main>
-${footer({ t, locale, home, otherHref, docs, prefix })}
+${footer({ t, locale, home, docs, prefix })}
 <script src="${prefix}assets/app.js" defer></script>
 </body>
 </html>
@@ -295,12 +270,12 @@ ${footer({ t, locale, home, otherHref, docs, prefix })}
 }
 
 // Plain-text version of every docs page for llms-full.txt.
-export function docsText(locale, docs) {
+export function docsText(docs) {
   return docs
     .filter((doc) => doc.slug)
     .map(
       (doc) =>
-        `## ${doc.title}\n\nURL: ${docUrl(locale, doc)}\n\n${doc.description}\n\n${doc.body.replace(/^(#{2,3}) /gm, '#$1 ').trim()}`
+        `## ${doc.title}\n\nURL: ${docUrl(doc)}\n\n${doc.description}\n\n${doc.body.replace(/^(#{2,3}) /gm, '#$1 ').trim()}`
     )
     .join('\n\n')
 }

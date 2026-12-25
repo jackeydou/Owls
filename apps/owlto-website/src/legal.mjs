@@ -1,5 +1,5 @@
 // Standalone pages such as the privacy policy and support page: Markdown files in
-// src/legal/<locale>/, one per page, each served at /<file name>/. They share the
+// src/legal/en/, one per page, each served at /<file name>/. They share the
 // docs typography but have no docs sidebar. The App Store listing links to these
 // URLs, so keep each route stable once published.
 import { readdirSync, readFileSync } from 'node:fs'
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { esc, json } from './escape.mjs'
 import { parseFrontmatter, plain, renderMarkdown } from './markdown.mjs'
 import { footer, nav } from './page.mjs'
-import { LOCALES, REPO_URL, SITE_URL } from './site.mjs'
+import { REPO_URL, SITE_URL } from './site.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const LEGAL_DIR = path.join(here, 'legal')
@@ -43,29 +43,11 @@ export function loadLegal(locale) {
     .sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug))
 }
 
-// Every locale must ship the same pages so each has a hreflang partner.
-export function checkLegal(legalByLocale) {
-  const [first, ...rest] = LOCALES
-  const slugs = legalByLocale[first.code].map((page) => page.slug).join(',')
-  for (const locale of rest) {
-    const other = legalByLocale[locale.code].map((page) => page.slug).join(',')
-    if (other !== slugs) {
-      throw new Error(
-        `legal/${locale.code} pages (${other}) differ from legal/${first.code} (${slugs})`
-      )
-    }
-  }
-}
-
-export const legalUrl = (locale, page) => `${SITE_URL}/${locale.path}${page.route}`
+export const legalUrl = (page) => `${SITE_URL}/${page.route}`
 
 function head({ t, locale, page, prefix }) {
-  const url = legalUrl(locale, page)
+  const url = legalUrl(page)
   const title = `${page.title} · Owlto`
-  const alternates = LOCALES.map(
-    (l) =>
-      `<link rel="alternate" hreflang="${l.htmlLang}" href="${SITE_URL}/${l.path}${page.route}">`
-  ).join('\n')
   const graph = [
     {
       '@type': 'WebPage',
@@ -87,8 +69,6 @@ function head({ t, locale, page, prefix }) {
 <meta name="description" content="${esc(page.description)}">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="${url}">
-${alternates}
-<link rel="alternate" hreflang="x-default" href="${SITE_URL}/${LOCALES[0].path}${page.route}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Owlto">
 <meta property="og:title" content="${esc(title)}">
@@ -97,10 +77,10 @@ ${alternates}
 <meta property="og:image" content="${SITE_URL}/assets/og.png">
 <meta property="og:image:alt" content="${esc(t.meta.ogAlt)}">
 <meta property="og:locale" content="${locale.ogLocale}">
-<meta name="theme-color" content="#FFF9EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1F2A44" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FCF9EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B263B" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="${prefix}assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${prefix}assets/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="${prefix}assets/logo.png">
 <link rel="manifest" href="${prefix}site.webmanifest">
 <script>(function(){try{var s=localStorage.getItem('owlto-theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}document.documentElement.classList.add('js')})()</script>
@@ -111,9 +91,7 @@ ${alternates}
 
 export function renderLegal({ t, locale, page, docs }) {
   const home = '../'
-  const prefix = `${home}${locale.path ? '../' : ''}`
-  const other = LOCALES.find((l) => l !== locale)
-  const otherHref = `${prefix}${other.path}${page.route}`
+  const prefix = home
   const { html, toc } = renderMarkdown(page.body, {
     resolveHref: (href) => (href.startsWith('/') ? `${home}${href.slice(1)}` : href),
     copy: { label: t.start.copy, copied: t.start.copied }
@@ -126,7 +104,7 @@ export function renderLegal({ t, locale, page, docs }) {
 <html lang="${locale.htmlLang}">
 ${head({ t, locale, page, prefix })}
 <body class="docs-body">
-${nav({ t, locale, home, otherHref, prefix })}
+${nav({ t, locale, home, prefix })}
 <main id="main" class="docs docs-solo">
   <article class="docs-article">
     <nav class="crumbs" aria-label="${esc(t.docs.breadcrumb)}"><a href="${home}">Owlto</a></nav>
@@ -142,7 +120,7 @@ ${html}
     </footer>
   </article>
 </main>
-${footer({ t, locale, home, otherHref, docs, prefix })}
+${footer({ t, locale, home, docs, prefix })}
 <script src="${prefix}assets/app.js" defer></script>
 </body>
 </html>
