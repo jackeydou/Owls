@@ -166,6 +166,7 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       revokeClient: (deviceId) => t.invoke('owlto:remote-revoke-client', deviceId),
       pair: (input) => t.invoke('owlto:remote-pair', input),
       removeDevice: (deviceId) => t.invoke('owlto:remote-remove-device', deviceId),
+      reconnectDevice: (deviceId) => t.invoke('owlto:remote-reconnect-device', deviceId),
       relaySignIn: (provider) => t.invoke('owlto:remote-relay-sign-in', provider),
       relayRetry: () => t.invoke('owlto:remote-relay-retry'),
       relayCancelSignIn: () => t.invoke('owlto:remote-relay-cancel-sign-in'),

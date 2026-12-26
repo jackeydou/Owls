@@ -458,6 +458,11 @@ export interface RemoteAPI {
   /** Pairs with a Mac on the same network that shows a code, or from its same-network invite. */
   pair(input: RemoteMacPair): Promise<Reply<RemotePaired>>
   removeDevice(deviceId: string): Promise<Reply<RemoteOverview>>
+  /**
+   * Reconnects to a device now: drops its connections that no longer answer and dials it
+   * again, whatever the backoff. Resolves once that attempt settled.
+   */
+  reconnectDevice(deviceId: string): Promise<Reply<RemoteOverview>>
   /** Connects to the relay again now, also after an answer that stops automatic retries. */
   relayRetry(): Promise<Reply<RemoteOverview>>
   /** Starts the relay sign-in with a provider; its code shows in the overview. */

@@ -58,6 +58,8 @@ const BACKOFF_MS = [2_000, 5_000, 15_000, 30_000, 60_000]
 const RELAY_BACKOFF_MS = [...BACKOFF_MS, 120_000, 300_000]
 /** A direct connection gets this head start before the relay is tried too. */
 const RELAY_HEAD_START_MS = 300
+/** How long a link that looks open gets to answer a ping when the user asks to reconnect. */
+export const LINK_PROBE_MS = 5_000
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{22,128}$/)
 const relayRouteSchema = z
@@ -376,6 +378,41 @@ export class HostLinks {
       link.failures = 0
       void this.connect(deviceId).catch(() => {})
     }
+  }
+
+  /**
+   * Reconnects to a host because the user asked. A link that looks open is pinged first and
+   * kept when it answers; one that does not is closed. Then it dials at once with a fresh
+   * backoff, and tries the relay again even after the relay turned its ticket away, since
+   * the host may have fixed that since. Resolves once the attempt settles.
+   */
+  async reconnect(deviceId: string): Promise<void> {
+    if (!this.deps.store.peer(deviceId, 'host')) return
+    const link = this.link(deviceId)
+    link.failures = 0
+    link.relayDenied = false
+    if (link.rpc && (await link.rpc.probe(LINK_PROBE_MS))) return
+    if (this.links.get(deviceId) !== link) return
+    link.failures = 0
+    await this.connect(deviceId).catch(() => {})
+  }
+  /**
+   * The host showed it is up (it connected to this Mac, or the relay lists it online): a link
+   * waiting out its backoff dials now instead of up to five minutes later.
+   */
+  nudge(deviceId: string): void {
+    const link = this.links.get(deviceId)
+    if (!link?.retry) return
+    clearTimeout(link.retry)
+    link.retry = null
+    link.failures = 0
+    link.relayDenied = false
+    void this.connect(deviceId).catch(() => {})
+  }
+  /** Nudges the hosts that use one of these relay mailboxes. */
+  nudgeMailboxes(mailboxes: ReadonlySet<string>): void {
+    for (const peer of this.deps.store.peers('host'))
+      if (peer.relayMailbox && mailboxes.has(peer.relayMailbox)) this.nudge(peer.deviceId)
   }
 
   private link(deviceId: string): Link {

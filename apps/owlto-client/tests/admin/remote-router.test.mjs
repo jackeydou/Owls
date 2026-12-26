@@ -425,6 +425,42 @@ test('a host that restarts is reconnected with the stored keys', async (t) => {
   )
 })
 
+test('reconnecting by hand reaches a host that came back without waiting for the backoff', async (t) => {
+  const { host, laptop, remote } = await paired(t)
+  await host.service.setAccess(false)
+  await until(() => laptop.service.overview().devices[0].status === 'offline')
+  await host.service.setAccess(true)
+  const overview = await laptop.service.reconnectDevice(remote.deviceId)
+  assert.equal(overview.devices[0].status, 'online')
+})
+
+test('reconnecting by hand drops a link that stopped answering and dials a fresh one', async (t) => {
+  const net = network()
+  const ends = []
+  const dial = async (name) => {
+    const frames = await net.dial(name)
+    ends.push(frames)
+    return frames
+  }
+  const host = device(t, 'mini', net)
+  const laptop = device(t, 'laptop', { ...net, dial })
+  await host.service.setAccess(true)
+  const { pairing } = host.service.startPairing()
+  const remote = await laptop.service.pair({ address: 'mini', code: pairing.code })
+  await until(() => laptop.service.overview().devices[0].status === 'online')
+  // The link goes quiet without closing, like a relay pipe whose other end went away.
+  for (const end of ends) {
+    end.send = () => {}
+    end.peer.send = () => {}
+  }
+  const dialed = ends.length
+  const overview = await laptop.service.reconnectDevice(remote.deviceId)
+  assert.equal(overview.devices[0].status, 'online')
+  assert.equal(ends.length, dialed + 1, 'a new connection replaced the quiet one')
+  await laptop.service.call(remote.deviceId, 'threadItems', { routerId: randomUUID() })
+  assert.ok(host.calls.some((c) => c.name === 'threadItems'))
+})
+
 test('direct connections work over real TCP', async (t) => {
   const port = await freePort()
   const host = device(t, 'mini', null, { port })

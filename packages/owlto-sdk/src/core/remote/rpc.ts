@@ -57,6 +57,8 @@ export class RpcConnection {
   private readonly heartbeat: NodeJS.Timeout
   private closed = false
   private closeListeners: (() => void)[] = []
+  /** Callers of `probe` waiting to hear anything from the peer. */
+  private probes: ((alive: boolean) => void)[] = []
   constructor(
     private readonly channel: SecureChannel,
     private readonly handlers: RpcHandlers,
@@ -88,6 +90,7 @@ export class RpcConnection {
   private receive(raw: unknown): void {
     this.lastHeard = performance.now()
     this.pingSentAt = null
+    this.settleProbes(true)
     const parsed = messageSchema.safeParse(raw)
     if (!parsed.success) return
     const message = parsed.data
@@ -131,6 +134,30 @@ export class RpcConnection {
   event(event: unknown): void {
     if (!this.closed) this.channel.send({ t: 'event', event })
   }
+  /**
+   * Checks that the peer still answers: sends a ping and closes the connection when nothing
+   * comes back within `timeoutMs`. A link can look open long after its peer went away, since
+   * a quiet relay pipe only pings every few minutes.
+   */
+  probe(timeoutMs: number): Promise<boolean> {
+    if (this.closed) return Promise.resolve(false)
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.closed) return
+        this.close()
+      }, timeoutMs)
+      this.probes.push((alive) => {
+        clearTimeout(timer)
+        resolve(alive)
+      })
+      if (this.probes.length === 1) this.channel.send({ t: 'ping' })
+    })
+  }
+  private settleProbes(alive: boolean): void {
+    const waiting = this.probes
+    this.probes = []
+    for (const settle of waiting) settle(alive)
+  }
   onClose(listener: () => void): void {
     if (this.closed) listener()
     else this.closeListeners.push(listener)
@@ -143,6 +170,7 @@ export class RpcConnection {
     if (this.closed) return
     this.closed = true
     clearInterval(this.heartbeat)
+    this.settleProbes(false)
     for (const { reject, timer } of this.pending.values()) {
       clearTimeout(timer)
       reject(new RemoteCallError({ code: 'remote_offline', message: 'The device disconnected.' }))

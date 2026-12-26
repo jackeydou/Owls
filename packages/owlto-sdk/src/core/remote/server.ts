@@ -122,6 +122,8 @@ export type HostServerDeps = {
   pairBack: (deviceId: string, invite: string) => Promise<void>
   /** This Mac's projects and mini apps by name, for the Macs that drive it. */
   directory?: () => DeviceDirectory
+  /** A paired device just connected, so it is up right now. */
+  clientConnected?: (deviceId: string) => void
 }
 
 /** An invite opened for another Mac rather than for the user; `mailbox` names an account Mac. */
@@ -276,6 +278,14 @@ export class HostServer {
       throw error
     }
   }
+  /**
+   * Pings a device's connections and closes the ones that do not answer within `timeoutMs`,
+   * so a connection that died quietly stops showing the device as online.
+   */
+  async probe(deviceId: string, timeoutMs: number): Promise<void> {
+    const mine = [...this.clients].filter((client) => client.deviceId === deviceId)
+    await Promise.all(mine.map((client) => client.rpc.probe(timeoutMs)))
+  }
   /** Drops a device's connections, as after revoking it. */
   disconnect(deviceId: string): void {
     for (const client of [...this.clients]) if (client.deviceId === deviceId) client.rpc.close()
@@ -395,6 +405,7 @@ export class HostServer {
       this.deps.changed()
     })
     this.deps.changed()
+    this.deps.clientConnected?.(peer.deviceId)
   }
   private async answer(deviceId: string, method: string, params: unknown): Promise<unknown> {
     // Revoking closes the connection, but a request may already be on its way.
