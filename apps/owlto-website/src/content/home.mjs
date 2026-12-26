@@ -1,5 +1,5 @@
-// The few lines only the storybook page says. Everything else comes from the
-// home page's own copy in en.mjs.
+// The few lines only the home page's scenes need. The rest of its copy is in
+// en.mjs, which llms-full.txt and the structured data share.
 export default {
   handOver: 'Hand it to the Router',
   takeBack: 'Take it all back',

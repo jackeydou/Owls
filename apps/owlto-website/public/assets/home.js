@@ -1,4 +1,4 @@
-// The storybook page's three moments: owls that watch the pointer, the night in
+// The home page's three moments: owls that watch the pointer, the night in
 // the tree, and a focus timer that runs. Without scripting the page shows the
 // finished night.
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
