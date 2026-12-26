@@ -11,6 +11,18 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2600-beta.1
+
+### Highlights
+
+- A Mac that shows another Mac as offline can now reconnect to it by hand, and reconnects on its own as soon as that Mac is reachable again.
+
+### Changes
+
+### Fixes
+
+- Devices: a Mac that shows another Mac as offline can reconnect to it by hand (device details or the device switcher), and reconnects on its own as soon as that Mac reaches it or the relay lists it online, instead of waiting out a backoff of up to five minutes. (#404)
+
 ## 2026.12.2500-beta.1
 
 ### Highlights
