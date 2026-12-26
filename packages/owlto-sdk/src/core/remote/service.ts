@@ -24,7 +24,13 @@ import { OwltoError } from '../app/errors.js'
 import type { GitHubCredentialStore } from '../github/auth.js'
 import type { SecretCipher } from '../router/credentials.js'
 import { AccountPairing, type AccountPairNote, accountPairNoteSchema } from './account-pairing.js'
-import { type Dial, type DialRelay, HostLinks, type LookupRendezvous } from './client.js'
+import {
+  type Dial,
+  type DialRelay,
+  HostLinks,
+  LINK_PROBE_MS,
+  type LookupRendezvous
+} from './client.js'
 import {
   exportPrivateKey,
   generateKeyPair,
@@ -228,7 +234,9 @@ export class RemoteService {
       peer: (deviceId, method, params) => this.peer(deviceId, method, params),
       relayLogin: () => this.relayLogin(),
       pairBack: (deviceId, invite) => this.pairBack(deviceId, invite),
-      directory: deps.directory
+      directory: deps.directory,
+      // A Mac that just reached this one is up, so this Mac's own link to it need not wait.
+      clientConnected: (deviceId) => this.links.nudge(deviceId)
     })
     this.links = new HostLinks({
       store: deps.store,
@@ -251,7 +259,14 @@ export class RemoteService {
         this.relay?.status().state === 'online' &&
         this.relayLogin() !== null,
       busy: () => this.server.userPairing(),
-      macs: () => this.account.macs(),
+      macs: async () => {
+        const macs = await this.account.macs()
+        // The relay sees each Mac's own connection: one it lists online can be reached now.
+        this.links.nudgeMailboxes(
+          new Set(macs.filter((mac) => mac.online && !mac.thisMac).map((mac) => mac.mailbox))
+        )
+        return macs
+      },
       clientMailboxes: () =>
         new Set(
           deps.store.peers('client').flatMap((p) => (p.relayMailbox ? [p.relayMailbox] : []))
@@ -464,6 +479,16 @@ export class RemoteService {
   }
   removeDevice(deviceId: string): RemoteOverview {
     this.links.remove(deviceId)
+    return this.changed()
+  }
+  /**
+   * Reconnects to one device because the user asked: checks this Mac's own relay connection,
+   * pings the device's connections both ways (closing the ones that died quietly), and dials
+   * this Mac's link to it at once.
+   */
+  async reconnectDevice(deviceId: string): Promise<RemoteOverview> {
+    this.relay?.reconnectNow()
+    await Promise.all([this.links.reconnect(deviceId), this.server.probe(deviceId, LINK_PROBE_MS)])
     return this.changed()
   }
   /** Connects to the relay again at once, when the user asks after it went offline. */

@@ -1,0 +1,1 @@
+- Devices: a Mac that shows another Mac as offline can reconnect to it by hand (device details or the device switcher), and reconnects on its own as soon as that Mac reaches it or the relay lists it online, instead of waiting out a backoff of up to five minutes. (#404)

@@ -140,6 +140,29 @@ function RemoveDevice({ entry, onRemoved }: { entry: DeviceEntry; onRemoved: () 
 }
 
 /**
+ * Reconnects to a Mac now instead of waiting for the next automatic try. Shows done when this
+ * Mac's link to it is open afterwards, failed when it is still away.
+ */
+function ReconnectButton({ deviceId }: { deviceId: string }) {
+  const { t } = useTranslation()
+  const reconnect = useRemoteStore((s) => s.reconnectDevice)
+  return (
+    <ActionButton
+      size="sm"
+      variant="outline"
+      doneLabel={t('remote.detail.reconnected')}
+      failedLabel={t('remote.detail.stillOffline')}
+      onAction={async () => {
+        if (!(await reconnect(deviceId))) throw new Error('offline')
+        return 'done'
+      }}
+    >
+      {t('remote.detail.reconnect')}
+    </ActionButton>
+  )
+}
+
+/**
  * One device's details, beside the list: its icon and status, whether it may use this Mac,
  * Router collaboration for a Mac, and removing it.
  */
@@ -173,6 +196,7 @@ export function DeviceDetail({ entry, onClose }: { entry: DeviceEntry; onClose: 
               : status}
           </p>
         </div>
+        {entry.device ? <ReconnectButton deviceId={entry.device.deviceId} /> : null}
         <Button size="icon" variant="ghost" aria-label={t('remote.add.close')} onClick={onClose}>
           <XIcon size={16} />
         </Button>

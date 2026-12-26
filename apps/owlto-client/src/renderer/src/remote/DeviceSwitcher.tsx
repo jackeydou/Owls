@@ -7,7 +7,7 @@ import {
   MenuSeparator,
   MenuTrigger
 } from '@renderer/components/ui/menu'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import {
@@ -109,16 +109,34 @@ export function DeviceSwitcher() {
   )
 }
 
+/**
+ * One device in the menu. An offline Mac reconnects when picked, and the menu stays open so
+ * the row can show how that went; once it is back, picking it opens it as usual.
+ */
 function SwitcherRow({ device, current }: { device: SwitcherDevice; current: boolean }) {
   const { t } = useTranslation()
+  const reconnect = useRemoteStore((s) => s.reconnectDevice)
+  const [retry, setRetry] = useState<'idle' | 'pending' | 'failed'>('idle')
   const offline = device.status === 'offline'
-  const sub = subtitle(t, device)
+  const sub =
+    retry === 'pending'
+      ? t('remote.status.connecting')
+      : offline
+        ? t(retry === 'failed' ? 'remote.switcher.stillOffline' : 'remote.switcher.reconnect')
+        : subtitle(t, device)
   return (
     <MenuItem
       className="device-switcher-row"
-      disabled={offline}
+      disabled={retry === 'pending'}
       aria-current={current || undefined}
-      onSelect={() => {
+      onSelect={(event) => {
+        if (offline && device.owner) {
+          event.preventDefault()
+          const owner = device.owner
+          setRetry('pending')
+          void reconnect(owner).then((online) => setRetry(online ? 'idle' : 'failed'))
+          return
+        }
         if (!current) void useAppStore.getState().viewDevice(device.owner)
       }}
     >

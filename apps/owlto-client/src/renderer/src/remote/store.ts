@@ -36,6 +36,11 @@ type RemoteState = {
    * first failure, which shows in `error`.
    */
   forgetDevice(device: { deviceId: string; used: boolean; uses: boolean }): Promise<void>
+  /**
+   * Reconnects to a device now, whatever the backoff. Resolves true when this Mac's link to
+   * it is open afterwards; a failure shows in `error`.
+   */
+  reconnectDevice(deviceId: string): Promise<boolean>
   /** The device whose details the Devices page shows, by its entry key; null for none. */
   detail: string | null
   showDetail(key: string | null): void
@@ -93,6 +98,11 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     setClientAllowed: (deviceId, allowed) =>
       update(() => window.owlto.remote.setClientAllowed({ deviceId, allowed })),
     verifyDevice: (deviceId) => update(() => window.owlto.remote.verifyDevice(deviceId)),
+    reconnectDevice: async (deviceId) => {
+      await update(() => window.owlto.remote.reconnectDevice(deviceId))
+      const device = get().overview?.devices.find((d) => d.deviceId === deviceId)
+      return device?.status === 'online'
+    },
     forgetDevice: async ({ deviceId, used, uses }) => {
       const steps = [
         used ? () => get().removeDevice(deviceId) : null,
