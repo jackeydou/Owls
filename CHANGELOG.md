@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2500-beta.1
+
+### Highlights
+
+- A new Hand-drawn style gives Owlto illustrated owls on warm paper and midnight blue, on Mac and iPhone, with three matching app logos. Owl Circle is the new default logo.
+
+### Changes
+
+- App logo: Three hand-drawn owl logos join the picker, with Owl Circle as the new default on macOS and iOS; the three Trio logos are gone, and anyone using one moves to Owl Circle. (#401)
+- Appearance: The Hand-drawn style replaces Doodle with illustrated owl avatars, warm paper and midnight blue themes, and typing animations that respect reduced motion. (#400)
+- iOS: The Hand-drawn style matches the desktop's illustrated owls and paper colors, and the Night Shift style is removed; phones using it switch to Standard. (#401)
+
+### Fixes
+
 ## 2026.12.2300-beta.1
 
 ### Highlights
