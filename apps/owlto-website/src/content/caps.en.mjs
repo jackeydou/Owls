@@ -1,17 +1,11 @@
-// Capability scenes (English): the few things Owlto itself adds on top of the
-// coding agents, each told by one looping animation.
+// The few things Owlto itself adds on top of the coding agents, one home page scene each.
 export default {
-  kicker: 'And then some',
   title: 'Four things you can stop worrying about.',
-  beta: 'Beta',
   tiers: {
     label: 'Model tiers',
     title: 'Small jobs should not burn your best model.',
     text: 'Rank your models once. The Router picks one for each task by how hard it is.',
-    inbox: "On the Router's desk",
     tasks: ['Refactor payments', 'Add API tests', 'Fix a typo'],
-    hard: 'Hard',
-    easy: 'Easy',
     rungs: [
       { owl: 'claude-code', agent: 'Claude Code', model: 'Opus 5.5 · max' },
       { owl: 'codex', agent: 'Codex', model: 'GPT-5.5 · high' },
@@ -26,10 +20,6 @@ export default {
     working: 'Working',
     waiting: 'Needs your OK',
     done: 'Done',
-    ask: 'Codex wants to run',
-    command: 'pnpm db:migrate',
-    approve: 'Approve',
-    summary: 'All 6 tasks done',
     columns: [
       {
         project: 'api-server',
@@ -59,8 +49,6 @@ export default {
     title: 'Never explain the same thing twice.',
     text: 'Owlto remembers your habits and how each project works, so the next conversation starts already knowing.',
     old: "Last week's conversation",
-    lines: ['Always use pnpm', 'Run tests before committing', 'Invites live in api-server'],
-    sorting: 'Sorting',
     chips: ['Use pnpm', 'Test before commit', 'Invites: api-server'],
     fresh: "Today's new conversation",
     ask: 'Rate-limit the invite endpoint',
@@ -68,19 +56,13 @@ export default {
   },
   mini: {
     label: 'Mini apps',
-    beta: true,
     title: 'Need a little tool? Just ask.',
     text: 'Tell the Router what you want. Once it is built, it is one hotkey away.',
     ask: 'Make me a focus timer on ⌥ Space',
-    building: 'Building "Focus timer"',
-    ready: 'Done. Press ⌥ Space to try it.',
-    app: 'Focus timer',
     time: '24:59',
-    focus: 'Focusing',
-    buttons: ['Pause', 'Skip']
+    focus: 'Focusing'
   },
   fleet: {
-    kicker: 'Every device',
     label: 'Every device',
     title: 'Lots of devices? No problem.',
     text: 'Owlto lets your phone, computers, and servers message each other and work as one.',
@@ -88,11 +70,8 @@ export default {
     names: ['iPhone', 'MacBook', 'Mac mini', 'Linux server'],
     ask: 'Run the tests, then deploy to staging',
     plan: 'Tests go to the Mac mini. Deploy goes to the server.',
-    miniRun: 'On it. Running the tests',
     miniDone: 'All 312 tests passed',
-    serverRun: 'On it. Deploying to staging',
     serverDone: 'Staging is live',
-    report: 'Tests passed. Staging is live.',
     cards: [
       {
         title: 'iPhone app',

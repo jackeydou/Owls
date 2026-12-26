@@ -1,6 +1,5 @@
 // Builds the Owlto website into dist/. Zero dependencies.
 //   node build.mjs                 build once
-//   node build.mjs --preview       also build the storybook/ redesign, which never deploys
 //   node build.mjs --serve         build and serve dist/, rebuilding on each page request
 //   node build.mjs --serve --port 4400
 import { execFileSync } from 'node:child_process'
@@ -11,10 +10,9 @@ import { fileURLToPath } from 'node:url'
 import { CHANGELOG_ROUTE, changelogFeed, loadChangelog, renderChangelog } from './src/changelog.mjs'
 import en from './src/content/en.mjs'
 import { checkDocs, docsText, docUrl, loadDocs, renderDoc } from './src/docs.mjs'
+import { renderHome } from './src/home.mjs'
 import { loadLegal, renderLegal } from './src/legal.mjs'
-import { renderPage } from './src/page.mjs'
 import { DOWNLOAD_URL, ISSUES_URL, LOCALE, REPO_URL, SITE_URL } from './src/site.mjs'
-import { renderStorybook, STORYBOOK_ROUTE } from './src/storybook.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const dist = path.join(here, 'dist')
@@ -220,7 +218,7 @@ function notFound() {
 `
 }
 
-export function build({ preview = false } = {}) {
+export function build() {
   rmSync(dist, { recursive: true, force: true })
   cpSync(path.join(here, 'public'), dist, { recursive: true })
   copyBrandAssets()
@@ -233,14 +231,10 @@ export function build({ preview = false } = {}) {
   const legal = loadLegal(LOCALE)
   const releases = loadChangelog()
   const context = { t: en, locale: LOCALE, docs }
-  write('index.html', renderPage({ ...context, version }))
+  write('index.html', renderHome({ ...context, version }))
   for (const doc of docs) write(`${doc.route}index.html`, renderDoc({ ...context, doc }))
   write(`${CHANGELOG_ROUTE}index.html`, renderChangelog({ ...context, releases }))
   for (const page of legal) write(`${page.route}index.html`, renderLegal({ ...context, page }))
-  if (preview) {
-    cpSync(path.join(here, 'storybook'), path.join(dist, 'assets/storybook'), { recursive: true })
-    write(`${STORYBOOK_ROUTE}index.html`, renderStorybook(context))
-  }
   write('robots.txt', robots())
   write('sitemap.xml', sitemap(new Date().toISOString().slice(0, 10), docs, legal, releases))
   write('llms.txt', llms(en, docs))
@@ -280,8 +274,7 @@ function serve(port) {
     try {
       // Rebuild in a child process on page loads so edits to the ES modules
       // (which this process has already cached) are picked up.
-      if (file.endsWith('.html'))
-        execFileSync(process.execPath, [self, '--preview'], { stdio: 'inherit' })
+      if (file.endsWith('.html')) execFileSync(process.execPath, [self], { stdio: 'inherit' })
       const body = readFileSync(file)
       response.writeHead(200, {
         'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
@@ -299,7 +292,7 @@ function serve(port) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
-  build({ preview: args.includes('--preview') || args.includes('--serve') })
+  build()
   if (args.includes('--serve')) {
     const flag = args.indexOf('--port')
     serve(flag === -1 ? 4321 : Number(args[flag + 1]))

@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220">
-  <filter id="brush"><feTurbulence baseFrequency=".3" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter>
-  <g filter="url(#brush)" stroke="#edb649" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="#ffdb7f">
-    <path d="M106 20C19 55 108 173 171 90Q97 109 106 20Z"/>
-    <path d="M182 15Q181 39 199 40Q181 42 179 65Q180 44 163 41Q180 39 182 15ZM60 127Q58 144 75 146Q57 149 55 166Q56 148 42 144Q59 144 60 127Z"/>
-    <path stroke="#fff0d2" fill="none" d="M123 179Q117 158 143 161C150 126 182 129 193 152Q217 145 220 177L121 179ZM102 189L168 188"/>
-  </g>
-</svg>

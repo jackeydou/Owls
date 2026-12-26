@@ -1,4 +1,4 @@
-import STORY, { APPROVAL_WAVE } from './content/storybook.mjs'
+import HOME, { APPROVAL_WAVE } from './content/home.mjs'
 import { esc, json } from './escape.mjs'
 import { owlImg, owlSvg } from './owl.mjs'
 import { ICONS } from './page.mjs'
@@ -8,34 +8,130 @@ import {
   ISSUES_URL,
   LICENSE_URL,
   RELEASES_URL,
-  REPO_URL
+  REPO_URL,
+  SITE_URL
 } from './site.mjs'
 import { branch, frame, hill, rule, treeline, trunk, wire } from './sketch.mjs'
 
-// A storybook version of the home page: one day with the owls, from asking in
-// the afternoon, through the night shift in the tree, to everyone asleep. Built
-// only with `node build.mjs --preview` or `--serve`, at storybook/.
-export const STORYBOOK_ROUTE = 'storybook/'
+// The home page: one day with the owls, from asking in the afternoon, through the
+// night shift in the tree, to everyone asleep.
 
 const download = (label, className = '') =>
   `<a class="press ${className}" href="${DOWNLOAD_URL}" rel="noopener">${ICONS.apple}<span>${esc(label)}</span></a>`
 
-function head({ t, p }) {
+// Feature names for the structured data; ids are keys of `t.caps`.
+const CAP_IDS = ['tiers', 'board', 'memory', 'mini']
+
+function head({ t, locale, version }) {
+  const url = `${SITE_URL}/`
+  const p = locale.prefix
+
+  const software = {
+    '@type': 'SoftwareApplication',
+    '@id': `${SITE_URL}/#software`,
+    name: 'Owlto',
+    description: t.meta.description,
+    url,
+    applicationCategory: 'DeveloperApplication',
+    applicationSubCategory: 'AI coding agent orchestrator',
+    operatingSystem: 'macOS 13 or later (Apple silicon)',
+    softwareVersion: version,
+    downloadUrl: DOWNLOAD_URL,
+    installUrl: DOWNLOAD_URL,
+    releaseNotes: RELEASES_URL,
+    license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+    inLanguage: 'en',
+    image: `${SITE_URL}/assets/og.png`,
+    screenshot: `${SITE_URL}/assets/og.png`,
+    featureList: [...CAP_IDS.map((id) => t.caps[id].label), t.caps.fleet.label],
+    sameAs: [REPO_URL],
+    publisher: { '@id': `${SITE_URL}/#org` }
+  }
+  const graph = [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#org`,
+      name: 'Owlto',
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/assets/logo.png`,
+      sameAs: [REPO_URL]
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#website`,
+      name: 'Owlto',
+      url: `${SITE_URL}/`,
+      inLanguage: locale.htmlLang,
+      publisher: { '@id': `${SITE_URL}/#org` }
+    },
+    software,
+    {
+      '@type': 'SoftwareSourceCode',
+      name: 'Owlto',
+      codeRepository: REPO_URL,
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+      programmingLanguage: 'TypeScript',
+      targetProduct: { '@id': `${SITE_URL}/#software` }
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      inLanguage: locale.htmlLang,
+      mainEntity: t.faq.items.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: { '@type': 'Answer', text: item.a }
+      }))
+    },
+    {
+      '@type': 'HowTo',
+      name: t.start.title,
+      inLanguage: locale.htmlLang,
+      step: t.start.steps.map((step, index) => ({
+        '@type': 'HowToStep',
+        position: index + 1,
+        name: step.title,
+        text: step.text
+      }))
+    }
+  ]
+
   return `<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(t.meta.title)}</title>
 <meta name="description" content="${esc(t.meta.description)}">
-<meta name="robots" content="noindex">
+<meta name="keywords" content="${esc(t.meta.keywords)}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Owlto">
+<meta property="og:title" content="${esc(t.meta.title)}">
+<meta property="og:description" content="${esc(t.meta.description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${SITE_URL}/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(t.meta.ogAlt)}">
+<meta property="og:locale" content="${locale.ogLocale}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(t.meta.title)}">
+<meta name="twitter:description" content="${esc(t.meta.description)}">
+<meta name="twitter:image" content="${SITE_URL}/assets/og.png">
 <meta name="theme-color" content="#FCF9EF">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="${p}assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="${p}assets/logo.png">
+<link rel="manifest" href="${p}site.webmanifest">
+<link rel="alternate" type="text/plain" href="${p}llms.txt" title="llms.txt">
 <link rel="preload" href="${p}assets/hand-drawn/caveat-brush.woff2" as="font" type="font/woff2" crossorigin>
 <script>document.documentElement.classList.add('js')</script>
-<link rel="stylesheet" href="${p}assets/storybook/storybook.css">
+<link rel="stylesheet" href="${p}assets/home.css">
+<script type="application/ld+json">${json({ '@context': 'https://schema.org', '@graph': graph })}</script>
 </head>`
 }
 
-function cover({ t, p, home }) {
+export function cover({ t, p }) {
   const [first, second] = t.hero.title
   const sitters = (ids, from) =>
     ids
@@ -50,7 +146,7 @@ function cover({ t, p, home }) {
     <a href="#how">${esc(t.nav.how)}</a>
     <a href="#features">${esc(t.nav.features)}</a>
     <a href="#faq">${esc(t.nav.faq)}</a>
-    <a href="${home}docs/">${esc(t.nav.docs)}</a>
+    <a href="docs/">${esc(t.nav.docs)}</a>
     <a href="${REPO_URL}" rel="noopener">${esc(t.nav.github)}</a>
   </nav>
 </header>
@@ -228,7 +324,7 @@ function command({ t }, name, value) {
 }
 
 function trail(context) {
-  const { t, home, p } = context
+  const { t, p } = context
   const [install, agents, connect] = t.start.steps
   return `<section class="trail" id="start">
   <div class="words"><h2>${esc(t.start.title)}</h2><p>${esc(t.start.body)}</p></div>
@@ -238,11 +334,11 @@ function trail(context) {
     <li><h3>${esc(agents.title)}</h3><p>${esc(agents.text)}</p>
       <div class="cmds">${t.start.agents.map((agent) => command(context, agent.name, agent.command)).join('')}</div></li>
     <li><h3>${esc(connect.title)}</h3><p>${esc(connect.text)}</p>
-      <p><a href="${home}docs/quickstart/">${esc(t.start.moreLink)}</a><br><a href="${home}docs/connect-agents/">${esc(t.start.agentsLink)}</a></p></li>
+      <p><a href="docs/quickstart/">${esc(t.start.moreLink)}</a><br><a href="docs/connect-agents/">${esc(t.start.agentsLink)}</a></p></li>
   </ol>
 </section>
 <section class="home" id="privacy">
-  <img src="${p}assets/storybook/trio.webp" width="900" height="570" alt="" loading="lazy">
+  <img src="${p}assets/art/trio.webp" width="900" height="570" alt="" loading="lazy">
   <div>
     <h2>${esc(t.trust.title)}</h2>
     <dl>${t.trust.items.map((item) => `<div><dt>${esc(item.title)}</dt><dd>${esc(item.text)}</dd></div>`).join('')}</dl>
@@ -258,12 +354,12 @@ function questions({ t }) {
 </section>`
 }
 
-function goodnight({ t, p, home }) {
+function goodnight({ t, p }) {
   const links = [
-    [`${home}docs/`, t.footer.docsHome],
-    [`${home}changelog/`, t.footer.changelog],
-    [`${home}support/`, t.footer.support],
-    [`${home}privacy/`, t.footer.privacy],
+    ['docs/', t.footer.docsHome],
+    ['changelog/', t.footer.changelog],
+    ['support/', t.footer.support],
+    ['privacy/', t.footer.privacy],
     [REPO_URL, 'GitHub'],
     [RELEASES_URL, t.footer.releases],
     [ISSUES_URL, t.footer.issues],
@@ -277,7 +373,7 @@ function goodnight({ t, p, home }) {
     <p>${esc(t.cta.body)}</p>
     <div class="row">${download(t.cta.button)}<a class="quiet" href="#linux">${esc(t.cta.linux)}</a></div>
   </div>
-  <img src="${p}assets/storybook/goodnight.webp" width="1672" height="941" alt="" loading="lazy">
+  <img src="${p}assets/art/goodnight.webp" width="1672" height="941" alt="" loading="lazy">
 </section>
 <footer class="foot">
   <nav aria-label="${esc(t.footer.project)}">${links.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join('')}</nav>
@@ -285,9 +381,9 @@ function goodnight({ t, p, home }) {
 </footer>`
 }
 
-export function renderStorybook({ t, locale }) {
-  const p = '../'
-  const context = { t, s: STORY, locale, p, home: '../' }
+export function renderHome({ t, locale, version }) {
+  const p = locale.prefix
+  const context = { t, s: HOME, locale, version, p }
   return `<!doctype html>
 <html lang="${locale.htmlLang}">
 ${head(context)}
@@ -303,7 +399,7 @@ ${trail(context)}
 ${questions(context)}
 ${goodnight(context)}
 </main>
-<script src="${p}assets/storybook/storybook.js" defer></script>
+<script src="${p}assets/home.js" defer></script>
 </body>
 </html>
 `

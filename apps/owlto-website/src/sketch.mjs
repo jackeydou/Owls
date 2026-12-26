@@ -1,4 +1,4 @@
-// Hand-drawn lines for the storybook page. Every shape is jittered from a fixed
+// Hand-drawn lines for the home page. Every shape is jittered from a fixed
 // seed, so the drawing looks made by hand but the build output never changes.
 
 function random(seed) {

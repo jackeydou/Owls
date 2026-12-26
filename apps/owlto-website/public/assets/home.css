@@ -1,7 +1,7 @@
-/* The storybook home page: a day on warm paper, a night in the tree, and sleep. */
+/* The home page: a day on warm paper, a night in the tree, and sleep. */
 @font-face {
   font-family: "Caveat Brush";
-  src: url("../hand-drawn/caveat-brush.woff2") format("woff2");
+  src: url("./hand-drawn/caveat-brush.woff2") format("woff2");
   font-display: swap;
 }
 
@@ -53,7 +53,7 @@ body::before {
   inset: 0;
   z-index: 50;
   pointer-events: none;
-  background: url("../hand-drawn/grain.svg");
+  background: url("./hand-drawn/grain.svg");
 }
 
 h1,
@@ -297,7 +297,7 @@ button {
   position: absolute;
   inset: auto -0.04em -0.16em;
   height: 0.2em;
-  background: url("../hand-drawn/underline.svg") center / 100% 100% no-repeat;
+  background: url("./hand-drawn/underline.svg") center / 100% 100% no-repeat;
 }
 
 .flip > span {

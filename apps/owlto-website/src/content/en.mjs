@@ -24,22 +24,11 @@ export default {
     menu: 'Menu'
   },
   hero: {
-    kicker: 'Open source · macOS and Linux',
     title: ['Your', 'agent team'],
     sub: 'Say what you want once. Owlto splits up the work, hands it to your coding agents, and comes back when it is done.',
     cta: 'Download for macOS',
     ctaNote: 'macOS 13 or later on Apple silicon',
     linux: 'Linux server',
-    secondary: 'See it work',
-    hoots: ['Hoo!', 'On it.', 'Whooo, me?', 'Shipping…', 'LGTM'],
-    owlLabels: {
-      user: 'You, in sunglasses',
-      router: 'Router owl',
-      'claude-code': 'Claude Code owl',
-      codex: 'Codex owl',
-      cursor: 'Cursor owl'
-    },
-    hint: 'Psst: they are watching your cursor. Click one.',
     auto: 'Auto'
   },
   chaos: {
@@ -54,26 +43,16 @@ export default {
       'Merge conflict',
       'Usage limit reached'
     ],
-    after: 'One conversation. The Router handles the rest.',
     you: 'Ship team invites across the API, web, mobile, and docs.',
     router: 'On it. Six tasks, six owls. I will report back when they are done.'
   },
   demo: {
     kicker: 'See it work',
-    title: 'You say it once. The whole team gets moving.',
-    body: 'Pick a request below. The Router breaks it down, hands the pieces out, stops to ask when something needs your OK, and tells you how it went.',
     note: 'A simulated walkthrough, not a live run.',
     try: 'Try a request',
-    placeholder: 'Ask the Router to plan, dispatch, or follow up…',
-    send: 'Send',
-    projects: 'Projects',
-    working: 'working',
     done: 'done',
-    planning: 'Planning',
     approve: 'Approve',
-    approved: 'Approved',
     approvalTitle: 'Needs your OK',
-    replay: 'Replay',
     steps: [
       {
         title: 'Ask like you would ask a teammate',
@@ -288,8 +267,7 @@ export default {
         stats: ['6 workers', '4 projects', '212 replacements', '4 PRs opened', 'Checks passing']
       }
     ],
-    queued: 'queued',
-    owlsWorking: 'owls working'
+    queued: 'queued'
   },
   caps,
   start: {
@@ -298,7 +276,6 @@ export default {
     body: 'The desktop app needs an Apple silicon Mac on macOS 13 or later. The server needs Linux (x64 or arm64) and Node 22.16 or later.',
     copy: 'Copy',
     copied: 'Copied',
-    more: 'Want the full walkthrough?',
     moreLink: 'Your first task, step by step',
     agentsLink: 'Connecting each agent',
     steps: [
@@ -410,8 +387,7 @@ export default {
     title: 'Hand off the juggling.',
     body: 'Install Owlto, connect the agents you already use, and get back to the work only you can do.',
     button: 'Download for macOS',
-    linux: 'Linux server',
-    star: 'Star on GitHub'
+    linux: 'Linux server'
   },
   docs: {
     label: 'Docs',

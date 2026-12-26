@@ -39,31 +39,30 @@ hosted on any other static host or CDN.
   JSON-LD, and `llms.txt` all derive from it.
 - `src/content/en.mjs`: all copy. Keep the
   facts in sync with the root `README.md`.
-- `src/page.mjs`: the home page template, plus the shared header and footer.
-  `src/owl.mjs`: the interactive hero and the portraits in the demos. The home
-  page and social preview use the same hero template. Run `pnpm --filter
-  owlto-website og` after changing the artwork, headline, or typography.
+- `src/home.mjs`: the home page, a storybook of one day with the owls. Its lines
+  are drawn by `src/sketch.mjs` and its owls by `src/owl.mjs`; the few lines of copy
+  only it uses are in `src/content/home.mjs`. It is a light page by design. The
+  social preview uses the same cover, so run `pnpm --filter owlto-website og` after
+  changing the artwork, headline, or typography.
+- `src/page.mjs`: the header and footer the docs, changelog, and legal pages share.
 - `src/docs/en/*.md`: the docs pages, one Markdown file per page (see
   below). `src/docs.mjs` loads and renders them; `src/markdown.mjs` is the small
   Markdown renderer they use.
 - `src/changelog.mjs`: the changelog page at `/changelog/`
   plus the Atom feed at `/changelog/feed.xml`, all built from the repository's
   root `CHANGELOG.md` (see below).
-- `public/assets/`: `styles.css`, `app.js`, the rendered `og.png`, and the brand
+- `public/assets/`: `home.css` and `home.js` for the home page, `styles.css` and
+  `app.js` for every other page, the rendered `og.png`, and the brand
   icons, made from the app's logos in `apps/owlto-client/resources/app-logos`:
   `favicon.png` and `logos/peek.webp` (header), `logos/flip.webp` (footer), and
   `logo.png`, the full-bleed Owl Circle for touch icons and structured data.
-- `src/storybook.mjs`, `src/sketch.mjs`, `src/content/storybook.mjs`, and
-  `storybook/`: a storybook redesign of the home page, for review. `dev` serves it at
-  `/storybook/`, and `node build.mjs --preview` builds it; a plain
-  build, and so a deploy, leaves it out.
 - `build.mjs`: renders `/` and every docs page under `/docs/`, copies the shared
   illustrations, paper texture, and locally hosted Caveat Brush font (SIL OFL)
   from `apps/owlto-client/resources`, and writes the discovery files below.
   The site's own art is in `public/assets/owls` (the desktop's painted owls at 560px;
   the `-face` files have no eyes, and `src/owl.mjs` draws moving pupils at the eye
-  positions it lists, so keep the two aligned) and `public/assets/art` (the hero's sky
-  and branch). Colors in `styles.css` follow the desktop's `skin-doodle.css`.
+  positions it lists, so keep the two aligned) and `public/assets/art` (the home
+  page's paintings). Colors in `styles.css` follow the desktop's `skin-doodle.css`.
 
 ## SEO and AEO output
 

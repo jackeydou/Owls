@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import en from '../src/content/en.mjs'
-import { hero } from '../src/page.mjs'
+import { cover } from '../src/home.mjs'
 import { LOCALE } from '../src/site.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -16,21 +16,21 @@ if (!existsSync(CHROME)) {
   process.exit(1)
 }
 
-// Render the same artwork, type, and colors as the home page, without motion or controls.
+// Render the home page's cover, without motion, links, or controls.
 const html = `<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <meta charset="utf-8">
-<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/home.css">
 <style>
-  .hero { width: 1200px; height: 630px; padding: 0; }
-  .hero-title { font-size: 108px; }
-  .hero-copy > :not(h1), .flock-hint, .flip-b { display: none; }
-  .flock { width: 1030px; margin-top: 46px; }
-  .sun, .flight { width: 11%; top: 36%; }
-  .flip-a, .owl-eye { animation: none; }
+  .top, .row, .cover small, .flip-b { display: none; }
+  .cover { width: 1200px; height: 630px; padding: 92px 0 0 62px; }
+  h1 { font-size: 136px; }
+  .cover-ask { padding: 40px 0 0; }
+  .cover-ask p { max-width: 29em; font-size: 27px; }
+  .flip-a, .owl-pupil { animation: none !important; }
 </style>
 <body>
-${hero({ t: en, locale: LOCALE })}
+${cover({ t: en, p: LOCALE.prefix })}
 </body>
 </html>`
 const scratch = mkdtempSync(path.join(tmpdir(), 'owlto-og-'))
@@ -61,7 +61,7 @@ try {
     path.join(assets, 'hand-drawn'),
     { recursive: true }
   )
-  for (const name of ['styles.css', 'art', 'owls']) {
+  for (const name of ['home.css', 'logos', 'owls']) {
     cpSync(path.join(here, '../public/assets', name), path.join(assets, name), { recursive: true })
   }
   render('og', html, 1200, 630)
