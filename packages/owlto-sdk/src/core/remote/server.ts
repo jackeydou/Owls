@@ -62,8 +62,10 @@ export const RELAY_ROUTE_METHOD = 'relayRoute'
 export type RelayRouteReply = { url: string; mailbox: string; ticket: string } | null
 /**
  * A Mac asks with its relay account login; a phone asks with nothing. The relay links only
- * Macs on one account, so a Mac on another account, or signed out, gets no route. (A relay
- * without accounts, as in tests, has no login on either side.)
+ * Macs on one account, so a Mac on another account gets no route. When only one side has a
+ * login, nobody can tell yet whether the accounts match (a sign-in may still be loading, or
+ * just ended), so the request fails and both sides keep what they have. (A relay without
+ * accounts, as in tests, has no login on either side.)
  */
 const relayRouteParamsSchema = z.object({ login: z.string().max(200).nullable() }).optional()
 
@@ -185,6 +187,10 @@ export class HostServer {
   /** Whether the user opened a pairing code that is still waiting. */
   userPairing(): boolean {
     return this.pairing !== null && this.pairing.silent === null
+  }
+  /** Whether an invite left for the account Mac at `mailbox` is still waiting. */
+  inviteOpen(mailbox: string): boolean {
+    return this.pairing?.silent?.mailbox === mailbox
   }
   private invite(): RemotePairing | null {
     if (!this.pairing) return null
@@ -343,6 +349,11 @@ export class HostServer {
     } finally {
       this.handshakes--
     }
+    if (!this.listener) {
+      // Remote access went off, or the app is closing, while the handshake ran.
+      frames.close()
+      return
+    }
     const { channel, peer, paired, safetyCode } = opened
     const at = this.deps.now().toISOString()
     const known = this.deps.store.peer(peer.deviceId, 'client')
@@ -376,7 +387,9 @@ export class HostServer {
         // The relay only vouches for the account, so the user still compares the safety code.
         if (silent.mailbox) {
           this.deps.store.saveClientMailbox(peer.deviceId, silent.mailbox)
-          this.deps.store.saveVerified(peer.deviceId, false, 'client')
+          // Pairing again with the same key keeps a safety code the user already compared.
+          const compared = known?.publicKey === peer.publicKey && known.verified
+          this.deps.store.saveVerified(peer.deviceId, compared, 'client')
         }
       } else {
         this.dismissJustPaired()
@@ -446,7 +459,10 @@ export class HostServer {
     const relay = this.deps.relay()
     if (!relay) return null
     const peer = this.deps.store.peer(deviceId, 'client')
-    if (asker && asker.login !== this.deps.relayLogin()) {
+    const login = this.deps.relayLogin()
+    if (asker && (asker.login === null) !== (login === null))
+      throw new OwltoError('remote_relay_login', 'Both Macs must be signed in to the relay.')
+    if (asker && asker.login !== login) {
       // A Mac on another relay account: it reaches this one only on the same network.
       if (peer?.relayTicket) {
         this.deps.store.saveClientTicket(deviceId, null)

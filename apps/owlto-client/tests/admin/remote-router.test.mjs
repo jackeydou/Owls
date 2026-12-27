@@ -1034,6 +1034,125 @@ test('Macs on one relay account pair both ways on their own', async (t) => {
   )
 })
 
+/** Two Macs signed in to one relay account that paired with each other on their own. */
+async function accountMacs(t) {
+  // Runs before the cleanup of each device, whose database a restarted laptop still uses.
+  const services = []
+  t.after(() => {
+    for (const service of services) service.close()
+  })
+  const { url } = await localRelay(t, {
+    verifyIdentity: async () => ({ id: 7, login: 'yanlin' })
+  })
+  const signedIn = async (name) => {
+    const credentials = memoryCredentials()
+    const mac = device(t, name, network(), {
+      relayUrl: url,
+      credentials,
+      relayHttp: relayGitHub(`gho_${name}_0123456789abcdef`, [])
+    })
+    await mac.service.setAccess(true)
+    await Promise.all([mac.service.setRelay(true), mac.service.relaySignIn('github')])
+    await until(() => mac.service.overview().relay.state === 'online')
+    return { ...mac, credentials }
+  }
+  const mini = await signedIn('mini')
+  const laptop = await signedIn('laptop')
+  const linked = (mac, other) => {
+    const id = other.store.deviceId
+    return (
+      mac.raw.peer(id, 'host')?.relayTicket &&
+      mac.raw.peer(id, 'client')?.relayMailbox &&
+      mac.raw.peer(id, 'client')?.relayTicketHash
+    )
+  }
+  await until(() => linked(mini, laptop) && linked(laptop, mini), 15_000)
+  mini.service.verifyDevice(laptop.store.deviceId)
+  laptop.service.verifyDevice(mini.store.deviceId)
+  /** The laptop's app starts again with its stored pairings, and `credentials` if given. */
+  const restartLaptop = (credentials, overrides = {}) => {
+    laptop.service.close()
+    const restarted = device(t, 'laptop', network(), {
+      relayUrl: url,
+      store: laptop.raw,
+      deviceId: laptop.store.deviceId,
+      credentials,
+      ...overrides
+    })
+    services.push(restarted.service)
+    return restarted
+  }
+  const online = (mac) =>
+    mac.service.overview().devices.find((d) => d.deviceId === mini.store.deviceId)?.status ===
+    'online'
+  return { mini, laptop, restartLaptop, online }
+}
+
+test('a Mac whose relay sign-in is not loaded keeps its way to the other Mac', async (t) => {
+  const { mini, laptop, restartLaptop } = await accountMacs(t)
+  const miniId = mini.store.deviceId
+  const laptopId = laptop.store.deviceId
+  const before = laptop.raw.peer(miniId, 'host')
+  const ticket = mini.raw.peer(laptopId, 'client').relayTicketHash
+  const signedOut = restartLaptop(memoryCredentials())
+  await signedOut.service.call(miniId, 'interruptRouter', randomUUID())
+  // The route is asked for on connecting; its answer comes back around the call's.
+  await new Promise((r) => setTimeout(r, 200))
+  const after = laptop.raw.peer(miniId, 'host')
+  assert.deepEqual(
+    [after.relayUrl, after.relayMailbox, after.relayTicket],
+    [before.relayUrl, before.relayMailbox, before.relayTicket]
+  )
+  assert.equal(mini.raw.peer(laptopId, 'client').relayTicketHash, ticket)
+})
+
+test('a Mac that lost its relay route to an account Mac gets a new one on its own', async (t) => {
+  const { mini, laptop, restartLaptop, online } = await accountMacs(t)
+  laptop.raw.saveRelayRoute(mini.store.deviceId, null)
+  mini.raw.saveClientTicket(laptop.store.deviceId, null)
+  const back = restartLaptop(laptop.credentials)
+  await back.service.setAccess(true)
+  await back.service.setRelay(true)
+  await until(() => online(back), 10_000)
+  // The keys did not change, so the safety code the user compared still counts.
+  assert.equal(mini.raw.peer(laptop.store.deviceId, 'client').verified, true)
+  assert.equal(laptop.raw.peer(mini.store.deviceId, 'host').verified, true)
+  await back.service.call(mini.store.deviceId, 'interruptRouter', randomUUID())
+})
+
+test('a Mac whose relay ticket is turned down gets a new one on its own', async (t) => {
+  const { mini, laptop, restartLaptop, online } = await accountMacs(t)
+  laptop.raw.saveRelayRoute(mini.store.deviceId, {
+    url: laptop.raw.peer(mini.store.deviceId, 'host').relayUrl,
+    mailbox: laptop.raw.peer(mini.store.deviceId, 'host').relayMailbox,
+    ticket: randomBytes(24).toString('base64url')
+  })
+  const back = restartLaptop(laptop.credentials)
+  await back.service.setAccess(true)
+  await back.service.setRelay(true)
+  back.service.start()
+  await until(() => online(back), 10_000)
+})
+
+test('a Mac turned away in Settings cannot ask its way back in', async (t) => {
+  const { mini, laptop, restartLaptop, online } = await accountMacs(t)
+  mini.service.setClientAllowed(laptop.store.deviceId, false)
+  let dials = 0
+  const back = restartLaptop(laptop.credentials, {
+    dialRelay: (route) => {
+      dials++
+      return dialRelay(route)
+    }
+  })
+  await back.service.setAccess(true)
+  await back.service.setRelay(true)
+  back.service.start()
+  await new Promise((r) => setTimeout(r, 1500))
+  assert.equal(online(back), false)
+  assert.ok(dials >= 1 && dials <= 3, `a refused ticket is not dialed in a loop (${dials})`)
+  assert.equal(mini.raw.peer(laptop.store.deviceId, 'client').allowed, false)
+})
+
 test('a message sent while the host is away waits on the relay and runs once when it returns', async (t) => {
   const { url } = await localRelay(t)
   const host = await relayHost(t, network(), url)

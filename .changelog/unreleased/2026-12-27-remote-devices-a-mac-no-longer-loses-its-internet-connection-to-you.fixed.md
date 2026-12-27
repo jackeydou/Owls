@@ -1,0 +1,1 @@
+- Devices: a Mac no longer loses its internet connection to your other Macs when its relay sign-in is briefly missing, and one that already shows them as offline for good pairs with them again on its own once every Mac is updated. (#406)

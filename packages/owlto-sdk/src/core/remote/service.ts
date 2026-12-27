@@ -23,7 +23,13 @@ import {
 import { OwltoError } from '../app/errors.js'
 import type { GitHubCredentialStore } from '../github/auth.js'
 import type { SecretCipher } from '../router/credentials.js'
-import { AccountPairing, type AccountPairNote, accountPairNoteSchema } from './account-pairing.js'
+import {
+  AccountPairing,
+  type AccountPairNote,
+  type AccountPairRequest,
+  accountPairNoteSchema,
+  accountPairRequestSchema
+} from './account-pairing.js'
 import {
   type Dial,
   type DialRelay,
@@ -251,6 +257,7 @@ export class RemoteService {
       event: deps.remoteEvent,
       peer: (deviceId, method, params) => this.peer(deviceId, method, params),
       relayLogin: () => this.relayLogin(),
+      ticketRefused: () => this.accountPairing.recheck(),
       now: this.now
     })
     this.accountPairing = new AccountPairing({
@@ -271,6 +278,12 @@ export class RemoteService {
         new Set(
           deps.store.peers('client').flatMap((p) => (p.relayMailbox ? [p.relayMailbox] : []))
         ),
+      inviteOpen: (mailbox) => this.server.inviteOpen(mailbox),
+      lostMailboxes: () => this.lostMailboxes(),
+      requestInvite: (mailbox) => {
+        const note: AccountPairRequest = { v: 1, kind: 'account-pair-request' }
+        return this.account.introduce(mailbox, JSON.stringify(note))
+      },
       introduce: (mailbox) => this.introduce(mailbox),
       pairInvite: async (invite) => {
         const parsed = parseRemoteInvite(invite)
@@ -284,7 +297,7 @@ export class RemoteService {
 
   /** Listens when remote access was on, and connects to paired hosts. Failures show in the overview. */
   start(): void {
-    void this.account.load()
+    const account = this.account.load().catch(() => {})
     this.watchNetwork()
     this.accountPairing.start()
     if (this.deps.accessEnabled())
@@ -293,7 +306,8 @@ export class RemoteService {
         () => {}
       )
     if (this.deps.store.peers('host').length)
-      void this.me().then(
+      // Hosts are asked for their relay route with this Mac's login, so that loads first.
+      void Promise.all([this.me(), account]).then(
         () => this.links.start(),
         () => {}
       )
@@ -580,8 +594,11 @@ export class RemoteService {
     // Invites from the account's other Macs come through the relay, not from clients.
     const introductions = all.filter((item) => item.from.startsWith(INTRODUCE_FROM))
     for (const item of introductions) {
-      const note = accountPairNoteSchema.safeParse(parseJsonText(item.item))
+      const value = parseJsonText(item.item)
+      const note = accountPairNoteSchema.safeParse(value)
       if (note.success) void this.accountPairing.received(note.data)
+      else if (accountPairRequestSchema.safeParse(value).success)
+        this.inviteRequested(item.from.slice(INTRODUCE_FROM.length))
     }
     const items = all.filter((item) => !item.from.startsWith(INTRODUCE_FROM))
     const me = await this.me()
@@ -791,6 +808,21 @@ export class RemoteService {
   private relayLogin(): string | null {
     const state = this.account.state()
     return state.status === 'signed-in' ? state.login : null
+  }
+  /** Mailboxes of the paired Macs that `HostLinks` has no working relay route for. */
+  private lostMailboxes(): Set<string> {
+    const { store } = this.deps
+    const mailboxes = this.links.withoutRoute().flatMap((id) => {
+      // A lost route took the mailbox with it; the pairing the other way still names it.
+      const mailbox = store.peer(id, 'host')?.relayMailbox ?? store.peer(id, 'client')?.relayMailbox
+      return mailbox ? [mailbox] : []
+    })
+    return new Set(mailboxes)
+  }
+  /** An account Mac asks for a new invite. One the user turned away gets none. */
+  private inviteRequested(mailbox: string): void {
+    const client = this.deps.store.peers('client').find((p) => p.relayMailbox === mailbox)
+    if (client?.allowed) this.accountPairing.inviteRequested(mailbox)
   }
   /**
    * Opens a silent pairing invite and leaves it on the relay for another of this account's
