@@ -65,7 +65,7 @@ function useInbox(): Router | undefined {
   useEffect(() => {
     if (!missing) return
     let live = true
-    // A thread without a project is the inbox once the device runs in single-thread mode.
+    // A thread without a project is the device's inbox, General.
     void createThread(null).then((router) => {
       if (live && router) setMadeId(router.id)
     })

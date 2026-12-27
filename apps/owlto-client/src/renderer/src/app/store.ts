@@ -144,8 +144,15 @@ type State = {
   /** The project and page shown while `settingsTab` is `project`. */
   settingsProject: { projectId: string; page: ProjectSettingsPage } | null
   github: GitHubAccount
-  /** The thread on screen; null is a new thread that has no message yet. */
+  /**
+   * The thread on screen: a channel, or one of the user's own threads. Null is General, or a
+   * new thread with no message yet while `drafting`.
+   */
   threadId: string | null
+  /** Whether the home screen is a new thread of the user's own, before its first message. */
+  drafting: boolean
+  /** Counts requests to put the caret in General's message box. */
+  composerFocus: number
   /** The project in focus: a new thread's default, and what the map composer sends to. */
   routerProjectId: string | null
   sessions: Session[]
@@ -176,8 +183,13 @@ type State = {
   /** Opens the current thread, or a project's latest thread when given one. */
   showChat(projectId?: string): void
   showThread(threadId: string): void
-  /** Opens a thread that exists once its first message is sent. */
+  /**
+   * Opens a new thread of the user's own, which exists once its first message is sent. With
+   * Threads hidden it opens General's message box instead.
+   */
   newThread(projectId?: string): void
+  /** Opens General, this device's one conversation. */
+  showGeneral(): void
   showMap(): void
   showCards(): void
   /** Lists the Workspace and every project as cards. */
@@ -265,7 +277,7 @@ const routerProject = (projectId: string | null): string | null =>
 function latestThread(routers: Router[], projectId?: string): Router | null {
   const threads = projectId
     ? routers.filter((r) => r.projectId === routerProject(projectId))
-    : // Single-thread mode opens on the main conversation, not a channel.
+    : // A host without General opens on its latest thread, not a channel.
       routers.filter((r) => !r.channel)
   return [...threads].sort(byRecent)[0] ?? null
 }
@@ -303,7 +315,12 @@ export const useAppStore = create<State>((set, get) => {
       ),
       ...(state.view === 'guide'
         ? {}
-        : { routerProjectId: project.id, threadId: null, view: 'chat' as const }),
+        : {
+            routerProjectId: project.id,
+            threadId: null,
+            drafting: !state.settings.features.hideThreads,
+            view: 'chat' as const
+          }),
       error: null
     }))
   }
@@ -326,6 +343,8 @@ export const useAppStore = create<State>((set, get) => {
     settingsDevToolsTab: 'github',
     settingsProject: null,
     threadId: null,
+    drafting: false,
+    composerFocus: 0,
     github: { status: 'signed-out', failure: null },
     routerProjectId: null,
     sessions: [],
@@ -434,8 +453,15 @@ export const useAppStore = create<State>((set, get) => {
           : {}),
         projects: snapshot.projects,
         settings: own ? own.settings : state.settings,
-        // Waits for the first load: a repeated one must not leave a new thread's draft.
-        threadId: state.loaded && !fresh ? state.threadId : (latest?.id ?? null),
+        // Waits for the first load: a repeated one must not leave a new thread's draft. A
+        // device opens on General; one without General, on its latest thread.
+        threadId:
+          state.loaded && !fresh
+            ? state.threadId
+            : own || !latest || ('singleThread' in snapshot && snapshot.singleThread)
+              ? null
+              : latest.id,
+        drafting: state.loaded && !fresh ? state.drafting : false,
         routerProjectId:
           (fresh ? null : state.routerProjectId) ??
           latest?.projectId ??
@@ -463,6 +489,7 @@ export const useAppStore = create<State>((set, get) => {
       set((state) => ({
         view: state.view === 'map' ? 'map' : 'chat',
         threadId: null,
+        drafting: false,
         error: null
       }))
       await get().initialize({ fresh: true })
@@ -517,7 +544,7 @@ export const useAppStore = create<State>((set, get) => {
       }
       if (event.type === 'thread-removed') {
         useRouterStore.getState().removeThread(event.routerId, event.workerIds)
-        if (get().threadId === event.routerId) set({ threadId: null })
+        if (get().threadId === event.routerId) set({ threadId: null, drafting: false })
         return
       }
       if (event.type === 'thread-items') {
@@ -642,7 +669,13 @@ export const useAppStore = create<State>((set, get) => {
         ? (latestThread(useRouterStore.getState().routers, projectId)?.id ?? null)
         : threadId
       const show = () =>
-        set({ view: 'chat', threadId: thread, routerProjectId: target, error: null })
+        set((state) => ({
+          view: 'chat',
+          threadId: thread,
+          drafting: thread === null && state.drafting,
+          routerProjectId: target,
+          error: null
+        }))
       if (view === 'map') zoomBetweenViews('chat', target, show)
       else show()
     },
@@ -651,15 +684,27 @@ export const useAppStore = create<State>((set, get) => {
       set((state) => ({
         view: 'chat',
         threadId,
+        drafting: false,
         routerProjectId: router ? router.projectId : state.routerProjectId,
         error: null
       }))
     },
-    newThread: (projectId) =>
+    newThread: (projectId) => {
+      if (get().settings.features.hideThreads) return get().showGeneral()
       set((state) => ({
         view: 'chat',
         threadId: null,
+        drafting: true,
         routerProjectId: projectId === undefined ? state.routerProjectId : routerProject(projectId),
+        error: null
+      }))
+    },
+    showGeneral: () =>
+      set((state) => ({
+        view: 'chat',
+        threadId: null,
+        drafting: false,
+        composerFocus: state.composerFocus + 1,
         error: null
       })),
     showMap: () => {

@@ -1,11 +1,13 @@
 import type { Router } from '@owlto/sdk/shared/app'
+import { isOwnThread } from '@owlto/sdk/shared/conversation'
+import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   CardsIcon,
   FolderIcon,
   GaugeIcon,
   HashtagIcon,
-  ListIcon,
   NetworkIcon,
+  PinIcon,
   PlusIcon,
   SettingsIcon
 } from '@renderer/components/ui/icons'
@@ -18,16 +20,15 @@ import { AgentUpdateEntry } from '../agent-updates/AgentUpdateEntry'
 import { DreamingOwl } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { useDreaming } from '../memory/dreaming'
-import { DeviceSwitcher } from '../remote/DeviceSwitcher'
 import { type FleetThreadState, threadState, useFleetStore } from '../remote/fleet'
-import { useViewingStore } from '../remote/viewing'
+import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { usageSummaryRows, useUsageStore, watchUsage } from '../usage/store'
 import { UsagePanel } from '../usage/UsagePanel'
 import { UsageSummary } from '../usage/UsageSummary'
 import { byRecent, threadTitle, useThreadTitle } from './activity'
-import { ChannelsPane, conversationState, useCurrentChannel } from './Channels'
+import { ChannelsPane, conversationState } from './Channels'
 import { usePaneWidth } from './pane-width'
-import { useSingleThread, useViewedSingleThread } from './single-thread'
+import { useHomeScreen, useThreadsHidden } from './single-thread'
 import './single-thread.css'
 import { useRouterStore } from './store'
 import { ThreadMenu, useThreadMenu } from './ThreadMenu'
@@ -35,12 +36,20 @@ import { ThreadTitleEditor } from './ThreadTitleEditor'
 
 type ListedThread = { router: Router; state: FleetThreadState }
 
+/** Opens one of this Mac's threads, switching the window back from another Mac first. */
+async function openOwnThread(threadId: string): Promise<void> {
+  if (viewingDevice() !== null) await useAppStore.getState().viewDevice(null)
+  useAppStore.getState().showThread(threadId)
+}
+
 function ThreadEntry({ entry }: { entry: ListedThread }) {
   const { t } = useTranslation()
   const { router: thread, state } = entry
   const [renaming, setRenaming] = useState(false)
   const menu = useThreadMenu()
-  const current = useAppStore((s) => s.view === 'chat' && s.threadId === thread.id)
+  // While the window shows another Mac, its menu would act there, so the row only opens.
+  const remote = useViewingStore((s) => s.deviceId !== null)
+  const current = useAppStore((s) => s.view === 'chat' && s.threadId === thread.id) && !remote
   const untitled = useThreadTitle()
   // Dreaming reads only quiet threads, so it never hides a run or a wait.
   const dreaming = useDreaming(thread.id) && state === null
@@ -68,11 +77,17 @@ function ThreadEntry({ entry }: { entry: ListedThread }) {
         aria-haspopup="menu"
         aria-expanded={menu.point !== null}
         data-menu-open={menu.point !== null || undefined}
-        onClick={() => useAppStore.getState().showThread(thread.id)}
-        onContextMenu={menu.onContextMenu}
+        onClick={() => void openOwnThread(thread.id)}
+        onContextMenu={remote ? undefined : menu.onContextMenu}
       >
         <span>{title}</span>
-        {state ? <i className={state} aria-hidden /> : dreaming ? <DreamingOwl /> : null}
+        {state ? (
+          <i className={state} aria-hidden />
+        ) : dreaming ? (
+          <DreamingOwl />
+        ) : thread.pinnedAt ? (
+          <PinIcon size={13} className="router-thread-pin" aria-hidden />
+        ) : null}
       </button>
       <ThreadMenu
         thread={thread}
@@ -85,66 +100,103 @@ function ThreadEntry({ entry }: { entry: ListedThread }) {
   )
 }
 
-/** A labeled group of thread rows; Pinned and the rest share one scrolling column. */
-function ThreadGroup({ label, entries }: { label: string; entries: ListedThread[] }) {
+/** Whether a thread shows in Threads: one of the user's own with a first message, not archived. */
+function listable(router: Router): boolean {
+  return Boolean(router.itemCount) && !router.archivedAt && isOwnThread(router)
+}
+
+/**
+ * This Mac's own threads, under Channels: pinned first, newest pinned on top, then the rest
+ * by recency. Its button starts a new one. While the window shows another Mac, this Mac's
+ * threads come from the fleet; that Mac's threads are in its group under Channels.
+ */
+function ThreadsPane() {
+  const { t } = useTranslation()
+  const remote = useViewingStore((s) => s.deviceId !== null)
+  const shownRouters = useRouterStore((s) => s.routers)
+  const shownWorkers = useRouterStore((s) => s.workers)
+  const local = useFleetStore((s) => s.local)
+  const drafting = useAppStore((s) => s.view === 'chat' && s.drafting && s.threadId === null)
+  const routers = remote ? (local?.routers ?? []) : shownRouters
+  const workers = remote ? (local?.workers ?? []) : shownWorkers
+  // Archived threads are listed in Settings instead.
+  const entries = useMemo(() => {
+    const listed = routers
+      .filter(listable)
+      .map((router): ListedThread => ({ router, state: threadState(router, workers) }))
+    const pinned = listed
+      .filter(({ router }) => router.pinnedAt)
+      .sort(
+        (a, b) =>
+          (b.router.pinnedAt ?? '').localeCompare(a.router.pinnedAt ?? '') ||
+          byRecent(a.router, b.router)
+      )
+    const rest = listed
+      .filter(({ router }) => !router.pinnedAt)
+      .sort((a, b) => byRecent(a.router, b.router))
+    return [...pinned, ...rest]
+  }, [routers, workers])
   return (
-    <section className="router-sidebar-group" aria-label={label}>
+    <section className="router-right-pane router-channels" aria-label={t('thread.title')}>
       <header>
-        <h2>{label}</h2>
+        <h2>{t('thread.title')}</h2>
+        <IconButton
+          size="sm"
+          label={t('thread.new')}
+          tooltip={t('thread.new')}
+          tooltipSide="bottom"
+          icon={<PlusIcon size={16} />}
+          aria-current={(drafting && !remote) || undefined}
+          onClick={async () => {
+            if (viewingDevice() !== null) await useAppStore.getState().viewDevice(null)
+            useAppStore.getState().newThread()
+          }}
+        />
       </header>
-      <div className="router-sidebar-list">
-        {entries.map((entry) => (
-          <ThreadEntry key={entry.router.id} entry={entry} />
-        ))}
-      </div>
+      {entries.length ? (
+        <div className="router-sidebar-list">
+          {entries.map((entry) => (
+            <ThreadEntry key={entry.router.id} entry={entry} />
+          ))}
+        </div>
+      ) : null}
     </section>
   )
 }
 
-/** Whether a thread shows in the list: it has a first message, and is not archived or an inbox. */
-function listable(router: Router): boolean {
-  // The single-thread inbox holds only the message router's questions.
-  return Boolean(router.itemCount) && !router.archivedAt && !router.inbox
-}
-
 /**
- * Single-thread mode's first item: this Mac's one conversation, the channel everything can go
- * in. While the window shows another Mac it switches back here; a paired Mac's conversation
- * is the first row of that Mac's group under Channels. This Mac running plain threads (while
- * it shows a Mac that does not) gets a Threads item back to its thread list instead.
+ * The sidebar's first item: General, this Mac's one conversation, where everything can go.
+ * While the window shows another Mac it switches back here; a paired Mac's General is the
+ * first row of that Mac's group under Channels.
  */
-function ConversationEntry() {
+function GeneralEntry() {
   const { t } = useTranslation()
-  const own = useSingleThread()
   const remote = useViewingStore((s) => s.deviceId !== null)
-  const onChat = useAppStore((s) => s.view === 'chat')
-  const inChannel = useCurrentChannel() !== null
-  const { newThread, showChat, viewDevice } = useAppStore()
+  const onGeneral = useAppStore((s) => s.view === 'chat')
+  const screen = useHomeScreen()
   const routers = useRouterStore((s) => s.routers)
   const workers = useRouterStore((s) => s.workers)
   const local = useFleetStore((s) => s.local)
   // The router store holds the shown Mac's threads; this Mac's come from the fleet then.
   const state = useMemo(
     () =>
-      own
-        ? conversationState(remote ? (local ?? { routers: [], workers: [] }) : { routers, workers })
-        : null,
-    [own, remote, local, routers, workers]
+      conversationState(remote ? (local ?? { routers: [], workers: [] }) : { routers, workers }),
+    [remote, local, routers, workers]
   )
-  const title = t(own ? 'singleThread.conversation' : 'thread.title')
+  const title = t('singleThread.conversation')
+  const current = onGeneral && !remote && screen.kind === 'merged' && screen.channel === null
   return (
     <button
       type="button"
       className="router-sidebar-item router-sidebar-action"
-      aria-current={(onChat && !remote && !inChannel) || undefined}
+      aria-current={current || undefined}
       aria-label={state ? t(`thread.state.${state}`, { title }) : undefined}
       onClick={() => {
-        if (remote) void viewDevice(null)
-        else if (inChannel) newThread()
-        else showChat()
+        if (remote) void useAppStore.getState().viewDevice(null)
+        else useAppStore.getState().showGeneral()
       }}
     >
-      {own ? <HashtagIcon size={17} /> : <ListIcon size={17} />}
+      <HashtagIcon size={17} />
       <span>{title}</span>
       {state ? <i className={state} aria-hidden /> : null}
     </button>
@@ -207,50 +259,13 @@ export function Sidebar() {
   const onCards = useAppStore((s) => s.view === 'cards')
   const onProjects = useAppStore((s) => s.view === 'projects')
   const notesOn = useAppStore((s) => s.settings.features.notes)
-  const drafting = useAppStore((s) => s.view === 'chat' && s.threadId === null)
-  const { showMap, showCards, showProjects, showSettings, newThread } = useAppStore()
-  const routers = useRouterStore((s) => s.routers)
-  const workers = useRouterStore((s) => s.workers)
-  const single = useViewedSingleThread()
-  // A thread exists once it has its first message; this hides one whose send failed.
-  // Archived threads are listed in Settings instead.
-  // Pinned threads keep the order they were pinned in, newest first.
-  const { pinned, threads } = useMemo(() => {
-    const listed = routers
-      .filter(listable)
-      .map((router): ListedThread => ({ router, state: threadState(router, workers) }))
-    return {
-      pinned: listed
-        .filter(({ router }) => router.pinnedAt)
-        .sort(
-          (a, b) =>
-            (b.router.pinnedAt ?? '').localeCompare(a.router.pinnedAt ?? '') ||
-            byRecent(a.router, b.router)
-        ),
-      threads: listed
-        .filter(({ router }) => !router.pinnedAt)
-        .sort((a, b) => byRecent(a.router, b.router))
-    }
-  }, [routers, workers])
+  const { showMap, showCards, showProjects, showSettings } = useAppStore()
+  const threadsHidden = useThreadsHidden()
   return (
     <nav className="router-sidebar" style={{ width }} aria-label={t('router.sidebar')}>
       <div className="router-sidebar-head" />
-      {/* Single-thread mode reaches other Macs through their groups under Channels. */}
-      {single ? null : <DeviceSwitcher />}
-      {single ? (
-        <ConversationEntry />
-      ) : (
-        <button
-          type="button"
-          className="router-sidebar-item router-sidebar-action"
-          aria-current={drafting || undefined}
-          onClick={() => newThread()}
-        >
-          <PlusIcon size={17} />
-          <span>{t('thread.new')}</span>
-          <kbd>⌘ N</kbd>
-        </button>
-      )}
+      {/* Other Macs are reached through their groups under Channels, not a device switcher. */}
+      <GeneralEntry />
       <button
         type="button"
         className="router-sidebar-item router-sidebar-action"
@@ -282,27 +297,10 @@ export function Sidebar() {
           <kbd>⌘ K</kbd>
         </button>
       ) : null}
-      {single ? (
-        <div className="router-sidebar-threads router-sidebar-single owlto-scrollbar-none">
-          <ChannelsPane />
-        </div>
-      ) : (
-        <div className="router-sidebar-threads owlto-scrollbar-none">
-          {pinned.length ? (
-            <ThreadGroup label={t('threadActions.pinned')} entries={pinned} />
-          ) : null}
-          {threads.length ? (
-            <ThreadGroup label={t('thread.title')} entries={threads} />
-          ) : pinned.length ? null : (
-            <section className="router-sidebar-group" aria-label={t('thread.title')}>
-              <header>
-                <h2>{t('thread.title')}</h2>
-              </header>
-              <p>{t('thread.none')}</p>
-            </section>
-          )}
-        </div>
-      )}
+      <div className="router-sidebar-threads router-sidebar-single owlto-scrollbar-none">
+        <ChannelsPane />
+        {threadsHidden ? null : <ThreadsPane />}
+      </div>
       <AgentUpdateEntry />
       <UsageEntry />
       <button

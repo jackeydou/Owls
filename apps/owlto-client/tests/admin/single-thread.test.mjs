@@ -16,7 +16,7 @@ const {
 } = require('../../out/main/app/runtime.js')
 
 const singleThread = {
-  features: { memoryPage: false, notes: true, miniapps: true, singleThread: true }
+  features: { memoryPage: false, notes: true, miniapps: true, hideThreads: false }
 }
 
 /** A message router whose decisions the test scripts, keeping what it was asked and logged. */
@@ -164,7 +164,7 @@ test('without a decision the message stays in a recent thread, else starts one',
   service.close()
 })
 
-test('single-thread mode writes no AI titles', async () => {
+test('General writes no AI titles', async () => {
   const { service, write } = single([])
   let asked = 0
   service.attachTitles({
@@ -551,15 +551,91 @@ test('archiving a channel archives its threads, and unarchiving brings them back
   service.close()
 })
 
-test('a paired device shows its conversation the way it runs it', () => {
+test('a paired device lists its threads the way it does', () => {
   const empty = { routers: [], workers: [], projects: [] }
-  // A host from before single-thread mode only has threads.
+  // A host from before General only has threads.
   assert.equal(fromSnapshot(empty).singleThread, false)
-  const single = fromSnapshot({ ...empty, singleThread: true })
-  assert.equal(single.singleThread, true)
-  // The device turns the mode off: its threads show as threads again.
-  const off = applyFleetEvent(single, { type: 'conversation-mode', singleThread: false })
-  assert.equal(off.singleThread, false)
-  // The same mode again changes nothing.
-  assert.equal(applyFleetEvent(off, { type: 'conversation-mode', singleThread: false }), off)
+  assert.equal(fromSnapshot(empty).hideThreads, false)
+  const merged = fromSnapshot({ ...empty, singleThread: true, hideThreads: false })
+  assert.equal(merged.singleThread, true)
+  // The device hides its Threads: other Macs stop listing them.
+  const hidden = applyFleetEvent(merged, {
+    type: 'conversation-mode',
+    singleThread: true,
+    hideThreads: true
+  })
+  assert.equal(hidden.hideThreads, true)
+  // The same state again changes nothing.
+  assert.equal(
+    applyFleetEvent(hidden, { type: 'conversation-mode', singleThread: true, hideThreads: true }),
+    hidden
+  )
+  // An older host sends only its mode.
+  const old = applyFleetEvent(merged, { type: 'conversation-mode', singleThread: false })
+  assert.equal(old.singleThread, false)
+  assert.equal(old.hideThreads, false)
+})
+
+test("the user's own threads stay out of General and its message router", async () => {
+  const { service, inbox, inboxRouter, write } = single([])
+  const own = service.createThread({ projectId: null, manual: true })
+  await service.send({ routerId: own.id, commandId: crypto.randomUUID(), text: 'my own task' })
+  await waitFor(() => service.snapshot().routers.find((r) => r.id === own.id).itemCount > 0, 'own')
+  // Its first message reaches its own Router, not the message router.
+  assert.equal(inboxRouter.asked.length, 0)
+  await write('something for General')
+  const routers = service.snapshot().routers
+  const placed = routers.find((r) => !r.inbox && !r.manual && r.itemCount)
+  assert.ok(placed, 'General starts a thread of its own')
+  assert.notEqual(placed.id, own.id)
+  await write('more for General')
+  for (const request of inboxRouter.asked)
+    assert.ok(!request.threads.some((t) => t.id === own.id), 'the router never sees it')
+  const { mergedThreads, isOwnThread } = require('../../out/main/app/runtime.js')
+  const listed = mergedThreads(service.snapshot().routers, inbox, 10).threads.map((r) => r.id)
+  assert.ok(!listed.includes(own.id), 'the merged list leaves it out')
+  const ownNow = service.snapshot().routers.find((r) => r.id === own.id)
+  assert.equal(isOwnThread(ownNow), true)
+  assert.equal(isOwnThread(placed), false)
+  // A host from before General lists only threads: every thread outside channels is the user's.
+  assert.equal(isOwnThread(placed, false), true)
+  service.close()
+})
+
+test('a Mac that listed threads keeps them in Threads when the modes merge', () => {
+  const {
+    legacyThreadMode,
+    migrateThreadMode,
+    settingsSchema
+  } = require('../../out/main/app/runtime.js')
+  const plain = {
+    features: { memoryPage: false, notes: true, miniapps: true, singleThread: false }
+  }
+  const single = { features: { ...plain.features, singleThread: true } }
+  assert.equal(legacyThreadMode(plain), false)
+  assert.equal(legacyThreadMode(single), true)
+  // A row from before features existed listed threads.
+  assert.equal(legacyThreadMode({ theme: 'dark' }), false)
+  assert.equal(legacyThreadMode({ features: { hideThreads: false } }), null)
+  assert.equal(legacyThreadMode(null), null)
+  // Single-thread Macs keep their look: Threads hidden.
+  assert.equal(migrateThreadMode(single).features.hideThreads, true)
+  assert.equal(migrateThreadMode(plain).features.hideThreads, false)
+  const features = settingsSchema.shape.features.parse(migrateThreadMode(single).features)
+  assert.equal('singleThread' in features, false, 'saving drops the old mode')
+
+  const { service } = harness([], { projectId: null, host: { settings: singleThread } })
+  const listed = service.createThread({ projectId: null })
+  service.attachInbox(fakeInboxRouter([]))
+  const inbox = service.inbox()
+  service.markThreadsManual()
+  const after = (id) => service.snapshot().routers.find((r) => r.id === id)
+  assert.equal(after(listed.id).manual, true, 'its threads go to Threads')
+  assert.equal(after(inbox.id).manual, false, 'General stays General')
+  service.close()
+})
+
+test('a guide left on the thread mode step goes on to projects', () => {
+  const { guideSchema } = require('../../out/main/app/runtime.js')
+  assert.equal(guideSchema.parse({ step: 'mode', hidden: false, reviewed: false }).step, 'projects')
 })

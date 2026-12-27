@@ -43,6 +43,13 @@ export function InboxComposer({
     quotes: { items: quotes, clear: () => clearQuotes(inbox.id) }
   })
   const { editor } = draft
+  // ⌘N with Threads hidden asks for the caret here.
+  const focusRequest = useAppStore((s) => s.composerFocus)
+  const focused = useRef(focusRequest)
+  useEffect(() => {
+    if (focusRequest !== focused.current && !editor.isDestroyed) editor.commands.focus('end')
+    focused.current = focusRequest
+  }, [focusRequest, editor])
   // A new quote is something to write about: the caret moves here.
   const quoteCount = useRef(quotes.length)
   useEffect(() => {

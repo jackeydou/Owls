@@ -1,5 +1,5 @@
 /**
- * Single-thread mode's one conversation per device: the device's inbox and its latest threads
+ * General, each device's one conversation, and its channels: the inbox and its latest threads
  * merged in time order. Shared by the desktop and Web UI list and the server CLI.
  */
 import type { Router, SessionItem, ThreadItem } from './app.js'
@@ -12,6 +12,16 @@ export const MERGED_PAGE = 10
 
 /** The device's main inbox, as opposed to a channel's. */
 export const isMainInbox = (router: Router) => router.inbox && !router.channel
+
+/**
+ * Whether a thread is one the user started in the sidebar's Threads section, outside General
+ * and channels. A host from before the two thread modes merged that listed only threads has
+ * no General (`hostHasGeneral` false), so every thread outside channels is the user's own.
+ */
+export function isOwnThread(router: Router, hostHasGeneral = true): boolean {
+  if (router.inbox || router.channelId) return false
+  return router.manual || !hostHasGeneral
+}
 
 /** The device's channels, in the order the user created them. */
 export function channelsOf(routers: Router[]): Router[] {
@@ -33,6 +43,7 @@ function mergeable(routers: Router[], inbox: Router | undefined): Router[] {
       (r) =>
         r.id !== inbox?.id &&
         !r.inbox &&
+        !r.manual &&
         r.itemCount > 0 &&
         !r.archivedAt &&
         (r.channelId ?? null) === channelId &&

@@ -38,6 +38,7 @@ export function ThreadEditor({
   const draft = useRouterDraft({
     projectId: null,
     router,
+    manual: true,
     onThread: showThread,
     attachments,
     draftKey,

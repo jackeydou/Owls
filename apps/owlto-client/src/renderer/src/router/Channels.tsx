@@ -1,5 +1,5 @@
 import type { Router } from '@owlto/sdk/shared/app'
-import { channelsOf } from '@owlto/sdk/shared/conversation'
+import { channelsOf, isOwnThread } from '@owlto/sdk/shared/conversation'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { CHANNEL_INSTRUCTIONS_LIMIT, CHANNEL_NAME_LIMIT } from '@owlto/sdk/shared/router'
 import { Button } from '@renderer/components/ui/button'
@@ -12,7 +12,6 @@ import {
   HashIcon,
   HashtagIcon,
   LaptopIcon,
-  ListIcon,
   PlusIcon
 } from '@renderer/components/ui/icons'
 import {
@@ -29,6 +28,7 @@ import { useAppStore } from '../app/store'
 import { type FleetThreadState, threadState, useFleetMode, useFleetStore } from '../remote/fleet'
 import { useRemoteStore } from '../remote/store'
 import { useViewingStore, viewingDevice } from '../remote/viewing'
+import { byRecent, threadTitle, useThreadTitle } from './activity'
 import { useRouterStore } from './store'
 import { ThreadTitleEditor } from './ThreadTitleEditor'
 import './channels.css'
@@ -50,8 +50,8 @@ function busiest(states: FleetThreadState[]): FleetThreadState {
   return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
 }
 /**
- * The busiest state of a device's one conversation: its threads outside channels, which show
- * their own state on their rows.
+ * The busiest state of a device's General: its threads outside channels and Threads, whose
+ * rows show their own state.
  */
 export function conversationState(threads: {
   routers: Router[]
@@ -59,7 +59,7 @@ export function conversationState(threads: {
 }): FleetThreadState {
   return busiest(
     threads.routers
-      .filter((r) => !r.channel && !r.channelId)
+      .filter((r) => !r.channel && !r.channelId && !r.manual)
       .map((r) => threadState(r, threads.workers))
   )
 }
@@ -85,10 +85,11 @@ type ChannelGroup = {
   name: string
   status: 'online' | 'connecting' | 'offline'
   /**
-   * The row for the device's own conversation, above its channels: whether the device runs
-   * one conversation, or null for this Mac, whose conversation is the sidebar's first item.
+   * A paired Mac's General and threads, around its channels: whether it has General (an
+   * older Mac may list only threads) and its own threads, empty while it hides them. Null
+   * for this Mac, whose General is the sidebar's first item and threads its Threads section.
    */
-  main: { single: boolean } | null
+  main: { single: boolean; threads: Router[] } | null
   channels: Router[]
   threads: { routers: Router[]; workers: RouterWorker[] }
 }
@@ -110,13 +111,19 @@ function useChannelGroups(): ChannelGroup[] | null {
       .map((device): ChannelGroup => {
         const threads = remote[device.deviceId] ?? { routers: [], workers: [] }
         const single = remote[device.deviceId]?.singleThread ?? false
+        const hidden = remote[device.deviceId]?.hideThreads ?? false
+        const own = hidden
+          ? []
+          : threads.routers
+              .filter((r) => r.itemCount > 0 && !r.archivedAt && isOwnThread(r, single))
+              .sort(byRecent)
         return {
           owner: device.deviceId,
           key: device.deviceId,
           name: device.name,
           status: device.status,
-          main: { single },
-          // A Mac that runs plain threads lists them in its own sidebar, not as channels.
+          main: { single, threads: own },
+          // An older Mac that lists only threads has no channels.
           channels: single ? channelsOf(threads.routers) : [],
           threads
         }
@@ -141,7 +148,7 @@ function useChannelGroups(): ChannelGroup[] | null {
   }, [fleet, overview, local, remote])
 }
 
-/** Opens a channel on its own device, switching the window there first. */
+/** Opens a channel or thread on its own device, switching the window there first. */
 async function openChannel(owner: string | null, channelId: string): Promise<void> {
   if (viewingDevice() !== owner) await useAppStore.getState().viewDevice(owner)
   useAppStore.getState().showThread(channelId)
@@ -178,37 +185,82 @@ function ChannelRow({
   )
 }
 
-/**
- * A paired Mac's own conversation, first in its group: it switches the window to that Mac.
- * A Mac that runs plain threads gets a Threads row that opens its thread list.
- */
+/** A paired Mac's General, first in its group: it switches the window to that Mac. */
 function DeviceMainRow({ group, disabled }: { group: ChannelGroup; disabled: boolean }) {
   const { t } = useTranslation()
-  const single = group.main?.single ?? false
   const shown = useViewingStore((s) => s.deviceId === group.owner)
-  const inChannel = useCurrentChannel() !== null
-  const current = useAppStore((s) => s.view === 'chat') && shown && !inChannel
-  const state = useMemo(
-    () => (single ? conversationState(group.threads) : null),
-    [single, group.threads]
-  )
-  const name = t(single ? 'singleThread.conversation' : 'thread.title')
+  const onGeneral = useAppStore((s) => s.view === 'chat' && s.threadId === null && !s.drafting)
+  const state = useMemo(() => conversationState(group.threads), [group.threads])
+  const name = t('singleThread.conversation')
   return (
     <button
       type="button"
       className="router-thread router-channel"
-      aria-current={current || undefined}
+      aria-current={(onGeneral && shown) || undefined}
       aria-label={state ? t(`thread.state.${state}`, { title: name }) : name}
       disabled={disabled}
       onClick={() => {
         if (viewingDevice() !== group.owner) void useAppStore.getState().viewDevice(group.owner)
-        else useAppStore.getState().newThread()
+        else useAppStore.getState().showGeneral()
       }}
     >
-      {single ? <HashtagIcon size={15} /> : <ListIcon size={15} />}
+      <HashtagIcon size={15} />
       <span>{name}</span>
       {state ? <i className={state} aria-hidden /> : null}
     </button>
+  )
+}
+
+/** How many of a paired Mac's threads its group lists before a More row. */
+const DEVICE_THREADS = 5
+
+/**
+ * A paired Mac's own threads, under its channels: the latest few, and a row that lists the
+ * rest. Each opens on that Mac.
+ */
+function DeviceThreadRows({ group, disabled }: { group: ChannelGroup; disabled: boolean }) {
+  const { t } = useTranslation()
+  const untitled = useThreadTitle()
+  const [expanded, setExpanded] = useState(false)
+  const shown = useViewingStore((s) => s.deviceId === group.owner)
+  const currentId = useAppStore((s) => (s.view === 'chat' ? s.threadId : null))
+  const threads = group.main?.threads ?? []
+  const listed = expanded ? threads : threads.slice(0, DEVICE_THREADS)
+  return (
+    <>
+      {listed.map((thread) => {
+        const title = threadTitle(thread, untitled)
+        const state = threadState(thread, group.threads.workers)
+        return (
+          <button
+            key={thread.id}
+            type="button"
+            className="router-thread router-device-thread"
+            aria-current={(shown && currentId === thread.id) || undefined}
+            aria-label={state ? t(`thread.state.${state}`, { title }) : title}
+            disabled={disabled}
+            onClick={() => void openChannel(group.owner, thread.id)}
+          >
+            <span>{title}</span>
+            {state ? <i className={state} aria-hidden /> : null}
+          </button>
+        )
+      })}
+      {threads.length > DEVICE_THREADS ? (
+        <button
+          type="button"
+          className="router-thread router-device-thread router-device-threads-more"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          <span>
+            {expanded
+              ? t('thread.fewer')
+              : t('thread.more', { count: threads.length - DEVICE_THREADS })}
+          </span>
+        </button>
+      ) : null}
+    </>
   )
 }
 
@@ -235,9 +287,9 @@ function LocalChannels({ creating, onCreated }: { creating: boolean; onCreated: 
 }
 
 /**
- * Single-thread mode's channels in the left sidebar, with the button that adds one on this
- * Mac. With paired Macs every device's channels show, each device in a group that folds;
- * a channel opens on its own device and its messages run there.
+ * The channels in the left sidebar, with the button that adds one on this Mac. With paired
+ * Macs every device's channels show, each device in a group that folds, with that Mac's
+ * General first and its threads last; each opens on its own device and runs there.
  */
 export function ChannelsPane() {
   const { t } = useTranslation()
@@ -299,7 +351,11 @@ function ChannelGroupList({
     () => (group.main?.single ? conversationState(group.threads) : null),
     [group.main, group.threads]
   )
-  const state = busiest([mainState, ...states])
+  const threadStates = useMemo(
+    () => (group.main?.threads ?? []).map((r) => threadState(r, group.threads.workers)),
+    [group.main, group.threads]
+  )
+  const state = busiest([mainState, ...states, ...threadStates])
   const listId = useId()
   return (
     <div className="router-channel-group">
@@ -333,7 +389,7 @@ function ChannelGroupList({
       </div>
       {folded ? null : (
         <div id={listId} className="router-sidebar-list">
-          {group.main ? <DeviceMainRow group={group} disabled={offline} /> : null}
+          {group.main?.single ? <DeviceMainRow group={group} disabled={offline} /> : null}
           {group.channels.map((channel, index) => (
             <ChannelRow
               key={channel.id}
@@ -344,6 +400,7 @@ function ChannelGroupList({
             />
           ))}
           {creating ? <NewChannelRow owner={group.owner} onClose={onCreated} /> : null}
+          {group.main ? <DeviceThreadRows group={group} disabled={offline} /> : null}
         </div>
       )}
     </div>
@@ -515,7 +572,7 @@ export function ChannelHeading({ channel }: { channel: Router }) {
             <MenuSeparator />
             <MenuItem
               onSelect={async () => {
-                if (await archive(channel.id, true)) useAppStore.getState().newThread()
+                if (await archive(channel.id, true)) useAppStore.getState().showGeneral()
               }}
             >
               {t('channels.archive')}

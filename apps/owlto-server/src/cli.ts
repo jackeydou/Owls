@@ -7,12 +7,12 @@ import type { RemoteOverview } from '@owlto/sdk/shared/remote.js'
 import { findChromium } from './browser/find-chromium.js'
 import {
   type Listen,
-  modeUpdate,
   placementText,
   readConversation,
   say,
-  type ThreadMode,
-  threadMode
+  type ThreadsShown,
+  threadsShown,
+  threadsUpdate
 } from './cli-conversation.js'
 import { readConfig, writeConfig } from './config.js'
 import type { ServerStatus } from './control.js'
@@ -49,16 +49,17 @@ Work
   projects                          List projects
   projects add <path>               Add a folder on this server as a project
   threads                           List threads
-  new [--project <id>] <message>    Start a thread with a message
+  threads show|hide                 Show or hide your own threads; hidden, new without a
+                                    project writes in General
+  new [--project <id>] <message>    Start a thread of your own with a message
   send <thread-id> <message>        Send a message to a thread
   read <thread-id>                  Print a thread
   watch                             Print app events as they happen
 
-Single-thread mode
-  mode [single|threads]             Show or set how you write: one conversation, or threads
-  say <message>                     Write in the conversation; the message router picks
-                                    the thread, or asks you which one
-  conversation [--threads <n>]      Print the conversation: its latest threads in time order
+General
+  say <message>                     Write in General; the message router picks the thread,
+                                    or asks you which one
+  conversation [--threads <n>]      Print General: its latest threads in time order
 
 Anything else
   methods                           List every method the server answers
@@ -326,6 +327,12 @@ async function command(args: Args): Promise<void> {
       }
       case 'threads': {
         const snapshot = await call<AppSnapshot>('snapshot')
+        if (sub !== undefined) {
+          if (sub !== 'show' && sub !== 'hide') throw new Error('Usage: owlto threads [show|hide]')
+          await call('settings', threadsUpdate(snapshot.settings, sub satisfies ThreadsShown))
+          console.log(sub === 'hide' ? 'Threads are hidden.' : 'Threads are shown.')
+          return
+        }
         for (const router of snapshot.routers) console.log(threadLine(router))
         return
       }
@@ -335,12 +342,12 @@ async function command(args: Args): Promise<void> {
         const text = words.join(' ').trim()
         if (!text) throw new Error('Usage: owlto new [--project <id>] <message>')
         const { settings } = await call<AppSnapshot>('snapshot')
-        if (!projectId && threadMode(settings) === 'single') {
-          // A thread without a project is the conversation's: the message router picks it.
+        if (!projectId && threadsShown(settings) === 'hide') {
+          // With Threads hidden, a message without a project goes to General's message router.
           await sayAndPrint(text)
           return
         }
-        const router = await call<Router>('router-create', { projectId })
+        const router = await call<Router>('router-create', { projectId, manual: true })
         await send(call, router.id, text)
         console.log(router.id)
         return
@@ -358,18 +365,6 @@ async function command(args: Args): Promise<void> {
           const text = itemText(item)
           if (text) console.log(`${text}\n`)
         }
-        return
-      }
-      case 'mode': {
-        const { settings } = await call<AppSnapshot>('snapshot')
-        if (sub !== undefined) {
-          if (sub !== 'single' && sub !== 'threads')
-            throw new Error('Usage: owlto mode [single|threads]')
-          await call('settings', modeUpdate(settings, sub satisfies ThreadMode))
-          console.log(sub === 'single' ? 'Single-thread mode is on.' : 'Threads are back.')
-          return
-        }
-        console.log(threadMode(settings))
         return
       }
       case 'say': {

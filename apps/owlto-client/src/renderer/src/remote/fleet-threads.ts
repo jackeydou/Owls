@@ -16,10 +16,13 @@ export type DeviceThreads = {
   /** The device's open and recent asks with linked Macs; empty from a host that predates them. */
   asks: PeerAskSummary[]
   /**
-   * Whether the device runs one conversation (single-thread mode); its conversation shows the
-   * way it runs it. False from a host that predates the mode. This Mac reads its own settings.
+   * Whether the device has General, its one conversation: true since the two thread modes
+   * merged. False from an older host that lists only threads, all of them the user's own.
+   * This Mac always has General.
    */
   singleThread: boolean
+  /** Whether the device hides its Threads section; false from an older host. */
+  hideThreads: boolean
   /** The device's assistant; null from a host that predates assistants. */
   assistant: AssistantIdentity | null
 }
@@ -41,10 +44,13 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
     return { ...threads, routers: newerThread(threads.routers, event.router) }
   if (event.type === 'worker')
     return { ...threads, workers: newerWorker(threads.workers, event.worker) }
-  if (event.type === 'conversation-mode')
-    return threads.singleThread === event.singleThread
+  if (event.type === 'conversation-mode') {
+    // An older host sends only its mode.
+    const hideThreads = event.hideThreads ?? false
+    return threads.singleThread === event.singleThread && threads.hideThreads === hideThreads
       ? threads
-      : { ...threads, singleThread: event.singleThread }
+      : { ...threads, singleThread: event.singleThread, hideThreads }
+  }
   if (event.type === 'assistant') return { ...threads, assistant: event.assistant }
   if (event.type === 'thread-removed')
     return {
@@ -58,6 +64,7 @@ export function applyFleetEvent(threads: DeviceThreads, event: AppEvent): Device
 export function fromSnapshot(
   snapshot: Pick<AppSnapshot, 'routers' | 'workers' | 'projects' | 'assistant'> & {
     singleThread?: boolean
+    hideThreads?: boolean
   }
 ): DeviceThreads {
   return {
@@ -66,6 +73,7 @@ export function fromSnapshot(
     projects: snapshot.projects,
     asks: [],
     singleThread: snapshot.singleThread ?? false,
+    hideThreads: snapshot.hideThreads ?? false,
     assistant: snapshot.assistant ?? null
   }
 }

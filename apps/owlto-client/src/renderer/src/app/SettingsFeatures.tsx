@@ -23,15 +23,14 @@ export function FeaturesSettingsPane() {
 
       <h3 className="owlto-settings-heading">{t('features.conversation')}</h3>
       <SettingRow
-        label={t('features.singleThread')}
-        htmlFor="features-single-thread"
-        beta
-        description={t('features.singleThreadHelp')}
+        label={t('features.hideThreads')}
+        htmlFor="features-hide-threads"
+        description={t('features.hideThreadsHelp')}
       >
         <Switch
-          id="features-single-thread"
-          checked={features.singleThread}
-          onCheckedChange={(on) => void saveFeature('singleThread', on)}
+          id="features-hide-threads"
+          checked={features.hideThreads}
+          onCheckedChange={(on) => void saveFeature('hideThreads', on)}
         />
       </SettingRow>
 

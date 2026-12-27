@@ -25,7 +25,7 @@ import { RightSidebar, RightSidebarToggle } from './RightSidebar'
 import { RouterChat } from './RouterChat'
 import { RouterDetail } from './RouterDetail'
 import { Sidebar } from './Sidebar'
-import { useViewedSingleThread } from './single-thread'
+import { useHomeScreen } from './single-thread'
 import { useRouterStore } from './store'
 import './router.css'
 
@@ -51,7 +51,7 @@ function Stage({
     s.view === 'cards' && !s.settings.features.notes ? 'chat' : s.view
   )
   const threadId = useAppStore((s) => s.threadId)
-  const single = useViewedSingleThread()
+  const screen = useHomeScreen()
   const showEntry = useAppStore((s) => showGuideEntry(s.settings, s.view))
   const panelOpen = useRouterStore((s) => s.panel?.kind === 'router')
   const { width, handle } = usePaneWidth('panel', 'left')
@@ -76,7 +76,7 @@ function Stage({
       ) : view === 'projects' ? (
         <ProjectsView />
       ) : (
-        <RouterChat key={single ? 'merged' : (threadId ?? 'new')} />
+        <RouterChat key={screen.kind === 'merged' ? 'merged' : (threadId ?? 'new')} />
       )}
       {view === 'cards' || view === 'guide' ? null : <Panel />}
       {/* A sibling over the panel's left edge, so neither detail view has to carry it. */}

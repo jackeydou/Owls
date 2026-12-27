@@ -26,7 +26,7 @@ function pendingTitles() {
 }
 
 test('a new thread shows its first line, then the summary, and never summarizes again', async () => {
-  const { service, router, current } = harness(['ok', 'ok'])
+  const { service, router, current } = harness(['ok', 'ok'], { manual: true })
   const { calls, titles } = pendingTitles()
   service.attachTitles(titles)
   await send(service, router, 'Please look at why the export button\ndoes nothing on Safari')
@@ -42,7 +42,7 @@ test('a new thread shows its first line, then the summary, and never summarizes 
 })
 
 test("a summary that arrives after the user's rename is dropped", async () => {
-  const { service, router, current } = harness(['ok'])
+  const { service, router, current } = harness(['ok'], { manual: true })
   const { calls, titles } = pendingTitles()
   service.attachTitles(titles)
   await send(service, router, 'first message')
@@ -54,7 +54,7 @@ test("a summary that arrives after the user's rename is dropped", async () => {
 })
 
 test('a failed summary keeps the first line', async () => {
-  const { service, router, current } = harness(['ok'])
+  const { service, router, current } = harness(['ok'], { manual: true })
   const { calls, titles } = pendingTitles()
   service.attachTitles(titles)
   await send(service, router, 'keep me')
@@ -185,7 +185,10 @@ function namingEngine(name) {
 }
 
 test("with no summary, an ACP thread takes the title its agent named, after the turn's start", async () => {
-  const { service, router, current } = harness([], { factory: namingEngine('Cursor named it') })
+  const { service, router, current } = harness([], {
+    factory: namingEngine('Cursor named it'),
+    manual: true
+  })
   router.engine = 'cursor'
   const { calls, titles } = pendingTitles()
   service.attachTitles(titles)
@@ -198,7 +201,7 @@ test("with no summary, an ACP thread takes the title its agent named, after the 
 })
 
 test("a summary wins over the agent's own title, and other threads ignore agent titles", async () => {
-  const acp = harness([], { factory: namingEngine('Cursor named it') })
+  const acp = harness([], { factory: namingEngine('Cursor named it'), manual: true })
   acp.router.engine = 'cursor'
   const first = pendingTitles()
   acp.service.attachTitles(first.titles)
@@ -208,7 +211,7 @@ test("a summary wins over the agent's own title, and other threads ignore agent 
   await waitFor(() => acp.current().title === 'Summarized', 'summary')
   acp.service.close()
 
-  const claude = harness([], { factory: namingEngine('Not used') })
+  const claude = harness([], { factory: namingEngine('Not used'), manual: true })
   const second = pendingTitles()
   claude.service.attachTitles(second.titles)
   await send(claude.service, claude.router, 'first message')

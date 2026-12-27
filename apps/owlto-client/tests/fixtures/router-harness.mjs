@@ -190,7 +190,7 @@ export function harness(replies, options = {}) {
   // A restart over the same store finds the thread it left.
   const router =
     service.snapshot().routers.find((r) => r.projectId === projectId) ??
-    service.createThread({ projectId })
+    service.createThread({ projectId, ...(options.manual ? { manual: true } : {}) })
   const thread = (id) => ({
     ...service.snapshot().routers.find((r) => r.id === id),
     items: service.items(id).map((entry) => entry.item)

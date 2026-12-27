@@ -171,3 +171,8 @@
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-2xs);
 }
+
+/* A paired Mac's threads, after its channels: names line up with the channel names. */
+.router-thread.router-device-thread {
+  padding-left: calc(8px + 15px + 8px);
+}
