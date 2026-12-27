@@ -13,6 +13,11 @@ compatibility_date = "2026-11-01"
 workers_dev = false
 routes = [{ pattern = "relay.owlto.dev", custom_domain = true }]
 
+# Workers Logs for the Worker and its Durable Objects, kept 7 days. Unlike the bindings below,
+# the debug environment inherits this.
+[observability]
+enabled = true
+
 [vars]
 APNS_TOPIC = "app.owlto.mobile"
 

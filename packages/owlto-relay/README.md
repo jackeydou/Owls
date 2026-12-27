@@ -117,6 +117,22 @@ pnpm exec wrangler secret put APNS_TEAM_ID [--env debug]  # the Apple team id
 `APNS_TOPIC` (the iOS bundle id) is a plain var in `wrangler.toml`. Each push says whether
 its token is a sandbox token, so one relay serves both Xcode builds and TestFlight.
 
+## Metrics and logs
+
+In the Cloudflare dashboard, `owlto-relay` serves release builds and `owlto-relay-debug` the
+debug ones:
+
+- **Workers & Pages → the Worker → Metrics**: new connections and account requests, errors,
+  status codes, and latency. Messages on open sockets do not count here.
+- **Durable Objects → the `RelayRoom` namespace → Metrics**: connections and relayed messages.
+- **Workers & Pages → the Worker → Observability**: Workers Logs (`[observability]` in
+  `wrangler.toml`), kept 7 days.
+
+Request logs hold connection metadata: the client's IP address and the request path, with a
+rendezvous code in it. Cloudflare redacts the `Authorization` header and most long ids, and
+does not log bodies. Never log sessions, tickets, secrets, or message contents. Logs are
+billed by volume past the plan's allowance; lower `head_sampling_rate` if they grow.
+
 ## Keeping the Cloudflare bill bounded
 
 Durable Objects bill per request and for the time an object stays awake; a hibernated object
