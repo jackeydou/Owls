@@ -45,6 +45,11 @@ type Link = {
    * so the relay is skipped until a direct connection fetches a fresh ticket.
    */
   relayDenied: boolean
+  /**
+   * The ticket was turned away and no connection has opened since. Unlike `relayDenied`, a
+   * nudge does not clear it, so the host is still known to need a new pairing.
+   */
+  ticketRefused: boolean
   /** Resolves when the connection attempt in flight settles. */
   connecting: Promise<RpcConnection> | null
 }
@@ -151,6 +156,8 @@ export type HostLinksDeps = {
   peer: (deviceId: string, method: PeerMethod, params: unknown) => Promise<unknown>
   /** This Mac's relay account login; a host hands its relay route only to Macs on its own. */
   relayLogin: () => string | null
+  /** The relay turned this device's ticket for a host away, for the first time since it worked. */
+  ticketRefused: () => void
   now: () => Date
 }
 
@@ -271,13 +278,16 @@ export class HostLinks {
       throw linkFailure(error, true)
     }
     const at = this.deps.now().toISOString()
+    const before = this.deps.store.peer(opened.peer.deviceId, 'host')
+    const known = before?.publicKey === opened.peer.publicKey ? before : null
     const peer: PeerRecord = {
       deviceId: opened.peer.deviceId,
       role: 'host',
       name: opened.peer.name,
       publicKey: opened.peer.publicKey,
-      host: direct?.host ?? null,
-      port: direct?.port ?? null,
+      // Pairing again through the relay keeps the address this Mac already had for the host.
+      host: direct?.host ?? known?.host ?? null,
+      port: direct?.port ?? known?.port ?? null,
       pairedAt: at,
       lastSeenAt: at,
       // The invite's ticket worked once; the host hands out this device's own ticket next.
@@ -290,10 +300,12 @@ export class HostLinks {
     }
     this.drop(peer.deviceId)
     this.deps.store.savePeer(peer)
+    // `savePeer` keeps whether the safety code was compared, which only holds for the same key.
+    if (before && !known) this.deps.store.saveVerified(peer.deviceId, verified, 'host')
     const link = this.link(peer.deviceId)
     const rpc = this.attach(peer.deviceId, link, opened.channel, relay ? 'relay' : 'direct')
     // A device paired from an invite has no other way back: wait for its own ticket.
-    if (relay) await this.refreshRoute(peer.deviceId, rpc)
+    if (relay) await this.refreshRoute(peer.deviceId, rpc, true)
     else void this.refreshRoute(peer.deviceId, rpc)
     const device = this.devices().find((d) => d.deviceId === peer.deviceId)
     if (!device) throw new OwltoError('storage_error')
@@ -409,6 +421,19 @@ export class HostLinks {
     link.relayDenied = false
     void this.connect(deviceId).catch(() => {})
   }
+  /**
+   * Paired hosts this device cannot reach through the relay until they pair again: they are
+   * not connected, and their route is missing or its ticket was turned away.
+   */
+  withoutRoute(): string[] {
+    return this.deps.store
+      .peers('host')
+      .filter((peer) => {
+        const link = this.links.get(peer.deviceId)
+        return link?.status !== 'online' && (!relayRouteOf(peer) || link?.ticketRefused === true)
+      })
+      .map((peer) => peer.deviceId)
+  }
   /** Nudges the hosts that use one of these relay mailboxes. */
   nudgeMailboxes(mailboxes: ReadonlySet<string>): void {
     for (const peer of this.deps.store.peers('host'))
@@ -426,6 +451,7 @@ export class HostLinks {
         failures: 0,
         openedAt: 0,
         relayDenied: false,
+        ticketRefused: false,
         connecting: null
       }
       this.links.set(deviceId, link)
@@ -488,11 +514,19 @@ export class HostLinks {
       return rpc
     } catch (error) {
       const failure = linkFailure(error, false)
-      if (error instanceof RelayError && error.reason === 'denied') link.relayDenied = true
+      const denied = error instanceof RelayError && error.reason === 'denied'
+      // Only the first refusal is news: the check it starts dials again, so reporting every
+      // one would loop.
+      const news = denied && !link.ticketRefused
+      if (denied) {
+        link.relayDenied = true
+        link.ticketRefused = true
+      }
       if (this.links.get(peer.deviceId) === link) {
         link.status = 'offline'
         this.retryLater(peer.deviceId, link)
         this.deps.changed()
+        if (news) this.deps.ticketRefused()
       }
       throw failure
     }
@@ -500,15 +534,25 @@ export class HostLinks {
   /**
    * Asks a connected host for its relay route and a fresh ticket, so this device can reach it
    * from another network later. A host that does not use the relay, or predates it, has none.
+   *
+   * While this Mac has no login, "no route" only says the host could not tell the accounts
+   * match, so the route it has stays. `invited` says that route is still the invite's one-time
+   * ticket, which is spent and not worth keeping.
    */
-  private async refreshRoute(deviceId: string, rpc: RpcConnection): Promise<void> {
+  private async refreshRoute(deviceId: string, rpc: RpcConnection, invited = false): Promise<void> {
+    const login = this.deps.relayLogin()
     let reply: unknown
     try {
-      reply = await rpc.request(RELAY_ROUTE_METHOD, { login: this.deps.relayLogin() })
-    } catch {
-      return
+      reply = await rpc.request(RELAY_ROUTE_METHOD, { login })
+    } catch (error) {
+      const unknownLogin =
+        error instanceof RemoteCallError && error.failure.code === 'remote_relay_login'
+      if (!invited || !unknownLogin) return
+      reply = null
     }
+    if (this.closed) return
     const route = relayRouteSchema.safeParse(reply)
+    if (route.success && route.data === null && login === null && !invited) return
     if (route.success && this.deps.store.peer(deviceId, 'host')) {
       this.deps.store.saveRelayRoute(deviceId, route.data)
       this.deps.changed()
@@ -532,6 +576,7 @@ export class HostLinks {
     link.via = via
     link.status = 'online'
     link.openedAt = Date.now()
+    link.ticketRefused = false
     if (via === 'direct') link.relayDenied = false
     rpc.onClose(() => {
       if (this.links.get(deviceId) !== link) return

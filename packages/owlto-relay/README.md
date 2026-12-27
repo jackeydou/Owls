@@ -35,6 +35,8 @@ the relay sees ciphertext, connection times, and sizes, never content.
   for cross-device collaboration: the note carries a pairing invite, so two Macs on one
   account pair without typing a code; the users compare the safety code, as for any pairing,
   so the relay or a stolen account cannot slip in its own key unnoticed.
+  A Mac that is still paired but lost its route or ticket leaves a note asking for a new
+  invite, and the other Mac answers with one unless the user turned the asking Mac away.
 - **Rendezvous codes.** While a pairing invite is open the host asks for a 4-character code;
   `GET /v1/rendezvous/<code>` returns the mailbox and one-time ticket for 5 minutes. The
   app shows `K7Q2-ABCD-EFGH`: the first group finds the mailbox, the last two are the
