@@ -1,0 +1,1 @@
+- Threads: a new thread's bar picks which Mac runs it again, so you can start a thread on another paired Mac. (#PR)
