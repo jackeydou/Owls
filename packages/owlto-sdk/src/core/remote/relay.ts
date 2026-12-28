@@ -471,6 +471,8 @@ export class RelayListener {
         onMessage
       )
     } catch (error) {
+      // Closed while this attempt was still connecting: nobody is listening anymore.
+      if (this.stopped) return
       const reason = error instanceof RelayError ? error.message : 'relay_unreachable'
       this.set('offline', reason)
       // Another secret owns this mailbox, the relay speaks another protocol, or the
