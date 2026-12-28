@@ -11,6 +11,8 @@ export type ControlOp =
   | { op: 'web-sign-out' }
   | { op: 'watch' }
   | { op: 'stop' }
+  /** Stops, then runs the same serve command again (after `owlto update`). */
+  | { op: 'restart' }
 /** CLI → daemon, one JSON object per line. */
 export type ControlRequest =
   | (ControlOp & { id: number })
@@ -27,6 +29,8 @@ export type ServerStatus = {
   pid: number
   urls: string[]
   webClients: number
+  /** The release folder the server runs from. */
+  installRoot: string
 }
 
 /** One CLI process on the control socket. */
