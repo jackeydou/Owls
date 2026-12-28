@@ -11,6 +11,22 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2700-beta.1
+
+### Highlights
+
+- Single-thread and regular thread modes are now one: General and Channels on top, your own threads in a Threads section below.
+- Devices can use a relay you deploy on your own Cloudflare account.
+
+### Changes
+
+- Devices: use a relay you deploy on your own Cloudflare account (Settings → Devices → Connection details → Relay server, or `owlto relay server` on Linux); the iPhone app shows that relay's name next to each Mac reached through it. (#392)
+- Threads: single-thread and regular thread modes are now one. The sidebar always opens on General and Channels, with your own threads in a new Threads section under them; Settings → Features → Hide Threads brings back the single-thread look. The user guide no longer asks you to pick a mode. Macs that used single-thread mode start with Threads hidden. (#408)
+
+### Fixes
+
+- Devices: a Mac no longer loses its internet connection to your other Macs when its relay sign-in is briefly missing, and one that already shows them as offline for good pairs with them again on its own once every Mac is updated. (#406)
+
 ## 2026.12.2600-beta.1
 
 ### Highlights
