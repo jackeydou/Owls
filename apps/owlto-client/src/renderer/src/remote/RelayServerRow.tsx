@@ -1,12 +1,14 @@
 import type { Failure } from '@owlto/sdk/shared/app'
-import { relayLabel } from '@owlto/sdk/shared/relay-server'
-import type { RemoteRelayState } from '@owlto/sdk/shared/remote'
+import { normalizeRelayUrl, relayLabel } from '@owlto/sdk/shared/relay-server'
+import type { RemoteOverview } from '@owlto/sdk/shared/remote'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { failureMessage } from '../app/failures'
 import { SettingRow } from '../app/SettingRow'
+import { devicesToPairAgain } from './devices'
+import { RelaySwitchDialog } from './RelaySwitchDialog'
 import { useRemoteStore } from './store'
 
 /** How to deploy the relay on one's own Cloudflare account. */
@@ -16,15 +18,19 @@ const SELF_HOSTING_URL =
 /**
  * Which relay this Mac goes through: the Owlto relay, or one the user deployed on their own
  * Cloudflare account. Changing it checks the address first; the form stays open on a failure.
+ * With an iPhone paired, it first asks, since the iPhone does not follow to the new relay.
  */
-export function RelayServerRow({ relay }: { relay: RemoteRelayState }) {
+export function RelayServerRow({ overview }: { overview: RemoteOverview }) {
   const { t } = useTranslation()
   const setRelayServer = useRemoteStore((s) => s.setRelayServer)
-  const { server } = relay
+  const { server } = overview.relay
+  const pairAgain = devicesToPairAgain(overview)
   const [editing, setEditing] = useState(false)
   const [address, setAddress] = useState('')
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
+  /** The switch waiting for a yes: an address, or null for the Owlto relay. */
+  const [confirming, setConfirming] = useState<{ url: string | null } | null>(null)
   const host = (() => {
     try {
       return new URL(server.url).host
@@ -42,15 +48,26 @@ export function RelayServerRow({ relay }: { relay: RemoteRelayState }) {
     setAddress('')
     setFailure(null)
   }
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setPending(true)
-    const result = await setRelayServer(address)
-    setPending(false)
+  const change = async (url: string | null) => {
+    setFailure(null)
+    const result = await setRelayServer(url)
     if (result) setFailure(result)
     else close()
+    return result
   }
-  return (
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    // A mistyped address or the relay in use moves nothing, so there is nothing to ask.
+    const next = normalizeRelayUrl(address)
+    if (pairAgain.length && next && next !== server.url) {
+      setConfirming({ url: address })
+      return
+    }
+    setPending(true)
+    await change(address)
+    setPending(false)
+  }
+  const row = (
     <SettingRow
       label={t('remote.relayServer.label')}
       description={current}
@@ -104,20 +121,19 @@ export function RelayServerRow({ relay }: { relay: RemoteRelayState }) {
     >
       {editing ? null : (
         <div className="remote-relay-server-actions">
-          {server.custom ? (
+          {!server.custom ? null : pairAgain.length ? (
+            <Button size="sm" variant="ghost" onClick={() => setConfirming({ url: null })}>
+              {t('remote.relayServer.useOwlto')}
+            </Button>
+          ) : (
             <ActionButton
               size="sm"
               variant="ghost"
-              onAction={async () => {
-                setFailure(null)
-                const result = await setRelayServer(null)
-                if (result) setFailure(result)
-                return result ? 'quiet' : 'done'
-              }}
+              onAction={async () => ((await change(null)) ? 'quiet' : 'done')}
             >
               {t('remote.relayServer.useOwlto')}
             </ActionButton>
-          ) : null}
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -131,5 +147,19 @@ export function RelayServerRow({ relay }: { relay: RemoteRelayState }) {
         </div>
       )}
     </SettingRow>
+  )
+  return (
+    <>
+      {row}
+      {confirming ? (
+        <RelaySwitchDialog
+          devices={pairAgain}
+          onSwitch={async () => {
+            await change(confirming.url)
+          }}
+          onClose={() => setConfirming(null)}
+        />
+      ) : null}
+    </>
   )
 }

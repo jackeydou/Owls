@@ -69,8 +69,9 @@ relay, so the Mac hides them while it uses yours.
 
 Switching signs the Mac out of the old relay. Devices that also reach the Mac on the same
 network pick up the new relay the next time they connect there. A phone that only ever
-reached the Mac through the old relay needs to pair again. Macs on one GitHub account find
-each other only when they use the same relay.
+reached the Mac through the old relay needs to pair again; the Mac names your paired phones
+before it switches. Macs on one GitHub account find each other only when they use the same
+relay.
 
 ## Limits
 

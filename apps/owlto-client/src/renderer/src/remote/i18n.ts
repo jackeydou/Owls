@@ -31,6 +31,12 @@ export const remoteEn = {
   'remote.relayServer.switchHelp':
     'Switching signs this Mac out of the old relay. Phones that only reach this Mac through the old relay need to pair again.',
   'remote.relayServer.deployLink': 'Deploy your own relay on Cloudflare',
+  'remote.relaySwitch.title': 'Switch relay server?',
+  'remote.relaySwitch.body':
+    'An iPhone that reaches this Mac through the current relay doesn’t follow to the new one. Pair it again after switching:',
+  'remote.relaySwitch.how':
+    'Once this Mac is connected to the new relay, click {{add}} and scan the QR code with the Owlto app on the iPhone. You don’t need to remove this Mac there first.',
+  'remote.relaySwitch.confirm': 'Switch',
   'remote.relayServer.noPush': '{{name}} can’t send notifications to iPhone.',
   'remote.account.failure.not_allowed': 'This relay doesn’t let this GitHub account in.',
   'errors.remote_relay_invalid': 'This address is not an Owlto relay Owlto can use.',
@@ -383,6 +389,12 @@ export const remoteZh: Record<keyof typeof remoteEn, string> = {
   'remote.relayServer.switchHelp':
     '更换后这台 Mac 会退出旧 relay 的登录。只通过旧 relay 连这台 Mac 的手机需要重新配对。',
   'remote.relayServer.deployLink': '在自己的 Cloudflare 上部署 relay',
+  'remote.relaySwitch.title': '更换 relay 服务器？',
+  'remote.relaySwitch.body':
+    '通过当前 relay 连接这台 Mac 的 iPhone 不会自动跟到新 relay，更换后需要重新配对：',
+  'remote.relaySwitch.how':
+    '等这台 Mac 连上新 relay 后，点「{{add}}」，用 iPhone 上的 Owlto app 扫描二维码。不用先在 iPhone 上移除这台 Mac。',
+  'remote.relaySwitch.confirm': '更换',
   'remote.relayServer.noPush': '{{name}} 不能给 iPhone 发通知。',
   'remote.account.failure.not_allowed': '这个 relay 不允许这个 GitHub 账号登录。',
   'errors.remote_relay_invalid': '这个地址不是 Owlto 能用的 relay。',

@@ -285,6 +285,7 @@ async function command(args: Args): Promise<void> {
         if (sub === 'server') {
           const address = more[0]
           if (!address) throw new Error('Usage: owlto relay server <address> | default')
+          const before = await call<RemoteOverview>('remote-overview')
           const overview = await call<RemoteOverview>(
             'remote-set-relay-server',
             address === 'default' ? null : address
@@ -294,6 +295,10 @@ async function command(args: Args): Promise<void> {
             `Relay server: ${server.custom ? `${server.name ?? server.url} (${server.url})` : `Owlto relay (${server.url})`}`
           )
           if (overview.relay.signInToEnable) console.log('Sign in with: owlto relay login')
+          if (server.url !== before.relay.server.url && overview.clients.length)
+            console.log(
+              'An iPhone that connects through the old relay must pair again: once the relay is online, run owlto pair and open the invite on it.'
+            )
           return
         }
         if (sub !== 'login') throw new Error('Usage: owlto relay login | on | off | server')

@@ -54,7 +54,7 @@ export function ConnectionDetails({ overview }: { overview: RemoteOverview }) {
               }}
             />
           </SettingRow>
-          <RelayServerRow relay={relay} />
+          <RelayServerRow overview={overview} />
           <SettingRow
             label={t('remote.details.addresses')}
             description={t('remote.details.addressesHelp', { port: overview.port })}
