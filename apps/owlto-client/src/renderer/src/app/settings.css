@@ -1494,21 +1494,41 @@ button.owlto-workspace-folder-name:hover {
   border-top: 1px solid var(--color-border);
 }
 /* This device's assistant: its avatar and name above the rows that change them. */
-.owlto-assistant-card {
+.owlto-device-card {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 0;
 }
-.owlto-assistant-card > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.owlto-assistant-card strong {
+.owlto-device-card strong {
   font-weight: 600;
 }
-.owlto-assistant-card small {
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
+.owlto-device-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.owlto-device-color-option {
+  display: flex;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.owlto-device-color-option:hover {
+  border-color: var(--color-border);
+}
+.owlto-device-color-option:has(input:checked) {
+  border-color: var(--color-accent);
+}
+.owlto-device-color-option:has(input:focus-visible) {
+  outline: 2px solid var(--owl-focus-ring);
+  outline-offset: 2px;
+}
+.owlto-device-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
 }

@@ -27,7 +27,7 @@ import {
   defaultLayoutSettings,
   paneWidthBounds
 } from '@owlto/sdk/shared/app'
-import { defaultAssistantSettings } from '@owlto/sdk/shared/assistant'
+import { defaultDeviceSettings } from '@owlto/sdk/shared/assistant'
 import { defaultBrowserSettings } from '@owlto/sdk/shared/browser-panel'
 import type { GitHubAccount } from '@owlto/sdk/shared/github'
 import { defaultMemorySettings } from '@owlto/sdk/shared/memory'
@@ -391,7 +391,7 @@ export const useAppStore = create<State>((set, get) => {
       notesLocation: 'local',
       simulator: defaultSimulatorSettings,
       deviceIcons: {},
-      assistant: defaultAssistantSettings
+      device: defaultDeviceSettings
     },
     connection: {
       status: 'disconnected',
@@ -918,7 +918,7 @@ export const useAppStore = create<State>((set, get) => {
           browser: settings.browser,
           simulator: settings.simulator,
           deviceIcons: settings.deviceIcons,
-          assistant: settings.assistant,
+          device: settings.device,
           agentTiers: settings.agentTiers
         })
       )

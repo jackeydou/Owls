@@ -1,1 +1,0 @@
-- Agents: the hand-drawn owls now show in every style, and a device's assistant is only renamed in Settings; its avatar comes from the device.

@@ -1,4 +1,4 @@
-/** Copy for the profile and this device's assistant in Settings → General. */
+/** Copy for the profile and this device in Settings → General. */
 export const profileEn = {
   'profile.title': 'Profile',
   'profile.name': 'Name',
@@ -12,12 +12,21 @@ export const profileEn = {
   'profile.reset': 'Use default owl',
   'profile.uploadFailed': 'Owlto could not read this image. Try a PNG, JPEG, WebP, or GIF.',
   'errors.avatar_unavailable': 'Could not get your GitHub avatar. Try again later.',
-  'assistant.title': 'Assistant on this device',
-  'assistant.thisDevice': '{{device}} · This device',
-  'assistant.thisDeviceOnly': 'This device',
-  'assistant.name': 'Name',
-  'assistant.nameHelp': 'Shown in conversations on all your devices.',
-  'assistant.another': 'Pick another'
+  'thisDevice.title': 'This device',
+  'thisDevice.name': 'Device name',
+  'thisDevice.nameHelp': 'Shown on all your devices. Leave empty to use the computer name.',
+  'thisDevice.color': 'Avatar background',
+  'thisDevice.color.gray': 'gray',
+  'thisDevice.color.blue': 'blue',
+  'thisDevice.color.yellow': 'yellow',
+  'thisDevice.color.coral': 'coral',
+  'thisDevice.color.green': 'green',
+  'thisDevice.color.lavender': 'lavender',
+  'thisDevice.color.sky': 'sky blue',
+  'thisDevice.color.pink': 'pink',
+  'thisDevice.color.mint': 'mint',
+  'thisDevice.color.navy': 'navy',
+  'thisDevice.color.butter': 'butter yellow'
 }
 
 export const profileZh: Record<keyof typeof profileEn, string> = {
@@ -33,10 +42,19 @@ export const profileZh: Record<keyof typeof profileEn, string> = {
   'profile.reset': '使用默认猫头鹰',
   'profile.uploadFailed': 'Owlto 无法读取这张图片，请试试 PNG、JPEG、WebP 或 GIF。',
   'errors.avatar_unavailable': '无法获取 GitHub 头像，请稍后再试。',
-  'assistant.title': '本机助手',
-  'assistant.thisDevice': '{{device}} · 本机',
-  'assistant.thisDeviceOnly': '本机',
-  'assistant.name': '名字',
-  'assistant.nameHelp': '在你所有设备的对话里显示。',
-  'assistant.another': '换一个'
+  'thisDevice.title': '本机',
+  'thisDevice.name': '设备名称',
+  'thisDevice.nameHelp': '在你所有设备上显示。留空则使用电脑名称。',
+  'thisDevice.color': '头像背景色',
+  'thisDevice.color.gray': '灰色',
+  'thisDevice.color.blue': '蓝紫色',
+  'thisDevice.color.yellow': '黄色',
+  'thisDevice.color.coral': '珊瑚色',
+  'thisDevice.color.green': '绿色',
+  'thisDevice.color.lavender': '淡紫色',
+  'thisDevice.color.sky': '天蓝色',
+  'thisDevice.color.pink': '粉色',
+  'thisDevice.color.mint': '薄荷绿',
+  'thisDevice.color.navy': '藏青色',
+  'thisDevice.color.butter': '奶黄色'
 }

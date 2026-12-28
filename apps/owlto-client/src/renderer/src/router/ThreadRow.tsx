@@ -5,7 +5,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next'
 import { DreamingOwl, WakingOwl } from '../app/OwlAvatar'
 import { UserAvatar } from '../app/UserAvatar'
-import { AssistantAvatar, useAssistant } from '../remote/assistant'
+import { DeviceAvatar, useDeviceLook } from '../remote/device-look'
 import { useViewingStore } from '../remote/viewing'
 
 /** `dreaming` is the memory agent, shown at the end of a thread while it reads it. */
@@ -105,7 +105,7 @@ export function ThreadRow({
           {follows ? null : speaker === 'router' && starting ? (
             <WakingOwl />
           ) : speaker === 'router' ? (
-            <ViewedAssistantAvatar />
+            <ViewedDeviceAvatar />
           ) : speaker === 'dreaming' ? (
             <DreamingOwl />
           ) : (
@@ -118,10 +118,10 @@ export function ThreadRow({
   )
 }
 
-/** The assistant of the device whose thread this is: the Router speaks as it. */
-function ViewedAssistantAvatar() {
+/** The avatar of the device whose thread this is: the Router there answers it. */
+function ViewedDeviceAvatar() {
   const deviceId = useViewingStore((s) => s.deviceId)
-  return <AssistantAvatar assistant={useAssistant(deviceId)} size={24} />
+  return <DeviceAvatar device={useDeviceLook(deviceId)} size={24} />
 }
 
 /**

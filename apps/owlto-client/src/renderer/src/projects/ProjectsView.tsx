@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
-import { AssistantAvatar, useAssistant } from '../remote/assistant'
+import { DeviceAvatar, useDeviceLook } from '../remote/device-look'
 import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from '../router/AddProjectMenu'
 import { isWaitingOnUser, isWorking, projectHue } from '../router/activity'
@@ -131,14 +131,11 @@ function ProjectCard({ entry, group }: { entry: CardEntry; group: ProjectGroup }
 /** Which device a card's project lives on, shown in the card in fleet mode. */
 function CardDevice({ group }: { group: ProjectGroup }) {
   const { t } = useTranslation()
-  const assistant = useAssistant(group.owner)
-  const name =
-    assistant.name === assistant.deviceName
-      ? assistant.name
-      : t('remote.assistantOn', { name: assistant.name, device: assistant.deviceName })
+  const device = useDeviceLook(group.owner)
+  const name = device.name
   return (
     <span className="projects-card-device" data-offline={!group.online || undefined}>
-      <AssistantAvatar assistant={assistant} size={16} />
+      <DeviceAvatar device={device} size={16} />
       <span>{name}</span>
       {group.online ? null : <em>{t('remote.status.offline')}</em>}
     </span>

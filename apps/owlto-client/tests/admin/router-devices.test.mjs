@@ -59,7 +59,7 @@ test('with collaboration on, suggest_device puts a send-it-there card in the thr
   h.service.close()
 })
 
-test('a Mac with a named assistant is listed and handed off by that name', async () => {
+test('a Mac from an older Owlto with a named assistant is listed and handed off by that name', async () => {
   const { engine, factory } = scriptedEngine()
   const h = harness([], { factory })
   const named = {
@@ -84,15 +84,15 @@ test('a Mac with a named assistant is listed and handed off by that name', async
   h.service.close()
 })
 
-test("the Router speaks as this device's assistant", async () => {
+test('the Router knows which device it runs on', async () => {
   const { engine, factory } = scriptedEngine()
   const h = harness([], {
     factory,
-    host: { assistant: { name: 'Pip', owl: 'barn', color: 'coral', deviceName: 'MacBook Pro' } }
+    host: { assistant: { name: 'Studio', owl: 'router', color: 'coral', deviceName: 'Studio' } }
   })
   send(h.service, h.router, 'hello')
   await waitFor(() => engine.runs.length === 1, 'first batch')
-  assert.match(engine.runs[0].text, /You are Pip, the user's assistant on the device MacBook Pro\./)
+  assert.match(engine.runs[0].text, /You run on the device Studio\./)
   h.service.close()
 })
 

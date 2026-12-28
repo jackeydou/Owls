@@ -1,0 +1,1 @@
+- Agents and devices: the hand-drawn owls show in every style. Device assistants are gone: each device shows the Router owl on a background color you pick, and its device name is set in Settings → General → This device. (#412)

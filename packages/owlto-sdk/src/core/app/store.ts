@@ -18,7 +18,7 @@ import {
   sessionSchema,
   settingsSchema
 } from '../../shared/app.js'
-import { defaultAssistantSettings } from '../../shared/assistant.js'
+import { defaultDeviceSettings } from '../../shared/assistant.js'
 import { defaultBrowserSettings } from '../../shared/browser-panel.js'
 import { defaultMemorySettings } from '../../shared/memory.js'
 import { defaultMiniappSettings } from '../../shared/miniapps.js'
@@ -94,8 +94,7 @@ export class OwltoStore {
           notesLocation: 'local',
           simulator: defaultSimulatorSettings,
           deviceIcons: {},
-          // A new install names its assistant from the built-in names; upgrades keep the device name.
-          assistant: { ...defaultAssistantSettings, defaultName: 'random' }
+          device: defaultDeviceSettings
         }
   }
   /**
