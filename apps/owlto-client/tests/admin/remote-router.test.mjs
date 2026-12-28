@@ -1109,6 +1109,18 @@ async function accountMacs(t) {
   await until(() => linked(mini, laptop) && linked(laptop, mini), 15_000)
   mini.service.verifyDevice(laptop.store.deviceId)
   laptop.service.verifyDevice(mini.store.deviceId)
+  // The mini saves the laptop's ticket before it hands it to the relay, so the relay can still
+  // turn the laptop away for a moment. Wait until one call gets through.
+  const started = Date.now()
+  for (;;) {
+    try {
+      await laptop.service.call(mini.store.deviceId, 'interruptRouter', randomUUID())
+      break
+    } catch (error) {
+      if (Date.now() - started > 5_000) throw error
+      await new Promise((r) => setTimeout(r, 50))
+    }
+  }
   /** The laptop's app starts again with its stored pairings, and `credentials` if given. */
   const restartLaptop = (credentials, overrides = {}) => {
     laptop.service.close()
