@@ -28,6 +28,24 @@ pnpm --filter owlto-server package   # release/owlto-server-<version>-linux-<arc
 ```
 
 Put the `bin` folder on your `PATH` to type `owlto`. `owlto serve` keeps running in the foreground; run it under systemd or tmux.
+
+### Update
+
+```sh
+owlto update            # newest release on your channel, then restart the server
+owlto update --check    # only say whether one is out
+owlto update --beta     # or --stable, or --version <version>
+```
+
+The channel is the one picked in Settings → Updates, or beta when you run a beta. The
+version comes from the same update feed the Mac app reads, and the tarball is checked
+against the release's `SHA256SUMS-server.txt`. The new release replaces the folder that
+`owlto` runs from (a symlink on `PATH` is fine), and the old one stays next to it as
+`owlto-server.old` until the next update. The running server then stops cleanly and runs
+its own `serve` command again in the same process, so a terminal, tmux pane or systemd
+unit keeps it. The data root is not touched. A server started before this command existed
+cannot restart itself: restart it once by hand. From a source checkout, use `git pull` and
+build instead.
 Everything else talks to it through `owlto.sock` in the data root
 (`~/.owlto` unless you pass `--data-root`).
 
@@ -110,13 +128,14 @@ talks to Owlto over a pipe, never a debugging port.
 | `src/rpc-table.ts` | The one method table every caller uses; `HostUi` asks the calling tab or terminal |
 | `src/web-server.ts`, `src/web-auth.ts` | Static files, sign-in links, session cookies, WebSockets |
 | `src/control.ts`, `src/cli.ts` | The Unix socket and the commands on top of it |
+| `src/update.ts`, `src/cli-update.ts` | `owlto update`: feed version, checksum, folder swap, restart in place |
 | `src/cipher.ts` | Secrets sealed with AES-256-GCM under `secret.key` (mode 0600) |
 | `src/browser/` | Headless Chromium over `--remote-debugging-pipe`, behind the SDK's CDP gate |
 | `web/` | The browser entry: WebSocket transport, server pickers, then the renderer |
 
 Mac-only by design, not planned for the server: the iOS Simulator panel and
-mini apps. Also absent: opening files in desktop apps and
-in-app updates.
+mini apps. Also absent: opening files in desktop apps; updates run from the CLI
+(`owlto update`), not the app.
 
 ## Checks
 

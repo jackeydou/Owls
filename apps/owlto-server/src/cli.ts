@@ -14,6 +14,7 @@ import {
   threadsShown,
   threadsUpdate
 } from './cli-conversation.js'
+import { runUpdate } from './cli-update.js'
 import { readConfig, writeConfig } from './config.js'
 import type { ServerStatus } from './control.js'
 import { ControlClient } from './control-client.js'
@@ -30,6 +31,9 @@ Server
   serve [--listen <host:port>]...   Run the server (core, Web UI, this CLI's socket)
   status                            Show whether the server runs and where
   stop                              Stop the server
+  update [--check] [--beta|--stable] [--version <v>] [--no-restart]
+                                    Install the newest release in place and restart the
+                                    server (beta if you run a beta, else stable)
   listen [<host:port>|tailscale:<port>]...
                                     Show or set where the Web UI listens (server.json)
   web link                          Print a one-time sign-in link for the Web UI
@@ -180,6 +184,10 @@ async function command(args: Args): Promise<void> {
       for (const entry of readConfig(dataRoot).listen) console.log(entry)
       return
     }
+  }
+  if (name === 'update') {
+    await runUpdate(dataRoot, rest.slice(1))
+    return
   }
   if (name === 'browser') {
     if (sub === 'install') {

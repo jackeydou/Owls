@@ -16,6 +16,7 @@ import { controlSocketPath } from './paths.js'
 import { serverPlatform } from './platform.js'
 import { RpcTable } from './rpc-table.js'
 import { registerServerMethods } from './server-methods.js'
+import { ownInstallRoot } from './update.js'
 import { SERVER_VERSION } from './version.js'
 import { WebAuth } from './web-auth.js'
 import { WebServer } from './web-server.js'
@@ -101,7 +102,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   const urls = addresses.map(addressUrl)
 
   let stopping = false
-  const stop = async () => {
+  const stop = async (then: 'exit' | 'restart' = 'exit') => {
     if (stopping) return
     stopping = true
     control.close()
@@ -110,6 +111,7 @@ export async function serve(options: ServeOptions): Promise<void> {
     core.close()
     await browserClosed
     await core.flushAnalytics()
+    if (then === 'restart') restartInPlace()
     process.exit(0)
   }
   const status = (): ServerStatus => ({
@@ -117,7 +119,8 @@ export async function serve(options: ServeOptions): Promise<void> {
     dataRoot,
     pid: process.pid,
     urls,
-    webClients: web?.clientCount() ?? 0
+    webClients: web?.clientCount() ?? 0,
+    installRoot: ownInstallRoot()
   })
   const handle = async (request: ControlOp, connection: ControlConnection) => {
     switch (request.op) {
@@ -143,6 +146,14 @@ export async function serve(options: ServeOptions): Promise<void> {
       case 'stop':
         setTimeout(() => void stop(), 50)
         return { ok: true as const, value: null }
+      case 'restart':
+        if (!process.execve)
+          return {
+            ok: false as const,
+            error: { code: 'native_error' as const, message: 'This Node cannot restart in place.' }
+          }
+        setTimeout(() => void stop('restart'), 50)
+        return { ok: true as const, value: null }
       default:
         return { ok: false as const, error: { code: 'invalid_request' as const, message: '' } }
     }
@@ -155,4 +166,16 @@ export async function serve(options: ServeOptions): Promise<void> {
   await recovered
   console.log(`[owlto] Owlto ${SERVER_VERSION} is running. Data: ${dataRoot}`)
   for (const url of urls) console.log(`[owlto] Web UI: ${url} (run \`owlto web link\` to sign in)`)
+}
+
+/**
+ * Runs the same `owlto … serve` command again in this process, so a terminal, tmux pane or
+ * systemd unit keeps the server under the same pid. After `owlto update` the command's path
+ * names the new release folder.
+ */
+function restartInPlace(): void {
+  const [, script, ...args] = process.argv
+  if (!process.execve || !script) return
+  console.log(`[owlto] restarting: ${script}`)
+  process.execve(process.execPath, [process.execPath, ...process.execArgv, script, ...args])
 }

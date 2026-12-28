@@ -1,0 +1,1 @@
+- Linux server: `owlto update` installs the newest release on your channel in place, checks its SHA-256, keeps the previous folder, and restarts the running server in the same process.

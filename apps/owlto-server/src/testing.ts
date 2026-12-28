@@ -12,4 +12,12 @@ export { answerText, conversationText, say } from './cli-conversation.js'
 export { privateListenHost, resolveListen, tailscaleAddress } from './listen.js'
 export { listDirectory, serverPath } from './server-methods.js'
 export { openNodeSqlite } from './sqlite.js'
+export {
+  checksumFor,
+  installRelease,
+  isSourceCheckout,
+  previousInstall,
+  serverRelease,
+  versionChannel
+} from './update.js'
 export { readCookie, WebAuth } from './web-auth.js'
