@@ -17,24 +17,7 @@ export const profileEn = {
   'assistant.thisDeviceOnly': 'This device',
   'assistant.name': 'Name',
   'assistant.nameHelp': 'Shown in conversations on all your devices.',
-  'assistant.another': 'Pick another',
-  'assistant.owl': 'Owl',
-  'assistant.color': 'Background',
-  'assistant.owl.router': 'Gray owl',
-  'assistant.owl.barn': 'Barn owl',
-  'assistant.owl.snowy': 'Snowy owl',
-  'assistant.owl.scops': 'Scops owl',
-  'assistant.color.gray': 'gray',
-  'assistant.color.blue': 'blue',
-  'assistant.color.yellow': 'yellow',
-  'assistant.color.coral': 'coral',
-  'assistant.color.green': 'green',
-  'assistant.color.lavender': 'lavender',
-  'assistant.color.sky': 'sky blue',
-  'assistant.color.pink': 'pink',
-  'assistant.color.mint': 'mint',
-  'assistant.color.navy': 'navy',
-  'assistant.color.butter': 'butter yellow'
+  'assistant.another': 'Pick another'
 }
 
 export const profileZh: Record<keyof typeof profileEn, string> = {
@@ -55,22 +38,5 @@ export const profileZh: Record<keyof typeof profileEn, string> = {
   'assistant.thisDeviceOnly': '本机',
   'assistant.name': '名字',
   'assistant.nameHelp': '在你所有设备的对话里显示。',
-  'assistant.another': '换一个',
-  'assistant.owl': '猫头鹰',
-  'assistant.color': '背景色',
-  'assistant.owl.router': '灰猫头鹰',
-  'assistant.owl.barn': '仓鸮',
-  'assistant.owl.snowy': '雪鸮',
-  'assistant.owl.scops': '角鸮',
-  'assistant.color.gray': '灰色',
-  'assistant.color.blue': '蓝紫色',
-  'assistant.color.yellow': '黄色',
-  'assistant.color.coral': '珊瑚色',
-  'assistant.color.green': '绿色',
-  'assistant.color.lavender': '淡紫色',
-  'assistant.color.sky': '天蓝色',
-  'assistant.color.pink': '粉色',
-  'assistant.color.mint': '薄荷绿',
-  'assistant.color.navy': '藏青色',
-  'assistant.color.butter': '奶黄色'
+  'assistant.another': '换一个'
 }

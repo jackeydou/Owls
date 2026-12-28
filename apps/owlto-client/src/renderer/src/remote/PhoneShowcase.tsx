@@ -1,11 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import claudeCode from '../../../../resources/owl-avatars/claude-code.svg'
-import codex from '../../../../resources/owl-avatars/codex.svg'
-import router from '../../../../resources/owl-avatars/router.svg'
-import claudeCodeWorking from '../../../../resources/owl-avatars/working/claude-code.svg'
-import codexWorking from '../../../../resources/owl-avatars/working/codex.svg'
-import routerWorking from '../../../../resources/owl-avatars/working/router.svg'
+import claudeCode from '../../../../resources/hand-drawn/claude-code.webp'
+import codex from '../../../../resources/hand-drawn/codex.webp'
+import router from '../../../../resources/hand-drawn/router.webp'
+import claudeCodeWorking from '../../../../resources/owl-avatars/working/hand-drawn/claude-code.webp'
+import codexWorking from '../../../../resources/owl-avatars/working/hand-drawn/codex.webp'
+import routerWorking from '../../../../resources/owl-avatars/working/hand-drawn/router.webp'
 import './phone.css'
 
 /**

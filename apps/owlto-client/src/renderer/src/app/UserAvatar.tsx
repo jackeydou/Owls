@@ -1,4 +1,4 @@
-import userOwl from '../../../../resources/owl-avatars/user.svg'
+import userOwl from '../../../../resources/hand-drawn/user.webp'
 import { useAppStore } from './store'
 
 /** Decorative: the user's name, where it matters, is next to it. */

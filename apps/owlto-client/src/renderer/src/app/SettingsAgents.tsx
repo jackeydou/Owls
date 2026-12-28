@@ -5,7 +5,7 @@ import { ChevronDownIcon, ChevronRightIcon } from '@renderer/components/ui/icons
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
-import routerOwl from '../../../../resources/owl-avatars/router.svg'
+import routerOwl from '../../../../resources/hand-drawn/router.webp'
 import { AgentIcon } from '../router/AgentIcon'
 import { RouterInstructionsDialog, useInstructionsPreview } from '../router/RouterInstructions'
 import { BuiltinEngineRows } from '../router/RouterSettings'

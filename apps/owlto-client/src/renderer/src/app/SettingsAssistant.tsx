@@ -1,15 +1,11 @@
 import {
-  ASSISTANT_COLORS,
   ASSISTANT_NAME_LIMIT,
-  ASSISTANT_OWLS,
-  type AssistantColor,
   type AssistantSettings,
   randomAssistantName
 } from '@owlto/sdk/shared/assistant'
 import { Button } from '@renderer/components/ui/button'
-import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AssistantAvatar, assistantOwlSrc, useLocalAssistant } from '../remote/assistant'
+import { AssistantAvatar, useLocalAssistant } from '../remote/assistant'
 import { DraftText } from './DraftText'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
@@ -24,16 +20,14 @@ function useSaveAssistant(): (change: Partial<AssistantSettings>) => void {
 }
 
 /**
- * Settings → General, This device's assistant: the name and avatar that this device answers
- * with in conversations, on every device of the account.
+ * Settings → General, This device's assistant: the name that this device answers with in
+ * conversations, on every device of the account. Its avatar comes from the device itself.
  */
 export function LocalAssistantSettings() {
   const { t } = useTranslation()
   const assistant = useLocalAssistant()
   const language = useAppStore((s) => s.settings.language)
   const save = useSaveAssistant()
-  const owlLabel = useId()
-  const colorLabel = useId()
   return (
     <>
       <div className="owlto-assistant-card">
@@ -71,56 +65,6 @@ export function LocalAssistantSettings() {
           </Button>
         </div>
       </SettingRow>
-      <SettingRow
-        label={t('assistant.owl')}
-        labelId={owlLabel}
-        detail={
-          <div className="owlto-assistant-avatars" role="radiogroup" aria-labelledby={owlLabel}>
-            {ASSISTANT_OWLS.map((owl) => (
-              <label className="owlto-assistant-avatar-option" key={owl}>
-                <input
-                  type="radio"
-                  name="owlto-assistant-owl"
-                  className="sr-only"
-                  aria-label={t(`assistant.owl.${owl}`)}
-                  checked={assistant.owl === owl}
-                  onChange={() => save({ owl })}
-                />
-                <img
-                  src={assistantOwlSrc(owl)}
-                  data-assistant-owl={owl}
-                  alt=""
-                  style={{ backgroundColor: ASSISTANT_COLORS[assistant.color] }}
-                />
-              </label>
-            ))}
-          </div>
-        }
-      />
-      <SettingRow
-        label={t('assistant.color')}
-        labelId={colorLabel}
-        detail={
-          <div className="owlto-assistant-avatars" role="radiogroup" aria-labelledby={colorLabel}>
-            {(Object.keys(ASSISTANT_COLORS) as AssistantColor[]).map((color) => (
-              <label className="owlto-assistant-avatar-option" key={color}>
-                <input
-                  type="radio"
-                  name="owlto-assistant-color"
-                  className="sr-only"
-                  aria-label={t(`assistant.color.${color}`)}
-                  checked={assistant.color === color}
-                  onChange={() => save({ color })}
-                />
-                <span
-                  className="owlto-assistant-swatch"
-                  style={{ backgroundColor: ASSISTANT_COLORS[color] }}
-                />
-              </label>
-            ))}
-          </div>
-        }
-      />
     </>
   )
 }

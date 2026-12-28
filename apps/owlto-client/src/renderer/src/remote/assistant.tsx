@@ -6,16 +6,20 @@ import {
   resolveAssistant
 } from '@owlto/sdk/shared/assistant'
 import { cn } from '@renderer/lib/utils'
-import barn from '../../../../resources/assistant-avatars/barn.svg'
-import router from '../../../../resources/assistant-avatars/router.svg'
-import scops from '../../../../resources/assistant-avatars/scops.svg'
-import snowy from '../../../../resources/assistant-avatars/snowy.svg'
+import gray from '../../../../resources/hand-drawn/gray.svg'
+import { OWL_HEADS } from '../app/OwlAvatar'
 import { useAppStore } from '../app/store'
 import { useFleetStore } from './fleet'
 import { useRemoteStore } from './store'
 import './assistant.css'
 
-const OWLS: Record<AssistantOwl, string> = { router, barn, snowy, scops }
+/** The hand-drawn owls, shared with the agents', except the gray one only devices wear. */
+const OWLS: Record<AssistantOwl, string> = {
+  router: gray,
+  barn: OWL_HEADS.router,
+  snowy: OWL_HEADS.codex,
+  scops: OWL_HEADS['claude-code']
+}
 
 /** This Mac's name before the remote overview has loaded. */
 const LOCAL_FALLBACK_NAME = 'Mac'
@@ -76,9 +80,4 @@ export function AssistantAvatar({
       draggable={false}
     />
   )
-}
-
-/** An owl's picture, drawn on a clear background, for pickers that draw their own buttons. */
-export function assistantOwlSrc(owl: AssistantOwl): string {
-  return OWLS[owl]
 }
