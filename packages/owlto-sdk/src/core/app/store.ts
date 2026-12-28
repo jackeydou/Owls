@@ -87,6 +87,7 @@ export class OwltoStore {
           onboarding: 'pending',
           remoteAccess: false,
           remoteRelay: false,
+          remoteRelayServer: null,
           remoteKeepAwake: false,
           browser: defaultBrowserSettings,
           browserDownloadsPath: null,

@@ -11,7 +11,14 @@ import {
   summarizeAccount
 } from './accounts.ts'
 import { ApnsSender } from './apns.ts'
-import { parseJson, type QueuedItem, routeOf } from './protocol.ts'
+import {
+  parseJson,
+  type QueuedItem,
+  RELAY_PROTOCOL,
+  type RelayInfo,
+  relayName,
+  routeOf
+} from './protocol.ts'
 import {
   type Attachment,
   type Mailbox,
@@ -47,6 +54,13 @@ export interface Env {
   ACCOUNTS_DB?: D1Database
   /** "false" lets any host use the relay without signing in, for a private deployment. */
   REQUIRE_GITHUB?: string
+  /**
+   * GitHub logins that may sign in, separated by commas or spaces, case ignored; unset or
+   * empty lets every login in. For a relay someone deploys for themselves or a team.
+   */
+  ALLOWED_LOGINS?: string
+  /** The name the apps show for this relay (`/v1/info`); unset shows its host name. */
+  RELAY_NAME?: string
   /** APNs, set with `wrangler secret put`; pushes fail quietly without them. */
   APNS_KEY?: string
   APNS_KEY_ID?: string
@@ -62,6 +76,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const route = routeOf(new URL(request.url).pathname)
     if (!route) return new Response('Not found\n', { status: 404 })
+    if (route.kind === 'info') {
+      if (request.method !== 'GET') return new Response('Method not allowed\n', { status: 405 })
+      return json(relayInfo(env), 200)
+    }
     const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
     if (route.kind === 'account') {
       if (!(await env.ACCOUNT_LIMIT.limit({ key: ip })).success)
@@ -98,9 +116,30 @@ export default {
 const MAILBOX_KEY = 'mailbox'
 const ITEM_PREFIX = 'item:'
 
+function relayInfo(env: Env): RelayInfo {
+  return {
+    service: 'owlto-relay',
+    protocol: RELAY_PROTOCOL,
+    name: relayName(env.RELAY_NAME),
+    accounts: env.REQUIRE_GITHUB !== 'false',
+    push: Boolean(env.APNS_KEY && env.APNS_KEY_ID && env.APNS_TEAM_ID && env.APNS_TOPIC)
+  }
+}
+
+/** `ALLOWED_LOGINS` as a set of lowercased logins; null when every login may sign in. */
+function allowedLogins(env: Env): Set<string> | null {
+  const logins = (env.ALLOWED_LOGINS ?? '')
+    .split(/[\s,]+/)
+    .map((login) => login.trim().toLowerCase())
+    .filter(Boolean)
+  return logins.length ? new Set(logins) : null
+}
+
 function accountServices(env: Env): AccountServices {
+  const allowed = allowedLogins(env)
   return {
     verifyIdentity: (provider, token) => PROVIDERS[provider](token),
+    allowLogin: allowed ? (_provider, login) => allowed.has(login.toLowerCase()) : undefined,
     account: (account) => env.RELAY_ACCOUNT.get(env.RELAY_ACCOUNT.idFromName(account)),
     room: (mailbox) => env.RELAY_ROOM.get(env.RELAY_ROOM.idFromName(mailbox))
   }
@@ -143,7 +182,7 @@ export class RelayRoom extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const route = routeOf(new URL(request.url).pathname)
-    if (!route || route.kind === 'rendezvous' || route.kind === 'account')
+    if (!route || route.kind === 'rendezvous' || route.kind === 'account' || route.kind === 'info')
       return new Response('Not found\n', { status: 404 })
     await this.rememberMailbox(route.mailbox)
     if (!this.room().admit()) return tooMany()

@@ -144,7 +144,8 @@ export type HostLinksDeps = {
   dial: Dial
   dialRelay: DialRelay
   /** The relay a typed relay code is looked up on: this device's own relay setting. */
-  relayUrl: string
+  /** The relay this Mac uses now, where typed relay codes are looked up. */
+  relayUrl: () => string
   lookupRendezvous: LookupRendezvous
   /** Leaves a sealed item on the relay for an offline host. */
   dropItem: (route: RelayRoute, item: string) => Promise<void>
@@ -241,7 +242,7 @@ export class HostLinks {
     try {
       if ('relayCode' in input) {
         const { rendezvous, code } = input.relayCode
-        const url = this.deps.relayUrl
+        const url = this.deps.relayUrl()
         const found = await this.deps.lookupRendezvous(url, rendezvous)
         if (!found)
           throw new OwltoError(

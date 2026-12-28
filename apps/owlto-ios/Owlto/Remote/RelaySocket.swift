@@ -11,11 +11,23 @@ let defaultRelayURL = "wss://relay-debug.owlto.dev"
 let defaultRelayURL = "wss://relay.owlto.dev"
 #endif
 
-/// How to reach a Mac through the relay: its mailbox and this phone's own ticket.
+/// How to reach a Mac through the relay: its mailbox and this phone's own ticket. `name` is
+/// the name of a relay someone deployed themselves (`RELAY_NAME`), as the Mac passes it on;
+/// nil for the Owlto relay and for routes saved before relays had names.
 struct RelayRoute: Codable, Equatable, Sendable {
   let url: String
   let mailbox: String
   let ticket: String
+  var name: String? = nil
+
+  /// The longest relay name shown, as `RELAY_NAME_MAX` on the relay.
+  static let nameMax = 40
+
+  static func cleanName(_ value: Any?) -> String? {
+    guard let text = value as? String else { return nil }
+    let name = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(nameMax))
+    return name.isEmpty ? nil : name
+  }
 
   static func isToken(_ value: String) -> Bool {
     (22...128).contains(value.count) && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
@@ -32,13 +44,14 @@ struct RelayRoute: Codable, Equatable, Sendable {
           let mailbox = object["mailbox"] as? String, Self.isToken(mailbox),
           let ticket = object["ticket"] as? String, Self.isToken(ticket)
     else { return nil }
-    self.init(url: url, mailbox: mailbox, ticket: ticket)
+    self.init(url: url, mailbox: mailbox, ticket: ticket, name: Self.cleanName(object["name"]))
   }
 
-  init(url: String, mailbox: String, ticket: String) {
+  init(url: String, mailbox: String, ticket: String, name: String? = nil) {
     self.url = url
     self.mailbox = mailbox
     self.ticket = ticket
+    self.name = name
   }
 }
 

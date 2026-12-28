@@ -137,7 +137,10 @@ struct RemoteInvite: Equatable {
       guard RelayRoute.isRelayURL(param("relay")), !param("relay").contains("?"), !param("relay").contains("#"),
             RelayRoute.isToken(param("mailbox")), RelayRoute.isToken(param("ticket"))
       else { return nil }
-      route = .relay(RelayRoute(url: param("relay"), mailbox: param("mailbox"), ticket: param("ticket")))
+      route = .relay(RelayRoute(
+        url: param("relay"), mailbox: param("mailbox"), ticket: param("ticket"),
+        name: RelayRoute.cleanName(param("relayName"))
+      ))
     }
     self.code = PairingCode.normalize(code)
     key = param("key")

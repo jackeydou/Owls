@@ -384,6 +384,7 @@ export const useAppStore = create<State>((set, get) => {
       onboarding: 'pending',
       remoteAccess: false,
       remoteRelay: false,
+      remoteRelayServer: null,
       remoteKeepAwake: false,
       browser: defaultBrowserSettings,
       browserDownloadsPath: null,

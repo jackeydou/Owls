@@ -93,6 +93,19 @@ final class RelayProtocolTests: XCTestCase {
     XCTAssertNil(RemoteInvite("https://owlto.dev"))
   }
 
+  /// An invite from a Mac on a relay someone deployed carries the relay's name.
+  func testParsesAnInviteWithARelayName() throws {
+    let invite = try XCTUnwrap(RemoteInvite("owlto://pair?v=1&relay=wss%3A%2F%2Fowlto-relay.example.workers.dev&mailbox=wyA0zlOZrGZVCeCbzRep_X48-ESzHCBR&ticket=PLXtPF7myP7F0MTR13FCsx6QdYopkDaz&code=4VX1Z1NK&key=NUeDpiA6e-q1Poz8e8hhSqXSkUaEEZQLaVTfdDZUMyY&relayName=Home+relay"))
+    XCTAssertEqual(invite.route, .relay(RelayRoute(url: "wss://owlto-relay.example.workers.dev", mailbox: "wyA0zlOZrGZVCeCbzRep_X48-ESzHCBR", ticket: "PLXtPF7myP7F0MTR13FCsx6QdYopkDaz", name: "Home relay")))
+  }
+
+  /// A route saved before relays had names decodes with none.
+  func testDecodesARouteWithoutAName() throws {
+    let json = #"{"url":"wss://relay.owlto.dev","mailbox":"wyA0zlOZrGZVCeCbzRep_X48-ESzHCBR","ticket":"PLXtPF7myP7F0MTR13FCsx6QdYopkDaz"}"#
+    let route = try JSONDecoder().decode(RelayRoute.self, from: Data(json.utf8))
+    XCTAssertNil(route.name)
+  }
+
   /// `formatRemoteInvite({ host: '192.168.1.20:47330', code: '4VX1Z1NK', key })`: the same-network QR code.
   func testParsesAHostInvite() throws {
     let invite = try XCTUnwrap(RemoteInvite("owlto://pair?v=1&host=192.168.1.20%3A47330&code=4VX1Z1NK&key=NUeDpiA6e-q1Poz8e8hhSqXSkUaEEZQLaVTfdDZUMyY"))
@@ -114,6 +127,10 @@ final class RelayProtocolTests: XCTestCase {
     XCTAssertEqual(
       RelayRoute(json: ["url": "wss://relay.owlto.dev", "mailbox": "wyA0zlOZrGZVCeCbzRep_X48-ESzHCBR", "ticket": "PLXtPF7myP7F0MTR13FCsx6QdYopkDaz"]),
       RelayRoute(url: "wss://relay.owlto.dev", mailbox: "wyA0zlOZrGZVCeCbzRep_X48-ESzHCBR", ticket: "PLXtPF7myP7F0MTR13FCsx6QdYopkDaz")
+    )
+    XCTAssertEqual(
+      RelayRoute(json: ["url": "wss://owlto-relay.example.workers.dev", "name": "  Home relay ", "mailbox": "wyA0zlOZrGZVCeCbzRep_X48-ESzHCBR", "ticket": "PLXtPF7myP7F0MTR13FCsx6QdYopkDaz"])?.name,
+      "Home relay"
     )
     XCTAssertNil(RelayRoute(json: NSNull()))
     XCTAssertNil(RelayRoute(json: ["url": "https://relay.owlto.dev", "mailbox": "wyA0zlOZrGZVCeCbzRep_X48-ESzHCBR", "ticket": "PLXtPF7myP7F0MTR13FCsx6QdYopkDaz"]))

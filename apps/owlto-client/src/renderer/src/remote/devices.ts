@@ -37,6 +37,19 @@ export function needsCheck(entry: DeviceEntry): boolean {
   return entry.client?.verified === false || entry.device?.verified === false
 }
 
+/**
+ * The devices that may have to pair again when this Mac moves to another relay: its phones,
+ * and paired devices that never said what they are, such as a phone without notifications.
+ * Empty while no relay was set up, since nothing goes through one then.
+ */
+export function devicesToPairAgain(overview: RemoteOverview): DeviceEntry[] {
+  const { relay } = overview
+  if (!relay.enabled && !relay.server.custom && relay.account.status !== 'signed-in') return []
+  return deviceEntries(overview, null, true).filter(
+    (entry) => entry.client !== null && entry.kind !== 'mac'
+  )
+}
+
 /** The six digits both devices show for each other. */
 export function entrySafetyCode(entry: DeviceEntry): string | null {
   return entry.client?.safetyCode ?? entry.device?.safetyCode ?? null

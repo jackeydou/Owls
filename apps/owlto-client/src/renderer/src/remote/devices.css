@@ -530,3 +530,52 @@ dialog.remote-detail .owlto-setting-row {
 .remote-detail-check .remote-safety-code {
   margin: 0;
 }
+
+/* Relay server row under Connection details: the address form spans the row. */
+.remote-relay-server-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.remote-relay-server-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.remote-relay-server-form a {
+  color: var(--color-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Asks before moving to another relay, naming the devices to pair again. */
+dialog.remote-relay-switch h2 {
+  margin-bottom: 12px;
+  font-size: var(--owl-text-lg);
+  font-weight: 600;
+}
+dialog.remote-relay-switch h2 + p,
+dialog.remote-relay-switch p {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
+  line-height: var(--owl-leading-normal);
+}
+dialog.remote-relay-switch ul {
+  max-height: 160px;
+  margin: 10px 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card-muted);
+  font-size: var(--owl-text-sm);
+  line-height: var(--owl-leading-normal);
+  list-style: none;
+}
+dialog.remote-relay-switch footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

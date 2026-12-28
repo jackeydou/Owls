@@ -147,12 +147,36 @@ export type Route =
   | { kind: SocketKind; mailbox: string }
   | { kind: 'rendezvous'; code: string }
   | { kind: 'account'; path: string }
+  | { kind: 'info' }
 
 /**
- * Parses `/v1/<kind>/<mailbox>`, `/v1/rendezvous/<code>`, or `/v1/account…`; null for
+ * `GET /v1/info`: what an app checks before it uses a relay someone deployed themselves.
+ * `service` tells an Owlto relay from any other server at that address; `name` is the label
+ * the deployment set (`RELAY_NAME`), which the apps show next to devices reached through it.
+ */
+export type RelayInfo = {
+  service: 'owlto-relay'
+  protocol: number
+  name: string | null
+  /** Whether hosts sign in (GitHub) before they may use the relay. */
+  accounts: boolean
+  /** Whether the relay can send push notifications (it has an APNs key). */
+  push: boolean
+}
+/** The longest relay name an app shows. */
+export const RELAY_NAME_MAX = 40
+/** A deployment's name as `/v1/info` gives it: trimmed and cut, or null when unset. */
+export function relayName(value: string | undefined): string | null {
+  const name = value?.trim().slice(0, RELAY_NAME_MAX) ?? ''
+  return name || null
+}
+
+/**
+ * Parses `/v1/<kind>/<mailbox>`, `/v1/rendezvous/<code>`, `/v1/account…`, or `/v1/info`; null for
  * anything else.
  */
 export function routeOf(path: string): Route | null {
+  if (path === '/v1/info') return { kind: 'info' }
   if (path === '/v1/account' || path.startsWith('/v1/account/'))
     return path.length <= 128 ? { kind: 'account', path: path.slice('/v1/account'.length) } : null
   const match = /^\/v1\/([a-z]+)\/([^/?#]+)$/.exec(path)

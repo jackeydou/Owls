@@ -58,6 +58,7 @@ owlto agents                         # coding agent state
 owlto agents connect claude
 owlto github login                   # GitHub device code
 owlto relay login && owlto relay on  # reach this server from your Mac and iPhone
+owlto relay server owlto-relay.you.workers.dev  # or use a relay you deployed (packages/owlto-relay/SELF_HOSTING.md)
 owlto pair                           # pairing code for a new device
 owlto projects add ~/code/app
 owlto new --project <id> "Fix the flaky login test"
