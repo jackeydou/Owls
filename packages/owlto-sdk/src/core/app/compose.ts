@@ -310,6 +310,10 @@ export function createOwltoCore(platform: CorePlatform) {
     automations
   )
   router = threads
+  // A Mac that listed threads keeps them in Threads; saving drops the old mode from settings.
+  const legacyMode = store.legacyThreadMode()
+  if (legacyMode === false) threads.markThreadsManual()
+  if (legacyMode !== null) store.saveSettings(store.settings())
   host.attachRouter(threads)
   threads.attachTitles(
     new ThreadTitler({
@@ -603,8 +607,12 @@ export function createOwltoCore(platform: CorePlatform) {
           if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
             peerService.settingsChanged()
           if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
-          if (saved.features.singleThread !== previous.features.singleThread)
-            emit({ type: 'conversation-mode', singleThread: saved.features.singleThread })
+          if (saved.features.hideThreads !== previous.features.hideThreads)
+            emit({
+              type: 'conversation-mode',
+              singleThread: true,
+              hideThreads: saved.features.hideThreads
+            })
           if (
             JSON.stringify(saved.assistant) !== JSON.stringify(previous.assistant) ||
             saved.language !== previous.language

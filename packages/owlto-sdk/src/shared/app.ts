@@ -379,17 +379,17 @@ export const featureSettingsSchema = z.object({
   /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
   miniapps: z.boolean().catch(true),
   /**
-   * Single thread: the user writes to one conversation per device; the message router
-   * places each message in a thread, and the threads show as one merged list.
+   * Hides the sidebar's Threads section and its new-thread button, so the user writes only
+   * to General and channels, where the message router places each message in a thread.
    */
-  singleThread: z.boolean().catch(false)
+  hideThreads: z.boolean().catch(false)
 })
 export type FeatureSettings = z.infer<typeof featureSettingsSchema>
 export const defaultFeatureSettings: FeatureSettings = {
   memoryPage: false,
   notes: false,
   miniapps: true,
-  singleThread: false
+  hideThreads: false
 }
 /** Features still being tried out; each is off until the user turns it on. */
 export const experimentsSettingsSchema = z.object({
@@ -416,9 +416,12 @@ export const defaultLayoutSettings: LayoutSettings = {
 /** The hand-drawn skin keeps the original `doodle` preference across upgrades. */
 export const skinSchema = z.enum(['standard', 'doodle'])
 export type Skin = z.infer<typeof skinSchema>
+/** The user guide's steps, in order. */
+export const guideStepSchema = z.enum(['agents', 'projects', 'tiers', 'more'])
 export const guideSchema = z
   .object({
-    step: z.enum(['agents', 'mode', 'projects', 'tiers', 'more']),
+    // The guide had a thread mode step before the two thread modes merged; it went on to projects.
+    step: z.preprocess((step) => (step === 'mode' ? 'projects' : step), guideStepSchema),
     hidden: z.boolean(),
     reviewed: z.boolean()
   })
@@ -564,6 +567,24 @@ export const settingsSchema = z.object({
     .default(defaultAssistantSettings)
 })
 /**
+ * The thread mode a settings row was saved with, from before the two modes were merged:
+ * true for single-thread mode, false for the thread list, null once the row is migrated.
+ */
+export function legacyThreadMode(value: unknown): boolean | null {
+  if (!value || typeof value !== 'object') return null
+  const features = (value as { features?: unknown }).features
+  if (!features || typeof features !== 'object') return false
+  if ('hideThreads' in features) return null
+  return (features as { singleThread?: unknown }).singleThread === true
+}
+/** Single-thread mode becomes hidden Threads, so those Macs look the way they did. */
+export function migrateThreadMode(value: unknown): unknown {
+  const single = legacyThreadMode(value)
+  if (single === null) return value
+  const row = value as { features?: Record<string, unknown> }
+  return { ...row, features: { ...defaultFeatureSettings, ...row.features, hideThreads: single } }
+}
+/**
  * Rows from before `connectedAgents` remembered the opposite, the agents the user
  * disconnected, and connected every other one at startup. Those users keep the agents
  * they had: every agent they had not disconnected. New installs start with none.
@@ -658,6 +679,11 @@ export const routerSchema = z.object({
    * places each in a thread. It holds only the router's questions; no Router runs in it.
    */
   inbox: z.boolean().default(false),
+  /**
+   * Started by the user from the sidebar's Threads section, so it is listed there and the
+   * message router never places messages in it. False for threads of General and channels.
+   */
+  manual: z.boolean().default(false),
   /**
    * On an inbox: the channel it is, with the user's name and instructions for it. Null on the
    * device's own inbox, which is the main conversation.
@@ -757,10 +783,11 @@ export type AppEvent =
   /** The profile changed outside the settings page, e.g. to the GitHub avatar. */
   | { type: 'profile'; profile: Profile }
   /**
-   * The device turned single-thread mode on or off. Other devices show its conversation the
-   * way it runs it; its own window reads the setting instead.
+   * The device hid or showed its Threads section. Other devices list its threads the way it
+   * does; its own window reads the setting instead. Hosts since the two thread modes merged
+   * always send `singleThread: true`; an older host sends only its mode.
    */
-  | { type: 'conversation-mode'; singleThread: boolean }
+  | { type: 'conversation-mode'; singleThread: boolean; hideThreads?: boolean }
   /** The device's assistant got a new name or avatar, or the device a new name. */
   | { type: 'assistant'; assistant: AssistantIdentity }
 /** A worker a notification points at; `routerId` is null for a session that is not a worker. */

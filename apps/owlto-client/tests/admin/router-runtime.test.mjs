@@ -832,7 +832,7 @@ function agentEngines(broken, { tool = false } = {}) {
   })
   return { runs, factory }
 }
-const singleThread = (ready, on = true) => ({
+const tiered = (ready) => ({
   ready,
   settings: {
     router: { engine: 'cursor', model: 'picked', owlto: null },
@@ -843,15 +843,15 @@ const singleThread = (ready, on = true) => ({
       { provider: 'claude-code', model: 'sonnet', effort: null },
       { provider: 'codex', model: null, effort: null }
     ],
-    features: { memoryPage: false, notes: true, miniapps: true, singleThread: on }
+    features: { memoryPage: false, notes: true, miniapps: true, hideThreads: false }
   }
 })
 
-test('single-thread mode moves a thread to the next connected agent in the model tiers when its agent fails', async () => {
+test('a General thread moves to the next connected agent in the model tiers when its agent fails', async () => {
   const { runs, factory } = agentEngines(['cursor'])
   const { service, router, current } = harness([], {
     factory,
-    host: singleThread(['codex', 'claude-code', 'cursor'])
+    host: tiered(['codex', 'claude-code', 'cursor'])
   })
   assert.equal(router.engine, 'cursor')
   send(service, router, 'Look into this')
@@ -871,11 +871,11 @@ test('single-thread mode moves a thread to the next connected agent in the model
   service.close()
 })
 
-test('single-thread mode fails the thread once every connected agent failed', async () => {
+test('a General thread fails once every connected agent failed', async () => {
   const { runs, factory } = agentEngines(['cursor', 'codex', 'claude-code'])
   const { service, router, current } = harness([], {
     factory,
-    host: singleThread(['codex', 'claude-code', 'cursor'])
+    host: tiered(['codex', 'claude-code', 'cursor'])
   })
   send(service, router, 'Look into this')
   await waitFor(() => current().status === 'failed', 'the failure')
@@ -887,11 +887,11 @@ test('single-thread mode fails the thread once every connected agent failed', as
   service.close()
 })
 
-test('a failed agent is not replaced after it called a tool, or with threads', async () => {
+test('a failed agent is not replaced after it called a tool, or in Threads', async () => {
   const acted = agentEngines(['cursor'], { tool: true })
   const first = harness([], {
     factory: acted.factory,
-    host: singleThread(['codex', 'cursor'])
+    host: tiered(['codex', 'cursor'])
   })
   send(first.service, first.router, 'Look into this')
   await waitFor(() => first.current().status === 'failed', 'the failure after a tool call')
@@ -902,10 +902,11 @@ test('a failed agent is not replaced after it called a tool, or with threads', a
   const threads = agentEngines(['cursor'])
   const second = harness([], {
     factory: threads.factory,
-    host: singleThread(['codex', 'cursor'], false)
+    manual: true,
+    host: tiered(['codex', 'cursor'])
   })
   send(second.service, second.router, 'Look into this')
-  await waitFor(() => second.current().status === 'failed', 'the failure with threads')
+  await waitFor(() => second.current().status === 'failed', 'the failure in Threads')
   assert.equal(threads.runs.length, 1)
   assert.equal(second.current().engine, 'cursor')
   second.service.close()

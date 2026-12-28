@@ -11,7 +11,9 @@ import {
   defaultFeatureSettings,
   defaultGuide,
   defaultLayoutSettings,
+  legacyThreadMode,
   migrateConnectedAgents,
+  migrateThreadMode,
   projectSchema,
   sessionSchema,
   settingsSchema
@@ -49,7 +51,7 @@ export class OwltoStore {
   settings(): AppSettings {
     const row = this.db.select().from(settingsTable).get()
     return row
-      ? settingsSchema.parse(migrateConnectedAgents(row.value))
+      ? settingsSchema.parse(migrateThreadMode(migrateConnectedAgents(row.value)))
       : {
           executablePath: null,
           agents: defaultAgentConfigs,
@@ -94,6 +96,14 @@ export class OwltoStore {
           // A new install names its assistant from the built-in names; upgrades keep the device name.
           assistant: { ...defaultAssistantSettings, defaultName: 'random' }
         }
+  }
+  /**
+   * The thread mode the saved settings still carry from before the two modes merged: true for
+   * single-thread mode, false for the thread list, null once saved since.
+   */
+  legacyThreadMode(): boolean | null {
+    const row = this.db.select().from(settingsTable).get()
+    return row ? legacyThreadMode(row.value) : null
   }
   saveSettings(value: AppSettings): AppSettings {
     const settings = settingsSchema.parse(value)

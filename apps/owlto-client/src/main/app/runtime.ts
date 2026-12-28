@@ -215,14 +215,17 @@ export { SyncLog } from '@owlto/sdk/core/sync/sync-log.js'
 export { UsageLedger } from '@owlto/sdk/core/usage/ledger.js'
 export { claudeResultUsage, codexCallUsage } from '@owlto/sdk/core/usage/turn-usage.js'
 export {
+  guideSchema,
   layoutSettingsSchema,
+  legacyThreadMode,
   migrateConnectedAgents,
+  migrateThreadMode,
   settingsSchema,
   settingsUpdateSchema
 } from '@owlto/sdk/shared/app.js'
 export { nextAutomationRun, scheduleFromInput } from '@owlto/sdk/shared/automations.js'
 export { browserSettingsSchema, siteHost, siteRuleFor } from '@owlto/sdk/shared/browser-panel.js'
-export { channelsOf, mergedThreads } from '@owlto/sdk/shared/conversation.js'
+export { channelsOf, isOwnThread, mergedThreads } from '@owlto/sdk/shared/conversation.js'
 export { commandReceiptSchema, deviceCommandSchema } from '@owlto/sdk/shared/device.js'
 export { defaultDeviceIcon } from '@owlto/sdk/shared/device-icons.js'
 export { faviconHost } from '@owlto/sdk/shared/favicons.js'

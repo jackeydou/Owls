@@ -285,7 +285,12 @@ export const unknownBatchSchema = z.object({
 
 export const createThreadSchema = z.object({
   /** Where workers run by default; null leaves the Router to name a project per dispatch. */
-  projectId: z.string().min(1).max(200).nullable()
+  projectId: z.string().min(1).max(200).nullable(),
+  /**
+   * A thread the user starts in the sidebar's Threads section. Without it, a thread with no
+   * project is General, so the message goes to the message router.
+   */
+  manual: z.boolean().optional()
 })
 /** How long a channel's name and instructions may be. */
 export const CHANNEL_NAME_LIMIT = 60

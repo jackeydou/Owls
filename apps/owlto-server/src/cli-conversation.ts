@@ -22,26 +22,26 @@ export type Call = <T>(method: string, input?: unknown) => Promise<T>
 /** Subscribes to app events; returns the unsubscribe. */
 export type Listen = (listener: (event: AppEvent) => void) => () => void
 
-/** The two ways the server can talk, as the CLI names them. */
-export type ThreadMode = 'single' | 'threads'
+/** Whether the user's own threads show, as `owlto threads show|hide` names it. */
+export type ThreadsShown = 'show' | 'hide'
 
-export function threadMode(settings: AppSettings): ThreadMode {
-  return settings.features.singleThread ? 'single' : 'threads'
+export function threadsShown(settings: AppSettings): ThreadsShown {
+  return settings.features.hideThreads ? 'hide' : 'show'
 }
 
 /**
- * The settings with single-thread mode set, in the shape the `settings` method accepts: every
+ * The settings with Threads shown or hidden, in the shape the `settings` method accepts: every
  * preference the user edits, without the fields only the host writes.
  */
-export function modeUpdate(settings: AppSettings, mode: ThreadMode): unknown {
+export function threadsUpdate(settings: AppSettings, shown: ThreadsShown): unknown {
   const [editable] = settingsUpdateSchema.options
   return z.object(editable.shape).parse({
     ...settings,
-    features: { ...settings.features, singleThread: mode === 'single' }
+    features: { ...settings.features, hideThreads: shown === 'hide' }
   })
 }
 
-/** This server's conversation, or null when single-thread mode is off or nothing was sent yet. */
+/** This server's General, or null while nothing was sent there yet. */
 export function localInbox(snapshot: AppSnapshot, deviceId: string): Router | null {
   return snapshot.routers.find((r) => r.inbox && !r.channel && r.deviceId === deviceId) ?? null
 }
@@ -97,15 +97,13 @@ export function conversationText(
   return out.join('\n').trimEnd()
 }
 
-/** Loads and prints the conversation's latest `limit` threads. */
+/** Loads and prints General's latest `limit` threads. */
 export async function readConversation(call: Call, limit = MERGED_PAGE): Promise<string> {
   const [snapshot, deviceId] = await Promise.all([
     call<AppSnapshot>('snapshot'),
     call<string>('device-id')
   ])
   const inbox = localInbox(snapshot, deviceId)
-  if (!inbox && threadMode(snapshot.settings) === 'threads')
-    throw new Error('Single-thread mode is off. Turn it on with `owlto mode single`.')
   const { threads } = mergedThreads(snapshot.routers, inbox ?? undefined, limit)
   const lists = await Promise.all(
     threads.map((r) => call<ThreadItem[]>('router-items', { routerId: r.id, after: 0 }))
@@ -131,16 +129,11 @@ export function answerText(text: string, items: ThreadItem[]): string {
 }
 
 /**
- * Sends a message to the conversation and waits until the message router places it: the
+ * Sends a message to General and waits until the message router places it: the
  * thread that got it, or the question it asked instead.
  */
 export async function say(call: Call, listen: Listen, text: string): Promise<Placement> {
-  const snapshot = await call<AppSnapshot>('snapshot')
-  if (threadMode(snapshot.settings) === 'threads')
-    throw new Error(
-      'Single-thread mode is off. Turn it on with `owlto mode single`, or start a thread with `owlto new`.'
-    )
-  // Without a project, the host answers with this device's inbox in single-thread mode.
+  // Without a project, the host answers with this device's inbox, General.
   const inbox = await call<Router>('router-create', { projectId: null })
   const before = await call<ThreadItem[]>('router-items', { routerId: inbox.id, after: 0 })
   const commandId = randomUUID()

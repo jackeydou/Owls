@@ -77,7 +77,11 @@ type State = {
   worker(worker: RouterWorker): void
   threadItems(routerId: string, items: ThreadItem[]): void
   loadItems(routerId: string): Promise<void>
-  createThread(projectId: string | null): Promise<Router | null>
+  /**
+   * Starts a thread. Without a project and `manual` it is the device's General, whose
+   * messages go to the message router; `manual` is a thread of the user's own in Threads.
+   */
+  createThread(projectId: string | null, manual?: boolean): Promise<Router | null>
   /**
    * Starts a channel on a device, null for this Mac; resolves to its inbox, or null after an
    * error. The store holds it only when the window shows that device.
@@ -268,8 +272,10 @@ export const useRouterStore = create<State>((set, get) => {
         itemsLoaded: { ...state.itemsLoaded, [routerId]: true }
       }))
     },
-    createThread: async (projectId) => {
-      const router = await action(() => backend().createThread({ projectId }))
+    createThread: async (projectId, manual = false) => {
+      const router = await action(() =>
+        backend().createThread(manual ? { projectId, manual } : { projectId })
+      )
       if (!router) return null
       get().router(router)
       return router

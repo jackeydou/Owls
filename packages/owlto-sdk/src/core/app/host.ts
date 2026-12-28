@@ -416,12 +416,13 @@ export class OwltoHost {
     return saved
   }
   /**
-   * In single-thread mode a thread without a project is the device's inbox, so the user's next
-   * message, from this Mac, a phone, or another Mac's hand-off, goes to the message router.
+   * A thread without a project is the device's inbox, General, unless the user starts it in
+   * the Threads section: the next message, from this Mac, a phone, or another Mac's
+   * hand-off, goes to the message router.
    */
   createThread(input: CreateThread): Router {
     const router = this.requireRouter()
-    if (!input.projectId && router.singleThread()) return router.inbox()
+    if (!input.projectId && !input.manual) return router.inbox()
     return router.createThread(input)
   }
   threadItems(input: ThreadItemsRequest): ThreadItem[] {

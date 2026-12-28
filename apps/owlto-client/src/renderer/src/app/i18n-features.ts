@@ -3,9 +3,9 @@ export const featuresEn = {
   'features.title': 'Features',
   'features.beta': 'Beta',
   'features.conversation': 'Conversation',
-  'features.singleThread': 'Single thread',
-  'features.singleThreadHelp':
-    'Write everything in one conversation per device. A message router puts each message in the right thread, or asks you when it cannot tell. Threads show as one list, split by a wavy line, and get no AI titles. Pick its agent and model in Settings → Agents → Message router.',
+  'features.hideThreads': 'Hide Threads',
+  'features.hideThreadsHelp':
+    'Removes Threads and its new thread button from the sidebar, so you write only in General and channels, where each message goes to the thread it belongs to. Your threads are kept.',
   'features.memoryPage': 'Show the Memory page',
   'features.memoryPageHelp':
     'Adds Memory to Settings, where you can see and edit what Owlto remembers. Memory works either way.',
@@ -54,9 +54,9 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'features.title': '功能',
   'features.beta': 'Beta',
   'features.conversation': '对话',
-  'features.singleThread': '单 thread 模式',
-  'features.singleThreadHelp':
-    '每台设备只有一个对话。消息路由 agent 会把每条消息放进对的 thread，判断不了时先问你。所有 thread 合成一个列表，用波浪线分开，不再用 AI 生成标题。它的 agent 和模型在 设置 → Agents → 消息路由 里选。',
+  'features.hideThreads': '隐藏「对话」',
+  'features.hideThreadsHelp':
+    '从侧边栏去掉「对话」和新建对话的按钮，只在综合和频道里写，每条消息会自动进入它所属的对话。已有的对话会保留。',
   'features.memoryPage': '显示记忆页面',
   'features.memoryPageHelp':
     '在设置里加上「记忆」，可以查看和编辑 Owlto 记住的内容。关闭时记忆照常工作。',

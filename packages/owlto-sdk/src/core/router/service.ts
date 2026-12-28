@@ -375,6 +375,7 @@ export class RouterService implements TurnProfiles {
       archivedAt: null,
       pinnedAt: null,
       inbox: false,
+      manual: input.manual ?? false,
       channel: null,
       channelId: null,
       channelShown: null,
@@ -433,8 +434,8 @@ export class RouterService implements TurnProfiles {
     }
     if (router.title === null) {
       router.title = titleOf(input.text || attachments.map((a) => a.name).join(', '))
-      // Single-thread mode shows no thread titles, so its tokens go to the message router.
-      if (input.text.trim() && !this.singleThread()) {
+      // General and channels show no thread titles, so their tokens go to the message router.
+      if (input.text.trim() && router.manual) {
         this.pendingTitles.set(router.id, {
           fallback: router.title,
           summarizing: true,
@@ -534,9 +535,16 @@ export class RouterService implements TurnProfiles {
     this.add(router.id, input.commandId, body, false)
   }
 
-  /** Whether the user writes to one conversation per device (Settings → Features). */
-  singleThread(): boolean {
-    return this.host.settings().features.singleThread
+  /**
+   * Moves this device's threads outside General and channels to the Threads section, for a
+   * Mac that listed threads before the two thread modes merged. Runs once, at that upgrade.
+   */
+  markThreadsManual(): void {
+    for (const router of this.routers.values()) {
+      if (router.inbox || router.channelId || router.manual || !this.local(router)) continue
+      router.manual = true
+      router.rev = this.store.saveThread(router, [])
+    }
   }
 
   /** This device's single-thread inbox, made on first use. */
@@ -684,7 +692,7 @@ export class RouterService implements TurnProfiles {
     const named = input.workerId ? [input.workerId] : (input.mentions ?? [])
     const owners = new Set(named.map((id) => this.pool.get(id)?.routerId))
     const owner = owners.size === 1 ? this.routers.get([...owners][0] ?? '') : undefined
-    if (owner && this.local(owner) && !owner.inbox) {
+    if (owner && this.local(owner) && !owner.inbox && !owner.manual) {
       this.put(inbox, { ...item, mirror: true })
       await router?.record(`"${clipLine(input.text)}" → ${owner.id} (named worker)`)
       return this.deliver(owner, input, cards)
@@ -769,13 +777,17 @@ export class RouterService implements TurnProfiles {
     return this.deliver(target, input, cards)
   }
 
-  /** The threads a message may go to: the main conversation's, or one channel's, most recent first. */
+  /**
+   * The threads a message may go to: General's, or one channel's, most recent first. The
+   * user's own threads in Threads are never among them.
+   */
   private placeable(channelId: string | null): Router[] {
     return [...this.routers.values()]
       .filter(
         (r) =>
           this.local(r) &&
           !r.inbox &&
+          !r.manual &&
           !r.archivedAt &&
           r.itemCount > 0 &&
           (r.channelId ?? null) === channelId
@@ -793,15 +805,9 @@ export class RouterService implements TurnProfiles {
     )
   }
 
-  /** Whether a thread's Router sees the user's channels: a main-conversation thread in single-thread mode. */
+  /** Whether a thread's Router sees the user's channels: one outside channels, in General or Threads. */
   private seesChannels(router: Router): boolean {
-    return (
-      this.singleThread() &&
-      !router.inbox &&
-      !router.channelId &&
-      this.local(router) &&
-      this.channels().length > 0
-    )
+    return !router.inbox && !router.channelId && this.local(router) && this.channels().length > 0
   }
 
   private channels(): Router[] {
@@ -2038,14 +2044,14 @@ export class RouterService implements TurnProfiles {
   }
 
   /**
-   * Single-thread mode: moves a thread whose coding agent failed to another connected one,
+   * General and channels: moves a thread whose coding agent failed to another connected one,
    * so the user's one conversation is not stuck behind a broken agent. The next agent is the
    * first connected one in the model tiers the thread's project follows, with that row's
    * model. Each agent is tried once until a batch completes; false when none is left, or
-   * when the thread runs on the Owlto engine.
+   * when the thread is in Threads or runs on the Owlto engine.
    */
   private switchEngine(router: Router): boolean {
-    if (!this.singleThread() || router.engine === 'owlto') return false
+    if (router.manual || router.engine === 'owlto') return false
     const failed = this.failedEngines.get(router.id) ?? new Set<RouterEngineId>()
     this.failedEngines.set(router.id, failed.add(router.engine))
     const project = this.host.projects().find((p) => p.id === router.projectId)

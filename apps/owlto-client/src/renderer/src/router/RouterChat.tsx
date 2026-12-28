@@ -7,7 +7,6 @@ import { useAppStore } from '../app/store'
 import { useDreamingStore, useDreamLocked } from '../memory/dreaming'
 import { useViewingRemote } from '../remote/viewing'
 import { threadTitle, useThreadTitle } from './activity'
-import { useCurrentChannel } from './Channels'
 import { useDraftAttachments } from './DraftAttachments'
 import { threadDraftKey } from './drafts'
 import { FileDropOverlay, useFileDrop } from './FileDrop'
@@ -15,7 +14,7 @@ import { MergedChat } from './MergedChat'
 import { RequestTray } from './RequestTray'
 import { RouterSetupNotice, RouterStarting, useRouterSetup, useStartingAgent } from './RouterSetup'
 import { RouterTimeline } from './RouterTimeline'
-import { useViewedSingleThread } from './single-thread'
+import { useHomeScreen } from './single-thread'
 import { useRouterStore } from './store'
 import { ThreadBar } from './ThreadAgentBar'
 import { ThreadEditor } from './ThreadEditor'
@@ -47,15 +46,14 @@ function DreamButton({ router }: { router: Router }) {
   )
 }
 /**
- * The home screen: the device's one conversation when it runs in single-thread mode, else one
- * thread. It follows the device the window shows, not this Mac's own mode.
+ * The home screen: General or a channel as one merged list, or one of the user's own threads
+ * from Threads. It follows the device the window shows.
  */
 export function RouterChat() {
-  const single = useViewedSingleThread()
-  const channel = useCurrentChannel()
-  if (!single) return <ThreadChat />
+  const screen = useHomeScreen()
+  if (screen.kind === 'thread') return <ThreadChat />
   // Each channel keeps its own list, scroll, and draft.
-  return <MergedChat key={channel?.id ?? 'main'} channel={channel} />
+  return <MergedChat key={screen.channel?.id ?? 'main'} channel={screen.channel} />
 }
 
 /** One thread with its Router, or a new thread's first line. */

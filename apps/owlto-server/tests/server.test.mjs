@@ -312,7 +312,7 @@ test('the CLI reports where the message router put a message, or its question', 
   let listener = null
   const call = async (method, input) => {
     if (method === 'snapshot')
-      return { settings: { features: { singleThread: true } }, routers: [inbox] }
+      return { settings: { features: { hideThreads: false } }, routers: [inbox] }
     if (method === 'router-create') return inbox
     if (method === 'router-items') return [entry(0, { id: 'old', kind: 'user', text: 'old' })]
     if (method === 'router-send') {
@@ -351,7 +351,7 @@ test('the CLI reports where the message router put a message, or its question', 
   assert.equal(sent[1].routerId, 'inbox')
 })
 
-test('single-thread mode from the CLI: one conversation, messages placed in threads', async (t) => {
+test('General from the CLI: one conversation, messages placed in threads', async (t) => {
   const root = tempRoot(t)
   const port = await freePort()
   const daemon = spawn(
@@ -370,10 +370,8 @@ test('single-thread mode from the CLI: one conversation, messages placed in thre
   t.after(() => daemon.kill('SIGKILL'))
   await waitFor(() => existsSync(join(root, 'owlto.sock')))
 
-  assert.equal((await run(root, 'mode')).trim(), 'threads')
-  await assert.rejects(() => run(root, 'say', 'hello'), /Single-thread mode is off/)
-  assert.match(await run(root, 'mode', 'single'), /on/)
-  assert.equal((await run(root, 'mode')).trim(), 'single')
+  // With Threads hidden, `new` without a project writes in General too.
+  assert.match(await run(root, 'threads', 'hide'), /hidden/)
 
   // No agent is connected, so the router's fallback starts a thread, then stays in it.
   const first = await run(root, 'say', 'fix the login bug')
@@ -387,7 +385,11 @@ test('single-thread mode from the CLI: one conversation, messages placed in thre
   assert.ok(conversation.indexOf('> fix the login bug') < conversation.indexOf('> and add a test'))
   assert.match(conversation, new RegExp(id))
 
-  assert.match(await run(root, 'mode', 'threads'), /back/)
+  // Shown again, `new` starts a thread of the user's own, outside General.
+  assert.match(await run(root, 'threads', 'show'), /shown/)
+  const own = (await run(root, 'new', 'a thread of my own')).trim()
+  assert.notEqual(own, id)
+  assert.doesNotMatch(await run(root, 'conversation'), /a thread of my own/)
   await run(root, 'stop')
   await waitFor(() => daemon.exitCode !== null)
 })

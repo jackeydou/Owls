@@ -325,10 +325,13 @@ export type RemoteOverview = {
  */
 export type RemoteSnapshot = Omit<AppSnapshot, 'settings' | 'github'> & {
   /**
-   * Whether the host runs one conversation (single-thread mode), so a client shows it the way
-   * the host does. Missing from an older host, which only has threads.
+   * Whether the host has General, its one conversation: true from every host since the two
+   * thread modes merged. False from an older host that listed only threads, and missing from
+   * one older still; such a host's threads are all its user's own.
    */
   singleThread?: boolean
+  /** Whether the host hides its Threads section. Missing from an older host. */
+  hideThreads?: boolean
 }
 
 /** A file a client sends to the host to attach to a worker message: base64 in JSON. */

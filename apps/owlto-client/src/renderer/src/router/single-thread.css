@@ -102,3 +102,9 @@
   -webkit-app-region: no-drag;
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
 }
+
+/* A pinned thread in Threads: a quiet pin where a busy thread shows its state. */
+.router-thread > .router-thread-pin {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}

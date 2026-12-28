@@ -206,7 +206,8 @@ export function useRouterDraft({
   onSent,
   attachments,
   quotes,
-  draftKey
+  draftKey,
+  manual = false
 }: {
   projectId: string | null
   router: Router | undefined
@@ -224,6 +225,8 @@ export function useRouterDraft({
   quotes?: DraftQuotes
   /** Where the unsent draft is kept, so it survives leaving the page; none keeps nothing. */
   draftKey?: string
+  /** A new thread is one of the user's own in Threads, not one the message router places. */
+  manual?: boolean
 }) {
   const { t } = useTranslation()
   const { createThread, send, sending } = useRouterStore()
@@ -349,7 +352,7 @@ export function useRouterDraft({
     const message = withQuotes(quoted, typed)
     if ((!message && !files.length) || sending || waiting) return
     const chosen = router ? null : (mentioned.find((m) => m.kind === 'project')?.id ?? projectId)
-    const current = router ?? created.current ?? (await createThread(chosen))
+    const current = router ?? created.current ?? (await createThread(chosen, manual))
     if (!current) return
     created.current = router ? null : current
     const cardIds = [...new Set([...cards.map((card) => card.id), ...namedCards])].slice(

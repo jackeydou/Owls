@@ -21,7 +21,6 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useCurrentChannel } from '../router/Channels'
-import { useSingleThread } from '../router/single-thread'
 import { useRouterStore } from '../router/store'
 import { AutomationDialog } from './AutomationDialog'
 import { useScheduleText, useWhen } from './schedule-text'
@@ -123,19 +122,18 @@ function Row({ automation }: { automation: Automation }) {
 }
 
 /**
- * The right sidebar's scheduled tasks. In single-thread mode each channel and the main
- * conversation keep their own list, and the one in view shows; otherwise every task shows.
+ * The right sidebar's scheduled tasks. Each channel and General keep their own list, and the
+ * one in view shows; a thread in Threads shows General's.
  */
 export function ScheduledPane() {
   const { t } = useTranslation()
   const { automations, failed, editing, edit } = useAutomationsStore()
-  const single = useSingleThread()
   const channelId = useCurrentChannel()?.id ?? null
   useEffect(() => {
-    const scope: AutomationScope | undefined = single ? { channelId } : undefined
+    const scope: AutomationScope = { channelId }
     return watchAutomations(scope)
-  }, [single, channelId])
-  const create = () => edit({ kind: 'new', channelId: single ? channelId : null })
+  }, [channelId])
+  const create = () => edit({ kind: 'new', channelId })
   return (
     <section className="router-right-pane scheduled-pane" aria-label={t('automations.title')}>
       <header>
