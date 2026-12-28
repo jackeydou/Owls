@@ -1,12 +1,10 @@
 import type { Router } from '@owlto/sdk/shared/app'
-import type { AssistantIdentity } from '@owlto/sdk/shared/assistant'
 import { CheckIcon, ChevronDownIcon } from '@renderer/components/ui/icons'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/ui/menu'
-import type { TFunction } from 'i18next'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
-import { AssistantAvatar, useAssistant } from './assistant'
+import { DeviceAvatar, useDeviceLook } from './device-look'
 import { useFleetMode } from './fleet'
 import { useRemoteStore } from './store'
 import { useViewingStore, viewingDevice } from './viewing'
@@ -38,7 +36,7 @@ export function NewThreadDevice({ router }: { router?: Router }) {
     ]
   }, [overview, t])
   const currentId = router?.deviceId ?? viewing ?? overview?.deviceId ?? null
-  const currentName = assistantLabel(t, useAssistant(currentId))
+  const currentName = useDeviceLook(currentId).name
   if (!fleet || !overview || choices.length < 2) return null
   const current = choices.find((c) => c.id === currentId) ?? choices[0]
   if (router)
@@ -86,18 +84,9 @@ export function NewThreadDevice({ router }: { router?: Router }) {
 }
 
 function ChoiceIcon({ id, size }: { id: string; size: number }) {
-  const assistant = useAssistant(id)
-  return <AssistantAvatar assistant={assistant} size={size} />
-}
-
-/** A device's assistant by name, with the device it runs on when that differs. */
-function assistantLabel(t: TFunction, assistant: AssistantIdentity): string {
-  return assistant.name === assistant.deviceName
-    ? assistant.name
-    : t('remote.assistantOn', { name: assistant.name, device: assistant.deviceName })
+  return <DeviceAvatar device={useDeviceLook(id)} size={size} />
 }
 
 function ChoiceName({ id }: { id: string }) {
-  const { t } = useTranslation()
-  return <>{assistantLabel(t, useAssistant(id))}</>
+  return <>{useDeviceLook(id).name}</>
 }

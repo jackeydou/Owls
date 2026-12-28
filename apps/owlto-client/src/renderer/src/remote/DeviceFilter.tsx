@@ -3,7 +3,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/u
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { type MouseEvent, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AssistantAvatar, useAssistant } from './assistant'
+import { DeviceAvatar, useDeviceLook } from './device-look'
 import {
   type DeviceThreads,
   type FleetThreadState,
@@ -142,8 +142,8 @@ function FilterButton({
   onToggle: (event: MouseEvent) => void
 }) {
   const { t } = useTranslation()
-  const assistant = useAssistant(device.id)
-  const name = thisMac ? t('remote.thisMacNamed', { name: assistant.name }) : assistant.name
+  const look = useDeviceLook(device.id)
+  const name = thisMac ? t('remote.thisMacNamed', { name: look.name }) : look.name
   const state = !device.online
     ? t('remote.status.offline')
     : device.activity === 'wait'
@@ -164,7 +164,7 @@ function FilterButton({
           data-muted={(filtering && !pressed) || undefined}
           onClick={onToggle}
         >
-          <AssistantAvatar assistant={assistant} size={18} />
+          <DeviceAvatar device={look} size={18} />
           {device.activity ? (
             <i className={`device-filter-dot ${device.activity}`} aria-hidden />
           ) : null}
@@ -176,11 +176,11 @@ function FilterButton({
 }
 
 function HiddenDevice({ device }: { device: FilterDevice }) {
-  const assistant = useAssistant(device.id)
+  const look = useDeviceLook(device.id)
   return (
     <>
-      <AssistantAvatar assistant={assistant} size={16} />
-      <span className="min-w-0 flex-1 truncate">{assistant.name}</span>
+      <DeviceAvatar device={look} size={16} />
+      <span className="min-w-0 flex-1 truncate">{look.name}</span>
     </>
   )
 }

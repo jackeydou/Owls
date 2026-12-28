@@ -1,0 +1,44 @@
+/* The hand-drawn owls carry their own outline and no disc behind them. */
+/* Outranks the round crops that photo avatars get in each view. */
+html:root .owlto-user-avatar[data-avatar="owl"] {
+  border-radius: 0;
+}
+html[data-theme="dark"] :is(.owlto-owl-avatar, .owlto-user-avatar[data-avatar="owl"]) {
+  filter: drop-shadow(0 0 1px #ffedd697);
+}
+
+/* The WebP holds the whole typing motion; reduced motion keeps to its first frame. */
+.owlto-owl-avatar[data-working] {
+  object-fit: contain;
+  object-position: center;
+
+  @media (prefers-reduced-motion: reduce) {
+    content: var(--owl-typing-still);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .owlto-owl-avatar[data-speaker="dreaming"] {
+    animation: owl-doze 3s ease-in-out infinite;
+  }
+  .owlto-owl-waking .owlto-owl-avatar {
+    animation: owl-blink 2.4s steps(1) infinite;
+  }
+}
+@keyframes owl-blink {
+  0%,
+  76% {
+    content: url("../../../../resources/hand-drawn/dreaming.webp");
+  }
+  24%,
+  82%,
+  100% {
+    content: url("../../../../resources/hand-drawn/router.webp");
+  }
+}
+@keyframes owl-doze {
+  50% {
+    translate: 0 -2px;
+    rotate: 6deg;
+  }
+}

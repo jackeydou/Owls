@@ -2,7 +2,7 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// Hand-drawn's painted owls, the desktop's art in `apps/owlto-client/resources/hand-drawn` and
+/// The painted owls, the desktop's art in `apps/owlto-client/resources/hand-drawn` and
 /// `owl-avatars/working/hand-drawn` (copied to `Owlto/HandDrawn`). A head for an owl at rest; a
 /// worker that is running types on its laptop. The art has its own outline and no disc behind it.
 struct HandDrawnOwl: View {

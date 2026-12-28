@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk/core'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
-import { type AssistantIdentity, resolveAssistant } from '../../shared/assistant.js'
+import { type AssistantIdentity, resolveDevice } from '../../shared/assistant.js'
 import { DEVICE_LIST_LIMIT, DEVICE_TEXT_LIMIT } from '../../shared/devices.js'
 import type { MiniappAppearance } from '../../shared/miniapps.js'
 import type { RemoteEvent, RemoteEventEnvelope, RemoteOverview } from '../../shared/remote.js'
@@ -409,15 +409,10 @@ export function createOwltoCore(platform: CorePlatform) {
     changed: (value) => emit({ type: 'profile', profile: value })
   })
   host.attachProfile(profile)
-  const assistant = (): AssistantIdentity => {
-    const settings = store.settings()
-    return resolveAssistant(
-      settings.assistant,
-      store.deviceId,
-      localDeviceName(),
-      settings.language
-    )
-  }
+  const assistant = (): AssistantIdentity =>
+    resolveDevice(store.settings().device, store.deviceId, localDeviceName())
+  /** The name other devices see: the one the user gave this device, or its host name. */
+  const deviceName = (): string => store.settings().device.name ?? localDeviceName()
   host.attachAssistant(assistant)
   const github: GitHubAuth = new GitHubAuth(routerStore, platform.cipher, (account) => {
     emit({ type: 'github-account', account })
@@ -464,6 +459,7 @@ export function createOwltoCore(platform: CorePlatform) {
   })
   host.attachGitHub({ auth: github, workers: workerGitHub, feedback, watcher })
   const remoteService = new RemoteService({
+    deviceName,
     store: new RemoteStore(store.db),
     cipher: platform.cipher,
     deviceId: store.deviceId,
@@ -616,10 +612,7 @@ export function createOwltoCore(platform: CorePlatform) {
               singleThread: true,
               hideThreads: saved.features.hideThreads
             })
-          if (
-            JSON.stringify(saved.assistant) !== JSON.stringify(previous.assistant) ||
-            saved.language !== previous.language
-          )
+          if (JSON.stringify(saved.device) !== JSON.stringify(previous.device))
             emit({ type: 'assistant', assistant: assistant() })
           analytics?.settingsChanged(saved, previous)
           deps.settingsSaved(saved, previous)

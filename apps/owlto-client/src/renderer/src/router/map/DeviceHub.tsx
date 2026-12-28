@@ -10,8 +10,8 @@ import {
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../app/store'
-import { AssistantAvatar, useAssistant } from '../../remote/assistant'
 import { type DeviceIconTarget, deviceColorVar, useDeviceIcon } from '../../remote/device-icon'
+import { DeviceAvatar, useDeviceLook } from '../../remote/device-look'
 import { setDeviceFilter, useDeviceFilter } from '../../remote/fleet'
 import { useRemoteStore } from '../../remote/store'
 
@@ -23,25 +23,16 @@ const targetOf = (deviceId: string): DeviceIconTarget & { deviceId: string } => 
   kind: 'mac'
 })
 
-/** The name a device goes by on the map: its assistant's, with the device when that differs. */
-function useDeviceName(deviceId: string): string {
-  const { t } = useTranslation()
-  const assistant = useAssistant(deviceId)
-  return assistant.name === assistant.deviceName
-    ? assistant.name
-    : t('remote.assistantOn', { name: assistant.name, device: assistant.deviceName })
-}
-
 /**
- * A device's hub between the center and its projects: its assistant. A click opens its
- * options: show only this device (or all again), edit this Mac's assistant, or open the
+ * A device's hub between the center and its projects: its avatar. A click opens its
+ * options: show only this device (or all again), edit this Mac's name and color, or open the
  * device's details in Settings → Devices.
  */
 export function DeviceHub({ node }: { node: DeviceNode }) {
   const { t } = useTranslation()
   const icon = useDeviceIcon(targetOf(node.deviceId))
-  const assistant = useAssistant(node.deviceId)
-  const name = useDeviceName(node.deviceId)
+  const device = useDeviceLook(node.deviceId)
+  const name = device.name
   const filter = useDeviceFilter()
   const only = filter?.length === 1 && filter[0] === node.deviceId
   const showSettings = useAppStore((s) => s.showSettings)
@@ -56,19 +47,19 @@ export function DeviceHub({ node }: { node: DeviceNode }) {
           aria-label={t('remote.map.menu', { name })}
           style={{ '--owl-c': deviceColorVar(icon.color) } as CSSProperties}
         >
-          <AssistantAvatar assistant={assistant} size={40} />
+          <DeviceAvatar device={device} size={40} />
           <i className={node.online ? 'map-hub-dot on' : 'map-hub-dot'} aria-hidden />
         </button>
       </MenuTrigger>
       <MenuContent align="start" className="min-w-[200px]">
         <MenuItem onSelect={() => setDeviceFilter(only ? null : [node.deviceId])}>
-          <AssistantAvatar assistant={assistant} size={16} />
+          <DeviceAvatar device={device} size={16} />
           {t(only ? 'remote.map.all' : 'remote.map.only')}
         </MenuItem>
         {thisMac ? (
           <MenuItem onSelect={() => showSettings('general')}>
             <PencilIcon size={14} />
-            {t('remote.map.editAssistant')}
+            {t('remote.map.editDevice')}
           </MenuItem>
         ) : null}
         <MenuSeparator />
@@ -90,8 +81,8 @@ export function DeviceHub({ node }: { node: DeviceNode }) {
 function Territory({ territory, online }: { territory: MapTerritory; online: boolean }) {
   const { t } = useTranslation()
   const icon = useDeviceIcon(targetOf(territory.device))
-  const assistant = useAssistant(territory.device)
-  const name = useDeviceName(territory.device)
+  const device = useDeviceLook(territory.device)
+  const name = device.name
   return (
     <div
       className={online ? 'map-territory' : 'map-territory offline'}
@@ -105,7 +96,7 @@ function Territory({ territory, online }: { territory: MapTerritory; online: boo
       }
     >
       <span className="map-territory-label">
-        <AssistantAvatar assistant={assistant} size={16} />
+        <DeviceAvatar device={device} size={16} />
         <span>{name}</span>
         {online ? null : <em>{t('remote.map.offline')}</em>}
       </span>

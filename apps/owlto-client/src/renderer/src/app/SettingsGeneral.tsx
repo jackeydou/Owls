@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { UpdatesSettings } from '../updates/SettingsUpdates'
 import { AppLogoSetting } from './AppLogoSetting'
 import { SettingRow } from './SettingRow'
-import { LocalAssistantSettings } from './SettingsAssistant'
+import { LocalDeviceSettings } from './SettingsDevice'
 import { ProfileSettings } from './SettingsProfile'
 import { useAppStore } from './store'
 
@@ -126,8 +126,8 @@ export function GeneralSettingsPane() {
       <h2>{t('general.title')}</h2>
       <h3 className="owlto-settings-heading">{t('profile.title')}</h3>
       <ProfileSettings />
-      <h3 className="owlto-settings-heading">{t('assistant.title')}</h3>
-      <LocalAssistantSettings />
+      <h3 className="owlto-settings-heading">{t('thisDevice.title')}</h3>
+      <LocalDeviceSettings />
       <h3 className="owlto-settings-heading">{t('appearance')}</h3>
       <AppearanceSettings />
       <SettingRow label={t('guide.title')}>

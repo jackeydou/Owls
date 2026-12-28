@@ -60,10 +60,10 @@
   background: var(--color-foreground);
   content: "";
 }
-.device-filter-device[data-offline] .owl-assistant-avatar {
+.device-filter-device[data-offline] .owl-device-avatar {
   opacity: 0.45;
 }
-.device-filter-device[data-muted] .owl-assistant-avatar {
+.device-filter-device[data-muted] .owl-device-avatar {
   filter: grayscale(1);
   opacity: 0.55;
 }

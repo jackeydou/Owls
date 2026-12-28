@@ -11,11 +11,7 @@ import {
 } from './agents.js'
 import type { FeatureFlagKey, FeatureFlagValue } from './analytics.js'
 import type { AppStoreAPI } from './app-store.js'
-import {
-  type AssistantIdentity,
-  assistantSettingsSchema,
-  defaultAssistantSettings
-} from './assistant.js'
+import { type AssistantIdentity, defaultDeviceSettings, deviceSettingsSchema } from './assistant.js'
 import {
   type Attachment,
   type AttachmentPreview,
@@ -567,12 +563,10 @@ export const settingsSchema = z.object({
    */
   deviceIcons: z.record(deviceIdSchema, deviceIconSchema).catch({}).default({}),
   /**
-   * This device's assistant: the name and avatar other devices and the Router know it by.
-   * Added later, so older rows keep the device name until the user names it.
+   * This device: the name other devices and the Router know it by, and its avatar color.
+   * Added later, so older rows keep the host name and default color.
    */
-  assistant: assistantSettingsSchema
-    .catch(defaultAssistantSettings)
-    .default(defaultAssistantSettings)
+  device: deviceSettingsSchema.catch(defaultDeviceSettings).default(defaultDeviceSettings)
 })
 /**
  * The thread mode a settings row was saved with, from before the two modes were merged:

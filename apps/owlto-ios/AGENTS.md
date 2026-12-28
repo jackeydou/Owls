@@ -56,10 +56,9 @@ default).
   `Typography.swift` has JetBrains Mono for small facts and Hand-drawn's Caveat Brush (a TTF
   made from the desktop's `caveat-brush.woff2`), in `Owlto/Fonts` with their Open Font
   License texts, registered at first use.
-  `OwlAvatar.swift` draws the owls from the same SVG path data as
-  `apps/owlto-client/resources/owl-avatars`; in the Hand-drawn skin `HandDrawnOwl.swift` shows
-  the painted owls in `Owlto/HandDrawn` instead, the desktop's art from
-  `resources/hand-drawn` and `resources/owl-avatars/working/hand-drawn`.
+  `OwlAvatar.swift` shows the painted owls through `HandDrawnOwl.swift` in every skin: the
+  art in `Owlto/HandDrawn`, copied from the desktop's `resources/hand-drawn` and
+  `resources/owl-avatars/working/hand-drawn`.
 - Navigation: `RootView` is a `TabView` with the system tab bar hidden. Each tab's first
   page carries its own header (`PageHeader`, and on Threads and Needs You the device chip, `DeviceHead`) and the
   dock (`Dock.swift`, added with `.dock()`, or `.dock { … }` for a message field above it;

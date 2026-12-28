@@ -2348,14 +2348,12 @@ export class RouterService implements TurnProfiles {
       .filter((part) => part)
       .join('\n')
   }
-  /** Who the Router is to the user: this device's assistant, by the name the user gave it. */
+  /** Which device the Router runs on, by the name the user gave it. */
   private identityLine(): string | null {
-    const assistant = this.host.assistant?.()
-    if (!assistant) return null
-    const where =
-      assistant.name === assistant.deviceName ? 'this device' : `the device ${assistant.deviceName}`
+    const device = this.host.assistant?.()
+    if (!device) return null
     return escapeBatch(
-      `You are ${assistant.name}, the user's assistant on ${where}. The user knows you by that name. You work only with the projects, files, and mini apps on this device.`
+      `You run on the device ${device.name}. You work only with the projects, files, and mini apps on this device.`
     )
   }
   /** Whether the Router gets `suggest_device`: collaboration is on and another Mac is known. */

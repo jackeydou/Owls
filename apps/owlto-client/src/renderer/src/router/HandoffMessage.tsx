@@ -4,8 +4,8 @@ import { ActionButton } from '@renderer/components/ui/action-button'
 import { useTranslation } from 'react-i18next'
 import { UIError } from '../app/failures'
 import { useAppStore } from '../app/store'
-import { AssistantAvatar, useAssistant } from '../remote/assistant'
 import { backendFor } from '../remote/backend'
+import { DeviceAvatar, useDeviceLook } from '../remote/device-look'
 import { useRemoteStore } from '../remote/store'
 import { viewingDevice } from '../remote/viewing'
 
@@ -31,9 +31,9 @@ export function HandoffMessage({
     const device = overview.devices.find((d) => d.deviceId === handoff.deviceId)
     return device ? (device.status === 'online' ? 'online' : 'offline') : 'unknown'
   })
-  // The card names the device's assistant; items saved before assistants carry the device name.
-  const assistant = useAssistant(handoff?.deviceId ?? null)
-  const name = status === 'unknown' ? (handoff?.name ?? '') : assistant.name
+  // An unknown device keeps the name the card was saved with.
+  const look = useDeviceLook(handoff?.deviceId ?? null)
+  const name = status === 'unknown' ? (handoff?.name ?? '') : look.name
   const target =
     status === 'unknown' || !handoff
       ? undefined
@@ -60,7 +60,7 @@ export function HandoffMessage({
   return (
     <blockquote className="router-forwarded router-peer">
       <span className="router-peer-head">
-        {status === 'unknown' ? null : <AssistantAvatar assistant={assistant} size={16} />}
+        {status === 'unknown' ? null : <DeviceAvatar device={look} size={16} />}
         {t('handoff.title', { name })}
         {target && !target.online ? (
           <span className="router-peer-status">· {t('handoff.offline')}</span>
