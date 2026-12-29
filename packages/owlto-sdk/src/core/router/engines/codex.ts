@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Failure, SessionItem } from '../../../shared/app.js'
+import type { RouterNative } from '../../../shared/router.js'
 import { toFailure } from '../../app/errors.js'
 import { record, recordSchema, safeText, string } from '../../app/values.js'
 import { CodexClient } from '../../codex/client.js'
@@ -204,7 +205,10 @@ export type CodexEngineOptions = {
   /** Identifies the user's own instructions; null or absent for the defaults. */
   customInstructions?: string | null
   tools: RouterTool[]
-  /** Current worker summary, for a thread that had to be started over. */
+  /**
+   * What the batches told the lost thread (workers, projects, channel, memory), for a thread
+   * that had to be started over.
+   */
   state: () => string
   /** Starts threads Codex does not keep, so they stay out of the user's thread list. */
   ephemeral?: boolean
@@ -222,6 +226,22 @@ type Turn = {
   texts: Map<string, string>
   stopping: boolean
   done: (outcome: Omit<RouterBatchOutcome, 'native'>) => void
+}
+
+/**
+ * The Codex thread a batch continues, or null when it starts a new one: Codex fixes the
+ * instructions at thread start, so a thread that started with others is not used again.
+ */
+export function codexThread(
+  native: RouterNative | null,
+  promptVersion: number,
+  custom: string | null
+): string | null {
+  return native?.engine === 'codex' &&
+    native.promptVersion === promptVersion &&
+    (native.custom ?? null) === custom
+    ? native.threadId
+    : null
 }
 
 /**
@@ -243,12 +263,10 @@ export class CodexEngine implements RouterEngine {
     if (this.turn) throw new Error('A Router batch is already running.')
     const { options } = this
     const custom = options.customInstructions ?? null
-    const previous =
-      input.native?.engine === 'codex' &&
-      input.native.promptVersion === options.promptVersion &&
-      (input.native.custom ?? null) === custom
-        ? input.native.threadId
-        : null
+    const previous = codexThread(input.native, options.promptVersion, custom)
+    // The thread to go on with after a failure: a new one counts only once it took the batch,
+    // or the next batch would leave out what this thread never read.
+    let reached = previous
     const native = (threadId: string | null) =>
       ({
         engine: 'codex',
@@ -323,13 +341,14 @@ export class CodexEngine implements RouterEngine {
           ...(options.model ? { model: options.model } : {})
         })
       )
+      reached = threadId
       if (turn) {
         turn.turnId ??= string(record(started.turn).id) || null
         if (turn.stopping) void this.interrupt(client, turn)
       }
       return { ...(await outcome), native: native(threadId) }
     } catch (error) {
-      return { status: 'failed', error: failure(error), native: native(this.threadId ?? previous) }
+      return { status: 'failed', error: failure(error), native: native(reached) }
     } finally {
       release()
       this.turn = null

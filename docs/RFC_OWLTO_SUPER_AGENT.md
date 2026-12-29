@@ -782,8 +782,9 @@ worktree Worker 的角色说明从「不要 push」改为「除非任务要求�
   `worker_stopped`，但不主动发起批次，事件随用户的下一条消息或下一条 Worker 事件发送，避免
   启动时产生模型请求。`queued` 的 Worker 在重启后重新排队，对应 agent 连接就绪时启动。
 - 切换引擎、原生会话丢失或 Codex 提示版本变化：新引擎从新会话开始，第一批次注入一段确定性的
-  状态摘要（活跃 Worker 按 `workerId` 排序，加上每个 Worker 最近一次汇报）。Router 视图中的
-  对话记录不受影响，因为它由 Owlto 保存。
+  状态摘要（活跃 Worker 按 `workerId` 排序，加上每个 Worker 最近一次汇报），以及频道说明和 Memory。
+  同一个原生会话继续时不重复这些内容，只补发变化的项目列表和频道说明。Codex 线程在 `thread/resume`
+  时才发现丢失的，由引擎把同样的内容加在批次前面。Router 视图中的对话记录不受影响，因为它由 Owlto 保存。
 
 ## 13. 失败处理
 

@@ -34,7 +34,10 @@ export type EngineRequest = {
   settings: RouterSettings
   tools: RouterTool[]
   history: unknown[]
+  /** Current worker summary, for a context that was trimmed or started over. */
   state: () => string
+  /** Everything the batches told a session so far, for one that was lost and starts over. */
+  restart: () => string
   persist: (batchId: string, messages: AgentMessage[]) => void
 }
 export type EngineFactory = (request: EngineRequest) => RouterEngine | Failure
@@ -117,7 +120,7 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
         promptVersion: ROUTER_PROMPT_VERSION,
         customInstructions: instructions.custom,
         tools: request.tools,
-        state: request.state
+        state: request.restart
       })
     }
     if (isAcpRouterEngine(engine)) {
