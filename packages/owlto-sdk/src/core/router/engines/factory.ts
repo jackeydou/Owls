@@ -146,7 +146,7 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
         customInstructions: instructions.custom,
         toolsEndpoint: acp.tools.serve(request.router.id, request.tools),
         toolNames: request.tools.map((tool) => tool.name),
-        state: request.state
+        state: request.restart
       })
     }
     const owlto = settings.owlto

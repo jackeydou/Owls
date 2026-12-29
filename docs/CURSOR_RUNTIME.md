@@ -126,15 +126,24 @@ with a message that says so.
   otherwise at the top of a new session's first prompt. The session is tied to
   the instructions and `ROUTER_PROMPT_VERSION`, like a Codex thread; when they
   change, or the agent lost the session, a new session starts and the batch
-  opens with the current worker summary.
+  opens with the current worker summary, projects, channel instructions, and
+  memory. A session that goes on gets none of them again unless the projects or
+  channel instructions changed.
+- A new session counts only once it took its first prompt: the turn ended other
+  than by `refusal` (ACP leaves a refused prompt out of the history), or it broke
+  off after the agent had started to work. Otherwise the next batch starts over
+  with the whole context.
 - Isolation is weaker than Claude Code's: ACP has no way to turn the agent's
   own tools off. Owlto approves only permission requests for Router tools and
   refuses every other one (edits, commands); a tool call is matched to a Router
   tool by a whole tool name in its title.
 - The session runs in the agent's default mode (`agent` for Cursor, `default`
   for Antigravity), not a read-only mode, so MCP tools stay available.
-- Not yet verified with the real Cursor or Antigravity CLI: whether each
-  advertises HTTP MCP servers over ACP, and how each titles MCP tool calls.
+- Verified with Antigravity CLI 1.6.5: it advertises HTTP MCP servers over ACP,
+  goes on with a loaded session, and answers `session/load` for an unknown
+  session with an error.
+- Not yet verified: whether the real Cursor CLI advertises HTTP MCP servers over
+  ACP, and how either CLI titles MCP tool calls.
 
 ## Update reminder
 

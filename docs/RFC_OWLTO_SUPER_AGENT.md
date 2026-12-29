@@ -257,7 +257,7 @@ Owlto 引擎转成 JSON Schema 的 `AgentTool`，Claude Code 把完整的 zod �
 Router 的系统提示是代码中的常量，带版本号 `ROUTER_PROMPT_VERSION`，三种引擎共用。Owlto 引擎
 每次请求由 Owlto 重建上下文，Claude Code 引擎每个 query 重新传入系统提示，所以版本变化后从
 下一批次起生效；Codex 引擎的 `developerInstructions` 在 `thread/start` 时确定，版本变化时新建
-thread 并注入状态摘要（第 12 节）。版本号记录在批次上，便于排查行为变化。提示要点：
+thread 并注入状态摘要（第 12 节），Cursor 和 Antigravity 的会话同样如此。版本号记录在批次上，便于排查行为变化。提示要点：
 
 1. 你是协调者。所有需要读写代码、执行命令或查资料的工作都交给 `dispatch_task`；
    自己只做拆分、跟进和向用户汇总。
@@ -781,10 +781,11 @@ worktree Worker 的角色说明从「不要 push」改为「除非任务要求�
   `worker_stopped` 或 `worker_failed` 事件。重启时仍在运行的 Worker 记为 `stopped` 并写入
   `worker_stopped`，但不主动发起批次，事件随用户的下一条消息或下一条 Worker 事件发送，避免
   启动时产生模型请求。`queued` 的 Worker 在重启后重新排队，对应 agent 连接就绪时启动。
-- 切换引擎、原生会话丢失或 Codex 提示版本变化：新引擎从新会话开始，第一批次注入一段确定性的
+- 切换引擎、原生会话丢失，或 Codex、Cursor、Antigravity 的提示版本或自定义指令变化：新引擎从新会话开始，第一批次注入一段确定性的
   状态摘要（活跃 Worker 按 `workerId` 排序，加上每个 Worker 最近一次汇报），以及频道说明和 Memory。
-  同一个原生会话继续时不重复这些内容，只补发变化的项目列表和频道说明。Codex 线程在 `thread/resume`
-  时才发现丢失的，由引擎把同样的内容加在批次前面。Router 视图中的对话记录不受影响，因为它由 Owlto 保存。
+  同一个原生会话继续时不重复这些内容，只补发变化的项目列表和频道说明。Codex 线程在 `thread/resume`、
+  Cursor 和 Antigravity 会话在 `session/load` 时才发现丢失的，由引擎把同样的内容加在批次前面。新会话的
+  首轮没能启动时不算读过，下一批次再发一次。Router 视图中的对话记录不受影响，因为它由 Owlto 保存。
 
 ## 13. 失败处理
 

@@ -84,6 +84,7 @@ import { readChannelTool, sendToChannelTool, updateChannelTool } from './channel
 import type { RouterCredentials } from './credentials.js'
 import { type RouterDevices, renderDevices, suggestDeviceTool } from './devices.js'
 import type { RouterBatchOutcome, RouterEngine, RouterSink } from './engine.js'
+import { acpSession } from './engines/acp.js'
 import { codexThread } from './engines/codex.js'
 import { type EngineFactory, routerInstructions } from './engines/factory.js'
 import { builtinRouterModels, catalog, OWLTO_PROVIDERS } from './engines/owlto-models.js'
@@ -2062,18 +2063,18 @@ export class RouterService implements TurnProfiles {
   /**
    * True when the engine starts a context that has not seen this Router's
    * history: after an engine switch, when the agent has no session to resume, or
-   * when Codex starts a new thread for changed instructions. The batch then opens
-   * with the current worker summary (RFC 12).
+   * when Codex, Cursor, or Antigravity starts a new one for changed instructions.
+   * The batch then opens with the current worker summary (RFC 12).
    */
   private needsState(router: Router, engine: RouterEngineId, history: boolean): boolean {
     const native = router.native
     if (!history) return false
     if (engine === 'owlto') return native !== null && native.engine !== 'owlto'
-    if (engine === 'codex') {
-      const { custom } = routerInstructions(this.host.settings().router)
-      return codexThread(native, ROUTER_PROMPT_VERSION, custom) === null
-    }
-    return !(native?.engine === engine && 'sessionId' in native && native.sessionId)
+    if (engine === 'claude-code') return !(native?.engine === engine && native.sessionId)
+    const { custom } = routerInstructions(this.host.settings().router)
+    return engine === 'codex'
+      ? codexThread(native, ROUTER_PROMPT_VERSION, custom) === null
+      : acpSession(native, engine, ROUTER_PROMPT_VERSION, custom) === null
   }
 
   /** True once an engine has run for this thread or it has workers. */

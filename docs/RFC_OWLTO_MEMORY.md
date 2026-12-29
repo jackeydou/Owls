@@ -269,7 +269,7 @@ type MemoryOp =
 
 ### 6.1 启动注入
 
-新 thread 的第一个批次，以及需要状态摘要的批次（换引擎、原生会话无法恢复、Codex 因指令变化换新线程，见 `needsState`），
+新 thread 的第一个批次，以及需要状态摘要的批次（换引擎、原生会话无法恢复、Codex、Cursor、Antigravity 因指令变化换新会话，见 `needsState`），
 在 `Current workers` 和 `Projects` 之后加一段：
 
 ```text

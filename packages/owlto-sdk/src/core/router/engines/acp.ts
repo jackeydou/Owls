@@ -1,5 +1,5 @@
 import type { Failure, SessionItem } from '../../../shared/app.js'
-import type { RouterNative } from '../../../shared/router.js'
+import type { AcpRouterEngineId, RouterNative } from '../../../shared/router.js'
 import type { AcpAgent } from '../../acp/agent.js'
 import { AcpConnection, AcpReplyError, METHOD_NOT_FOUND } from '../../acp/connection.js'
 import { chooseOption, mergeToolCall, type ToolState } from '../../acp/normalize.js'
@@ -35,7 +35,10 @@ export type AcpRouterEngineOptions = {
   toolsEndpoint: () => Promise<string>
   /** The Router tool names, to tell the agent's calls to them apart from its own tools. */
   toolNames: string[]
-  /** Current worker summary, for a session that had to be started over. */
+  /**
+   * What the batches told the lost session (workers, projects, channel, memory), for a session
+   * that had to be started over.
+   */
   state: () => string
 }
 
@@ -52,6 +55,23 @@ type Run = {
   items: { items: SessionItem[] }
   sent: Map<string, string>
   sink: RouterSink
+}
+
+/**
+ * The session a batch continues, or null when it starts a new one: a session reads the
+ * instructions when it starts, so one that started with others is not used again.
+ */
+export function acpSession(
+  native: RouterNative | null,
+  engine: AcpRouterEngineId,
+  promptVersion: number,
+  custom: string | null
+): string | null {
+  return native?.engine === engine &&
+    native.promptVersion === promptVersion &&
+    (native.custom ?? null) === custom
+    ? native.sessionId
+    : null
 }
 
 /**
@@ -74,12 +94,7 @@ export class AcpRouterEngine implements RouterEngine {
     const { agent } = options
     const engine = agent.provider
     const custom = options.customInstructions
-    const previous =
-      input.native?.engine === engine &&
-      input.native.promptVersion === options.promptVersion &&
-      (input.native.custom ?? null) === custom
-        ? input.native.sessionId
-        : null
+    const previous = acpSession(input.native, engine, options.promptVersion, custom)
     const native = (sessionId: string | null): RouterNative => ({
       engine,
       sessionId,
@@ -109,7 +124,6 @@ export class AcpRouterEngine implements RouterEngine {
     this.run_ = run
     let stopReason: string | null = null
     let error: Failure | null = null
-    let sessionId = previous
     try {
       connection.start(options.executable, agent.args({ model: options.model }), options.cwd)
       const init = await initializeAgent(connection, agent)
@@ -131,14 +145,13 @@ export class AcpRouterEngine implements RouterEngine {
           : {})
       }
       const opened = await this.openSession(run, init, base, previous)
-      sessionId = run.sessionId
       await configureSession(connection, run.sessionId, agent, opened.result, {
         permission: 'workspace-write',
         model: options.model,
         // The Router keeps the agent's default thinking level.
         effort: null
       })
-      if (run.stopping) return { status: 'interrupted', error: null, native: native(sessionId) }
+      if (run.stopping) return { status: 'interrupted', error: null, native: native(previous) }
       const { images, rest } = await splitAttachments(
         input.attachments,
         init.agentCapabilities.promptCapabilities.image ? ACP_IMAGE_MAX_BYTES : null
@@ -209,7 +222,13 @@ export class AcpRouterEngine implements RouterEngine {
         stopReason === 'refusal'
           ? { code: 'native_error', message: `${agent.label} refused this request.` }
           : { code: agent.codes.disconnected, message: '' }
-    return { status, error: status === 'failed' ? error : null, native: native(sessionId) }
+    return {
+      status,
+      error: status === 'failed' ? error : null,
+      // A new session counts only once it took the batch, or the next batch would leave out
+      // what this session never read.
+      native: native(tookPrompt(run, stopReason) ? run.sessionId : previous)
+    }
   }
 
   /** ACP has no way to add a message to a running turn, so the service queues it. */
@@ -324,6 +343,15 @@ export class AcpRouterEngine implements RouterEngine {
       run.sink.item(final)
     }
   }
+}
+
+/**
+ * Whether the session's history now holds the batch. The agent says so by ending the turn, or,
+ * when the turn broke off, by having worked on it. ACP leaves a refused prompt out of the history.
+ */
+function tookPrompt(run: Run, stopReason: string | null): boolean {
+  if (stopReason !== null) return stopReason !== 'refusal'
+  return run.items.items.length > 0 || run.view.tools.size > 0
 }
 
 function routerItem(raw: SessionItem, run: Run, toolNames: string[]): SessionItem | null {
