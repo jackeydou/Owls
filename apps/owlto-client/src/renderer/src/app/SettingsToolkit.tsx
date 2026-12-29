@@ -14,7 +14,6 @@ import {
   ChevronDownIcon,
   EllipsisIcon,
   FolderOpenIcon,
-  NetworkIcon,
   PencilIcon,
   PlusIcon,
   SparklesIcon,
@@ -30,6 +29,7 @@ import {
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentIcon } from '../router/AgentIcon'
+import { McpIcon } from './McpIcon'
 import { useReadyAgents } from './SettingsAgents'
 import { SettingsTabs } from './SettingsTabs'
 import { useAppStore } from './store'
@@ -125,7 +125,7 @@ function ToolkitTable({
             <li key={row.id} className="owlto-toolkit-columns" style={columns(agents.length)}>
               <span className="owlto-toolkit-name">
                 <span className="owlto-toolkit-glyph" aria-hidden="true">
-                  {kind === 'skill' ? <SparklesIcon size={15} /> : <NetworkIcon size={15} />}
+                  {kind === 'skill' ? <SparklesIcon size={15} /> : <McpIcon size={15} />}
                 </span>
                 <span>
                   <strong>{row.name}</strong>
@@ -339,7 +339,7 @@ export function ToolkitSettingsPane() {
         label={t('toolkit.title')}
         tabs={[
           { id: 'skill', label: t('toolkit.skills'), icon: <SparklesIcon size={15} /> },
-          { id: 'mcp', label: t('toolkit.mcp'), icon: <NetworkIcon size={15} /> }
+          { id: 'mcp', label: t('toolkit.mcp'), icon: <McpIcon size={15} /> }
         ]}
         current={tab}
         onSelect={setTab}
