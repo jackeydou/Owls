@@ -79,6 +79,27 @@ with their version, language, description, running count and last
 `workflows.remove` (`packages/owlto-sdk/src/core/workflows/ipc.ts`) and refreshes on
 `owlto:workflows-changed`, which the engine's `changed` callback sends at most every 500 ms.
 
+## Asking agents from a script
+
+Owlto-only (Cloudflare has no equivalent): `claude()`, `codex()`, `grok()` (alias `cursor()`),
+`antigravity()` (alias `agy()`) and `agent(name, options)` from `owlto:workflows`.
+Options: `prompt`, `outputSchema` (JSON Schema), `instructions`, `model`, `timeout`.
+
+- The runner refuses a call outside a `step.do` callback (`NonRetryableError`), so every
+  answer is stored and replays never ask again. The default timeout is what is left of the
+  step's own timeout.
+- The worker thread sends `{ type: 'agent' }` to the executor, which calls the engine's
+  `agents` runner with an `AbortSignal` that fires on timeout or when the run stops
+  (terminate, pause, quit); the answer comes back as `agentReply`.
+- In Owlto hosts the runner is `workflowAgentRunner` (`packages/owlto-sdk/src/core/workflows/agents.ts`):
+  one ephemeral turn on that agent (`ephemeralEngineFactory`, cwd
+  `<dataRoot>/workflows/agents`) with `WORKFLOW_AGENT_INSTRUCTIONS` and no tools, plus the
+  shared `answer` tool (`router/answer-tool.ts`, also used by mini apps' `owlto.ai.json`)
+  when there is an output schema. Usage is recorded with role `workflow`.
+- A missing connection is an ordinary (retried) error; a schema Owlto cannot read is not
+  retried. Grok Build and Antigravity keep their sessions in that folder, as ACP has no
+  ephemeral option.
+
 ## Not built yet
 
 - Starting, pausing or stopping runs from the tab, and a run's step-by-step view.

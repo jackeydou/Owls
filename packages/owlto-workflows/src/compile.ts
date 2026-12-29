@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { join } from 'node:path'
 import { SDK_GLOBAL } from './protocol.js'
@@ -17,6 +17,13 @@ const sdk = globalThis[Symbol.for(${JSON.stringify(SDK_GLOBAL)})]
 if (!sdk) throw new Error('Workflow scripts run only inside the Owlto workflow runner.')
 export const WorkflowEntrypoint = sdk.WorkflowEntrypoint
 export const NonRetryableError = sdk.NonRetryableError
+export const agent = sdk.agent
+export const claude = sdk.claude
+export const codex = sdk.codex
+export const grok = sdk.grok
+export const cursor = sdk.cursor
+export const antigravity = sdk.antigravity
+export const agy = sdk.agy
 `
 
 export const sourceHash = (language: WorkflowLanguage, source: string) =>
@@ -59,7 +66,8 @@ export function buildWorkflow(
 ): string {
   mkdirSync(buildDir, { recursive: true })
   const shim = join(buildDir, SHIM_FILE)
-  if (!existsSync(shim)) writeAtomic(shim, SHIM)
+  // Rewritten when an update adds exports, since every build imports the one shim.
+  if (!existsSync(shim) || readFileSync(shim, 'utf8') !== SHIM) writeAtomic(shim, SHIM)
   const file = join(buildDir, `${input.hash}.mjs`)
   if (!existsSync(file)) writeAtomic(file, compileWorkflow(input.language, input.source))
   return file

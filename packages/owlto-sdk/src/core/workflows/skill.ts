@@ -5,7 +5,7 @@ export const WORKFLOWS_SKILL_NAME = 'owlto-workflows'
 
 const SKILL_MD = `---
 name: owlto-workflows
-description: Write, save and run Owlto workflows, durable JS/TS scripts in Cloudflare Workflows syntax that any agent can run again later. Use when the user wants a repeatable or long-running multi-step job (a weekly report, a check that waits hours, a flow that waits for an approval), says "make this reusable", or asks to run, change, or follow a saved workflow. Only inside Owlto, when the save_workflow / run_workflow tools are available.
+description: Write, save and run Owlto workflows, durable JS/TS scripts in Cloudflare Workflows syntax that any agent can run again later, and that can ask Claude, Codex, Grok Build or Antigravity to process data mid-script. Use when the user wants a repeatable or long-running multi-step job (a weekly report, a check that waits hours, a flow that waits for an approval), says "make this reusable", or asks to run, change, or follow a saved workflow. Only inside Owlto, when the save_workflow / run_workflow tools are available.
 ---
 
 # Owlto workflows
@@ -73,6 +73,44 @@ export class WeeklyDigest extends WorkflowEntrypoint<{}, Params> {
   \`send_event\` with that type (default timeout 24 hours) and returns \`{ payload, timestamp, type }\`.
 - Durations are milliseconds or text: "30 seconds", "10 minutes", "2 hours", "1 day".
 
+## Asking an agent from the script
+
+\`claude()\`, \`codex()\`, \`grok()\` (also \`cursor()\`) and \`antigravity()\` (also
+\`agy()\`) hand data to one of the user's own coding agents and return its answer to the
+code, so a workflow can summarize, classify, extract or rewrite text between ordinary steps.
+
+\`\`\`ts
+import { claude, WorkflowEntrypoint } from 'owlto:workflows'
+
+const ticket = await step.do('classify', () =>
+  claude<{ label: 'bug' | 'question' | 'feature'; summary: string }>({
+    prompt: \`Classify this support ticket and summarize it in one sentence:\\n\\n\${text}\`,
+    outputSchema: {
+      type: 'object',
+      properties: {
+        label: { type: 'string', enum: ['bug', 'question', 'feature'] },
+        summary: { type: 'string' }
+      },
+      required: ['label', 'summary']
+    },
+    instructions: 'Answer in English.',
+    model: 'claude-sonnet-5-6',
+    timeout: '5 minutes'
+  })
+)
+\`\`\`
+
+- Options: \`prompt\` (required; put the data in it), \`outputSchema\` (a JSON Schema; the
+  call then returns a value Owlto checked against it, and the agent fixes a wrong one),
+  \`instructions\` (like a system prompt), \`model\` (that agent's model id; its default
+  otherwise), \`timeout\` (default: the rest of the step's timeout).
+- Without \`outputSchema\` it returns the agent's text.
+- Call it **inside \`step.do\`**, one agent call per step: the answer is stored, replays do
+  not ask again, and the step's retries cover a failed call. Outside a step it fails.
+- The agent only answers. It uses no tools and cannot read files or the web, so give it
+  everything it needs in the prompt, and do the fetching and writing in your own steps.
+- An agent the user has not connected in Owlto fails the step (and its retries).
+
 ## Rules that matter
 
 1. **Replay.** After every sleep, wait, long retry or restart, \`run()\` starts again from
@@ -89,7 +127,9 @@ export class WeeklyDigest extends WorkflowEntrypoint<{}, Params> {
 5. **Full access.** A script runs as plain Node with the user's access, whatever your own
    permission is. Write only what the user asked for; never delete or overwrite their
    files unless that is the job, and never put secrets in the script or its params.
-6. \`console.log\` lines show in the run's log (\`workflow_runs\` with a run id).
+6. An agent call costs the user's agent usage; ask only what the job needs, and never
+   call one in a loop over many items without the user agreeing to it.
+7. \`console.log\` lines show in the run's log (\`workflow_runs\` with a run id).
 
 ## How to work
 

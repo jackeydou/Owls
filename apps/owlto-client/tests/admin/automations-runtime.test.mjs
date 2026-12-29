@@ -16,7 +16,8 @@ const {
   RouterCredentials,
   RouterService,
   scheduleFromInput,
-  WorkflowService
+  WorkflowService,
+  workflowAgentRunner
 } = require('../../out/main/app/runtime.js')
 
 const local = (...parts) => new Date(...parts)
@@ -887,4 +888,87 @@ export class Double extends WorkflowEntrypoint<{}, { n: number }> {
   await waitFor(() => runs.length === 2, 'the workflow result batch')
   assert.match(runs[1].text, /workflow_run · [0-9a-f-]+ · .* · double · complete/)
   assert.match(runs[1].text, /"output":42/)
+})
+
+test("a workflow's agent calls run one turn on the user's agent and return text or the schema's value", async () => {
+  const requests = []
+  const usage = []
+  const engine = (request) => {
+    requests.push(request)
+    if (request.provider === 'antigravity')
+      return { code: 'antigravity_not_connected', message: '' }
+    return {
+      async run(input, sink) {
+        sink.usage({ input: 3, output: 2, cacheRead: 0, cacheWrite: 0, costUsd: null, model: null })
+        const answer = request.tools.find((tool) => tool.name === 'answer')
+        if (answer) {
+          await assert.rejects(answer.execute({ value: { label: 7 } }), /Invalid answer/)
+          await answer.execute({ value: { label: 'bug' } })
+        } else
+          sink.item({
+            id: 'a',
+            kind: 'assistant',
+            status: 'completed',
+            text: ` echo: ${input.text.split('\n').at(-1)} `,
+            detail: '',
+            turnId: input.batchId
+          })
+        return { status: 'completed', error: null, native: null }
+      },
+      steer: async () => 'not_running',
+      abort() {}
+    }
+  }
+  const run = workflowAgentRunner({ engine, recordUsage: (entry) => usage.push(entry) })
+  const base = {
+    instructions: null,
+    model: null,
+    timeoutMs: 60_000,
+    instanceId: 'i',
+    workflowName: 'triage'
+  }
+  const signal = new AbortController().signal
+  assert.equal(
+    await run({ ...base, agent: 'claude', prompt: 'hi', outputSchema: null }, signal),
+    'echo: hi'
+  )
+  assert.deepEqual(
+    await run(
+      {
+        ...base,
+        agent: 'grok',
+        model: 'grok-4',
+        prompt: 'label it',
+        outputSchema: {
+          type: 'object',
+          properties: { label: { type: 'string' } },
+          required: ['label']
+        }
+      },
+      signal
+    ),
+    { label: 'bug' }
+  )
+  assert.deepEqual(
+    requests.map((r) => [r.provider, r.model, r.tools.map((t) => t.name)]),
+    [
+      ['claude-code', null, []],
+      ['cursor', 'grok-4', ['answer']]
+    ]
+  )
+  assert.deepEqual(
+    usage.map((u) => [u.agent, u.role]),
+    [
+      ['claude-code', 'workflow'],
+      ['cursor', 'workflow']
+    ]
+  )
+  await assert.rejects(
+    run({ ...base, agent: 'antigravity', prompt: 'hi', outputSchema: null }, signal),
+    /Antigravity is not connected/
+  )
+  await assert.rejects(
+    run({ ...base, agent: 'codex', prompt: 'hi', outputSchema: { type: 'nonsense' } }, signal),
+    { name: 'NonRetryableError' }
+  )
 })

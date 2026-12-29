@@ -7,6 +7,7 @@ import {
   type InstanceDetail,
   type InstanceSummary,
   isFinished,
+  type WorkflowAgentRunner,
   type WorkflowChange,
   type WorkflowDefinition,
   type WorkflowLanguage,
@@ -27,6 +28,8 @@ export type WorkflowEngineOptions = {
   changed?: (change: WorkflowChange) => void
   /** Told once when a run ends on its own, complete or errored; not for terminate. */
   settled?: (instance: InstanceSummary) => void
+  /** Answers scripts' `claude()`, `codex()`, `grok()` and `antigravity()` calls. */
+  agents?: WorkflowAgentRunner
 }
 
 export const WORKFLOW_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/
@@ -394,7 +397,9 @@ export class WorkflowEngine {
         runnerEntry: this.options.runnerEntry,
         now: this.now,
         inlineWaitMs: this.inlineWaitMs,
-        changed: () => this.notify(id)
+        changed: () => this.notify(id),
+        agents: this.options.agents ?? null,
+        workflowName: row.workflow
       },
       id,
       run

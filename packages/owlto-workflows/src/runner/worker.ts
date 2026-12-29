@@ -5,16 +5,28 @@
  * globals never leak into another run and a stuck script can be terminated.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { format } from 'node:util'
 import { parentPort } from 'node:worker_threads'
 import {
+  type AgentOptions,
+  agent,
+  agy,
+  antigravity,
   backoffMs,
+  claude,
+  codex,
+  cursor,
   DEFAULT_STEP_CONFIG,
   durationMs,
+  grok,
   NonRetryableError,
   type ResolvedStepConfig,
+  WORKFLOW_AGENT_HOOK,
+  WORKFLOW_AGENT_NAMES,
   WORKFLOW_ENTRYPOINT_BRAND,
+  type WorkflowAgentName,
   WorkflowEntrypoint,
   type WorkflowEvent,
   type WorkflowStep,
@@ -22,6 +34,9 @@ import {
   type WorkflowStepContext
 } from '@owlto/workflows-sdk'
 import {
+  AGENT_SCHEMA_BYTES,
+  AGENT_TEXT_LIMIT,
+  type AgentReply,
   type CallReply,
   type HostMessage,
   type RunnerCall,
@@ -40,7 +55,14 @@ const post = (message: WorkerMessage) => port.postMessage(message)
 
 ;(globalThis as Record<symbol, unknown>)[Symbol.for(SDK_GLOBAL)] = {
   WorkflowEntrypoint,
-  NonRetryableError
+  NonRetryableError,
+  agent,
+  claude,
+  codex,
+  grok,
+  cursor,
+  antigravity,
+  agy
 }
 
 // What a script prints becomes the instance's log.
@@ -194,8 +216,9 @@ const step: WorkflowStep = {
         config
       }
       try {
+        const deadline = Date.now() + durationMs(config.timeout)
         const value = await withTimeout(
-          Promise.resolve().then(() => callback(context)),
+          Promise.resolve().then(() => insideStep.run({ name, deadline }, () => callback(context))),
           durationMs(config.timeout),
           name
         )
@@ -242,6 +265,79 @@ const step: WorkflowStep = {
     return { payload: value.payload, timestamp: new Date(value.timestamp), type: value.type }
   }
 } as WorkflowStep
+
+/** The `step.do` callback running now, so agent calls can refuse to run outside one. */
+const insideStep = new AsyncLocalStorage<{ name: string; deadline: number }>()
+
+/** Agent calls waiting for the host, by id. */
+const agentCalls = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>()
+
+function askAgent(name: WorkflowAgentName, options: AgentOptions): Promise<unknown> {
+  const current = insideStep.getStore()
+  if (!current)
+    return Promise.reject(
+      new NonRetryableError(
+        `Call ${name}() inside step.do, so its answer is stored and a replay does not ask again.`
+      )
+    )
+  if (!WORKFLOW_AGENT_NAMES.includes(name))
+    return Promise.reject(
+      new NonRetryableError(`Unknown agent "${name}". Use ${WORKFLOW_AGENT_NAMES.join(', ')}.`)
+    )
+  const prompt = options?.prompt
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > AGENT_TEXT_LIMIT)
+    return Promise.reject(
+      new NonRetryableError(`${name}() needs a prompt of 1 to ${AGENT_TEXT_LIMIT} characters.`)
+    )
+  const instructions = options.instructions ?? null
+  if (
+    instructions !== null &&
+    (typeof instructions !== 'string' || instructions.length > AGENT_TEXT_LIMIT)
+  )
+    return Promise.reject(new NonRetryableError(`${name}() instructions must be text.`))
+  const schema = options.outputSchema ?? null
+  if (
+    schema !== null &&
+    (typeof schema !== 'object' ||
+      Array.isArray(schema) ||
+      Buffer.byteLength(JSON.stringify(schema)) > AGENT_SCHEMA_BYTES)
+  )
+    return Promise.reject(
+      new NonRetryableError(
+        `${name}() outputSchema must be a JSON Schema object of at most ${AGENT_SCHEMA_BYTES / 1000} KB.`
+      )
+    )
+  const model = options.model ?? null
+  if (model !== null && (typeof model !== 'string' || !model || model.length > 200))
+    return Promise.reject(new NonRetryableError(`${name}() model must be a model id.`))
+  let timeoutMs: number
+  try {
+    timeoutMs =
+      options.timeout === undefined
+        ? Math.max(1000, current.deadline - Date.now())
+        : durationMs(options.timeout)
+  } catch (error) {
+    return Promise.reject(new NonRetryableError(errorInfo(error).message))
+  }
+  const id = nextId++
+  return new Promise((resolve, reject) => {
+    agentCalls.set(id, { resolve, reject })
+    post({
+      type: 'agent',
+      id,
+      request: { agent: name, prompt, instructions, outputSchema: schema, model, timeoutMs }
+    })
+  })
+}
+;(globalThis as Record<symbol, unknown>)[WORKFLOW_AGENT_HOOK] = askAgent
+
+function answerAgent(message: AgentReply): void {
+  const call = agentCalls.get(message.id)
+  if (!call) return
+  agentCalls.delete(message.id)
+  if (message.ok) call.resolve(decode(message.json))
+  else call.reject(new RemoteError(message.error))
+}
 
 function checkedName(name: unknown): string {
   if (typeof name !== 'string' || !name || name.length > 256)
@@ -319,6 +415,10 @@ async function start(message: RunnerStart): Promise<void> {
 port.on('message', (message: HostMessage) => {
   if (message.type === 'start') {
     void start(message)
+    return
+  }
+  if (message.type === 'agentReply') {
+    answerAgent(message)
     return
   }
   const entry = pending.get(message.id)

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { type InstanceSummary, WorkflowEngine } from '@owlto/workflows'
+import { type InstanceSummary, type WorkflowAgentRunner, WorkflowEngine } from '@owlto/workflows'
 import Database from 'better-sqlite3'
 import type { SqliteClient } from '../app/store.js'
 
@@ -30,6 +30,8 @@ export type WorkflowServiceOptions = {
   finished: (owner: WorkflowOwner, run: InstanceSummary) => void
   /** Something a list of workflows or runs shows changed. */
   changed?: () => void
+  /** Answers scripts' agent calls on the user's agents. */
+  agents?: WorkflowAgentRunner
 }
 
 /**
@@ -50,6 +52,7 @@ export class WorkflowService {
       runnerEntry: options.runnerEntry,
       buildDir: join(home, 'build'),
       changed: () => options.changed?.(),
+      agents: options.agents,
       settled: (run) => {
         const owner = parseOwner(run.owner)
         if (owner) options.finished(owner, run)

@@ -222,6 +222,7 @@ export { parseMcpJson, resolveCommand, Toolkit } from '@owlto/sdk/core/toolkit/s
 export { OWNED_MARKER } from '@owlto/sdk/core/toolkit/skills.js'
 export { UsageLedger } from '@owlto/sdk/core/usage/ledger.js'
 export { claudeResultUsage, codexCallUsage } from '@owlto/sdk/core/usage/turn-usage.js'
+export { workflowAgentRunner } from '@owlto/sdk/core/workflows/agents.js'
 export { WorkflowService } from '@owlto/sdk/core/workflows/service.js'
 export {
   guideSchema,

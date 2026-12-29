@@ -1,7 +1,14 @@
 import { Worker } from 'node:worker_threads'
-import type { CallReply, RunnerCall, RunnerStart, WorkerMessage } from './protocol.js'
+import type {
+  AgentReply,
+  CallReply,
+  RunnerAgentCall,
+  RunnerCall,
+  RunnerStart,
+  WorkerMessage
+} from './protocol.js'
 import type { WorkflowStore } from './store.js'
-import type { StepType, WorkflowErrorInfo } from './types.js'
+import type { StepType, WorkflowAgentRunner, WorkflowErrorInfo } from './types.js'
 
 /** How one start of `run` ended. */
 export type RunOutcome =
@@ -20,6 +27,9 @@ export type ExecutorOptions = {
   inlineWaitMs: number
   /** Called after each change to the instance's steps or logs. */
   changed: () => void
+  /** Answers the script's agent calls; without it they fail. */
+  agents: WorkflowAgentRunner | null
+  workflowName: string
 }
 
 const STEP_TYPE: Record<RunnerCall['op'], StepType> = {
@@ -27,6 +37,13 @@ const STEP_TYPE: Record<RunnerCall['op'], StepType> = {
   sleep: 'sleep',
   waitForEvent: 'waitForEvent'
 }
+
+const nonRetryable = (message: string) =>
+  Object.assign(new Error(message), { name: 'NonRetryableError' })
+const timedOut = (request: RunnerAgentCall): WorkflowErrorInfo & Error =>
+  Object.assign(new Error(`${request.agent}() took longer than ${request.timeoutMs} ms.`), {
+    name: 'WorkflowTimeoutError'
+  })
 
 const timeoutError = (name: string): WorkflowErrorInfo => ({
   name: 'WorkflowTimeoutError',
@@ -47,6 +64,8 @@ export class InstanceExecutor {
   /** Short waits sleeping in the thread, with the time each ends. */
   private readonly timers = new Map<NodeJS.Timeout, number>()
   private draining: { wakeAt: number | null; waitingFor: Set<string> } | null = null
+  /** Agent calls in flight; each aborts when the run ends. */
+  private readonly asking = new Set<AbortController>()
   private settled = false
   private resolve!: (outcome: RunOutcome) => void
   /** Resolves once, when the run ends in any way. */
@@ -115,6 +134,8 @@ export class InstanceExecutor {
     this.settled = true
     for (const timer of this.timers.keys()) clearTimeout(timer)
     this.timers.clear()
+    for (const controller of this.asking) controller.abort()
+    this.asking.clear()
     const worker = this.worker
     this.worker = null
     if (worker) {
@@ -189,12 +210,50 @@ export class InstanceExecutor {
         if (this.draining) return // Never answered: the thread is about to end.
         this.call(message)
         return
+      case 'agent':
+        void this.ask(message.id, message.request)
+        return
       case 'stepResult':
         this.stepResult(message)
         return
       case 'inspected':
         return
     }
+  }
+
+  /** Runs one agent call on the host and answers the thread, unless the run ended first. */
+  private async ask(id: number, request: RunnerAgentCall): Promise<void> {
+    const controller = new AbortController()
+    this.asking.add(controller)
+    const timer = setTimeout(() => controller.abort(), request.timeoutMs)
+    let answer: AgentReply
+    try {
+      const runner = this.options.agents
+      if (!runner) throw nonRetryable('Agents are not available to workflows here.')
+      const value = await runner(
+        { ...request, instanceId: this.instanceId, workflowName: this.options.workflowName },
+        controller.signal
+      )
+      if (controller.signal.aborted && !this.settled) throw timedOut(request)
+      answer = {
+        type: 'agentReply',
+        id,
+        ok: true,
+        json: value === undefined ? null : JSON.stringify(value)
+      }
+    } catch (error) {
+      const info: WorkflowErrorInfo =
+        controller.signal.aborted && !this.settled
+          ? timedOut(request)
+          : error instanceof Error
+            ? { name: error.name || 'Error', message: error.message.slice(0, 4000) }
+            : { name: 'Error', message: String(error).slice(0, 4000) }
+      answer = { type: 'agentReply', id, ok: false, error: info }
+    } finally {
+      clearTimeout(timer)
+      this.asking.delete(controller)
+    }
+    if (!this.settled) this.worker?.postMessage(answer)
   }
 
   private keys = new Map<number, { key: string; type: StepType; name: string; count: number }>()

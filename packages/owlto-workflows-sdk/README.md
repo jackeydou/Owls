@@ -22,6 +22,23 @@ export class Digest extends WorkflowEntrypoint<{}, Params> {
 }
 ```
 
+Owlto also lets a step ask the user's coding agents (not part of Cloudflare's API):
+
+```ts
+import { claude } from 'owlto:workflows'
+
+const { label } = await step.do('classify', () =>
+  claude<{ label: string }>({
+    prompt: `Label this issue: ${text}`,
+    outputSchema: { type: 'object', properties: { label: { type: 'string' } }, required: ['label'] }
+  })
+)
+```
+
+`codex()`, `grok()` (`cursor()`), `antigravity()` (`agy()`) and `agent(name, options)` work
+the same. Without `outputSchema` the call returns the agent's text. Call them inside
+`step.do`.
+
 Rules: code outside `step.do` must be deterministic, since `run` replays from the top after
 every suspension; step results are JSON (at most 1 MiB); a script is one file and may import
 Node built-ins. The runner provides the classes at run time; this package is the typed

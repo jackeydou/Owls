@@ -167,3 +167,81 @@ export function backoffMs(delayMs: number, backoff: WorkflowBackoff, attempt: nu
   if (backoff === 'linear') return delayMs * attempt
   return delayMs * 2 ** (attempt - 1)
 }
+
+/**
+ * The coding agents a script can ask: Claude Code, Codex, Grok Build (formerly Cursor) and
+ * Antigravity. Owlto-only: Cloudflare Workflows has no such API.
+ */
+export type WorkflowAgentName = 'claude' | 'codex' | 'grok' | 'antigravity'
+export const WORKFLOW_AGENT_NAMES: readonly WorkflowAgentName[] = [
+  'claude',
+  'codex',
+  'grok',
+  'antigravity'
+]
+
+/** A JSON Schema object, such as `{ type: 'object', properties: { … }, required: [ … ] }`. */
+export type JsonSchema = Record<string, unknown>
+
+export type AgentOptions = {
+  /** What to do with the data; put the data itself in the prompt. */
+  prompt: string
+  /**
+   * The answer's shape as a JSON Schema. With one, the call returns a value of that shape,
+   * checked by Owlto (the agent fixes a wrong one); without one, the agent's text.
+   */
+  outputSchema?: JsonSchema
+  /** Standing instructions for the agent, kept apart from the prompt, like a system prompt. */
+  instructions?: string
+  /** A model id of that agent, such as `claude-sonnet-5-6`; the agent's default when left out. */
+  model?: string
+  /** How long the agent may take; the rest of the step's timeout when left out. */
+  timeout?: WorkflowTimeoutDuration
+}
+
+/** One agent's function: text without `outputSchema`, the checked value with it. */
+export interface AgentFunction {
+  <T = unknown>(options: AgentOptions & { outputSchema: JsonSchema }): Promise<T>
+  (options: AgentOptions & { outputSchema?: undefined }): Promise<string>
+}
+
+/** Where the runner puts its implementation of the agent calls. */
+export const WORKFLOW_AGENT_HOOK = Symbol.for('owlto.workflows.agent')
+type AgentHook = (agent: WorkflowAgentName, options: AgentOptions) => Promise<unknown>
+
+/**
+ * Asks one of the user's coding agents and returns its answer to the script. Call it inside
+ * `step.do`, so the answer is stored and replays do not ask again; the step's retries and
+ * timeout apply to it. The agent only answers: it is told not to use tools or touch files.
+ */
+export function agent<T = unknown>(
+  name: WorkflowAgentName,
+  options: AgentOptions & { outputSchema: JsonSchema }
+): Promise<T>
+export function agent(
+  name: WorkflowAgentName,
+  options: AgentOptions & { outputSchema?: undefined }
+): Promise<string>
+export function agent(name: WorkflowAgentName, options: AgentOptions): Promise<unknown> {
+  const hook = (globalThis as Record<symbol, unknown>)[WORKFLOW_AGENT_HOOK]
+  if (typeof hook !== 'function')
+    return Promise.reject(new Error('Agents can be asked only while Owlto runs the workflow.'))
+  return (hook as AgentHook)(name, options)
+}
+
+const agentFunction = (name: WorkflowAgentName): AgentFunction =>
+  ((options: AgentOptions) =>
+    agent(name, options as AgentOptions & { outputSchema: JsonSchema })) as AgentFunction
+
+/** Asks Claude Code. */
+export const claude = agentFunction('claude')
+/** Asks Codex. */
+export const codex = agentFunction('codex')
+/** Asks Grok Build, the agent formerly called Cursor. */
+export const grok = agentFunction('grok')
+/** The same as `grok`. */
+export const cursor = grok
+/** Asks Antigravity. */
+export const antigravity = agentFunction('antigravity')
+/** The same as `antigravity`. */
+export const agy = antigravity

@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { z } from 'zod'
 import type { AgentProvider } from '../../shared/agents.js'
 import type { SessionItem } from '../../shared/app.js'
 import type { MiniappAiCall } from '../../shared/miniapps.js'
 import type { UsageEntry } from '../../shared/usage-stats.js'
 import type { AttachmentFile } from '../app/attachments.js'
+import { jsonAnswerTool } from '../router/answer-tool.js'
 import type { EphemeralEngineFactory } from '../router/engines/factory.js'
-import { type RouterTool, RouterToolError } from '../router/tools.js'
+import type { RouterTool } from '../router/tools.js'
 
 /** Bump when MINIAPP_AI_INSTRUCTIONS changes. */
 export const MINIAPP_AI_PROMPT_VERSION = 2
@@ -115,36 +115,13 @@ export class MiniappAi {
   async json(request: MiniappAiRequest & { schema: Record<string, unknown> }): Promise<unknown> {
     if (Buffer.byteLength(JSON.stringify(request.schema)) > MINIAPP_SCHEMA_BYTES)
       throw new Error(`The schema can be at most ${MINIAPP_SCHEMA_BYTES / 1_000} KB.`)
-    let value: z.ZodType
-    try {
-      value = z.fromJSONSchema(request.schema)
-    } catch {
-      throw new Error('The schema is not a JSON Schema Owlto can use.')
-    }
-    const schema = z.object({
-      value: value.describe('Your answer, in the shape the app asked for.')
-    })
-    let answer: { value: unknown } | null = null
-    const tool: RouterTool = {
-      name: 'answer',
-      label: 'Answer',
+    const { tool, answer } = jsonAnswerTool(request.schema, {
+      value: 'Your answer, in the shape the app asked for.',
       description: 'Give your answer to the app. Call it once; your turn ends after it.',
-      schema,
-      async execute(args) {
-        const parsed = schema.safeParse(args)
-        if (!parsed.success) {
-          const issues = parsed.error.issues
-            .slice(0, 5)
-            .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
-            .join('; ')
-          throw new RouterToolError('invalid_request', `Invalid answer. ${issues}. Call again.`)
-        }
-        answer = { value: parsed.data.value }
-        return JSON.stringify({ ok: true, next: 'Stop now; the app has your answer.' })
-      }
-    }
+      next: 'Stop now; the app has your answer.'
+    })
     return this.run('ai.json', { ...request, onText: undefined }, [tool], (turn) => {
-      const kept = answer as { value: unknown } | null
+      const kept = answer()
       if (kept) return kept.value
       throw new Error(
         turn.timedOut ? 'The AI request took too long.' : 'The agent finished without an answer.'

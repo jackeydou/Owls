@@ -320,3 +320,102 @@ export class Loud extends WorkflowEntrypoint {
     ]
   )
 })
+
+test('a script asks agents inside steps, and their answers replay instead of asking again', async () => {
+  const asked: { agent: string; prompt: string; schema: unknown; model: string | null }[] = []
+  const { engine } = setup({
+    inlineWaitMs: 0,
+    agents: async (request) => {
+      asked.push({
+        agent: request.agent,
+        prompt: request.prompt,
+        schema: request.outputSchema,
+        model: request.model
+      })
+      if (request.agent === 'codex') throw new Error('Codex is not connected in Owlto.')
+      return request.outputSchema ? { label: 'bug', score: 0.9 } : `summary of ${request.prompt}`
+    }
+  })
+  await engine.saveWorkflow({
+    name: 'triage',
+    language: 'ts',
+    source: `
+import { WorkflowEntrypoint, claude, grok, codex } from 'owlto:workflows'
+export class Triage extends WorkflowEntrypoint {
+  async run(event, step) {
+    const summary = await step.do('summarize', () => claude({ prompt: event.payload.text }))
+    const label = await step.do('label', () =>
+      grok<{ label: string; score: number }>({
+        prompt: summary,
+        model: 'grok-4',
+        outputSchema: { type: 'object', properties: { label: { type: 'string' }, score: { type: 'number' } } }
+      })
+    )
+    await step.sleep('nap', 200)
+    let failed = ''
+    try {
+      await step.do('codex', { retries: { limit: 0, delay: 0 } }, () => codex({ prompt: 'hi' }))
+    } catch (error) {
+      failed = error.message
+    }
+    let outside = ''
+    try {
+      await claude({ prompt: 'not in a step' })
+    } catch (error) {
+      outside = error.name
+    }
+    return { summary, label, failed, outside }
+  }
+}`
+  })
+  const created = engine.create('triage', { params: { text: 'crash log' } })
+  const done = await until(engine, created.id, ['complete'])
+  assert.deepEqual(done.output, {
+    summary: 'summary of crash log',
+    label: { label: 'bug', score: 0.9 },
+    failed: 'Codex is not connected in Owlto.',
+    outside: 'NonRetryableError'
+  })
+  // The sleep replayed run() from the top; the stored answers were not asked again.
+  assert.equal(done.runs, 2)
+  assert.deepEqual(
+    asked.map((a) => [a.agent, a.model, a.schema === null]),
+    [
+      ['claude', null, true],
+      ['grok', 'grok-4', false],
+      ['codex', null, true]
+    ]
+  )
+})
+
+test('an agent call is aborted when its run is terminated', async () => {
+  let aborted = false
+  const { engine } = setup({
+    agents: (_request, signal) =>
+      new Promise((_, reject) => {
+        signal.addEventListener('abort', () => {
+          aborted = true
+          reject(new Error('aborted'))
+        })
+      })
+  })
+  await engine.saveWorkflow({
+    name: 'slow',
+    language: 'js',
+    source: `import { WorkflowEntrypoint, claude } from 'owlto:workflows'
+export class Slow extends WorkflowEntrypoint {
+  async run(event, step) {
+    return await step.do('ask', () => claude({ prompt: 'take your time' }))
+  }
+}`
+  })
+  const created = engine.create('slow', {})
+  const started = Date.now()
+  while (!engine.detail(created.id)?.steps.some((s) => s.name === 'ask')) {
+    if (Date.now() - started > 10_000) throw new Error('the step never started')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  engine.terminate(created.id)
+  await until(engine, created.id, ['terminated'])
+  assert.equal(aborted, true)
+})
