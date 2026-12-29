@@ -116,6 +116,7 @@ import {
 import { type UpdateSnapshot, updateChannelSchema } from './updates.js'
 import type { UsageOverview } from './usage.js'
 import type { UsageStats, UsageStatsRequest } from './usage-stats.js'
+import type { WorkflowsAPI } from './workflows.js'
 import type { WorkspaceListing } from './workspace.js'
 
 export type { AgentProvider }
@@ -361,7 +362,8 @@ export const rightPanelSchema = z.enum([
   'browser',
   'simulator',
   'appStore',
-  'miniapps'
+  'miniapps',
+  'workflows'
 ])
 export type RightPanel = z.infer<typeof rightPanelSchema>
 export const layoutSettingsSchema = z.object({
@@ -1006,6 +1008,7 @@ export interface OwltoAPI {
   appStore: AppStoreAPI
   miniapps: MiniappsAPI
   toolkit: ToolkitAPI
+  workflows: WorkflowsAPI
 }
 /** `window.owlto.toolkit`: Skills & MCP for coding agents' workers. Each method returns the saved settings. */
 export interface ToolkitAPI {

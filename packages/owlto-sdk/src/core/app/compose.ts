@@ -78,6 +78,7 @@ import { activeWorker } from '../router/workers.js'
 import { GitWorkspaces } from '../router/worktrees.js'
 import { Toolkit } from '../toolkit/service.js'
 import { UsageLedger } from '../usage/ledger.js'
+import { registerWorkflowIpc } from '../workflows/ipc.js'
 import { WorkflowService } from '../workflows/service.js'
 import { OwltoError, toFailure } from './errors.js'
 import { type FaviconGet, FaviconService } from './favicons.js'
@@ -579,12 +580,22 @@ export function createOwltoCore(platform: CorePlatform) {
     handoff: () => remoteStarted && store.settings().experiments.crossDevice
   })
   let workflows: WorkflowService | null = null
+  // Steps and log lines change often while a run goes; the list reads them at most twice a second.
+  let workflowsTimer: ReturnType<typeof setTimeout> | null = null
+  const workflowsChanged = () => {
+    if (workflowsTimer) return
+    workflowsTimer = setTimeout(() => {
+      workflowsTimer = null
+      platform.send('owlto:workflows-changed')
+    }, 500)
+  }
   if (platform.workflows) {
     try {
       workflows = new WorkflowService({
         dataRoot: platform.dataRoot,
         runnerEntry: platform.workflows.runnerEntry,
         openDatabase: platform.openDatabase,
+        changed: workflowsChanged,
         finished: (owner, run) => {
           void threads.workflowRunFinished(owner, run).catch((error: Error) => {
             console.warn('[workflows] could not deliver a finished run:', error.message)
@@ -666,6 +677,7 @@ export function createOwltoCore(platform: CorePlatform) {
       })
       registerRemoteIpc(handle, remoteService, peerService)
       registerAppStoreIpc(handle, appStore)
+      registerWorkflowIpc(handle, workflows?.engine ?? null)
     },
     /**
      * Starts the parts that run on their own. `shellPath` resolves once the login shell's PATH
@@ -696,6 +708,7 @@ export function createOwltoCore(platform: CorePlatform) {
       peerService.close()
       remoteService.close()
       inboxRouter.close()
+      if (workflowsTimer) clearTimeout(workflowsTimer)
       workflows?.close()
       host.close()
       codexRouter.close()

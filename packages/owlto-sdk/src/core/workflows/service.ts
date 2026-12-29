@@ -28,6 +28,8 @@ export type WorkflowServiceOptions = {
   openDatabase?: (path: string) => SqliteClient
   /** A run an agent started ended on its own; tell that agent. */
   finished: (owner: WorkflowOwner, run: InstanceSummary) => void
+  /** Something a list of workflows or runs shows changed. */
+  changed?: () => void
 }
 
 /**
@@ -47,6 +49,7 @@ export class WorkflowService {
       database: this.database,
       runnerEntry: options.runnerEntry,
       buildDir: join(home, 'build'),
+      changed: () => options.changed?.(),
       settled: (run) => {
         const owner = parseOwner(run.owner)
         if (owner) options.finished(owner, run)

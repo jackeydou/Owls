@@ -1,1 +1,1 @@
-- Workflows: agents save durable JS/TS workflow scripts in Cloudflare Workflows syntax and run them again; state lives in its own workflows.db. (#417)
+- Workflows: agents save durable JS/TS workflow scripts in Cloudflare Workflows syntax and run them again; state lives in its own workflows.db. Saved workflows and their recent runs show in a new Reusable flows tab in the right sidebar. (#417)

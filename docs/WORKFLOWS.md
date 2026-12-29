@@ -61,9 +61,17 @@ A run belongs to the thread and agent that started it. When it ends on its own (
 or errored), the worker gets the result as its next message, or the Router gets a
 `workflow_run` inbox event when the worker is gone or the Router started it.
 
+## Reusable flows tab
+
+The right sidebar's "Reusable flows" tab (`rightPanel: 'workflows'`) lists saved workflows
+with their version, language, description, running count and last
+`WORKFLOW_RECENT_RUNS` runs, and can delete one. It reads `workflows.list` /
+`workflows.remove` (`packages/owlto-sdk/src/core/workflows/ipc.ts`) and refreshes on
+`owlto:workflows-changed`, which the engine's `changed` callback sends at most every 500 ms.
+
 ## Not built yet
 
-- A UI listing workflows and runs (the engine's `changed` callback is there for it).
+- Starting, pausing or stopping runs from the tab, and a run's step-by-step view.
 - Workflow tools for the server CLI.
 - Bindings in `env` (for example starting another workflow from a script) and `restart`
   from a given step.

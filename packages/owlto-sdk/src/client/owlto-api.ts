@@ -219,6 +219,11 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       openStream: (udid) => t.invoke('owlto:simulator-open-stream', udid),
       onChanged: (listener) => t.on<SimulatorSnapshot>('owlto:simulator-changed', listener)
     },
+    workflows: {
+      list: () => t.invoke('owlto:workflows-list'),
+      remove: (name) => t.invoke('owlto:workflows-remove', name),
+      onChanged: (listener) => t.on('owlto:workflows-changed', () => listener())
+    },
     appStore: {
       accounts: () => t.invoke('owlto:asc-accounts'),
       addAccount: (input) => t.invoke('owlto:asc-add-account', input),
