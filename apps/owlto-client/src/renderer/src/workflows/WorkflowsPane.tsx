@@ -154,7 +154,6 @@ function RunForm({ name, onClose }: { name: string; onClose: () => void }) {
           setProblem(null)
         }}
       />
-      <p className="workflows-note">{t('workflows.paramsHelp')}</p>
       {problem ? (
         <p className="workflows-note bad" role="alert">
           {problem}
@@ -244,13 +243,6 @@ function Detail({ detail, now }: { detail: WorkflowDetail; now: number }) {
               {t('workflows.outlineFailed', { error: detail.outline.error })}
             </p>
           )}
-          {detail.lastRun ? (
-            <p className="workflows-note">
-              {t('workflows.chartMarks', {
-                status: t(`workflows.status.${detail.lastRun.status}`)
-              })}
-            </p>
-          ) : null}
         </div>
       ) : (
         <div className="file-viewer-body workflow-code">
