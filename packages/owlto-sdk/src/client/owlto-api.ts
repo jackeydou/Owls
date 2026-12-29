@@ -221,6 +221,9 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
     },
     workflows: {
       list: () => t.invoke('owlto:workflows-list'),
+      detail: (name) => t.invoke('owlto:workflows-detail', name),
+      run: (input) => t.invoke('owlto:workflows-run', input),
+      sendEvent: (input) => t.invoke('owlto:workflows-send-event', input),
       remove: (name) => t.invoke('owlto:workflows-remove', name),
       onChanged: (listener) => t.on('owlto:workflows-changed', () => listener())
     },

@@ -97,6 +97,20 @@ export function FeaturesSettingsPane() {
         />
       </SettingRow>
       {features.miniapps ? <MiniappsFeatureSettings /> : null}
+
+      <h3 className="owlto-settings-heading">{t('router.panel.workflows')}</h3>
+      <SettingRow
+        label={t('features.workflows')}
+        htmlFor="features-workflows"
+        beta
+        description={t('features.workflowsHelp')}
+      >
+        <Switch
+          id="features-workflows"
+          checked={features.workflows}
+          onCheckedChange={(on) => void saveFeature('workflows', on)}
+        />
+      </SettingRow>
     </section>
   )
 }

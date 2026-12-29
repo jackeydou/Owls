@@ -399,6 +399,11 @@ export const featureSettingsSchema = z.object({
   /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
   miniapps: z.boolean().catch(true),
   /**
+   * Owlto Workflow: the agents' workflow tools, for every worker whatever its permission, and
+   * the right sidebar's Owlto Workflow tab. Saved workflows and their runs stay either way.
+   */
+  workflows: z.boolean().catch(false),
+  /**
    * Hides the sidebar's Threads section and its new-thread button, so the user writes only
    * to General and channels, where the message router places each message in a thread.
    */
@@ -409,6 +414,7 @@ export const defaultFeatureSettings: FeatureSettings = {
   memoryPage: false,
   notes: false,
   miniapps: true,
+  workflows: false,
   hideThreads: false
 }
 /** Features still being tried out; each is off until the user turns it on. */

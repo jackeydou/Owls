@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -51,9 +51,14 @@ export type ToolkitSecretStore = {
   credential(id: string): { type: string; secret: string } | null
   saveCredential(id: string, type: string, secret: string): void
 }
+/** A skill Owlto ships itself, given to every agent while the feature that owns it is on. */
+export type BuiltinSkill = { name: string; files: Readonly<Record<string, string>> }
+
 export type ToolkitPaths = {
   /** Owlto's own copy of every skill the user added, one folder per name. */
   library: string
+  /** The built-in skills written out, one folder per name; rewritten on every rebuild. */
+  builtins: string
   /** One generated plugin folder per coding agent. */
   kits: string
   /** The user's home folder. */
@@ -154,7 +159,11 @@ export class Toolkit {
     private readonly store: ToolkitSettingsStore,
     private readonly secretStore: ToolkitSecretStore,
     private readonly cipher: SecretCipher,
-    private readonly paths: ToolkitPaths
+    private readonly paths: ToolkitPaths,
+    /** The built-in skills to give now, by the settings; read on every rebuild. */
+    private readonly builtinSkills: () => readonly BuiltinSkill[] = () => [],
+    /** Names user skills cannot take, because a built-in skill uses them. */
+    private readonly reservedSkillNames: readonly string[] = []
   ) {}
 
   settings(): ToolkitSettings {
@@ -172,6 +181,8 @@ export class Toolkit {
     if (!statSync(source).isDirectory())
       throw new OwltoError('toolkit_skill_invalid', 'Choose a folder.')
     const info = readSkillInfo(source)
+    if (this.reservedSkillNames.includes(info.name))
+      throw new OwltoError('toolkit_name_taken', `Owlto uses the skill name ${info.name} itself.`)
     if (this.settings().skills.some((s) => s.name === info.name))
       throw new OwltoError('toolkit_name_taken', `A skill named ${info.name} is already added.`)
     await copySkill(source, join(this.paths.library, info.name), skillFiles(source))
@@ -272,10 +283,8 @@ export class Toolkit {
     }
     await this.building
     const kit = join(this.paths.kits, provider)
-    const hasSkills =
-      KIT_AGENTS.includes(provider) &&
-      toolkit.skills.some((s) => toolkitTargets(s.agents, provider)) &&
-      existsSync(join(kit, 'skills'))
+    // The kit holds exactly this agent's skills, the user's and the built-in ones.
+    const hasSkills = KIT_AGENTS.includes(provider) && existsSync(join(kit, 'skills'))
     return {
       mcp,
       plugin: hasSkills ? kit : null,
@@ -342,13 +351,15 @@ export class Toolkit {
   private async build(): Promise<void> {
     const settings = this.store.settings()
     const { skills } = settings.toolkit
+    const builtins = await this.writeBuiltins()
     for (const provider of providerSchema.options) {
       const wanted = new Map(
         skills
-          .filter((s) => toolkitTargets(s.agents, provider))
+          .filter((s) => toolkitTargets(s.agents, provider) && !builtins.has(s.name))
           .map((s) => [s.name, join(this.paths.library, s.name)] as const)
           .filter(([, folder]) => existsSync(folder))
       )
+      for (const [name, folder] of builtins) wanted.set(name, folder)
       if (KIT_AGENTS.includes(provider)) await this.writeKit(provider, wanted)
       const home = HOME_SKILLS[provider]
       if (!home) continue
@@ -358,6 +369,24 @@ export class Toolkit {
       if (!connected && !existsSync(parent)) continue
       await syncOwnedSkills(parent, connected ? wanted : new Map())
     }
+  }
+
+  /** Writes the built-in skills to give now; each agent gets all of them. */
+  private async writeBuiltins(): Promise<Map<string, string>> {
+    await rm(this.paths.builtins, { recursive: true, force: true })
+    const written = new Map<string, string>()
+    const skills = [...this.builtinSkills()].sort((a, b) => a.name.localeCompare(b.name))
+    for (const skill of skills) {
+      const folder = join(this.paths.builtins, skill.name)
+      for (const [file, text] of Object.entries(skill.files).sort(([a], [b]) =>
+        a.localeCompare(b)
+      )) {
+        await mkdir(dirname(join(folder, file)), { recursive: true })
+        await writeFile(join(folder, file), text)
+      }
+      written.set(skill.name, folder)
+    }
+    return written
   }
 
   private async writeKit(provider: AgentProvider, wanted: ReadonlyMap<string, string>) {

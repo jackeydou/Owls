@@ -89,6 +89,13 @@ const MIGRATIONS: readonly string[] = [
     at TEXT NOT NULL
   );
   CREATE INDEX logs_instance ON logs (instance_id, seq);
+  `,
+  // Inputs as JSON Schema, from the script's zod schemas: a version's `static params`, and a
+  // waiting `waitForEvent` step's event type and payload schema.
+  `
+  ALTER TABLE workflow_versions ADD COLUMN params_schema TEXT;
+  ALTER TABLE steps ADD COLUMN event_type TEXT;
+  ALTER TABLE steps ADD COLUMN input_schema TEXT;
   `
 ]
 

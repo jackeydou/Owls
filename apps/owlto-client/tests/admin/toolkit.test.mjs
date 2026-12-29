@@ -72,11 +72,20 @@ function setup(t) {
     }
   }
   const home = join(root, 'home')
-  const toolkit = new Toolkit(store, memoryRouterStore(), cipher, {
-    library: join(root, 'library'),
-    kits: join(root, 'kits'),
-    home: () => home
-  })
+  const builtins = []
+  const toolkit = new Toolkit(
+    store,
+    memoryRouterStore(),
+    cipher,
+    {
+      library: join(root, 'library'),
+      builtins: join(root, 'builtins'),
+      kits: join(root, 'kits'),
+      home: () => home
+    },
+    () => builtins,
+    ['owlto-flows']
+  )
   const skill = (name, body = 'Do the thing.') => {
     const folder = join(root, 'src', name)
     mkdirSync(join(folder, '.git'), { recursive: true })
@@ -87,7 +96,7 @@ function setup(t) {
     )
     return folder
   }
-  return { root, home, toolkit, skill, settings: () => settings }
+  return { root, home, toolkit, skill, builtins, settings: () => settings }
 }
 
 test('an added skill reaches each targeted agent: kit for Claude, home copy for Grok', async (t) => {
@@ -185,4 +194,27 @@ test('MCP servers go only to their agents, with secrets filled in from the keych
     (await toolkit.forAgent('codex')).mcp.map((m) => m.name),
     ['web']
   )
+})
+
+test('a built-in skill reaches every agent while it is given, and leaves with it', async (t) => {
+  const { root, home, toolkit, skill, builtins } = setup(t)
+  await assert.rejects(toolkit.addSkill(skill('owlto-flows')), { code: 'toolkit_name_taken' })
+  builtins.push({
+    name: 'owlto-flows',
+    files: { 'SKILL.md': '---\nname: owlto-flows\n---\nFlows.\n' }
+  })
+  await toolkit.rebuild()
+  for (const provider of ['claude-code', 'codex']) {
+    const kit = await toolkit.forAgent(provider)
+    assert.match(readFileSync(join(kit.skillsRoot, 'owlto-flows', 'SKILL.md'), 'utf8'), /Flows/)
+  }
+  // Connected Grok Build gets a marked copy; Antigravity, never connected, gets none.
+  assert.ok(existsSync(join(home, '.grok', 'skills', 'owlto-flows', OWNED_MARKER)))
+  assert.equal(existsSync(join(home, '.gemini')), false)
+
+  builtins.length = 0
+  await toolkit.rebuild()
+  assert.equal((await toolkit.forAgent('claude-code')).plugin, null)
+  assert.equal(existsSync(join(home, '.grok', 'skills', 'owlto-flows')), false)
+  assert.equal(existsSync(join(root, 'builtins', 'owlto-flows')), false)
 })

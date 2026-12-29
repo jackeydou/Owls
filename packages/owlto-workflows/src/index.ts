@@ -8,4 +8,10 @@ export {
   type WorkflowEngineOptions,
   WorkflowError
 } from './engine.js'
+export {
+  type OutlineNode,
+  type OutlineStep,
+  outlineWorkflow,
+  type WorkflowOutline
+} from './outline.js'
 export * from './types.js'

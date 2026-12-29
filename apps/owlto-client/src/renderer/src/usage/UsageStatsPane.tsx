@@ -291,7 +291,8 @@ function useGroupName(): (groupBy: UsageGroupBy, key: string | null) => string {
         key === 'dreaming' ||
         key === 'miniapp' ||
         key === 'title' ||
-        key === 'inbox'
+        key === 'inbox' ||
+        key === 'workflow'
         ? t(`usageStats.role.${key}`)
         : t('usageStats.unknown')
     if (groupBy === 'model') return key ?? t('usageStats.noModel')

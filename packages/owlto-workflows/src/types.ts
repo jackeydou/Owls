@@ -1,3 +1,6 @@
+import type { JsonSchema, WorkflowAgentName } from '@owlto/workflows-sdk'
+
+export type { JsonSchema, WorkflowAgentName }
 /** Instance states, the same names Cloudflare Workflows uses. */
 export type InstanceStatus =
   | 'queued'
@@ -27,7 +30,11 @@ export type WorkflowDefinition = {
   updatedAt: string
 }
 
-export type WorkflowSource = WorkflowDefinition & { source: string }
+export type WorkflowSource = WorkflowDefinition & {
+  source: string
+  /** The JSON Schema of `static params`; null when the script declares none. */
+  paramsSchema: JsonSchema | null
+}
 
 export type StepType = 'do' | 'sleep' | 'waitForEvent'
 export type StepStatus = 'running' | 'retrying' | 'waiting' | 'complete' | 'errored'
@@ -45,6 +52,9 @@ export type StepRecord = {
   wakeAt: string | null
   startedAt: string
   finishedAt: string | null
+  /** A `waitForEvent` step's event type and its payload's JSON Schema, if the script gave one. */
+  eventType: string | null
+  inputSchema: JsonSchema | null
 }
 
 export type InstanceSummary = {
@@ -81,3 +91,26 @@ export type InstanceDetail = InstanceSummary & {
 export type WorkflowChange =
   | { kind: 'workflow'; name: string }
   | { kind: 'instance'; instance: InstanceSummary }
+
+/** A script's call to one of the user's agents (`claude()`, `codex()`, …), as the host gets it. */
+export type WorkflowAgentRequest = {
+  agent: WorkflowAgentName
+  prompt: string
+  instructions: string | null
+  /** A JSON Schema object; null means the answer is the agent's text. */
+  outputSchema: Record<string, unknown> | null
+  model: string | null
+  timeoutMs: number
+  instanceId: string
+  workflowName: string
+}
+
+/**
+ * Answers a script's agent call: the agent's text, or a value of the output schema. A
+ * thrown error reaches the script; one named `NonRetryableError` is not retried. The signal
+ * aborts when the run stops, and when `timeoutMs` passes.
+ */
+export type WorkflowAgentRunner = (
+  request: WorkflowAgentRequest,
+  signal: AbortSignal
+) => Promise<unknown>

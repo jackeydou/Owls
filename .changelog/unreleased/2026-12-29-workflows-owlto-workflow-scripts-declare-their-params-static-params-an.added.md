@@ -1,0 +1,1 @@
+- Owlto Workflow: scripts declare their params (static params) and event payloads (waitForEvent schema) with zod; Owlto checks runs and events against them and the tab shows a form to run a workflow or answer a waiting step, in place of JSON input. (#425)

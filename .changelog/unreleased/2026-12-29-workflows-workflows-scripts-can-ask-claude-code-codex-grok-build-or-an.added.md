@@ -1,0 +1,1 @@
+- Workflows: scripts can ask Claude Code, Codex, Grok Build or Antigravity with claude(), codex(), grok() and antigravity(), passing a prompt and an optional output schema, and use the answer in their next steps. (#425)

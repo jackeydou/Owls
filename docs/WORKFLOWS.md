@@ -25,7 +25,8 @@ workflow tools.
 keeps its schema version in `PRAGMA user_version`; migrations in `src/database.ts` are
 append-only. Tables: `workflows` and `workflow_versions` (every saved source, so an
 instance replays the version it started on), `instances`, `steps`, `events`, `logs` (the
-newest 500 lines per instance). Compiled scripts go in `<dataRoot>/workflows/build/<hash>.mjs`
+newest 500 lines per instance). Schema 2 adds `workflow_versions.params_schema` and
+`steps.event_type` / `steps.input_schema` (see Inputs). Compiled scripts go in `<dataRoot>/workflows/build/<hash>.mjs`
 and are rebuilt from the database when missing.
 
 ## How a run works
@@ -50,28 +51,102 @@ must not change between replays. Values are JSON, at most 1 MiB.
 
 ## Agent tools
 
-- Workers with full access: `save_workflow` (from a file they wrote or inline source),
-  `read_workflow`, `list_workflows`, `run_workflow`, `workflow_runs`, `control_workflow_run`
-  (send_event, pause, resume, terminate, restart), `delete_workflow`.
-- The Router: the same without `save_workflow` and `delete_workflow`. It runs workflows
-  that full-access workers wrote, and dispatches one to write a new workflow.
-- Workers with less access get none: a script runs as plain Node with the user's access.
+The tools come and go with Settings → Features → Owlto Workflow (`features.workflows`, off
+by default). The switch alone decides: the worker's permission does not, so a read-only or
+auto worker gets them too. A script still runs as plain Node with the user's access, and the
+switch's description says so. Turning it off hides the tools and the tab; saved workflows,
+their runs and the engine stay.
+
+- Every worker: `save_workflow` (from a file it wrote or inline source), `read_workflow`,
+  `list_workflows`, `run_workflow`, `workflow_runs`, `control_workflow_run` (send_event,
+  pause, resume, terminate, restart), `delete_workflow`.
+- The Router: the same without `save_workflow` and `delete_workflow`. It runs saved
+  workflows and dispatches a worker to write a new one.
+
+With the switch on, connected coding agents also get the bundled `owlto-workflows` skill
+(`packages/owlto-sdk/src/core/workflows/skill.ts`), which teaches the script syntax, the
+replay rules and the tools. It goes out like the Skills & MCP skills (see
+`docs/SKILLS_MCP.md`, Built-in skills) and is removed when the switch is turned off.
 
 A run belongs to the thread and agent that started it. When it ends on its own (complete
 or errored), the worker gets the result as its next message, or the Router gets a
 `workflow_run` inbox event when the worker is gone or the Router started it.
 
-## Reusable flows tab
+## Owlto Workflow tab
 
-The right sidebar's "Reusable flows" tab (`rightPanel: 'workflows'`) lists saved workflows
-with their version, language, description, running count and last
-`WORKFLOW_RECENT_RUNS` runs, and can delete one. It reads `workflows.list` /
-`workflows.remove` (`packages/owlto-sdk/src/core/workflows/ipc.ts`) and refreshes on
+The right sidebar's "Owlto Workflow" tab (`rightPanel: 'workflows'`) lists saved workflows
+with their version, description, running count and last run, and can delete one.
+A row opens the workflow:
+
+- **Flow**: an SVG chart of the script's steps. `outlineWorkflow()`
+  (`packages/owlto-workflows/src/outline.ts`) parses the source with acorn after stripping
+  types and finds `step.do` / `sleep` / `sleepUntil` / `waitForEvent` calls, the `if`,
+  loop, `Promise.all` and `try` around them, agent calls inside a step, and `this.helper(step)`
+  methods (inlined up to three deep). It is static: a step whose name is computed shows the
+  expression, and branches show both sides. Boxes are colored from the newest run's steps.
+  Clicking a step opens the code at its line.
+- **Code**: the saved source.
+- **Run**: starts a run by hand. With `static params` it opens a form built from the params
+  schema; without, it starts at once with `{}`. A hand-started run has no owner thread, so
+  nobody gets a message when it ends; it shows in the tab.
+- **Waits**: while the newest run waits on a `waitForEvent` that has a `schema`, a form for
+  that event's payload sends it (`workflows.sendEvent`).
+
+The forms (`apps/owlto-client/src/renderer/src/workflows/SchemaForm.tsx`) cover zod's JSON
+Schema output for JSON values: objects (nested as groups), strings (enum → select; `email`,
+`uri`, `date`, `date-time` formats), numbers and integers, booleans (switch), arrays (rows;
+an array of enum values is a set of toggles), nullable fields. A field's label is its
+`.describe()` text, else its key. Anything else is a JSON text field. The value is checked
+with `z.fromJSONSchema` before it is sent.
+
+IPC: `workflows.list` / `detail` / `run` / `sendEvent` / `remove`
+(`packages/owlto-sdk/src/core/workflows/ipc.ts`); the tab refreshes on
 `owlto:workflows-changed`, which the engine's `changed` callback sends at most every 500 ms.
+
+## Inputs
+
+Scripts declare inputs with zod (`z` from `owlto:workflows`; `import { z } from 'zod'` is
+rewritten to the same instance): `static params = z.object({...})` on the class, and
+`schema` on `step.waitForEvent`. Both are Owlto-only.
+
+- Saving inspects the script in a runner thread, converts `static params` with
+  `z.toJSONSchema(schema, { io: 'input' })` (fields with defaults are optional) and stores it
+  on the version. Not a zod schema, or not representable as JSON Schema, fails the save.
+- `engine.create` checks params against the stored schema with `z.fromJSONSchema` and throws
+  `invalid` with the issues, so agents and the tab hear why before anything is queued. The
+  runner parses again with the script's own schema, which fills in defaults and transforms,
+  and `event.payload` is the parsed value.
+- A `waitForEvent` with a `schema` stores the event type and JSON Schema on its step row.
+  `sendEvent` checks the payload against every waiting step for that type; the runner
+  parses the received payload with the zod schema too (an event sent before the wait began
+  is only checked there).
+- `read_workflow` shows `paramsSchema`; `list_workflow_runs` shows a waiting step's
+  `waitsFor` and `payloadSchema`.
+
+## Asking agents from a script
+
+Owlto-only (Cloudflare has no equivalent): `claude()`, `codex()`, `grok()` (alias `cursor()`),
+`antigravity()` (alias `agy()`) and `agent(name, options)` from `owlto:workflows`.
+Options: `prompt`, `outputSchema` (JSON Schema), `instructions`, `model`, `timeout`.
+
+- The runner refuses a call outside a `step.do` callback (`NonRetryableError`), so every
+  answer is stored and replays never ask again. The default timeout is what is left of the
+  step's own timeout.
+- The worker thread sends `{ type: 'agent' }` to the executor, which calls the engine's
+  `agents` runner with an `AbortSignal` that fires on timeout or when the run stops
+  (terminate, pause, quit); the answer comes back as `agentReply`.
+- In Owlto hosts the runner is `workflowAgentRunner` (`packages/owlto-sdk/src/core/workflows/agents.ts`):
+  one ephemeral turn on that agent (`ephemeralEngineFactory`, cwd
+  `<dataRoot>/workflows/agents`) with `WORKFLOW_AGENT_INSTRUCTIONS` and no tools, plus the
+  shared `answer` tool (`router/answer-tool.ts`, also used by mini apps' `owlto.ai.json`)
+  when there is an output schema. Usage is recorded with role `workflow`.
+- A missing connection is an ordinary (retried) error; a schema Owlto cannot read is not
+  retried. Grok Build and Antigravity keep their sessions in that folder, as ACP has no
+  ephemeral option.
 
 ## Not built yet
 
-- Starting, pausing or stopping runs from the tab, and a run's step-by-step view.
+- Pausing or stopping runs from the tab, and a run's step-by-step view.
 - Workflow tools for the server CLI.
 - Bindings in `env` (for example starting another workflow from a script) and `restart`
   from a given step.

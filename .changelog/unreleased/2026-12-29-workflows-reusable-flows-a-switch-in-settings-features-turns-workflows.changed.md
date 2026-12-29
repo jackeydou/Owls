@@ -1,0 +1,1 @@
+- Owlto Workflow: a switch in Settings → Features turns workflows on or off (off by default). When on, every worker gets the workflow tools whatever its permission, and connected coding agents get a bundled owlto-workflows skill. (#425)

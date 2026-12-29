@@ -16,7 +16,8 @@ const {
   RouterCredentials,
   RouterService,
   scheduleFromInput,
-  WorkflowService
+  WorkflowService,
+  workflowAgentRunner
 } = require('../../out/main/app/runtime.js')
 
 const local = (...parts) => new Date(...parts)
@@ -815,8 +816,39 @@ test('each channel and the main conversation keep their own scheduled tasks', as
   )
 })
 
+test('the Reusable flows switch alone gives agents the workflow tools', async (t) => {
+  const { router, runs, fake, tools } = app()
+  router.attachWorkflows({ engine: {} })
+  t.after(() => router.close())
+  const thread = router.createThread({ projectId: null })
+  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
+  await waitFor(() => runs.length === 1, 'the first batch')
+  assert.ok(!tools().some((tool) => tool.name === 'run_workflow'), 'off: the Router has none')
+  const dispatch = async (input) =>
+    router.worker(
+      JSON.parse(
+        await tools()
+          .find((tool) => tool.name === 'dispatch_task')
+          .execute(input)
+      ).workerId
+    )
+  fake.host.settings().agents.codex.permission = 'read-only'
+  const off = await dispatch({ goal: 'Read the docs' })
+  await waitFor(() => fake.sent.length === 1, 'the worker turn with the switch off')
+  assert.ok(!router.profile(off.sessionId).tools.some((tool) => tool.name.includes('workflow')))
+
+  fake.settings.features = { ...fake.settings.features, workflows: true }
+  const on = await dispatch({ goal: 'Write a flow' })
+  await waitFor(() => fake.sent.length === 2, 'the worker turn with the switch on')
+  assert.equal(on.permission, 'read-only')
+  const names = router.profile(on.sessionId).tools.map((tool) => tool.name)
+  assert.ok(names.includes('save_workflow'), 'a read-only worker writes workflows too')
+  assert.ok(names.includes('run_workflow'))
+})
+
 test('a workflow run the Router starts reports back to its thread when it ends', async (t) => {
-  const { router, runs, tools } = app()
+  const { router, runs, fake, tools } = app()
+  fake.settings.features = { ...fake.settings.features, workflows: true }
   const dataRoot = mkdtempSync(join(tmpdir(), 'owlto-workflows-'))
   const workflows = new WorkflowService({
     dataRoot,
@@ -856,4 +888,87 @@ export class Double extends WorkflowEntrypoint<{}, { n: number }> {
   await waitFor(() => runs.length === 2, 'the workflow result batch')
   assert.match(runs[1].text, /workflow_run · [0-9a-f-]+ · .* · double · complete/)
   assert.match(runs[1].text, /"output":42/)
+})
+
+test("a workflow's agent calls run one turn on the user's agent and return text or the schema's value", async () => {
+  const requests = []
+  const usage = []
+  const engine = (request) => {
+    requests.push(request)
+    if (request.provider === 'antigravity')
+      return { code: 'antigravity_not_connected', message: '' }
+    return {
+      async run(input, sink) {
+        sink.usage({ input: 3, output: 2, cacheRead: 0, cacheWrite: 0, costUsd: null, model: null })
+        const answer = request.tools.find((tool) => tool.name === 'answer')
+        if (answer) {
+          await assert.rejects(answer.execute({ value: { label: 7 } }), /Invalid answer/)
+          await answer.execute({ value: { label: 'bug' } })
+        } else
+          sink.item({
+            id: 'a',
+            kind: 'assistant',
+            status: 'completed',
+            text: ` echo: ${input.text.split('\n').at(-1)} `,
+            detail: '',
+            turnId: input.batchId
+          })
+        return { status: 'completed', error: null, native: null }
+      },
+      steer: async () => 'not_running',
+      abort() {}
+    }
+  }
+  const run = workflowAgentRunner({ engine, recordUsage: (entry) => usage.push(entry) })
+  const base = {
+    instructions: null,
+    model: null,
+    timeoutMs: 60_000,
+    instanceId: 'i',
+    workflowName: 'triage'
+  }
+  const signal = new AbortController().signal
+  assert.equal(
+    await run({ ...base, agent: 'claude', prompt: 'hi', outputSchema: null }, signal),
+    'echo: hi'
+  )
+  assert.deepEqual(
+    await run(
+      {
+        ...base,
+        agent: 'grok',
+        model: 'grok-4',
+        prompt: 'label it',
+        outputSchema: {
+          type: 'object',
+          properties: { label: { type: 'string' } },
+          required: ['label']
+        }
+      },
+      signal
+    ),
+    { label: 'bug' }
+  )
+  assert.deepEqual(
+    requests.map((r) => [r.provider, r.model, r.tools.map((t) => t.name)]),
+    [
+      ['claude-code', null, []],
+      ['cursor', 'grok-4', ['answer']]
+    ]
+  )
+  assert.deepEqual(
+    usage.map((u) => [u.agent, u.role]),
+    [
+      ['claude-code', 'workflow'],
+      ['cursor', 'workflow']
+    ]
+  )
+  await assert.rejects(
+    run({ ...base, agent: 'antigravity', prompt: 'hi', outputSchema: null }, signal),
+    /Antigravity is not connected/
+  )
+  await assert.rejects(
+    run({ ...base, agent: 'codex', prompt: 'hi', outputSchema: { type: 'nonsense' } }, signal),
+    { name: 'NonRetryableError' }
+  )
 })

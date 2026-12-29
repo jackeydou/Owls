@@ -1,4 +1,4 @@
-/* The right sidebar's reusable flows: one row each, opening to its recent runs. */
+/* The right sidebar's Owlto Workflow tab: a list, and one workflow's flow chart, code and runs. */
 .workflows-pane {
   overflow-y: auto;
 }
@@ -52,9 +52,6 @@
   color: var(--color-muted-foreground);
   transition: transform 120ms ease;
 }
-.workflow-row.open .workflow-chevron {
-  transform: rotate(90deg);
-}
 .workflow-meta {
   display: flex;
   flex-wrap: wrap;
@@ -76,24 +73,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.workflow-description.full {
-  white-space: normal;
-}
 .workflow-side {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   padding: 5px 4px 0 0;
-}
-.workflow-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 2px 8px 8px 26px;
-}
-.workflow-detail-meta {
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
 }
 .workflow-runs {
   display: flex;
@@ -154,4 +138,288 @@
 }
 .workflows-note.bad {
   color: var(--color-destructive);
+}
+
+/* One workflow. */
+.workflow-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.workflow-detail-title h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workflow-detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 8px 10px;
+}
+.workflow-detail-head .workflow-meta {
+  padding-inline-start: 0;
+}
+.workflow-detail-description {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  line-height: var(--owl-leading-normal);
+}
+.workflow-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.workflow-run-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+}
+.workflow-run-form label {
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.workflow-run-form .workflows-note {
+  padding: 0;
+}
+.workflow-run-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.workflow-chart-wrap {
+  flex-shrink: 0;
+  padding: 4px 8px 8px;
+}
+/* Shrinks to the sidebar's width; the viewBox keeps the drawing's proportions. */
+.workflow-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  font-size: 12px;
+}
+.workflow-code {
+  flex-shrink: 0;
+  max-height: 60vh;
+  margin: 0 8px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+}
+.workflow-section {
+  padding: 14px 8px 4px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.workflows-pane > .workflow-runs {
+  padding: 0 8px 12px;
+}
+
+/* The flow chart. */
+.workflow-chart-edge {
+  fill: none;
+  stroke: var(--color-muted-foreground);
+  stroke-width: 1.2;
+  opacity: 0.6;
+}
+.workflow-chart-arrowhead {
+  fill: var(--color-muted-foreground);
+  opacity: 0.6;
+}
+.workflow-chart-step {
+  cursor: pointer;
+  outline: none;
+}
+.workflow-chart-step rect {
+  fill: var(--color-card, var(--color-background));
+  stroke: var(--color-border);
+  stroke-width: 1;
+  transition:
+    stroke 120ms ease,
+    fill 120ms ease;
+}
+.workflow-chart-step:hover rect {
+  fill: var(--color-sidebar-hover);
+}
+.workflow-chart-step:focus-visible rect {
+  stroke: var(--owl-field-focus-border);
+  stroke-width: 2;
+}
+.workflow-chart-step:active rect {
+  fill: var(--color-sidebar-active);
+}
+.workflow-chart-step[data-type="sleep"] rect,
+.workflow-chart-step[data-type="sleepUntil"] rect,
+.workflow-chart-step[data-type="waitForEvent"] rect {
+  stroke-dasharray: 4 3;
+}
+.workflow-chart-step[data-status="complete"] rect {
+  stroke: var(--owl-tag-done-fg);
+}
+.workflow-chart-step[data-status="running"] rect,
+.workflow-chart-step[data-status="retrying"] rect {
+  stroke: var(--owl-run);
+  stroke-width: 1.5;
+}
+.workflow-chart-step[data-status="waiting"] rect {
+  stroke: var(--owl-wait);
+  stroke-width: 1.5;
+}
+.workflow-chart-step[data-status="errored"] rect {
+  stroke: var(--owl-bad);
+  stroke-width: 1.5;
+}
+.workflow-chart-name {
+  fill: var(--color-foreground);
+  font-weight: 500;
+}
+.workflow-chart-kind,
+.workflow-chart-lane,
+.workflow-chart-frame-title {
+  fill: var(--color-muted-foreground);
+  font-size: 11px;
+}
+.workflow-chart-lane {
+  text-anchor: start;
+}
+.workflow-chart-frame > rect {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-dasharray: 3 3;
+}
+.workflow-chart-divider {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 3;
+}
+.workflow-chart-pill rect {
+  fill: var(--color-sidebar-hover);
+  stroke: var(--color-border);
+}
+.workflow-chart-pill text {
+  fill: var(--color-foreground);
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+/* Forms built from a script's input schema. */
+.workflow-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.workflow-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.workflow-form-field > label,
+.workflow-form-switch > label,
+.workflow-form-group > legend {
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.workflow-form-field .router-input,
+.workflow-form-field .owlto-select {
+  width: 100%;
+}
+.workflow-form-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.workflow-form-switch > .workflow-form-error {
+  flex-basis: 100%;
+}
+.workflow-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 0 0 10px;
+  border: none;
+  border-left: 1px solid var(--color-border);
+}
+.workflow-form-group > legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.workflow-form-item {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.workflow-form-item > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.workflow-form-add {
+  align-self: flex-start;
+}
+.workflow-form-error {
+  color: var(--color-destructive);
+  font-size: var(--owl-text-xs);
+}
+.workflow-wait {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.workflow-wait > h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+.workflow-wait .workflow-run-form {
+  border-color: color-mix(in srgb, var(--owl-wait) 45%, var(--color-border));
+}
+.workflow-form [aria-invalid="true"] {
+  border-color: var(--color-destructive);
+}
+.workflow-form-field > legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+}
+fieldset.workflow-form-field {
+  min-width: 0;
+  border: none;
+}
+.workflow-form-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.workflow-form-choice {
+  padding: 3px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-xs);
+  transition:
+    transform 120ms ease,
+    background 120ms ease;
+}
+.workflow-form-choice:hover {
+  background: var(--color-sidebar-hover);
+}
+.workflow-form-choice:active {
+  transform: scale(0.96);
+}
+.workflow-form-choice[aria-pressed="true"] {
+  border-color: var(--color-foreground);
+  background: var(--color-foreground);
+  color: var(--color-background);
 }
