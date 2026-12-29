@@ -148,9 +148,14 @@ export function RightSidebar() {
   const miniapps = useAppStore((s) => s.settings.features.miniapps)
   // A saved Mini apps tab falls back to Projects while Mini apps are off.
   const notesOn = useAppStore((s) => s.settings.features.notes)
+  const workflowsOn = useAppStore((s) => s.settings.features.workflows)
   // Saved tabs of features turned off fall back to Projects.
   const saved =
-    (tab === 'miniapps' && !miniapps) || (tab === 'cards' && !notesOn) ? 'projects' : tab
+    (tab === 'miniapps' && !miniapps) ||
+    (tab === 'cards' && !notesOn) ||
+    (tab === 'workflows' && !workflowsOn)
+      ? 'projects'
+      : tab
   const panel = worker ? null : openCardId && notesOn ? 'cards' : saved
   // One width for every tab and an open worker, so switching never resizes the sidebar.
   const { width, handle } = usePaneWidth('right', 'left')
@@ -167,7 +172,9 @@ export function RightSidebar() {
             }
           />
           <PanelTab panel="scheduled" current={panel} icon={<AutomationIcon size={18} />} />
-          <PanelTab panel="workflows" current={panel} icon={<FlowIcon size={18} />} />
+          {workflowsOn ? (
+            <PanelTab panel="workflows" current={panel} icon={<FlowIcon size={18} />} />
+          ) : null}
           {notesOn ? (
             <PanelTab panel="cards" current={panel} icon={<CardsIcon size={18} />} />
           ) : null}

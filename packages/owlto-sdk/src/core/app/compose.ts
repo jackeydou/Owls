@@ -80,6 +80,7 @@ import { Toolkit } from '../toolkit/service.js'
 import { UsageLedger } from '../usage/ledger.js'
 import { registerWorkflowIpc } from '../workflows/ipc.js'
 import { WorkflowService } from '../workflows/service.js'
+import { WORKFLOWS_SKILL, WORKFLOWS_SKILL_NAME } from '../workflows/skill.js'
 import { OwltoError, toFailure } from './errors.js'
 import { type FaviconGet, FaviconService } from './favicons.js'
 import { OwltoHost } from './host.js'
@@ -475,11 +476,20 @@ export function createOwltoCore(platform: CorePlatform) {
     () => `Owlto on ${deviceName()}`
   )
   host.attachOpenArtifacts(openArtifacts)
-  const toolkit = new Toolkit(store, routerStore, platform.cipher, {
-    library: join(platform.dataRoot, 'skills'),
-    kits: join(platform.dataRoot, 'agent-kits'),
-    home: homedir
-  })
+  const toolkit = new Toolkit(
+    store,
+    routerStore,
+    platform.cipher,
+    {
+      library: join(platform.dataRoot, 'skills'),
+      builtins: join(platform.dataRoot, 'builtin-skills'),
+      kits: join(platform.dataRoot, 'agent-kits'),
+      home: homedir
+    },
+    // Connected agents learn to write workflows while Reusable flows is on.
+    () => (platform.workflows && store.settings().features.workflows ? [WORKFLOWS_SKILL] : []),
+    [WORKFLOWS_SKILL_NAME]
+  )
   host.attachToolkit(toolkit)
   threads.attachToolkit(toolkit)
   threads.attachOpenArtifacts({

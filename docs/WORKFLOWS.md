@@ -50,12 +50,22 @@ must not change between replays. Values are JSON, at most 1 MiB.
 
 ## Agent tools
 
-- Workers with full access: `save_workflow` (from a file they wrote or inline source),
-  `read_workflow`, `list_workflows`, `run_workflow`, `workflow_runs`, `control_workflow_run`
-  (send_event, pause, resume, terminate, restart), `delete_workflow`.
-- The Router: the same without `save_workflow` and `delete_workflow`. It runs workflows
-  that full-access workers wrote, and dispatches one to write a new workflow.
-- Workers with less access get none: a script runs as plain Node with the user's access.
+The tools come and go with Settings → Features → Reusable flows (`features.workflows`, off
+by default). The switch alone decides: the worker's permission does not, so a read-only or
+auto worker gets them too. A script still runs as plain Node with the user's access, and the
+switch's description says so. Turning it off hides the tools and the tab; saved workflows,
+their runs and the engine stay.
+
+- Every worker: `save_workflow` (from a file it wrote or inline source), `read_workflow`,
+  `list_workflows`, `run_workflow`, `workflow_runs`, `control_workflow_run` (send_event,
+  pause, resume, terminate, restart), `delete_workflow`.
+- The Router: the same without `save_workflow` and `delete_workflow`. It runs saved
+  workflows and dispatches a worker to write a new one.
+
+With the switch on, connected coding agents also get the bundled `owlto-workflows` skill
+(`packages/owlto-sdk/src/core/workflows/skill.ts`), which teaches the script syntax, the
+replay rules and the tools. It goes out like the Skills & MCP skills (see
+`docs/SKILLS_MCP.md`, Built-in skills) and is removed when the switch is turned off.
 
 A run belongs to the thread and agent that started it. When it ends on its own (complete
 or errored), the worker gets the result as its next message, or the Router gets a

@@ -35,6 +35,17 @@ also sees these skills when running `grok` or `agy` outside Owlto.
 
 The name `owlto` is reserved for Owlto's own MCP server.
 
+## Built-in skills
+
+Owlto also ships skills of its own, given to every agent (not per-agent) while the
+feature that owns them is on. `Toolkit`'s `builtinSkills()` lists them from the
+settings; each rebuild writes them to `<dataRoot>/builtin-skills/<name>` and adds them
+to every agent's kit and marked home copies, so turning the feature off removes them
+from `~/.grok/skills` and `~/.gemini/config/skills` too. Their names are reserved for
+user skills. Today there is one: `owlto-workflows`
+(`packages/owlto-sdk/src/core/workflows/skill.ts`), on with Settings → Features →
+Reusable flows. A rebuild also runs when that switch changes.
+
 ## Not built yet
 
 Import from an agent's existing config, "already has it" detection, adding a

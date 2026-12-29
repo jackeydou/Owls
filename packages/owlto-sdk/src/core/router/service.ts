@@ -1355,8 +1355,9 @@ export class RouterService implements TurnProfiles {
   }
 
   /**
-   * Gives the Router and full-access workers the workflow tools. Only full-access workers
-   * save or run scripts, since a workflow runs as plain Node; the Router runs saved ones.
+   * Gives the Router and workers the workflow tools while Settings → Features → Reusable flows
+   * is on. Every worker writes and runs them whatever its permission (the user's choice when
+   * they turn it on); the Router runs saved ones and dispatches a worker to write new ones.
    */
   attachWorkflows(host: WorkflowToolHost): void {
     this.workflows = host
@@ -1428,6 +1429,10 @@ export class RouterService implements TurnProfiles {
   /** The notes agents may use: none while Notes are off in Settings → Features. */
   private activeNotes(): AgentNotes | null {
     return this.host.settings().features.notes ? this.notes : null
+  }
+
+  private activeWorkflows(): WorkflowToolHost | null {
+    return this.host.settings().features.workflows ? this.workflows : null
   }
 
   /** Lets new threads get a summarized title from their first message. */
@@ -1673,14 +1678,14 @@ export class RouterService implements TurnProfiles {
       this.host.projects().some((p) => p.id === worker.projectId && p.fixed === 'apps')
         ? miniappTools(this.miniapps)
         : []
-    // A workflow runs as plain Node, so only workers that already have full access get them.
-    const workflows =
-      this.workflows && worker.permission === 'full-access'
-        ? workerWorkflowTools(this.workflows, { threadId: worker.routerId, workerId: worker.id })
-        : []
+    // The switch alone decides, not the worker's permission: a workflow runs as plain Node.
+    const workflows = this.activeWorkflows()
+    const workflowTools = workflows
+      ? workerWorkflowTools(workflows, { threadId: worker.routerId, workerId: worker.id })
+      : []
     return [
       ...notes,
-      ...workflows,
+      ...workflowTools,
       ...this.workerOpenArtifacts(worker),
       ...this.workerAutomationTools(worker),
       ...browser,
@@ -2181,6 +2186,7 @@ export class RouterService implements TurnProfiles {
     const settings = this.host.settings().router
     const memory = this.memory.enabled()
     const notes = this.activeNotes() !== null
+    const workflows = this.activeWorkflows()
     const peers = this.peers?.active() ?? null
     const handoff = this.handoffReady()
     const channels = this.seesChannels(router)
@@ -2253,7 +2259,7 @@ export class RouterService implements TurnProfiles {
               sendToChannelTool((input) => this.sendToChannel(router.id, input))
             ]
           : []),
-        ...(this.workflows ? routerWorkflowTools(this.workflows, router.id) : []),
+        ...(workflows ? routerWorkflowTools(workflows, router.id) : []),
         ...(router.channelId
           ? [
               updateChannelTool((input) =>

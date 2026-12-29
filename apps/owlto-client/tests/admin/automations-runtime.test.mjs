@@ -815,8 +815,39 @@ test('each channel and the main conversation keep their own scheduled tasks', as
   )
 })
 
+test('the Reusable flows switch alone gives agents the workflow tools', async (t) => {
+  const { router, runs, fake, tools } = app()
+  router.attachWorkflows({ engine: {} })
+  t.after(() => router.close())
+  const thread = router.createThread({ projectId: null })
+  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
+  await waitFor(() => runs.length === 1, 'the first batch')
+  assert.ok(!tools().some((tool) => tool.name === 'run_workflow'), 'off: the Router has none')
+  const dispatch = async (input) =>
+    router.worker(
+      JSON.parse(
+        await tools()
+          .find((tool) => tool.name === 'dispatch_task')
+          .execute(input)
+      ).workerId
+    )
+  fake.host.settings().agents.codex.permission = 'read-only'
+  const off = await dispatch({ goal: 'Read the docs' })
+  await waitFor(() => fake.sent.length === 1, 'the worker turn with the switch off')
+  assert.ok(!router.profile(off.sessionId).tools.some((tool) => tool.name.includes('workflow')))
+
+  fake.settings.features = { ...fake.settings.features, workflows: true }
+  const on = await dispatch({ goal: 'Write a flow' })
+  await waitFor(() => fake.sent.length === 2, 'the worker turn with the switch on')
+  assert.equal(on.permission, 'read-only')
+  const names = router.profile(on.sessionId).tools.map((tool) => tool.name)
+  assert.ok(names.includes('save_workflow'), 'a read-only worker writes workflows too')
+  assert.ok(names.includes('run_workflow'))
+})
+
 test('a workflow run the Router starts reports back to its thread when it ends', async (t) => {
-  const { router, runs, tools } = app()
+  const { router, runs, fake, tools } = app()
+  fake.settings.features = { ...fake.settings.features, workflows: true }
   const dataRoot = mkdtempSync(join(tmpdir(), 'owlto-workflows-'))
   const workflows = new WorkflowService({
     dataRoot,

@@ -433,6 +433,9 @@ export class OwltoHost {
         : settings
     )
     if (routerChanged) this.router?.settingsChanged()
+    // The workflow skill comes and goes with its feature switch.
+    if (settings.features.workflows !== previous.features.workflows)
+      void this.skillsAndMcp?.rebuild()
     return saved
   }
   /**

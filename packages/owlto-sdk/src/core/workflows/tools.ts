@@ -313,8 +313,8 @@ const guarded =
   }
 
 /**
- * The Router's workflow tools: it runs and follows saved workflows but does not write
- * them, since a script runs as plain Node. Workers with full access write them.
+ * The Router's workflow tools: it runs and follows saved workflows, and dispatches a worker
+ * to write new ones, as it does with other work.
  */
 export function routerWorkflowTools(host: WorkflowToolHost, threadId: string): RouterTool[] {
   const calls = new WorkflowCalls(host, { threadId, workerId: null })
@@ -345,7 +345,7 @@ export function routerWorkflowTools(host: WorkflowToolHost, threadId: string): R
     defineTool(
       'run_workflow',
       'Run workflow',
-      `${RUN_DESCRIPTION} To have a new workflow written, dispatch a worker with full access and ask it to save one.`,
+      `${RUN_DESCRIPTION} To have a new workflow written, dispatch a worker and ask it to save one.`,
       runInput,
       (input) => routerError(() => calls.run(input))
     ),
@@ -355,7 +355,7 @@ export function routerWorkflowTools(host: WorkflowToolHost, threadId: string): R
   ]
 }
 
-/** A full-access worker's workflow tools, sorted by name. */
+/** A worker's workflow tools, sorted by name. */
 export function workerWorkflowTools(host: WorkflowToolHost, owner: WorkflowOwner): WorkerTool[] {
   const calls = new WorkflowCalls(host, owner)
   return [
