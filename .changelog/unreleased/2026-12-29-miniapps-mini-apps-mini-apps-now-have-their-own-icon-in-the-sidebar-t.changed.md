@@ -1,0 +1,1 @@
+- Mini apps: mini apps now have their own icon in the sidebar tab, app list, cards, and worker references. (#423)
