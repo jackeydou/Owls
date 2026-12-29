@@ -83,7 +83,6 @@ function Row({ workflow, now }: { workflow: WorkflowItem; now: number }) {
           </span>
           <span className="workflow-meta">
             <span>{t('workflows.version', { version: workflow.version })}</span>
-            <span>{workflow.language.toUpperCase()}</span>
             {workflow.active ? (
               <span className="run">{t('workflows.active', { count: workflow.active })}</span>
             ) : last ? (
@@ -201,7 +200,6 @@ function Detail({ detail, now }: { detail: WorkflowDetail; now: number }) {
       <div className="workflow-detail-head">
         <span className="workflow-meta">
           <span>{t('workflows.version', { version: detail.version })}</span>
-          <span>{detail.language.toUpperCase()}</span>
           <span>{t('workflows.updated', { time: relative(detail.updatedAt, now) })}</span>
         </span>
         {detail.description ? (
