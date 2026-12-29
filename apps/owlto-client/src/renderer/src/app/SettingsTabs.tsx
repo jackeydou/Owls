@@ -11,12 +11,15 @@ export function SettingsTabs<T extends string>({
   tabs,
   current,
   onSelect,
+  actions,
   children
 }: {
   label: string
   tabs: SettingsTabItem<T>[]
   current: T
   onSelect(tab: T): void
+  /** Buttons for the open tab, at the right end of the tab row. */
+  actions?: ReactNode
   children: ReactNode
 }) {
   const id = useId()
@@ -29,25 +32,35 @@ export function SettingsTabs<T extends string>({
     onSelect(next)
     document.getElementById(`${id}-${next}`)?.focus()
   }
+  const tablistEl = (
+    <div className="owlto-settings-tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+      {tabs.map((tab) => (
+        <button
+          type="button"
+          role="tab"
+          key={tab.id}
+          id={`${id}-${tab.id}`}
+          aria-selected={tab.id === current}
+          aria-controls={`${id}-panel`}
+          tabIndex={tab.id === current ? 0 : -1}
+          onClick={() => onSelect(tab.id)}
+        >
+          {tab.icon}
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  )
   return (
     <>
-      <div className="owlto-settings-tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
-        {tabs.map((tab) => (
-          <button
-            type="button"
-            role="tab"
-            key={tab.id}
-            id={`${id}-${tab.id}`}
-            aria-selected={tab.id === current}
-            aria-controls={`${id}-panel`}
-            tabIndex={tab.id === current ? 0 : -1}
-            onClick={() => onSelect(tab.id)}
-          >
-            {tab.icon}
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {actions ? (
+        <div className="owlto-settings-tabs-row">
+          {tablistEl}
+          <div className="owlto-settings-tabs-actions">{actions}</div>
+        </div>
+      ) : (
+        tablistEl
+      )}
       <div
         className="owlto-settings-tabpanel"
         role="tabpanel"

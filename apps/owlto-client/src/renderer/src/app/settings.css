@@ -741,6 +741,26 @@
 .owlto-settings-section h2 + p + .owlto-settings-tabs {
   margin-top: 16px;
 }
+/* A tab row with buttons at its right end; the row carries the divider. */
+.owlto-settings-tabs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.owlto-settings-tabs-row > .owlto-settings-tabs {
+  flex: 1;
+  margin-top: 0;
+  border-bottom: 0;
+}
+.owlto-settings-tabs-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+}
 .owlto-settings-tabs > button {
   display: inline-flex;
   align-items: center;
