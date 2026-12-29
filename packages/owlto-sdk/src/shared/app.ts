@@ -399,8 +399,8 @@ export const featureSettingsSchema = z.object({
   /** Mini apps: the Apps project, the app_* worker tools, and the Mini apps panel. */
   miniapps: z.boolean().catch(true),
   /**
-   * Reusable flows: the agents' workflow tools, for every worker whatever its permission, and
-   * the right sidebar's Reusable flows tab. Saved workflows and their runs stay either way.
+   * Owlto Workflow: the agents' workflow tools, for every worker whatever its permission, and
+   * the right sidebar's Owlto Workflow tab. Saved workflows and their runs stay either way.
    */
   workflows: z.boolean().catch(false),
   /**

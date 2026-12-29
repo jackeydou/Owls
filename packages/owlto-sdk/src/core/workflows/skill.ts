@@ -16,7 +16,7 @@ sleeps, waits, retries and app restarts. Any agent in Owlto can run a saved work
 again with new params, so write one when a job will be repeated or must outlive one turn.
 
 If you do not have the \`save_workflow\` or \`run_workflow\` tools, you are not running
-inside Owlto with Reusable flows turned on: ignore this skill.
+inside Owlto with Owlto Workflow turned on: ignore this skill.
 
 ## Tools
 
@@ -138,10 +138,10 @@ const ticket = await step.do('classify', () =>
 3. Write the script, save it. \`save_workflow\` checks that it compiles and loads; fix and
    save again if it does not.
 4. Run it once with real params when the user wants it now, and tell the user the name so
-   they can ask for it again later. The user sees saved workflows in Owlto's Reusable flows tab.
+   they can ask for it again later. The user sees saved workflows in Owlto's Owlto Workflow tab, where they can also run them by hand.
 `
 
-/** The skill connected agents get while Settings → Features → Reusable flows is on. */
+/** The skill connected agents get while Settings → Features → Owlto Workflow is on. */
 export const WORKFLOWS_SKILL: BuiltinSkill = {
   name: WORKFLOWS_SKILL_NAME,
   files: { 'SKILL.md': SKILL_MD }

@@ -19,9 +19,9 @@ export const featuresEn = {
   'features.miniapps': 'Turn on Mini apps',
   'features.miniappsHelp':
     'Ask the Router for a small app, such as an English grammar helper, and use it in its own window. Adds the Apps project and a Mini apps tab in the right sidebar. Apps can use AI on your agent after you allow it.',
-  'features.workflows': 'Turn on Reusable flows',
+  'features.workflows': 'Turn on Owlto Workflow',
   'features.workflowsHelp':
-    'Every worker, whatever its permission, can write durable JS/TS workflows and run them again later; the Router runs saved ones. A workflow runs as plain Node with your access. Adds the Reusable flows tab in the right sidebar.',
+    'Every worker, whatever its permission, can write durable JS/TS workflows and run them again later; the Router runs saved ones. A workflow runs as plain Node with your access. Adds the Owlto Workflow tab in the right sidebar, where you can also see each workflow’s steps and code and run it yourself.',
   'features.miniappSkill': 'Mini app skill',
   'features.miniappSkillOpen': 'View',
   'features.miniappSkillMissing': 'Could not read the mini app skill.',
@@ -73,9 +73,9 @@ export const featuresZh: Record<keyof typeof featuresEn, string> = {
   'features.miniapps': '启用小应用',
   'features.miniappsHelp':
     '让 Router 帮你做一个小应用，比如英语语法助手，并在单独的窗口里使用。打开后会出现 Apps 项目和右侧栏的「小应用」标签。经你允许后，小应用可以通过你的 agent 使用 AI。',
-  'features.workflows': '启用可复用流程',
+  'features.workflows': '启用 Owlto Workflow',
   'features.workflowsHelp':
-    '所有 worker 不论权限，都可以写可持久运行的 JS/TS 流程，之后再次运行；Router 可以运行已保存的流程。流程以普通 Node 运行，拥有你的权限。打开后右侧栏会出现「可复用流程」标签。',
+    '所有 worker 不论权限，都可以写可持久运行的 JS/TS workflow，之后再次运行；Router 可以运行已保存的 workflow。workflow 以普通 Node 运行，拥有你的权限。打开后右侧栏会出现「Owlto Workflow」标签，你也可以在里面查看每个 workflow 的步骤和代码，并自己运行。',
   'features.miniappSkill': '小应用技能',
   'features.miniappSkillOpen': '查看',
   'features.miniappSkillMissing': '读不到小应用技能。',

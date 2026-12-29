@@ -50,7 +50,7 @@ must not change between replays. Values are JSON, at most 1 MiB.
 
 ## Agent tools
 
-The tools come and go with Settings → Features → Reusable flows (`features.workflows`, off
+The tools come and go with Settings → Features → Owlto Workflow (`features.workflows`, off
 by default). The switch alone decides: the worker's permission does not, so a read-only or
 auto worker gets them too. A script still runs as plain Node with the user's access, and the
 switch's description says so. Turning it off hides the tools and the tab; saved workflows,
@@ -71,12 +71,25 @@ A run belongs to the thread and agent that started it. When it ends on its own (
 or errored), the worker gets the result as its next message, or the Router gets a
 `workflow_run` inbox event when the worker is gone or the Router started it.
 
-## Reusable flows tab
+## Owlto Workflow tab
 
-The right sidebar's "Reusable flows" tab (`rightPanel: 'workflows'`) lists saved workflows
-with their version, language, description, running count and last
-`WORKFLOW_RECENT_RUNS` runs, and can delete one. It reads `workflows.list` /
-`workflows.remove` (`packages/owlto-sdk/src/core/workflows/ipc.ts`) and refreshes on
+The right sidebar's "Owlto Workflow" tab (`rightPanel: 'workflows'`) lists saved workflows
+with their version, language, description, running count and last run, and can delete one.
+A row opens the workflow:
+
+- **Flow**: an SVG chart of the script's steps. `outlineWorkflow()`
+  (`packages/owlto-workflows/src/outline.ts`) parses the source with acorn after stripping
+  types and finds `step.do` / `sleep` / `sleepUntil` / `waitForEvent` calls, the `if`,
+  loop, `Promise.all` and `try` around them, agent calls inside a step, and `this.helper(step)`
+  methods (inlined up to three deep). It is static: a step whose name is computed shows the
+  expression, and branches show both sides. Boxes are colored from the newest run's steps.
+  Clicking a step opens the code at its line.
+- **Code**: the saved source.
+- **Run**: starts a run by hand with JSON params (`event.payload`). A hand-started run has no
+  owner thread, so nobody gets a message when it ends; it shows in the tab.
+
+IPC: `workflows.list` / `detail` / `run` / `remove`
+(`packages/owlto-sdk/src/core/workflows/ipc.ts`); the tab refreshes on
 `owlto:workflows-changed`, which the engine's `changed` callback sends at most every 500 ms.
 
 ## Asking agents from a script

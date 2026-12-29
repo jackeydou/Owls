@@ -44,7 +44,7 @@ to every agent's kit and marked home copies, so turning the feature off removes 
 from `~/.grok/skills` and `~/.gemini/config/skills` too. Their names are reserved for
 user skills. Today there is one: `owlto-workflows`
 (`packages/owlto-sdk/src/core/workflows/skill.ts`), on with Settings → Features →
-Reusable flows. A rebuild also runs when that switch changes.
+Owlto Workflow. A rebuild also runs when that switch changes.
 
 ## Not built yet
 

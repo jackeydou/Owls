@@ -491,7 +491,7 @@ export function createOwltoCore(platform: CorePlatform) {
       kits: join(platform.dataRoot, 'agent-kits'),
       home: homedir
     },
-    // Connected agents learn to write workflows while Reusable flows is on.
+    // Connected agents learn to write workflows while Owlto Workflow is on.
     () => (platform.workflows && store.settings().features.workflows ? [WORKFLOWS_SKILL] : []),
     [WORKFLOWS_SKILL_NAME]
   )

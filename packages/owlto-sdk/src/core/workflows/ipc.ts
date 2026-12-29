@@ -1,10 +1,14 @@
-import type { InstanceSummary, WorkflowEngine } from '@owlto/workflows'
+import { type InstanceSummary, outlineWorkflow, type WorkflowEngine } from '@owlto/workflows'
 import {
+  WORKFLOW_PARAMS_LIMIT,
   WORKFLOW_RECENT_RUNS,
+  type WorkflowDetail,
   type WorkflowItem,
   type WorkflowRunItem,
-  workflowNameSchema
+  workflowNameSchema,
+  workflowRunInputSchema
 } from '../../shared/workflows.js'
+import { OwltoError } from '../app/errors.js'
 import type { IpcHandle } from '../app/rpc.js'
 
 /** Enough runs to count the ones still going; older ones have ended long ago. */
@@ -35,9 +39,50 @@ export function workflowItems(engine: WorkflowEngine): WorkflowItem[] {
   })
 }
 
+/** One workflow for the tab: its script, the outline read from it, and the newest run's steps. */
+export function workflowDetail(engine: WorkflowEngine, name: string): WorkflowDetail | null {
+  const workflow = engine.getWorkflow(name)
+  if (!workflow) return null
+  const [newest] = engine.instances({ workflow: name, limit: 1 })
+  const run = newest ? engine.detail(newest.id) : null
+  return {
+    name: workflow.name,
+    description: workflow.description,
+    version: workflow.version,
+    language: workflow.language,
+    updatedAt: workflow.updatedAt,
+    source: workflow.source,
+    outline: outlineWorkflow(workflow.language, workflow.source),
+    lastRun: run
+      ? {
+          runId: run.id,
+          status: run.status,
+          steps: run.steps.map((step) => ({
+            type: step.type,
+            name: step.name,
+            status: step.status
+          }))
+        }
+      : null
+  }
+}
+
 /** The `workflows-*` channels behind `window.owlto.workflows`; empty where a host has none. */
 export function registerWorkflowIpc(handle: IpcHandle, engine: WorkflowEngine | null): void {
   handle('workflows-list', () => (engine ? workflowItems(engine) : []))
+  handle('workflows-detail', (input) => {
+    const name = workflowNameSchema.parse(input)
+    return engine ? workflowDetail(engine, name) : null
+  })
+  // A run the user starts has no owner: no thread hears when it ends; the tab shows it.
+  handle('workflows-run', (input) => {
+    const { name, params } = workflowRunInputSchema.parse(input)
+    if (!engine) throw new OwltoError('request_unavailable', 'Workflows are not available here.')
+    const json = JSON.stringify(params ?? {})
+    if (Buffer.byteLength(json) > WORKFLOW_PARAMS_LIMIT)
+      throw new OwltoError('invalid_request', 'The params are too large.')
+    return { runId: engine.create(name, { params: params ?? {} }).id }
+  })
   handle('workflows-remove', (input) => {
     const name = workflowNameSchema.parse(input)
     engine?.deleteWorkflow(name)

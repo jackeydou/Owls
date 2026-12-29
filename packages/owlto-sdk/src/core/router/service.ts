@@ -1355,7 +1355,7 @@ export class RouterService implements TurnProfiles {
   }
 
   /**
-   * Gives the Router and workers the workflow tools while Settings → Features → Reusable flows
+   * Gives the Router and workers the workflow tools while Settings → Features → Owlto Workflow
    * is on. Every worker writes and runs them whatever its permission (the user's choice when
    * they turn it on); the Router runs saved ones and dispatches a worker to write new ones.
    */
