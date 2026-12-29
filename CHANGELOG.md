@@ -11,6 +11,26 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2800
+
+### Highlights
+
+- Stable release with everything since 2026.12.2200: note-to-note links and a new tag filter, the Hand-drawn style with hand-drawn owls in every style, one sidebar for General, Channels and your own threads, Mermaid in more places, `owlto update` on the Linux server, and your own OpenArtifacts server for every agent.
+
+### Changes
+
+- Agents and devices: the hand-drawn owls show in every style. Device assistants are gone: each device shows the Router owl on a background color you pick, and its device name is set in Settings → General → This device. (#412)
+
+- Linux server: `owlto update` installs the newest release on your channel in place, checks its SHA-256, keeps the previous folder, and restarts the running server in the same process. (#411)
+
+- Threads: a new thread's bar picks which Mac runs it again, so you can start a thread on another paired Mac. (#413)
+
+- OpenArtifacts: connect your own OpenArtifacts server in Settings → Developer tools, and every agent can publish pages, read them, and reply to comments. (#414)
+
+### Fixes
+
+- Antigravity: connecting now loads the tab-separated model list from agy models, applies selected model variants over ACP, and uses xhigh instead of extra for thinking level. (#415)
+
 ## 2026.12.2700-beta.1
 
 ### Highlights
