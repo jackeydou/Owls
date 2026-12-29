@@ -185,13 +185,15 @@ struct PairView: View {
 
   private var mainScreen: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 24) {
+      VStack(alignment: .leading, spacing: 20) {
         header
         macStepsCard
         statusCard
         actions
       }
-      .padding(24)
+      .padding(.horizontal, 24)
+      .padding(.top, 16)
+      .padding(.bottom, 24)
       .frame(maxWidth: 460, alignment: .leading)
       .frame(maxWidth: .infinity)
     }
@@ -236,16 +238,9 @@ struct PairView: View {
   }
 
   private var header: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      HStack(spacing: -8) {
-        OwlAvatar(speaker: .router, size: 48).owlRing()
-        OwlAvatar(speaker: .claudeCode, working: true, size: 48).owlRing()
-        OwlAvatar(speaker: .codex, working: true, size: 48).owlRing()
-        OwlAvatar(speaker: .cursor, working: true, size: 48).owlRing()
-      }
-      .accessibilityHidden(true)
-
-      VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 18) {
+      heroIllustration
+      VStack(alignment: .leading, spacing: 8) {
         Text("Connect your Mac")
           .displayFont(.title.bold(), size: 32, relativeTo: .title)
           .accessibilityAddTraits(.isHeader)
@@ -253,6 +248,29 @@ struct PairView: View {
           .font(.body)
           .foregroundStyle(Theme.secondary)
       }
+    }
+  }
+
+  @ViewBuilder
+  private var heroIllustration: some View {
+    let image = Image("PairHero")
+      .resizable()
+      .interpolation(.high)
+      .aspectRatio(1035.0 / 648.0, contentMode: .fit)
+      .frame(maxWidth: .infinity)
+    if skin == .doodle {
+      let shape = HandDrawnRect(radius: 24)
+      image
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
+        .shadow(color: Theme.doodleShade, radius: 6, y: 3)
+        .accessibilityHidden(true)
+    } else {
+      let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+      image
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
+        .accessibilityHidden(true)
     }
   }
 
@@ -541,13 +559,6 @@ private struct ManualPairSheet: View {
         }
         .tint(doodle ? Theme.doodleAmber : nil)
     }
-  }
-}
-
-extension View {
-  /// A ring in the background color, so overlapping avatars stay apart.
-  func owlRing(_ width: CGFloat = 3) -> some View {
-    padding(width).background(Theme.background, in: Circle())
   }
 }
 

@@ -53,6 +53,13 @@ final class PairingFlowUITests: XCTestCase {
     attach(lightApp, name: "after-zh-light-home")
     lightApp.terminate()
 
+    let doodleLightApp = XCUIApplication()
+    doodleLightApp.launchArguments += ["-OwltoEphemeralDevices", "-colorMode", "light", "-skin", "doodle", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_Hans"]
+    doodleLightApp.launch()
+    XCTAssertTrue(doodleLightApp.staticTexts["连接你的 Mac"].waitForExistence(timeout: 10))
+    attach(doodleLightApp, name: "after-zh-light-doodle-home")
+    doodleLightApp.terminate()
+
     let app = XCUIApplication()
     app.launchArguments += ["-OwltoEphemeralDevices", "-colorMode", "dark", "-skin", "doodle", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_Hans"]
     app.launch()
