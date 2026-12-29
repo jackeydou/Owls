@@ -218,6 +218,8 @@ export {
 export { simulatorTools } from '@owlto/sdk/core/simulator/tool.js'
 export { applyCommand } from '@owlto/sdk/core/sync/commands.js'
 export { SyncLog } from '@owlto/sdk/core/sync/sync-log.js'
+export { parseMcpJson, resolveCommand, Toolkit } from '@owlto/sdk/core/toolkit/service.js'
+export { OWNED_MARKER } from '@owlto/sdk/core/toolkit/skills.js'
 export { UsageLedger } from '@owlto/sdk/core/usage/ledger.js'
 export { claudeResultUsage, codexCallUsage } from '@owlto/sdk/core/usage/turn-usage.js'
 export {
@@ -274,6 +276,7 @@ export { artifactLine, workerReportSchema } from '@owlto/sdk/shared/router.js'
 export { ROUTER_INSTRUCTIONS } from '@owlto/sdk/shared/router-instructions.js'
 export { keystrokesFor } from '@owlto/sdk/shared/simulator-keys.js'
 export { cleanThreadTitle, threadTitleSettingsSchema } from '@owlto/sdk/shared/thread-titles.js'
+export { joinCommandLine, splitCommandLine } from '@owlto/sdk/shared/toolkit.js'
 export {
   buildWorkerMap,
   isResolved,

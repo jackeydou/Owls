@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createSdkMcpServer, query } from '@anthropic-ai/claude-agent-sdk/core'
 import type { AcpAgentConnection, AppEvent, ClaudeConnection } from '../../shared/app.js'
@@ -75,6 +76,7 @@ import { RouterToolServer } from '../router/tool-server.js'
 import { WorkerGitHub } from '../router/worker-github.js'
 import { activeWorker } from '../router/workers.js'
 import { GitWorkspaces } from '../router/worktrees.js'
+import { Toolkit } from '../toolkit/service.js'
 import { UsageLedger } from '../usage/ledger.js'
 import { OwltoError, toFailure } from './errors.js'
 import { type FaviconGet, FaviconService } from './favicons.js'
@@ -466,6 +468,13 @@ export function createOwltoCore(platform: CorePlatform) {
     () => `Owlto on ${deviceName()}`
   )
   host.attachOpenArtifacts(openArtifacts)
+  const toolkit = new Toolkit(store, routerStore, platform.cipher, {
+    library: join(platform.dataRoot, 'skills'),
+    kits: join(platform.dataRoot, 'agent-kits'),
+    home: homedir
+  })
+  host.attachToolkit(toolkit)
+  threads.attachToolkit(toolkit)
   threads.attachOpenArtifacts({
     client: () => openArtifacts.client(),
     invalidate: () => openArtifacts.invalidate()
@@ -644,6 +653,7 @@ export function createOwltoCore(platform: CorePlatform) {
       })
       void github.load()
       void openArtifacts.load()
+      void toolkit.rebuild()
       startRemote(store.settings().updateChannel)
       analytics?.start()
       void shellPath.then(() => host.connectAtStartup())

@@ -127,7 +127,11 @@ test('Antigravity normalization reads models, sign-in failures, and modes', () =
 
 test('Antigravity service connects and runs a turn with its model, effort, and mode', async (t) => {
   const { project, service, settled, usage } = setup(t, {
-    profile: { instructions: 'You are an Owlto worker.', reportSchema: { type: 'object' } }
+    profile: {
+      instructions: 'You are an Owlto worker.',
+      reportSchema: { type: 'object' },
+      toolkit: async () => ({ mcp: [], plugin: null, skillsRoot: null })
+    }
   })
   const connection = await service.connect()
   assert.equal(connection.status, 'ready')

@@ -15,6 +15,7 @@ import {
   LaptopIcon,
   ScrollTextIcon,
   SlidersIcon,
+  SparklesIcon,
   TerminalIcon,
   ToggleIcon
 } from '@renderer/components/ui/icons'
@@ -34,6 +35,7 @@ import { DevToolsSettingsPane } from './SettingsDevTools'
 import { FeaturesSettingsPane } from './SettingsFeatures'
 import { GeneralSettingsPane } from './SettingsGeneral'
 import { ProjectSettingsPane } from './SettingsProject'
+import { ToolkitSettingsPane } from './SettingsToolkit'
 import { WorkspaceSettingsPane } from './SettingsWorkspace'
 import {
   type ProjectSettingsPage,
@@ -43,7 +45,7 @@ import {
 } from './store'
 
 type TabEntry = {
-  id: Exclude<SettingsTab, 'project' | 'workspace' | 'usage'>
+  id: Exclude<SettingsTab, 'project' | 'workspace' | 'usage' | 'toolkit'>
   label: string
   icon: IconComponent
 }
@@ -141,10 +143,14 @@ function ProjectsNav() {
   )
 }
 
-type AgentPage = 'agents' | 'workspace' | 'usage'
-/** Sub-pages of the Agents entry: the agents, the Workspace they run in, and their usage. */
+type AgentPage = 'agents' | 'toolkit' | 'workspace' | 'usage'
+/**
+ * Sub-pages of the Agents entry: the agents, the skills and MCP servers they get,
+ * the Workspace they run in, and their usage.
+ */
 const AGENT_PAGES: Array<{ id: AgentPage; label: string; icon: IconComponent }> = [
   { id: 'agents', label: 'agents.title', icon: TerminalIcon },
+  { id: 'toolkit', label: 'toolkit.title', icon: SparklesIcon },
   { id: 'workspace', label: 'workspace.name', icon: FolderIcon },
   { id: 'usage', label: 'usageStats.title', icon: ChartIcon }
 ]
@@ -263,6 +269,7 @@ const PANES: Record<SettingsTab, () => React.JSX.Element> = {
   features: FeaturesSettingsPane,
   project: ProjectSettingsPane,
   workspace: WorkspaceSettingsPane,
+  toolkit: ToolkitSettingsPane,
   devices: DevicesSettingsPane
 }
 

@@ -27,6 +27,7 @@ import { pathFieldEn, pathFieldZh } from './i18n-path-field'
 import { profileEn, profileZh } from './i18n-profile'
 import { projectSettingsEn, projectSettingsZh } from './i18n-project-settings'
 import { threadActionsEn, threadActionsZh } from './i18n-thread-actions'
+import { toolkitEn, toolkitZh } from './i18n-toolkit'
 import { workspaceEn, workspaceZh } from './i18n-workspace'
 
 const en = {
@@ -467,6 +468,7 @@ void i18next.use(initReactI18next).init({
       owlto: {
         ...en,
         ...routerEn,
+        ...toolkitEn,
         ...cardsEn,
         ...automationsEn,
         ...memoryEn,
@@ -500,6 +502,7 @@ void i18next.use(initReactI18next).init({
       owlto: {
         ...zh,
         ...routerZh,
+        ...toolkitZh,
         ...cardsZh,
         ...automationsZh,
         ...memoryZh,

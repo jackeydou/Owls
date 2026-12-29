@@ -102,6 +102,7 @@ import type { DreamingTriggers } from '../memory/triggers.js'
 import type { OpenArtifactsAuth } from '../openartifacts/auth.js'
 import type { RouterService, WorkerHost } from '../router/service.js'
 import type { WorkerGitHub } from '../router/worker-github.js'
+import type { Toolkit } from '../toolkit/service.js'
 import type { UsageLedger } from '../usage/ledger.js'
 import { detectAgents } from './agent-detection.js'
 import type { AgentRuntime } from './agent-runtime.js'
@@ -147,6 +148,7 @@ export class OwltoHost {
     watcher: PullRequestWatcher
   } | null = null
   private openArtifacts: OpenArtifactsAuth | null = null
+  private skillsAndMcp: Toolkit | null = null
   private memory: {
     service: MemoryService
     dreaming: DreamingRunner
@@ -217,6 +219,15 @@ export class OwltoHost {
   }
   attachOpenArtifacts(auth: OpenArtifactsAuth): void {
     this.openArtifacts = auth
+  }
+  attachToolkit(toolkit: Toolkit): void {
+    this.skillsAndMcp = toolkit
+  }
+  /** The Skills & MCP the user added for coding agents' workers. */
+  toolkit(): Toolkit {
+    if (!this.skillsAndMcp)
+      throw new OwltoError('request_unavailable', 'Skills and MCP are not available.')
+    return this.skillsAndMcp
   }
   attachMemory(memory: NonNullable<OwltoHost['memory']>): void {
     this.memory = memory
@@ -386,6 +397,8 @@ export class OwltoHost {
     const rest = settings.connectedAgents.filter((p) => p !== provider)
     const connectedAgents = (connected ? [...rest, provider] : rest).sort()
     this.codex.saveSettings({ ...settings, connectedAgents })
+    // Skills copied into an agent's own folder follow whether it is connected.
+    void this.skillsAndMcp?.rebuild()
   }
   saveSettings(settings: AppSettings): AppSettings {
     const previous = this.codex.snapshot().settings

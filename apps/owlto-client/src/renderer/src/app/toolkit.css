@@ -1,0 +1,257 @@
+/* Settings → Agents → Skills & MCP. Rows are items, columns are All plus each
+   connected coding agent, so the same check means the same thing in every cell. */
+.owlto-toolkit .owlto-settings-tabpanel {
+  position: relative;
+}
+/* Sits at the right end of the tab row, above the open tab's table. */
+.owlto-toolkit-bar {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.owlto-toolkit-columns {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+}
+.owlto-toolkit-head {
+  min-height: 0;
+  margin-top: 12px;
+  padding: 0 8px 6px 12px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  text-align: center;
+}
+.owlto-toolkit-agent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.owlto-toolkit-agent svg,
+.owlto-toolkit-agent img {
+  width: 18px;
+  height: 18px;
+}
+.owlto-toolkit-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-md);
+  background: var(--color-card);
+  list-style: none;
+}
+.owlto-toolkit-list > li {
+  padding: 0 8px 0 12px;
+}
+.owlto-toolkit-list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+.owlto-toolkit-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.owlto-toolkit-name > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.owlto-toolkit-name strong {
+  overflow: hidden;
+  font-size: var(--owl-text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owlto-toolkit-name small {
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owlto-toolkit-list[data-kind="mcp"] .owlto-toolkit-name small {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.owlto-toolkit-glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--owl-radius-sm);
+  color: var(--color-muted-foreground);
+}
+.owlto-toolkit-cell {
+  display: flex;
+  justify-content: center;
+}
+.owlto-toolkit-empty {
+  padding: 28px 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--owl-radius-md);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+  text-align: center;
+}
+
+/* A rounded box in the app's colors; the base rules give it the soft keyboard ring. */
+.owlto-check {
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--color-border-strong, var(--color-border));
+  border-radius: 4px;
+  background: var(--color-background);
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.owlto-check:hover {
+  border-color: var(--color-foreground);
+}
+.owlto-check:active {
+  transform: scale(0.92);
+}
+.owlto-check::after {
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border-bottom: 2px solid var(--color-background);
+  border-left: 2px solid var(--color-background);
+  content: "";
+  transform: rotate(-45deg) scale(0);
+  transition: transform 120ms ease;
+}
+.owlto-check:checked {
+  border-color: var(--color-foreground);
+  background: var(--color-foreground);
+}
+.owlto-check:checked::after {
+  transform: rotate(-45deg) scale(1);
+}
+/* Checked because All covers it: still readable, but quieter than a real pick. */
+.owlto-check[data-covered]:checked {
+  opacity: 0.4;
+}
+
+.owlto-toolkit-dialog {
+  width: min(560px, calc(100vw - 48px));
+}
+.owlto-toolkit-field {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+}
+.owlto-toolkit-field > span {
+  padding-top: 7px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-sm);
+}
+.owlto-toolkit-field > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.owlto-toolkit-field .router-input {
+  width: 100%;
+  min-width: 0;
+}
+.owlto-toolkit-secret {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 32px;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+}
+.owlto-toolkit-secret-value {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.owlto-toolkit-secret-value > svg {
+  position: absolute;
+  left: 9px;
+  color: var(--color-muted-foreground);
+  pointer-events: none;
+}
+.owlto-toolkit-secret-value .router-input {
+  padding-left: 28px;
+}
+.owlto-toolkit-rule {
+  margin: 16px 0 4px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+.owlto-toolkit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.owlto-toolkit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--owl-text-sm);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.owlto-toolkit-chip:hover {
+  background: var(--color-sidebar-hover, var(--color-muted));
+}
+.owlto-toolkit-chip svg,
+.owlto-toolkit-chip img {
+  width: 16px;
+  height: 16px;
+}
+.owlto-toolkit-failure {
+  margin-top: 12px;
+  color: var(--color-destructive);
+}
+.owlto-settings-dialog footer.owlto-toolkit-footer {
+  align-items: center;
+}
+.owlto-toolkit-test {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.owlto-toolkit-test-result {
+  display: inline-flex;
+  overflow: hidden;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-destructive);
+  font-size: var(--owl-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owlto-toolkit-test-result[data-ok] {
+  color: var(--color-success, var(--color-foreground));
+}

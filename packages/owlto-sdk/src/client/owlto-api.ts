@@ -238,6 +238,15 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       onChanged: (listener) => t.on<AscChanged>('owlto:asc-changed', listener),
       onOpen: (listener) => t.on<AscChanged>('owlto:asc-open', listener)
     },
+    toolkit: {
+      addSkill: () => t.invoke('owlto:toolkit-add-skill'),
+      revealSkill: (id) => t.invoke('owlto:toolkit-reveal-skill', id),
+      saveMcp: (input) => t.invoke('owlto:toolkit-save-mcp', input),
+      importMcpJson: (input) => t.invoke('owlto:toolkit-import-mcp-json', input),
+      testMcp: (input) => t.invoke('owlto:toolkit-test-mcp', input),
+      setAgents: (input) => t.invoke('owlto:toolkit-set-agents', input),
+      remove: (input) => t.invoke('owlto:toolkit-remove', input)
+    },
     miniapps: {
       list: () => t.invoke('owlto:miniapps-list'),
       build: (appId) => t.invoke('owlto:miniapps-build', appId),

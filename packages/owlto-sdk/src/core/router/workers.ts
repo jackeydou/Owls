@@ -31,6 +31,7 @@ import type { SessionPlace } from '../app/agent-runtime.js'
 import type { AttachmentFile } from '../app/attachments.js'
 import { OwltoError } from '../app/errors.js'
 import { safeText } from '../app/values.js'
+import { type AgentToolkit, EMPTY_TOOLKIT } from '../toolkit/service.js'
 import { chooseAgent } from './agent-choice.js'
 import type { InboxEvent, InboxEventBody } from './events.js'
 import {
@@ -89,6 +90,8 @@ export type TurnProfile = {
   tools: WorkerTool[]
   /** Folders outside the session's `cwd` its agent may write without asking, such as its task artifacts folder. */
   writable: string[]
+  /** The Skills & MCP the user turned on for this worker's coding agent; never rejects. */
+  toolkit(): Promise<AgentToolkit>
 }
 export type TurnOutcome = {
   status: 'completed' | 'failed' | 'interrupted'
@@ -257,6 +260,7 @@ export class WorkerPool implements TurnProfiles {
   /** Where workers keep previews for the user; previews are not offered without it. */
   private artifacts: TaskArtifacts | null = null
   private miniapps: WorkerAppsCheck | null = null
+  private toolkitFor: ((provider: AgentProvider) => Promise<AgentToolkit>) | null = null
   /** Settles once startup cleanup of worktrees has run. */
   readonly recovered: Promise<void>
 
@@ -287,6 +291,11 @@ export class WorkerPool implements TurnProfiles {
 
   attachArtifacts(artifacts: TaskArtifacts): void {
     this.artifacts = artifacts
+  }
+
+  /** Gives workers the Skills & MCP the user added for their coding agent. */
+  attachToolkit(toolkit: (provider: AgentProvider) => Promise<AgentToolkit>): void {
+    this.toolkitFor = toolkit
   }
 
   /**
@@ -761,7 +770,11 @@ export class WorkerPool implements TurnProfiles {
         endpoint: () => this.reportEndpoint(sessionId)
       },
       tools: this.extraTools(worker),
-      writable: artifacts ? [artifacts] : []
+      writable: artifacts ? [artifacts] : [],
+      toolkit: () =>
+        this.toolkitFor
+          ? this.toolkitFor(worker.provider).catch(() => EMPTY_TOOLKIT)
+          : Promise.resolve(EMPTY_TOOLKIT)
     }
   }
 

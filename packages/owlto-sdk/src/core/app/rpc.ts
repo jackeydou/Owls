@@ -59,6 +59,13 @@ import {
   updateChannelSchema,
   workerActionSchema
 } from '../../shared/router.js'
+import {
+  toolkitImportMcpJsonSchema,
+  toolkitItemSchema,
+  toolkitSaveMcpSchema,
+  toolkitSetAgentsSchema,
+  toolkitTestMcpSchema
+} from '../../shared/toolkit.js'
 import type { UpdateSnapshot } from '../../shared/updates.js'
 import { usageStatsRequestSchema } from '../../shared/usage-stats.js'
 import type { Analytics } from '../analytics/service.js'
@@ -266,6 +273,22 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   )
   handle('openartifacts-cancel-sign-in', () => host.openArtifactsCancelSignIn())
   handle('openartifacts-sign-out', () => host.openArtifactsSignOut())
+  handle('toolkit-add-skill', async () => {
+    const folder = await ui.pickFolder(ui.homeFolder())
+    return folder ? host.toolkit().addSkill(folder) : null
+  })
+  handle('toolkit-reveal-skill', (input) =>
+    ui.revealPath(host.toolkit().skillFolder(z.string().parse(input)))
+  )
+  handle('toolkit-save-mcp', (input) => host.toolkit().saveMcp(toolkitSaveMcpSchema.parse(input)))
+  handle('toolkit-import-mcp-json', (input) =>
+    host.toolkit().importMcpJson(toolkitImportMcpJsonSchema.parse(input))
+  )
+  handle('toolkit-test-mcp', (input) => host.toolkit().testMcp(toolkitTestMcpSchema.parse(input)))
+  handle('toolkit-set-agents', (input) =>
+    host.toolkit().setAgents(toolkitSetAgentsSchema.parse(input))
+  )
+  handle('toolkit-remove', (input) => host.toolkit().remove(toolkitItemSchema.parse(input)))
   handle('github-watch-worker', (input) => host.watchWorkerGitHub(workerActionSchema.parse(input)))
   handle('github-unwatch-worker', (input) =>
     host.unwatchWorkerGitHub(workerActionSchema.parse(input))

@@ -43,6 +43,7 @@ import type {
 import { defaultRouterSettings } from '@owlto/sdk/shared/router'
 import { defaultSimulatorSettings } from '@owlto/sdk/shared/simulator'
 import { defaultThreadTitleSettings } from '@owlto/sdk/shared/thread-titles'
+import { defaultToolkitSettings } from '@owlto/sdk/shared/toolkit'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { create } from 'zustand'
 import { useCardsStore } from '../cards/store'
@@ -106,6 +107,8 @@ export type SettingsTab =
   | 'project'
   /** The workspace folder and its top-level folders. */
   | 'workspace'
+  /** Skills and MCP servers given to the connected coding agents. */
+  | 'toolkit'
   /** Remote Router: paired devices and remote access. */
   | 'devices'
 export type DevToolsSettingsTab = 'github' | 'openArtifacts' | 'browser' | 'simulator' | 'appStore'
@@ -372,6 +375,7 @@ export const useAppStore = create<State>((set, get) => {
       router: defaultRouterSettings,
       memory: defaultMemorySettings,
       miniapps: defaultMiniappSettings,
+      toolkit: defaultToolkitSettings,
       titles: defaultThreadTitleSettings,
       layout: defaultLayoutSettings,
       experiments: defaultExperimentsSettings,

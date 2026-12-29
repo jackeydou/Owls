@@ -40,7 +40,9 @@ import {
 } from '../router/report.js'
 import type { TurnOutcome, TurnProfile, TurnProfiles } from '../router/service.js'
 import { codexToolName } from '../router/worker-tools.js'
+import { EMPTY_TOOLKIT, type ResolvedMcp } from '../toolkit/service.js'
 import { codexCallUsage } from '../usage/turn-usage.js'
+import type { CodexClient } from './client.js'
 import { CodexAccountConnection } from './connection.js'
 import { codexInput, codexText } from './input.js'
 import { approvalOptions, normalizeItem, type RpcFrame } from './protocol.js'
@@ -291,15 +293,21 @@ export class CodexService {
     this.changed(session, true)
     const profile = this.profiles?.profile(session.id) ?? null
     try {
+      const toolkit = profile ? await profile.toolkit() : EMPTY_TOOLKIT
+      if (profile) await setSkillRoots(client, toolkit.skillsRoot)
+      // Dotted keys add to the user's own settings, such as `sandbox_workspace_write`'s
+      // network access or their MCP servers, instead of replacing them.
+      const config = {
+        ...(session.permission === 'workspace-write' && writableRoots.length
+          ? { 'sandbox_workspace_write.writable_roots': writableRoots }
+          : {}),
+        ...codexMcpConfig(toolkit.mcp)
+      }
       const policy = {
         cwd: session.cwd,
         model: session.model,
         ...approvalOptions(session.permission),
-        // A dotted key adds to the user's `sandbox_workspace_write` settings
-        // (such as network access) instead of replacing them.
-        ...(session.permission === 'workspace-write' && writableRoots.length
-          ? { config: { 'sandbox_workspace_write.writable_roots': writableRoots } }
-          : {}),
+        ...(Object.keys(config).length ? { config } : {}),
         ...(profile ? { developerInstructions: profile.instructions } : {})
       }
       if (!session.threadId) {
@@ -834,4 +842,27 @@ export class CodexService {
     this.closed = true
     this.store.close()
   }
+}
+
+/** The user's MCP servers as Codex config overrides, one `mcp_servers.<name>` key each. */
+function codexMcpConfig(servers: readonly ResolvedMcp[]): Record<string, unknown> {
+  return Object.fromEntries(
+    servers.map((server) => [
+      `mcp_servers.${server.name}`,
+      server.type === 'stdio'
+        ? { command: server.command, args: server.args, env: server.env }
+        : { url: server.url, http_headers: server.headers }
+    ])
+  )
+}
+
+/**
+ * Points the app-server's extra skill roots at the agent's generated skills folder. The roots
+ * belong to the whole process, which every Codex worker shares, and they are the same for all
+ * of them. An app-server too old for the method keeps working without the skills.
+ */
+async function setSkillRoots(client: CodexClient, root: string | null): Promise<void> {
+  try {
+    await client.request('skills/extraRoots/set', { extraRoots: root ? [root] : [] })
+  } catch {}
 }

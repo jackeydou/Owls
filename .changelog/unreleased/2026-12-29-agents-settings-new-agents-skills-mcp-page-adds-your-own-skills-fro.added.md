@@ -1,0 +1,1 @@
+- Settings: new Agents → Skills & MCP page adds your own skills (from a folder) and MCP servers (new or pasted JSON) and picks which connected coding agents' workers get each, or all of them. (#419)
