@@ -89,7 +89,7 @@ test('stop_worker interrupts a running worker without a new batch and cancels a 
 })
 
 test('list_workers and recall describe workers, events, and batches', async () => {
-  const long = `${'x'.repeat(8100)}END`
+  const long = `${'x'.repeat(32_100)}END`
   const { service, results, store, router } = await withTools(async (call, h) => {
     h.settings.agents.codex.permission = 'read-only'
     const { workerId } = await call('dispatch_task', {

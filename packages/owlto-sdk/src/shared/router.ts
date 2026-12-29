@@ -326,11 +326,13 @@ export const threadItemsSchema = z.object({
 })
 /** Most workers one message to the Router can name with `@`. */
 export const MENTIONED_WORKER_LIMIT = 20
+/** Longest message the user can send in a thread, quotes included. */
+export const ROUTER_MESSAGE_LIMIT = 32_000
 export const sendRouterSchema = z
   .object({
     routerId: z.string().uuid(),
     commandId: z.string().uuid(),
-    text: z.string().trim().max(8000),
+    text: z.string().trim().max(ROUTER_MESSAGE_LIMIT),
     /** Delivers the message straight to this worker instead of the Router's model. */
     workerId: z.string().min(1).max(64).optional(),
     /**

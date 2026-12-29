@@ -1,0 +1,1 @@
+- Quotes: a message can quote any number of passages; extra quote tags fold behind +N. (#426)

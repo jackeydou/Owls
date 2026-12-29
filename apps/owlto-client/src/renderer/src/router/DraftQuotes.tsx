@@ -1,11 +1,18 @@
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { XIcon } from '@renderer/components/ui/icons'
+import { ChevronDownIcon, XIcon } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DraftQuote } from './quotes'
 import './quotes.css'
 
-/** The quotes a draft carries, as tags above the editor; hovering one shows the whole passage. */
+/** Tags shown before the rest fold behind "+N". */
+const FOLDED_QUOTES = 3
+
+/**
+ * The quotes a draft carries, as tags above the editor; hovering one shows the whole passage.
+ * Past `FOLDED_QUOTES` the rest fold behind a "+N" toggle, which opens them all in the row.
+ */
 export function DraftQuoteTags({
   quotes,
   onRemove
@@ -14,10 +21,13 @@ export function DraftQuoteTags({
   onRemove: (quoteId: string) => void
 }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
   if (!quotes.length) return null
+  const folds = quotes.length > FOLDED_QUOTES
+  const shown = folds && !open ? quotes.slice(0, FOLDED_QUOTES) : quotes
   return (
     <ul className="router-draft-quotes" aria-label={t('quote.attached')}>
-      {quotes.map((quote) => (
+      {shown.map((quote) => (
         <li key={quote.id}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -39,6 +49,19 @@ export function DraftQuoteTags({
           />
         </li>
       ))}
+      {folds ? (
+        <li className="router-draft-quotes-more">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? t('quote.fold') : t('quote.showAll', { count: quotes.length })}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? null : `+${quotes.length - FOLDED_QUOTES}`}
+            <ChevronDownIcon size={13} />
+          </button>
+        </li>
+      ) : null}
     </ul>
   )
 }
