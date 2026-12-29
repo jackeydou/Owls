@@ -6,9 +6,9 @@ import {
   ChevronRightIcon,
   FileIcon,
   GlobeIcon,
+  MiniappIcon,
   PaletteIcon,
-  ScrollTextIcon,
-  SparklesIcon
+  ScrollTextIcon
 } from '@renderer/components/ui/icons'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -197,7 +197,7 @@ const ICONS = {
   url: GlobeIcon,
   note: ScrollTextIcon,
   preview: PaletteIcon,
-  app: SparklesIcon
+  app: MiniappIcon
 } as const
 
 /**

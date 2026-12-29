@@ -6,8 +6,8 @@ import {
   FileExportIcon,
   FileImportIcon,
   LoaderIcon,
-  SlidersIcon,
-  SparklesIcon
+  MiniappIcon,
+  SlidersIcon
 } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -157,7 +157,7 @@ export function MiniappsPane() {
                     {busy ? (
                       <LoaderIcon size={16} className="animate-spin" />
                     ) : (
-                      <SparklesIcon size={16} />
+                      <MiniappIcon size={16} />
                     )}
                   </span>
                   <span className="miniapps-text">
