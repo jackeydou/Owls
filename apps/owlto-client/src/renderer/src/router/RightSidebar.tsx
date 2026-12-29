@@ -8,10 +8,10 @@ import {
   FolderIcon,
   FolderOpenTiltIcon,
   GlobeIcon,
+  MiniappIcon,
   PlusIcon,
   SidebarRightIcon,
   SmartphoneIcon,
-  SparklesIcon,
   WaypointsIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
@@ -175,7 +175,7 @@ export function RightSidebar() {
           <PanelTab panel="browser" current={panel} icon={<GlobeIcon size={18} />} />
           <PanelTab panel="simulator" current={panel} icon={<SmartphoneIcon size={18} />} />
           {miniapps ? (
-            <PanelTab panel="miniapps" current={panel} icon={<SparklesIcon size={18} />} />
+            <PanelTab panel="miniapps" current={panel} icon={<MiniappIcon size={18} />} />
           ) : null}
           {appStoreTab ? (
             <PanelTab panel="appStore" current={panel} icon={<AppStoreTabIcon />} />

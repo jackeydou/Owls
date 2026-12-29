@@ -1,6 +1,6 @@
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
-import { PencilIcon, SparklesIcon } from '@renderer/components/ui/icons'
+import { MiniappIcon, PencilIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import { type MiniappListing, useMiniappListing, useMiniappOpen } from './use-miniapps'
 import './miniapps.css'
@@ -30,7 +30,7 @@ export function MiniappCard({ appId, title, interactive, onEditSource }: Props) 
   return (
     <div className="miniapp-card" data-status={status.kind}>
       <span className="miniapps-icon" aria-hidden>
-        <SparklesIcon size={16} />
+        <MiniappIcon size={16} />
       </span>
       <span className="miniapp-card-text">
         <strong>{name}</strong>
