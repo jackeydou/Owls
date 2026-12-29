@@ -5,14 +5,14 @@ import {
   AutomationIcon,
   CardsIcon,
   FileCodeIcon,
+  FlowIcon,
   FolderIcon,
   FolderOpenTiltIcon,
   GlobeIcon,
   PlusIcon,
   SidebarRightIcon,
   SmartphoneIcon,
-  SparklesIcon,
-  WaypointsIcon
+  SparklesIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { type ReactNode, useMemo } from 'react'
@@ -167,7 +167,7 @@ export function RightSidebar() {
             }
           />
           <PanelTab panel="scheduled" current={panel} icon={<AutomationIcon size={18} />} />
-          <PanelTab panel="workflows" current={panel} icon={<WaypointsIcon size={18} />} />
+          <PanelTab panel="workflows" current={panel} icon={<FlowIcon size={18} />} />
           {notesOn ? (
             <PanelTab panel="cards" current={panel} icon={<CardsIcon size={18} />} />
           ) : null}
