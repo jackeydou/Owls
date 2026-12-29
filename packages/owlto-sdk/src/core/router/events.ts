@@ -90,6 +90,20 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
     events: z.array(z.object({ kind: z.string(), detail: z.string(), url: z.string().nullable() })),
     delivered: z.enum(['worker', 'router', 'none'])
   }),
+  /**
+   * A workflow run an agent started ended on its own. With `workerId`, Owlto already sent
+   * the result to that worker, so the Router only reads it.
+   */
+  z.object({
+    kind: z.literal('workflow_run'),
+    at: z.string(),
+    runId: z.string(),
+    workflow: z.string(),
+    status: z.enum(['complete', 'errored']),
+    /** The run as the workflow tools describe it, JSON written by Owlto from the script's output. */
+    result: z.string(),
+    workerId: z.string().optional()
+  }),
   /** Content the user brought from another thread. Only `note` is the user's own words. */
   z.object({
     kind: z.literal('forwarded'),
@@ -137,7 +151,10 @@ export const isQuietEvent = (event: InboxEventBody) =>
   event.kind === 'peer_message' ||
   (event.kind === 'peer_reply' && event.status === 'progress') ||
   (event.kind === 'github_event' && event.delivered !== 'router') ||
-  ((event.kind === 'user_message' || event.kind === 'automation_run') && Boolean(event.workerId))
+  ((event.kind === 'user_message' ||
+    event.kind === 'automation_run' ||
+    event.kind === 'workflow_run') &&
+    Boolean(event.workerId))
 /** `pending` events wait for a batch; the others are settled. */
 export type InboxStatus = 'pending' | 'batched' | 'superseded' | 'dropped'
 

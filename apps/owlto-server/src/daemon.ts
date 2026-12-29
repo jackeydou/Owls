@@ -43,6 +43,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   const platform = serverPlatform({
     dataRoot,
     migrationsFolder: join(distFolder, 'migrations'),
+    workflowRunner: join(distFolder, 'workflow-runner.mjs'),
     appVersion: SERVER_VERSION,
     send,
     openUrl: async (url) => {

@@ -1,0 +1,23 @@
+{
+  "name": "@owlto/workflows",
+  "version": "0.1.0",
+  "description": "Owlto's durable workflow engine: runs workflow scripts written against @owlto/workflows-sdk in worker threads and keeps their state in a SQLite database of its own.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./runner": "./src/runner/worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import ./tests/support/register.mjs --test --test-concurrency=1 tests/*.test.ts"
+  },
+  "dependencies": {
+    "@owlto/workflows-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "typescript": "^5.9.3"
+  }
+}

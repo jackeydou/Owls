@@ -11,7 +11,8 @@ import {
   PlusIcon,
   SidebarRightIcon,
   SmartphoneIcon,
-  SparklesIcon
+  SparklesIcon,
+  WaypointsIcon
 } from '@renderer/components/ui/icons'
 import { ResizeHandle } from '@renderer/components/ui/resize-handle'
 import { type ReactNode, useMemo } from 'react'
@@ -27,6 +28,7 @@ import { useCardsStore } from '../cards/store'
 import { FileViewerPane } from '../files/FileViewer'
 import { MiniappsPane } from '../miniapps/MiniappsPane'
 import { SimulatorPane } from '../simulator/SimulatorPane'
+import { WorkflowsPane } from '../workflows/WorkflowsPane'
 import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
 import { useRouterStore } from './store'
@@ -165,6 +167,7 @@ export function RightSidebar() {
             }
           />
           <PanelTab panel="scheduled" current={panel} icon={<AutomationIcon size={18} />} />
+          <PanelTab panel="workflows" current={panel} icon={<WaypointsIcon size={18} />} />
           {notesOn ? (
             <PanelTab panel="cards" current={panel} icon={<CardsIcon size={18} />} />
           ) : null}
@@ -197,6 +200,8 @@ export function RightSidebar() {
         <CardsPane />
       ) : panel === 'scheduled' ? (
         <ScheduledPane />
+      ) : panel === 'workflows' ? (
+        <WorkflowsPane />
       ) : (
         <ProjectsPane />
       )}

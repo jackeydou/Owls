@@ -16,6 +16,8 @@ export type ServerPlatformInput = {
   send: (channel: string, payload?: unknown) => void
   /** Hands a link to whoever can open it: the Web UI tab that asked, or the log. */
   openUrl: (url: string) => Promise<void>
+  /** The bundled `workflow-runner.mjs`. */
+  workflowRunner: string
 }
 
 /** Fetches a site icon with Node's fetch; redirects come back for the caller to check. */
@@ -94,6 +96,7 @@ export function serverPlatform(input: ServerPlatformInput): CorePlatform {
     trash: trashInto(dataRoot),
     openUrl: input.openUrl,
     faviconGet: fetchFaviconGet,
+    workflows: { runnerEntry: input.workflowRunner },
     miniapps: {
       // Mini apps need their bundled esbuild and skill files; the server ships without them.
       resources: null,

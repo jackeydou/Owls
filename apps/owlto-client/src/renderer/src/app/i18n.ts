@@ -20,6 +20,7 @@ import { simulatorEn, simulatorZh } from '../simulator/i18n'
 import { updatesEn, updatesZh } from '../updates/i18n'
 import { usageEn, usageZh } from '../usage/i18n'
 import { usageStatsEn, usageStatsZh } from '../usage/stats-i18n'
+import { workflowsEn, workflowsZh } from '../workflows/i18n'
 import { archivesEn, archivesZh } from './i18n-archives'
 import { featuresEn, featuresZh } from './i18n-features'
 import { openArtifactsEn, openArtifactsZh } from './i18n-openartifacts'
@@ -471,6 +472,7 @@ void i18next.use(initReactI18next).init({
         ...toolkitEn,
         ...cardsEn,
         ...automationsEn,
+        ...workflowsEn,
         ...memoryEn,
         ...projectSettingsEn,
         ...profileEn,
@@ -505,6 +507,7 @@ void i18next.use(initReactI18next).init({
         ...toolkitZh,
         ...cardsZh,
         ...automationsZh,
+        ...workflowsZh,
         ...memoryZh,
         ...projectSettingsZh,
         ...profileZh,

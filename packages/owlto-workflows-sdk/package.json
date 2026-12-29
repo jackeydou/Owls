@@ -1,0 +1,18 @@
+{
+  "name": "@owlto/workflows-sdk",
+  "version": "0.1.0",
+  "description": "What an Owlto workflow script imports: WorkflowEntrypoint, the step API, NonRetryableError and durations. Same shape as Cloudflare Workflows.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "typescript": "^5.9.3"
+  }
+}

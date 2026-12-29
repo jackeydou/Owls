@@ -15,7 +15,13 @@ const { version } = JSON.parse(readFileSync(resolve(root, '../owlto-client/packa
 if (process.platform !== 'linux') throw new Error('Package the server on Linux.')
 const arch = { x64: 'x64', arm64: 'arm64' }[process.arch]
 if (!arch) throw new Error(`No server package for ${process.arch}.`)
-for (const file of ['owlto.mjs', 'browser-host.mjs', 'migrations', 'web/index.html'])
+for (const file of [
+  'owlto.mjs',
+  'browser-host.mjs',
+  'workflow-runner.mjs',
+  'migrations',
+  'web/index.html'
+])
   if (!existsSync(join(dist, file)))
     throw new Error(`dist/${file} is missing; run pnpm build first.`)
 
@@ -35,7 +41,7 @@ try {
   mkdirSync(join(out, 'dist'), { recursive: true })
   for (const entry of ['bin', 'node_modules', 'package.json', 'README.md'])
     cpSync(join(deployed, entry), join(out, entry), { recursive: true, verbatimSymlinks: true })
-  for (const entry of ['owlto.mjs', 'browser-host.mjs', 'migrations', 'web'])
+  for (const entry of ['owlto.mjs', 'browser-host.mjs', 'workflow-runner.mjs', 'migrations', 'web'])
     cpSync(join(dist, entry), join(out, 'dist', entry), { recursive: true })
   // deploy links the package to its own source folder; that link would point off the archive.
   rmSync(join(out, 'node_modules', name), { recursive: true, force: true })

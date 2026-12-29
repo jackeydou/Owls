@@ -81,7 +81,9 @@ export default defineConfig(({ command, mode }) => {
             // The browser host runs in its own utility process (see browser/runner.ts).
             'browser/host': resolve('../../packages/owlto-sdk/src/core/browser/host.ts'),
             // So does the simulator host, which loads serve-sim's native addon (simulator/host-client.ts).
-            'simulator/host': resolve('src/main/simulator/host.ts')
+            'simulator/host': resolve('src/main/simulator/host.ts'),
+            // Each workflow run starts a worker thread from this file (@owlto/workflows).
+            'workflows/runner': resolve('../../packages/owlto-workflows/src/runner/worker.ts')
           }
         },
         externalizeDeps: {
