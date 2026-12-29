@@ -14,5 +14,8 @@
   "devDependencies": {
     "@types/node": "^22.19.1",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
   }
 }

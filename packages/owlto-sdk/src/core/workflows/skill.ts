@@ -25,7 +25,7 @@ inside Owlto with Owlto Workflow turned on: ignore this skill.
 | \`list_workflows\` | See what is saved. Check first: the job may already have a workflow. |
 | \`read_workflow\` | Read a script, to learn its params or change it. |
 | \`save_workflow\` | Save a script, from a file you wrote (\`file\`) or inline (\`source\`). Saving the same name again makes a new version. |
-| \`run_workflow\` | Start a run with \`params\` (any JSON, the script's \`event.payload\`). |
+| \`run_workflow\` | Start a run with \`params\` (the script's \`event.payload\`, matching its \`paramsSchema\`). |
 | \`workflow_runs\` | List runs, or one run's steps, logs, output and error. |
 | \`control_workflow_run\` | \`send_event\`, \`pause\`, \`resume\`, \`terminate\` or \`restart\` a run. |
 | \`delete_workflow\` | Delete a workflow and all its runs. Only when the user asks. |
@@ -36,11 +36,18 @@ it, and do not wait in your turn for a run that sleeps or waits: finish your tur
 ## The script
 
 \`\`\`ts
-import { NonRetryableError, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'owlto:workflows'
+import { NonRetryableError, WorkflowEntrypoint, z, type WorkflowEvent, type WorkflowStep } from 'owlto:workflows'
 
-type Params = { repo: string; reviewer: string }
+const Params = z.object({
+  repo: z.string().describe('Repository (owner/name)'),
+  reviewer: z.string().describe('Who approves the digest'),
+  days: z.number().int().min(1).default(7).describe('Days to look back')
+})
+type Params = z.infer<typeof Params>
 
 export class WeeklyDigest extends WorkflowEntrypoint<{}, Params> {
+  static params = Params
+
   async run(event: WorkflowEvent<Params>, step: WorkflowStep) {
     const prs = await step.do(
       'fetch merged PRs',
@@ -53,7 +60,11 @@ export class WeeklyDigest extends WorkflowEntrypoint<{}, Params> {
       }
     )
     const digest = await step.do('write digest', async () => prs.map((pr) => \`#\${pr.number} \${pr.title}\`).join('\\n'))
-    const answer = await step.waitForEvent<{ approved: boolean }>('approval', { type: 'approved', timeout: '3 days' })
+    const answer = await step.waitForEvent<{ approved: boolean }>('approval', {
+      type: 'approved',
+      timeout: '3 days',
+      schema: z.object({ approved: z.boolean().describe('Post the digest') })
+    })
     if (!answer.payload.approved) return { approved: false }
     await step.sleep('cool down', '1 hour')
     return { approved: true, digest }
@@ -62,14 +73,21 @@ export class WeeklyDigest extends WorkflowEntrypoint<{}, Params> {
 \`\`\`
 
 - Import from \`owlto:workflows\` (\`cloudflare:workers\` also works). It gives
-  \`WorkflowEntrypoint\`, \`NonRetryableError\` and the types.
+  \`WorkflowEntrypoint\`, \`NonRetryableError\`, \`z\` (zod; \`import { z } from 'zod'\` works
+  too) and the types.
+- **Declare every input with zod.** \`static params\` (a \`z.object\`) describes the run's
+  params; \`waitForEvent\`'s \`schema\` option describes an event's payload. Owlto builds the
+  form the user fills in from them (to run the workflow from its tab, or answer a wait),
+  refuses params and events that do not match, and fills in \`.default()\` values. Label each
+  field with \`.describe()\`, and keep to JSON values: strings, numbers, booleans, enums,
+  arrays, objects.
 - Export exactly one class that extends \`WorkflowEntrypoint\`, or make it the default export.
 - \`step.do(name, [config], callback)\` runs the callback once and stores its result.
   \`config\` is \`{ retries: { limit, delay, backoff: 'constant' | 'linear' | 'exponential' }, timeout }\`.
   Defaults: 5 retries starting 10 seconds apart and doubling, 10 minutes per attempt.
   Throw \`NonRetryableError\` to fail at once without retries.
 - \`step.sleep(name, duration)\` and \`step.sleepUntil(name, date)\` pause the run.
-- \`step.waitForEvent(name, { type, timeout })\` waits for \`control_workflow_run\`
+- \`step.waitForEvent(name, { type, timeout, schema })\` waits for \`control_workflow_run\`
   \`send_event\` with that type (default timeout 24 hours) and returns \`{ payload, timestamp, type }\`.
 - Durations are milliseconds or text: "30 seconds", "10 minutes", "2 hours", "1 day".
 

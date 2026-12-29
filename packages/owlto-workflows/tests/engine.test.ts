@@ -422,3 +422,87 @@ export class Slow extends WorkflowEntrypoint {
   await until(engine, created.id, ['terminated'])
   assert.equal(aborted, true)
 })
+
+test('zod params are stored as JSON Schema, checked on create, and parsed with defaults', async () => {
+  const { engine } = setup()
+  await engine.saveWorkflow({
+    name: 'typed',
+    language: 'ts',
+    source: `
+import { WorkflowEntrypoint, z } from 'owlto:workflows'
+
+export class Typed extends WorkflowEntrypoint {
+  static params = z.object({
+    repo: z.string().min(3).describe('owner/name'),
+    limit: z.number().int().default(5),
+    mode: z.enum(['fast', 'full']).optional()
+  })
+  async run(event, step) {
+    return await step.do('echo', async () => event.payload)
+  }
+}
+`
+  })
+  const schema = engine.getWorkflow('typed')?.paramsSchema as {
+    type: string
+    properties: Record<string, { type?: string; default?: unknown; description?: string }>
+    required?: string[]
+  }
+  assert.equal(schema.type, 'object')
+  assert.deepEqual(schema.required, ['repo'])
+  assert.equal(schema.properties.repo.description, 'owner/name')
+  assert.equal(schema.properties.limit.default, 5)
+  assert.throws(() => engine.create('typed', { params: { repo: 'x' } }), /repo/)
+  assert.throws(() => engine.create('typed', { params: { repo: 'a/b', limit: 'many' } }), /limit/)
+  const run = engine.create('typed', { params: { repo: 'a/b' } })
+  const done = await until(engine, run.id, ['complete'])
+  assert.deepEqual(done.output, { repo: 'a/b', limit: 5 })
+})
+
+test('a waitForEvent schema is kept on the waiting step and checks sent events', async () => {
+  const { engine } = setup({ inlineWaitMs: 0 })
+  await engine.saveWorkflow({
+    name: 'approve',
+    language: 'js',
+    source: `
+import { WorkflowEntrypoint } from 'owlto:workflows'
+import { z } from 'zod'
+
+export default class Approve extends WorkflowEntrypoint {
+  async run(event, step) {
+    const answer = await step.waitForEvent('ask', {
+      type: 'decision',
+      schema: z.object({ ok: z.boolean(), note: z.string().default('') })
+    })
+    return answer.payload
+  }
+}
+`
+  })
+  assert.equal(engine.getWorkflow('approve')?.paramsSchema, null)
+  const run = engine.create('approve')
+  await until(engine, run.id, ['waiting'])
+  const [wait] = engine.detail(run.id)?.steps ?? []
+  assert.equal(wait.eventType, 'decision')
+  assert.deepEqual((wait.inputSchema as { required: string[] }).required, ['ok'])
+  assert.throws(() => engine.sendEvent(run.id, { type: 'decision', payload: { ok: 'yes' } }), /ok/)
+  engine.sendEvent(run.id, { type: 'decision', payload: { ok: true } })
+  const done = await until(engine, run.id, ['complete'])
+  assert.deepEqual(done.output, { ok: true, note: '' })
+})
+
+test('static params that are not a zod schema are refused on save', async () => {
+  const { engine } = setup()
+  await assert.rejects(
+    engine.saveWorkflow({
+      name: 'bad',
+      language: 'js',
+      source: `import { WorkflowEntrypoint } from 'owlto:workflows'
+export default class Bad extends WorkflowEntrypoint {
+  static params = { repo: 'string' }
+  async run() { return 1 }
+}`
+    }),
+    /zod schema/
+  )
+})

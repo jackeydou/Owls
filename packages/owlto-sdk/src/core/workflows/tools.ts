@@ -64,7 +64,7 @@ const runInput = z
       .unknown()
       .optional()
       .describe(
-        "Any JSON value; the script reads it as event.payload. Check the workflow's description."
+        "The script's event.payload. When read_workflow shows a paramsSchema, it must match it."
       ),
     id: z
       .string()
@@ -105,7 +105,9 @@ const controlInput = z
     payload: z
       .unknown()
       .optional()
-      .describe('For send_event: any JSON value; the script gets it as event.payload.')
+      .describe(
+        "For send_event: the event payload; it must match the waiting step's payloadSchema when it has one."
+      )
   })
   .strict()
 
@@ -113,8 +115,9 @@ const nameInput = z.object({ name: workflowName }).strict()
 const emptyInput = z.object({}).strict()
 
 const SDK_GUIDE = `Write it like a Cloudflare Workflow:
-import { WorkflowEntrypoint, NonRetryableError } from 'owlto:workflows'
+import { WorkflowEntrypoint, NonRetryableError, z } from 'owlto:workflows'
 export class Report extends WorkflowEntrypoint {
+  static params = z.object({ url: z.string().url().describe('Where the data is'), limit: z.number().int().default(10) })
   async run(event, step) {
     const data = await step.do('fetch data', { retries: { limit: 3, delay: '10 seconds', backoff: 'exponential' }, timeout: '2 minutes' }, async (ctx) => {
       const res = await fetch(event.payload.url)
@@ -122,10 +125,11 @@ export class Report extends WorkflowEntrypoint {
       return await res.json()
     })
     await step.sleep('wait a day', '1 day')
-    const answer = await step.waitForEvent('approval', { type: 'approved', timeout: '7 days' })
+    const answer = await step.waitForEvent('approval', { type: 'approved', timeout: '7 days', schema: z.object({ ok: z.boolean(), note: z.string().optional() }) })
     return { count: data.length, approved: answer.payload }
   }
 }
+Inputs: declare every input with zod (z from 'owlto:workflows' or 'zod'): the run's params in static params (a z.object), and an event's payload in waitForEvent's schema option. Owlto turns them into the form the user fills in to run the workflow or answer a wait, refuses params and events that do not match, and fills in defaults. Give each field a .describe() label. Keep to JSON values: strings, numbers, booleans, enums, arrays, objects.
 Rules: export exactly one class that extends WorkflowEntrypoint (or make it the default export). After a sleep, a wait, a long retry, or an app restart, run() starts again from the top and finished steps return their stored result without running again, so code outside steps must be deterministic and every side effect (network, files, time, randomness) goes inside step.do. Step names must be the same on every run; the same name twice is fine. Step results and the run's return value are JSON, at most 1 MiB. Durations are milliseconds or text such as "30 seconds", "10 minutes", "2 hours", "1 day". Defaults per step: 5 retries starting 10 seconds apart and doubling, 10 minutes per attempt. One file: import Node built-ins as node:fs, node:path and so on, and use fetch; npm packages and other files cannot be imported. console.log lines show in the run's log. The script runs as plain Node with the user's full access.
 Agents: import { claude, codex, grok, antigravity } from 'owlto:workflows' and call one inside step.do to have the user's agent process data: await step.do('classify', () => claude({ prompt: 'Classify this ticket: ' + text, outputSchema: { type: 'object', properties: { label: { type: 'string', enum: ['bug', 'question'] } }, required: ['label'] } })). It returns the agent's text, or with outputSchema (a JSON Schema) a value Owlto checked against it. Options: prompt (put the data in it), outputSchema, instructions, model, timeout (default: the rest of the step's). The agent only answers; it uses no tools and cannot see files, so pass it everything it needs. Outside step.do the call fails.`
 
@@ -194,7 +198,9 @@ function describeDetail(detail: InstanceDetail) {
       ...(step.attempts > 1 ? { attempts: step.attempts } : {}),
       ...(step.output !== undefined ? { output: clipValue(step.output, STEP_VALUE_CHARS) } : {}),
       ...(step.error ? { error: step.error } : {}),
-      ...(step.wakeAt && step.status !== 'complete' ? { wakesAt: step.wakeAt } : {})
+      ...(step.wakeAt && step.status !== 'complete' ? { wakesAt: step.wakeAt } : {}),
+      ...(step.status === 'waiting' && step.eventType ? { waitsFor: step.eventType } : {}),
+      ...(step.status === 'waiting' && step.inputSchema ? { payloadSchema: step.inputSchema } : {})
     })),
     log: detail.logs.map((line) => `${line.level === 'info' ? '' : `${line.level}: `}${line.text}`)
   }
@@ -216,7 +222,11 @@ class WorkflowCalls {
     const workflow = this.engine.getWorkflow(name)
     if (!workflow)
       throw new Error(`No workflow named "${name}". list_workflows shows the saved ones.`)
-    return { ...describeWorkflow(workflow), source: workflow.source }
+    return {
+      ...describeWorkflow(workflow),
+      ...(workflow.paramsSchema ? { paramsSchema: workflow.paramsSchema } : {}),
+      source: workflow.source
+    }
   }
 
   save = async (input: z.infer<typeof saveInput>) => {

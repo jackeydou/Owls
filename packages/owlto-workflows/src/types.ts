@@ -1,6 +1,6 @@
-import type { WorkflowAgentName } from '@owlto/workflows-sdk'
+import type { JsonSchema, WorkflowAgentName } from '@owlto/workflows-sdk'
 
-export type { WorkflowAgentName }
+export type { JsonSchema, WorkflowAgentName }
 /** Instance states, the same names Cloudflare Workflows uses. */
 export type InstanceStatus =
   | 'queued'
@@ -30,7 +30,11 @@ export type WorkflowDefinition = {
   updatedAt: string
 }
 
-export type WorkflowSource = WorkflowDefinition & { source: string }
+export type WorkflowSource = WorkflowDefinition & {
+  source: string
+  /** The JSON Schema of `static params`; null when the script declares none. */
+  paramsSchema: JsonSchema | null
+}
 
 export type StepType = 'do' | 'sleep' | 'waitForEvent'
 export type StepStatus = 'running' | 'retrying' | 'waiting' | 'complete' | 'errored'
@@ -48,6 +52,9 @@ export type StepRecord = {
   wakeAt: string | null
   startedAt: string
   finishedAt: string | null
+  /** A `waitForEvent` step's event type and its payload's JSON Schema, if the script gave one. */
+  eventType: string | null
+  inputSchema: JsonSchema | null
 }
 
 export type InstanceSummary = {

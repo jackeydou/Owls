@@ -88,6 +88,16 @@ export type WorkflowRunStep = {
   status: 'running' | 'retrying' | 'waiting' | 'complete' | 'errored'
 }
 
+/** A JSON Schema object, from a script's zod schema. */
+export type WorkflowJsonSchema = Record<string, unknown>
+
+/** A step of a run waiting for an event the script described with a zod schema. */
+export type WorkflowRunWait = {
+  step: string
+  eventType: string
+  schema: WorkflowJsonSchema
+}
+
 /** One workflow opened in the tab: its script, its outline, and its newest run's steps. */
 export type WorkflowDetail = {
   name: string
@@ -97,8 +107,15 @@ export type WorkflowDetail = {
   updatedAt: string
   source: string
   outline: WorkflowOutline
-  /** The newest run with its steps; null before the first run. */
-  lastRun: { runId: string; status: WorkflowRunStatus; steps: WorkflowRunStep[] } | null
+  /** What a run takes, from the script's `static params`; null when it takes none. */
+  paramsSchema: WorkflowJsonSchema | null
+  /** The newest run with its steps and the waits it can be answered on; null before any run. */
+  lastRun: {
+    runId: string
+    status: WorkflowRunStatus
+    steps: WorkflowRunStep[]
+    waits: WorkflowRunWait[]
+  } | null
 }
 
 /** Most bytes of JSON params a run started from the tab may take. */
@@ -109,6 +126,15 @@ export const workflowRunInputSchema = z
   .strict()
 export type WorkflowRunInput = z.infer<typeof workflowRunInputSchema>
 
+export const workflowEventInputSchema = z
+  .object({
+    runId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
+    type: z.string().min(1).max(100),
+    payload: z.unknown()
+  })
+  .strict()
+export type WorkflowEventInput = z.infer<typeof workflowEventInputSchema>
+
 /** `window.owlto.workflows`: the durable workflows agents saved, behind the Owlto Workflow tab. */
 export interface WorkflowsAPI {
   /** Every saved workflow by name, with its recent runs. */
@@ -117,6 +143,8 @@ export interface WorkflowsAPI {
   detail(name: string): Promise<Reply<WorkflowDetail | null>>
   /** Starts a run by the user, with `params` as the script's `event.payload`. */
   run(input: WorkflowRunInput): Promise<Reply<{ runId: string }>>
+  /** Answers a run's waiting step with the event it waits for. */
+  sendEvent(input: WorkflowEventInput): Promise<Reply<void>>
   /** Deletes a workflow with all its runs, stopping those still going. */
   remove(name: string): Promise<Reply<void>>
   onChanged(listener: () => void): () => void

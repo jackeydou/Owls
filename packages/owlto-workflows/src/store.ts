@@ -2,6 +2,7 @@ import type { SqlValue, WorkflowDatabase } from './database.js'
 import type {
   InstanceStatus,
   InstanceSummary,
+  JsonSchema,
   LogLevel,
   LogLine,
   StepRecord,
@@ -32,6 +33,7 @@ type WorkflowRow = {
   language: string
   source: string
   hash: string
+  params_schema: string | null
 }
 export type InstanceRow = {
   id: string
@@ -63,6 +65,8 @@ export type StepRow = {
   seq: number
   started_at: string
   finished_at: string | null
+  event_type: string | null
+  input_schema: string | null
 }
 
 /** Keeps this many log lines per instance; older ones are dropped as new ones come. */
@@ -95,7 +99,7 @@ export class WorkflowStore {
 
   private latest(name: string): WorkflowRow | undefined {
     return this.get<WorkflowRow>(
-      `SELECT w.name, w.description, w.version, w.created_at, w.updated_at, v.language, v.source, v.hash
+      `SELECT w.name, w.description, w.version, w.created_at, w.updated_at, v.language, v.source, v.hash, v.params_schema
        FROM workflows w JOIN workflow_versions v ON v.name = w.name AND v.version = w.version
        WHERE w.name = ?`,
       name
@@ -103,7 +107,13 @@ export class WorkflowStore {
   }
   workflow(name: string): WorkflowSource | null {
     const row = this.latest(name)
-    return row ? { ...definitionOf(row), source: row.source } : null
+    return row
+      ? {
+          ...definitionOf(row),
+          source: row.source,
+          paramsSchema: row.params_schema ? (JSON.parse(row.params_schema) as JsonSchema) : null
+        }
+      : null
   }
   workflows(): WorkflowDefinition[] {
     return this.all<WorkflowRow>(
@@ -130,6 +140,7 @@ export class WorkflowStore {
     language: WorkflowLanguage
     source: string
     hash: string
+    paramsSchema: JsonSchema | null
   }): WorkflowDefinition {
     const at = this.iso()
     const current = this.latest(input.name)
@@ -167,18 +178,25 @@ export class WorkflowStore {
     return definitionOf(this.latest(input.name) as WorkflowRow)
   }
   private insertVersion(
-    input: { name: string; language: WorkflowLanguage; source: string; hash: string },
+    input: {
+      name: string
+      language: WorkflowLanguage
+      source: string
+      hash: string
+      paramsSchema: JsonSchema | null
+    },
     version: number,
     at: string
   ) {
     this.run(
-      'INSERT INTO workflow_versions (name, version, language, source, hash, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO workflow_versions (name, version, language, source, hash, created_at, params_schema) VALUES (?, ?, ?, ?, ?, ?, ?)',
       input.name,
       version,
       input.language,
       input.source,
       input.hash,
-      at
+      at,
+      input.paramsSchema ? JSON.stringify(input.paramsSchema) : null
     )
   }
   /** Removes the workflow, its versions, and every instance of it. */
@@ -329,6 +347,15 @@ export class WorkflowStore {
       null
     )
   }
+  /** The payload schemas of the instance's waits for this event type, now waiting. */
+  waitingSchemas(instanceId: string, eventType: string): JsonSchema[] {
+    return this.all<{ input_schema: string }>(
+      `SELECT input_schema FROM steps
+       WHERE instance_id = ? AND type = 'waitForEvent' AND status = 'waiting' AND event_type = ? AND input_schema IS NOT NULL`,
+      instanceId,
+      eventType
+    ).map((row) => JSON.parse(row.input_schema) as JsonSchema)
+  }
   steps(instanceId: string): StepRecord[] {
     return this.all<StepRow>(
       'SELECT * FROM steps WHERE instance_id = ? ORDER BY seq',
@@ -345,6 +372,8 @@ export class WorkflowStore {
       output?: string | null
       error?: WorkflowErrorInfo | null
       wakeAt?: number | null
+      /** Kept from the first write: what a `waitForEvent` step takes. */
+      input?: { eventType: string; schema: JsonSchema | null }
     }
   ): void {
     const at = this.iso()
@@ -356,8 +385,8 @@ export class WorkflowStore {
         instanceId
       )
       this.run(
-        `INSERT INTO steps (instance_id, key, type, name, count, status, attempts, output, error, wake_at, seq, started_at, finished_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO steps (instance_id, key, type, name, count, status, attempts, output, error, wake_at, seq, started_at, finished_at, event_type, input_schema)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         instanceId,
         step.key,
         step.type,
@@ -370,7 +399,9 @@ export class WorkflowStore {
         fields.wakeAt ?? null,
         (seq?.seq ?? 0) + 1,
         at,
-        finished
+        finished,
+        fields.input?.eventType ?? null,
+        fields.input?.schema ? JSON.stringify(fields.input.schema) : null
       )
       return
     }
@@ -493,6 +524,8 @@ function stepOf(row: StepRow): StepRecord {
     error: errorOf(row.error),
     wakeAt: isoOf(row.wake_at),
     startedAt: row.started_at,
-    finishedAt: row.finished_at
+    finishedAt: row.finished_at,
+    eventType: row.event_type,
+    inputSchema: row.input_schema ? (JSON.parse(row.input_schema) as JsonSchema) : null
   }
 }

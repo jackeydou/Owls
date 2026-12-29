@@ -8,7 +8,7 @@ import type {
   WorkerMessage
 } from './protocol.js'
 import type { WorkflowStore } from './store.js'
-import type { StepType, WorkflowAgentRunner, WorkflowErrorInfo } from './types.js'
+import type { JsonSchema, StepType, WorkflowAgentRunner, WorkflowErrorInfo } from './types.js'
 
 /** How one start of `run` ended. */
 export type RunOutcome =
@@ -378,7 +378,11 @@ export class InstanceExecutor {
       return
     }
     if (!row) {
-      store.putStep(this.instanceId, step, { status: 'waiting', wakeAt: now() + message.timeoutMs })
+      store.putStep(this.instanceId, step, {
+        status: 'waiting',
+        wakeAt: now() + message.timeoutMs,
+        input: { eventType: message.eventType, schema: message.schema }
+      })
       row = store.step(this.instanceId, step.key)
     }
     const event = store.takeEvent(this.instanceId, message.eventType, step.key)
@@ -406,18 +410,20 @@ export class InstanceExecutor {
   }
 }
 
-/** Loads a compiled script in a thread and reports which workflow class it exports. */
+type InspectResult =
+  | { ok: true; className: string; paramsSchema: JsonSchema | null }
+  | { ok: false; error: WorkflowErrorInfo }
+
+/** Loads a compiled script in a thread and reports its workflow class and params schema. */
 export function inspectWorkflow(
   runnerEntry: string,
   file: string,
   timeoutMs = 15_000
-): Promise<{ ok: true; className: string } | { ok: false; error: WorkflowErrorInfo }> {
+): Promise<InspectResult> {
   return new Promise((resolve) => {
     const worker = new Worker(runnerEntry, { stdout: false, stderr: false })
     let done = false
-    const finish = (
-      result: { ok: true; className: string } | { ok: false; error: WorkflowErrorInfo }
-    ) => {
+    const finish = (result: InspectResult) => {
       if (done) return
       done = true
       clearTimeout(timer)
@@ -438,7 +444,7 @@ export function inspectWorkflow(
       if (message.type === 'inspected')
         finish(
           message.ok
-            ? { ok: true, className: message.className }
+            ? { ok: true, className: message.className, paramsSchema: message.paramsSchema }
             : { ok: false, error: message.error }
         )
     })

@@ -1,3 +1,4 @@
+import type { JsonSchema } from '@owlto/workflows-sdk'
 import type { LogLevel, WorkflowAgentRequest, WorkflowErrorInfo } from './types.js'
 
 /**
@@ -43,10 +44,17 @@ export type WireStepConfig = {
 export type RunnerCall =
   | { op: 'do'; name: string; config: WireStepConfig }
   | { op: 'sleep'; name: string; until: number | null; ms: number | null }
-  | { op: 'waitForEvent'; name: string; eventType: string; timeoutMs: number }
+  | {
+      op: 'waitForEvent'
+      name: string
+      eventType: string
+      timeoutMs: number
+      /** The payload's JSON Schema, from the script's zod `schema` option. */
+      schema: JsonSchema | null
+    }
 
 export type WorkerMessage =
-  | { type: 'inspected'; ok: true; className: string }
+  | { type: 'inspected'; ok: true; className: string; paramsSchema: JsonSchema | null }
   | { type: 'inspected'; ok: false; error: WorkflowErrorInfo }
   | ({ type: 'call'; id: number } & RunnerCall)
   | { type: 'stepResult'; id: number; ok: true; json: string | null }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { describeIssues, z } from '@owlto/workflows-sdk'
 import { buildWorkflow, compileWorkflow, sourceHash } from './compile.js'
 import { migrateWorkflowDatabase, transaction, type WorkflowDatabase } from './database.js'
 import { InstanceExecutor, inspectWorkflow, type RunOutcome } from './executor.js'
@@ -7,6 +8,7 @@ import {
   type InstanceDetail,
   type InstanceSummary,
   isFinished,
+  type JsonSchema,
   type WorkflowAgentRunner,
   type WorkflowChange,
   type WorkflowDefinition,
@@ -30,6 +32,22 @@ export type WorkflowEngineOptions = {
   settled?: (instance: InstanceSummary) => void
   /** Answers scripts' `claude()`, `codex()`, `grok()` and `antigravity()` calls. */
   agents?: WorkflowAgentRunner
+}
+
+/**
+ * Refuses an input that does not match its stored JSON Schema, before anything is queued,
+ * so the caller hears why. The runner parses again with the script's own zod schema.
+ */
+function checkInput(schema: JsonSchema, value: unknown, problem: string): void {
+  let validator: z.ZodType
+  try {
+    validator = z.fromJSONSchema(schema as Parameters<typeof z.fromJSONSchema>[0])
+  } catch {
+    return
+  }
+  const parsed = validator.safeParse(value)
+  if (!parsed.success)
+    throw new WorkflowError('invalid', `${problem}: ${describeIssues(parsed.error)}`)
 }
 
 export const WORKFLOW_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/
@@ -145,7 +163,8 @@ export class WorkflowEngine {
       description: (input.description ?? '').trim().slice(0, 1000),
       language: input.language,
       source: input.source,
-      hash
+      hash,
+      paramsSchema: inspected.paramsSchema
     })
     this.options.changed?.({ kind: 'workflow', name: saved.name })
     return { ...saved, className: inspected.className }
@@ -194,6 +213,12 @@ export class WorkflowEngine {
     }
     if (Buffer.byteLength(json) > PARAMS_LIMIT)
       throw new WorkflowError('invalid', 'params are larger than 1 MiB.')
+    if (workflow.paramsSchema)
+      checkInput(
+        workflow.paramsSchema,
+        JSON.parse(json),
+        `The params do not match ${name}'s params schema`
+      )
     this.store.createInstance({
       id,
       workflow: name,
@@ -287,6 +312,12 @@ export class WorkflowEngine {
       throw new WorkflowError('invalid', 'An event type is 1 to 100 characters.')
     if (isFinished(row.status))
       throw new WorkflowError('conflict', `Instance "${id}" already ended (${row.status}).`)
+    for (const schema of this.store.waitingSchemas(id, event.type))
+      checkInput(
+        schema,
+        event.payload ?? null,
+        `The "${event.type}" event does not match its schema`
+      )
     this.store.addEvent(id, event.type, event.payload ?? null)
     const waiting = row.waiting_for ? (JSON.parse(row.waiting_for) as string[]) : []
     if (row.status === 'waiting' && waiting.includes(event.type)) {

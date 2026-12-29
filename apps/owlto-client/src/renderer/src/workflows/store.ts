@@ -20,6 +20,8 @@ type State = {
   show(name: string | null): void
   /** Starts a run by the user; a failure throws, so the button shows it. */
   run(name: string, params: unknown): Promise<void>
+  /** Answers a waiting step of a run with its event. */
+  sendEvent(runId: string, type: string, payload: unknown): Promise<void>
   /** A failure shows the error toast. */
   remove(name: string): Promise<void>
 }
@@ -70,6 +72,11 @@ export const useWorkflowsStore = create<State>((set, get) => ({
   },
   run: async (name, params) => {
     const reply = await window.owlto.workflows.run({ name, params })
+    if (!reply.ok) throw new UIError(reply.error)
+    await get().refresh()
+  },
+  sendEvent: async (runId, type, payload) => {
+    const reply = await window.owlto.workflows.sendEvent({ runId, type, payload })
     if (!reply.ok) throw new UIError(reply.error)
     await get().refresh()
   },

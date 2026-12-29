@@ -19,8 +19,12 @@ import {
   codex,
   cursor,
   DEFAULT_STEP_CONFIG,
+  describeIssues,
   durationMs,
   grok,
+  inputJsonSchema,
+  isInputSchema,
+  type JsonSchema,
   NonRetryableError,
   type ResolvedStepConfig,
   WORKFLOW_AGENT_HOOK,
@@ -31,7 +35,8 @@ import {
   type WorkflowEvent,
   type WorkflowStep,
   type WorkflowStepConfig,
-  type WorkflowStepContext
+  type WorkflowStepContext,
+  z
 } from '@owlto/workflows-sdk'
 import {
   AGENT_SCHEMA_BYTES,
@@ -62,7 +67,8 @@ const post = (message: WorkerMessage) => port.postMessage(message)
   grok,
   cursor,
   antigravity,
-  agy
+  agy,
+  z
 }
 
 // What a script prints becomes the instance's log.
@@ -254,15 +260,32 @@ const step: WorkflowStep = {
     const type = String(options?.type ?? '')
     if (!type || type.length > 100)
       throw new TypeError('waitForEvent needs a type of 1 to 100 characters.')
+    const schema = options.schema ?? null
+    if (schema !== null && !isInputSchema(schema))
+      throw new NonRetryableError(
+        `waitForEvent("${name}") schema must be a zod schema, e.g. z.object({ ok: z.boolean() }).`
+      )
     const value = (await settle(
       call({
         op: 'waitForEvent',
         name: checkedName(name),
         eventType: type,
-        timeoutMs: durationMs(options.timeout ?? '24 hours')
+        timeoutMs: durationMs(options.timeout ?? '24 hours'),
+        schema: schema ? inputJsonSchema(schema, `waitForEvent("${name}") schema`) : null
       })
     )) as { payload: unknown; timestamp: string; type: string }
-    return { payload: value.payload, timestamp: new Date(value.timestamp), type: value.type }
+    let payload = value.payload
+    if (schema) {
+      // The engine checks events against the stored JSON Schema; this applies zod's own
+      // defaults and transforms, and catches an event sent before the wait began.
+      const parsed = schema.safeParse(payload)
+      if (!parsed.success)
+        throw new NonRetryableError(
+          `The "${type}" event for "${name}" does not match its schema: ${describeIssues(parsed.error)}`
+        )
+      payload = parsed.data
+    }
+    return { payload, timestamp: new Date(value.timestamp), type: value.type }
   }
 } as WorkflowStep
 
@@ -376,6 +399,16 @@ function entrypointOf(module: Record<string, unknown>): { name: string; value: E
   )
 }
 
+/** `static params`: a zod schema, stored as JSON Schema; anything else is a mistake. */
+function paramsSchemaOf(params: unknown): JsonSchema | null {
+  if (params === undefined || params === null) return null
+  if (!isInputSchema(params))
+    throw new NonRetryableError(
+      'static params must be a zod schema, e.g. z.object({ repo: z.string() }), imported from "owlto:workflows".'
+    )
+  return inputJsonSchema(params, 'static params')
+}
+
 async function start(message: RunnerStart): Promise<void> {
   let entry: { name: string; value: EntrypointClass }
   try {
@@ -389,18 +422,37 @@ async function start(message: RunnerStart): Promise<void> {
     )
     return
   }
+  const params = (entry.value as unknown as { params?: unknown }).params
   if (message.mode === 'inspect') {
-    post({ type: 'inspected', ok: true, className: entry.name })
+    try {
+      post({
+        type: 'inspected',
+        ok: true,
+        className: entry.name,
+        paramsSchema: paramsSchemaOf(params)
+      })
+    } catch (error) {
+      post({ type: 'inspected', ok: false, error: errorInfo(error) })
+    }
     return
   }
   const { event } = message
   try {
+    let payload = event.payload
+    if (isInputSchema(params)) {
+      const parsed = params.safeParse(payload)
+      if (!parsed.success)
+        throw new NonRetryableError(
+          `The params do not match ${entry.name}.params: ${describeIssues(parsed.error)}`
+        )
+      payload = parsed.data
+    }
     const instance = new entry.value(
       { instanceId: event.instanceId, workflowName: event.workflowName },
       {}
     )
     const workflowEvent: WorkflowEvent<unknown> = {
-      payload: event.payload,
+      payload,
       timestamp: new Date(event.timestamp),
       instanceId: event.instanceId,
       workflowName: event.workflowName

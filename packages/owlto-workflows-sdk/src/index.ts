@@ -10,7 +10,19 @@
  * retry with a long delay, or an app restart, runs `run` again from the top. Finished steps
  * return their stored result without running again, so code outside steps must be
  * deterministic and side effects belong inside `step.do`.
+ *
+ * Inputs are zod schemas (Owlto-only): `static params` on the class for a run's params, and
+ * `schema` on `waitForEvent` for an event's payload. Owlto stores them as JSON Schema, checks
+ * what comes in against them, and builds the form a person fills in to start a run or send
+ * the event.
  */
+
+import { z } from 'zod'
+
+export { z }
+
+/** A zod schema for an input: params or an event payload. Keep it to JSON values. */
+export type WorkflowInputSchema = z.ZodType
 
 /** A value a step or run may return: it is stored as JSON. */
 export type Serializable =
@@ -91,7 +103,12 @@ export interface WorkflowStep {
   sleepUntil(name: string, timestamp: Date | number): Promise<void>
   waitForEvent<T = unknown>(
     name: string,
-    options: { type: string; timeout?: WorkflowTimeoutDuration }
+    options: {
+      type: string
+      timeout?: WorkflowTimeoutDuration
+      /** Owlto-only: the payload's zod schema; the event is checked and parsed against it. */
+      schema?: WorkflowInputSchema
+    }
   ): Promise<WorkflowStepEvent<T>>
 }
 
@@ -105,8 +122,13 @@ export type WorkflowContext = {
  * Extend this class and export it (as the default export, or as the module's only
  * `WorkflowEntrypoint` subclass). Owlto creates one per run and calls `run`; its return
  * value becomes the instance's output.
+ *
+ * Declare the params as a zod object in `static params`: Owlto checks every run's params
+ * against it (defaults filled in) and shows a form for it, e.g.
+ * `static params = z.object({ repo: z.string().describe('owner/name') })`.
  */
 export abstract class WorkflowEntrypoint<Env = Record<string, never>, Params = unknown> {
+  static params?: WorkflowInputSchema
   protected readonly ctx: WorkflowContext
   protected readonly env: Env
   constructor(ctx: WorkflowContext, env: Env) {
@@ -245,3 +267,35 @@ export const cursor = grok
 export const antigravity = agentFunction('antigravity')
 /** The same as `antigravity`. */
 export const agy = antigravity
+
+/** Largest input schema Owlto keeps, as JSON. */
+export const INPUT_SCHEMA_BYTES = 50_000
+
+export const isInputSchema = (value: unknown): value is WorkflowInputSchema =>
+  value instanceof z.ZodType
+
+/**
+ * The JSON Schema of an input as a person fills it in: fields with a default are optional.
+ * Throws a readable error for schemas JSON cannot carry (dates, functions, …).
+ */
+export function inputJsonSchema(schema: WorkflowInputSchema, what: string): JsonSchema {
+  let json: JsonSchema
+  try {
+    json = z.toJSONSchema(schema, { io: 'input' }) as JsonSchema
+  } catch (error) {
+    throw new NonRetryableError(
+      `${what} must describe JSON values (strings, numbers, booleans, arrays, objects): ${(error as Error).message}`
+    )
+  }
+  if (Buffer.byteLength(JSON.stringify(json)) > INPUT_SCHEMA_BYTES)
+    throw new NonRetryableError(`${what} is larger than ${INPUT_SCHEMA_BYTES / 1000} KB.`)
+  return json
+}
+
+/** Zod's issues as one line a person or an agent can act on. */
+export function describeIssues(error: z.ZodError): string {
+  return error.issues
+    .slice(0, 10)
+    .map((issue) => `${issue.path.length ? issue.path.join('.') : '(root)'}: ${issue.message}`)
+    .join('; ')
+}

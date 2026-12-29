@@ -6,7 +6,7 @@ import { SDK_GLOBAL } from './protocol.js'
 import type { WorkflowLanguage } from './types.js'
 
 /** Changes whenever compiled output would differ, so old builds are not reused. */
-const COMPILER_VERSION = 1
+const COMPILER_VERSION = 2
 
 /** What a script may import the SDK as. `cloudflare:workers` keeps Cloudflare scripts working. */
 export const SDK_SPECIFIERS = ['owlto:workflows', 'cloudflare:workers'] as const
@@ -24,6 +24,15 @@ export const grok = sdk.grok
 export const cursor = sdk.cursor
 export const antigravity = sdk.antigravity
 export const agy = sdk.agy
+export const z = sdk.z
+`
+/** `import { z } from 'zod'` gets the runner's zod, so schemas are the ones the runner reads. */
+const ZOD_SHIM_FILE = 'owlto-zod.mjs'
+const ZOD_SHIM = `// Written by Owlto: the zod the workflow runner provides.
+const sdk = globalThis[Symbol.for(${JSON.stringify(SDK_GLOBAL)})]
+if (!sdk) throw new Error('Workflow scripts run only inside the Owlto workflow runner.')
+export const z = sdk.z
+export default sdk.z
 `
 
 export const sourceHash = (language: WorkflowLanguage, source: string) =>
@@ -33,8 +42,8 @@ export const sourceHash = (language: WorkflowLanguage, source: string) =>
  * Turns a script into an ES module the runner can import: TypeScript loses its types
  * (Node's own `stripTypeScriptTypes`, so enums and namespaces work but type-only tools such
  * as decorators metadata do not), and SDK imports point at the runner's shim. A script is one
- * file: it may import Node built-ins (`node:fs`, …) and use `fetch`, not npm packages or
- * other files.
+ * file: it may import Node built-ins (`node:fs`, …), `zod`, and use `fetch`, not other npm
+ * packages or other files.
  */
 export function compileWorkflow(language: WorkflowLanguage, source: string): string {
   let code = source
@@ -50,10 +59,12 @@ export function compileWorkflow(language: WorkflowLanguage, source: string): str
     }
   }
   const specifiers = SDK_SPECIFIERS.map((s) => s.replace(':', '\\:')).join('|')
-  return code.replace(
-    new RegExp(`(\\bfrom\\s*|\\bimport\\s*\\(?\\s*)(['"])(?:${specifiers})\\2`, 'g'),
-    `$1$2./${SHIM_FILE}$2`
-  )
+  return code
+    .replace(
+      new RegExp(`(\\bfrom\\s*|\\bimport\\s*\\(?\\s*)(['"])(?:${specifiers})\\2`, 'g'),
+      `$1$2./${SHIM_FILE}$2`
+    )
+    .replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])zod(?:\/v4)?\2/g, `$1$2./${ZOD_SHIM_FILE}$2`)
 }
 
 /**
@@ -68,6 +79,9 @@ export function buildWorkflow(
   const shim = join(buildDir, SHIM_FILE)
   // Rewritten when an update adds exports, since every build imports the one shim.
   if (!existsSync(shim) || readFileSync(shim, 'utf8') !== SHIM) writeAtomic(shim, SHIM)
+  const zodShim = join(buildDir, ZOD_SHIM_FILE)
+  if (!existsSync(zodShim) || readFileSync(zodShim, 'utf8') !== ZOD_SHIM)
+    writeAtomic(zodShim, ZOD_SHIM)
   const file = join(buildDir, `${input.hash}.mjs`)
   if (!existsSync(file)) writeAtomic(file, compileWorkflow(input.language, input.source))
   return file

@@ -25,7 +25,8 @@ workflow tools.
 keeps its schema version in `PRAGMA user_version`; migrations in `src/database.ts` are
 append-only. Tables: `workflows` and `workflow_versions` (every saved source, so an
 instance replays the version it started on), `instances`, `steps`, `events`, `logs` (the
-newest 500 lines per instance). Compiled scripts go in `<dataRoot>/workflows/build/<hash>.mjs`
+newest 500 lines per instance). Schema 2 adds `workflow_versions.params_schema` and
+`steps.event_type` / `steps.input_schema` (see Inputs). Compiled scripts go in `<dataRoot>/workflows/build/<hash>.mjs`
 and are rebuilt from the database when missing.
 
 ## How a run works
@@ -74,7 +75,7 @@ or errored), the worker gets the result as its next message, or the Router gets 
 ## Owlto Workflow tab
 
 The right sidebar's "Owlto Workflow" tab (`rightPanel: 'workflows'`) lists saved workflows
-with their version, language, description, running count and last run, and can delete one.
+with their version, description, running count and last run, and can delete one.
 A row opens the workflow:
 
 - **Flow**: an SVG chart of the script's steps. `outlineWorkflow()`
@@ -85,12 +86,42 @@ A row opens the workflow:
   expression, and branches show both sides. Boxes are colored from the newest run's steps.
   Clicking a step opens the code at its line.
 - **Code**: the saved source.
-- **Run**: starts a run by hand with JSON params (`event.payload`). A hand-started run has no
-  owner thread, so nobody gets a message when it ends; it shows in the tab.
+- **Run**: starts a run by hand. With `static params` it opens a form built from the params
+  schema; without, it starts at once with `{}`. A hand-started run has no owner thread, so
+  nobody gets a message when it ends; it shows in the tab.
+- **Waits**: while the newest run waits on a `waitForEvent` that has a `schema`, a form for
+  that event's payload sends it (`workflows.sendEvent`).
 
-IPC: `workflows.list` / `detail` / `run` / `remove`
+The forms (`apps/owlto-client/src/renderer/src/workflows/SchemaForm.tsx`) cover zod's JSON
+Schema output for JSON values: objects (nested as groups), strings (enum → select; `email`,
+`uri`, `date`, `date-time` formats), numbers and integers, booleans (switch), arrays (rows;
+an array of enum values is a set of toggles), nullable fields. A field's label is its
+`.describe()` text, else its key. Anything else is a JSON text field. The value is checked
+with `z.fromJSONSchema` before it is sent.
+
+IPC: `workflows.list` / `detail` / `run` / `sendEvent` / `remove`
 (`packages/owlto-sdk/src/core/workflows/ipc.ts`); the tab refreshes on
 `owlto:workflows-changed`, which the engine's `changed` callback sends at most every 500 ms.
+
+## Inputs
+
+Scripts declare inputs with zod (`z` from `owlto:workflows`; `import { z } from 'zod'` is
+rewritten to the same instance): `static params = z.object({...})` on the class, and
+`schema` on `step.waitForEvent`. Both are Owlto-only.
+
+- Saving inspects the script in a runner thread, converts `static params` with
+  `z.toJSONSchema(schema, { io: 'input' })` (fields with defaults are optional) and stores it
+  on the version. Not a zod schema, or not representable as JSON Schema, fails the save.
+- `engine.create` checks params against the stored schema with `z.fromJSONSchema` and throws
+  `invalid` with the issues, so agents and the tab hear why before anything is queued. The
+  runner parses again with the script's own schema, which fills in defaults and transforms,
+  and `event.payload` is the parsed value.
+- A `waitForEvent` with a `schema` stores the event type and JSON Schema on its step row.
+  `sendEvent` checks the payload against every waiting step for that type; the runner
+  parses the received payload with the zod schema too (an event sent before the wait began
+  is only checked there).
+- `read_workflow` shows `paramsSchema`; `list_workflow_runs` shows a waiting step's
+  `waitsFor` and `payloadSchema`.
 
 ## Asking agents from a script
 
@@ -115,7 +146,7 @@ Options: `prompt`, `outputSchema` (JSON Schema), `instructions`, `model`, `timeo
 
 ## Not built yet
 
-- Starting, pausing or stopping runs from the tab, and a run's step-by-step view.
+- Pausing or stopping runs from the tab, and a run's step-by-step view.
 - Workflow tools for the server CLI.
 - Bindings in `env` (for example starting another workflow from a script) and `restart`
   from a given step.

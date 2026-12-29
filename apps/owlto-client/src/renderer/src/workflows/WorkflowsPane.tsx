@@ -1,8 +1,10 @@
 import type {
   WorkflowDetail,
   WorkflowItem,
+  WorkflowJsonSchema,
   WorkflowOutlineStep,
-  WorkflowRunItem
+  WorkflowRunItem,
+  WorkflowRunWait
 } from '@owlto/sdk/shared/workflows'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
@@ -16,11 +18,12 @@ import {
 } from '@renderer/components/ui/icons'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/ui/menu'
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
-import { useEffect, useId, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { CodeView } from '../files/CodeView'
 import '../files/files.css'
+import { checkValue, initialValue, SchemaForm } from './SchemaForm'
 import { useWorkflowsStore, watchWorkflows } from './store'
 import { WorkflowChart } from './WorkflowChart'
 import './workflows.css'
@@ -123,64 +126,120 @@ function Runs({ runs, now }: { runs: WorkflowRunItem[]; now: number }) {
   )
 }
 
-/** Starts a run by hand: params as JSON, `{}` when the script needs none. */
-function RunForm({ name, onClose }: { name: string; onClose: () => void }) {
+/** A form from a script's zod schema, checked before it is sent. */
+function InputForm({
+  schema,
+  submitLabel,
+  doneLabel,
+  icon,
+  onSubmit,
+  onCancel
+}: {
+  schema: WorkflowJsonSchema
+  submitLabel: string
+  doneLabel: string
+  icon?: ReactNode
+  onSubmit: (value: unknown) => Promise<void>
+  onCancel?: () => void
+}) {
   const { t } = useTranslation()
-  const run = useWorkflowsStore((s) => s.run)
-  const id = useId()
-  const [text, setText] = useState('{}')
-  const [problem, setProblem] = useState<string | null>(null)
-  const parsed = (): { ok: true; value: unknown } | { ok: false } => {
-    if (!text.trim()) return { ok: true, value: {} }
-    try {
-      return { ok: true, value: JSON.parse(text) }
-    } catch {
-      return { ok: false }
-    }
-  }
+  const [value, setValue] = useState(() => initialValue(schema))
+  const [errors, setErrors] = useState<Record<string, string>>({})
   return (
     <div className="workflow-run-form">
-      <label htmlFor={id}>{t('workflows.params')}</label>
-      <textarea
-        id={id}
-        className="owlto-setting-textarea code"
-        rows={4}
-        spellCheck={false}
-        value={text}
-        aria-invalid={problem ? true : undefined}
-        onChange={(event) => {
-          setText(event.target.value)
-          setProblem(null)
+      <SchemaForm
+        schema={schema}
+        value={value}
+        errors={errors}
+        onChange={(next) => {
+          setValue(next)
+          setErrors({})
         }}
       />
-      {problem ? (
-        <p className="workflows-note bad" role="alert">
-          {problem}
-        </p>
-      ) : null}
       <div className="workflow-run-actions">
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          {t('workflows.cancel')}
-        </Button>
+        {onCancel ? (
+          <Button size="sm" variant="ghost" onClick={onCancel}>
+            {t('workflows.cancel')}
+          </Button>
+        ) : null}
         <ActionButton
           size="sm"
-          icon={<PlayIcon size={14} />}
-          doneLabel={t('workflows.started')}
+          icon={icon}
+          doneLabel={doneLabel}
           onAction={async () => {
-            const params = parsed()
-            if (!params.ok) {
-              setProblem(t('workflows.paramsInvalid'))
+            const found = checkValue(schema, value, t)
+            if (Object.keys(found).length) {
+              setErrors(found)
               return 'quiet'
             }
-            await run(name, params.value)
-            setTimeout(onClose, 900)
+            await onSubmit(value)
             return 'done'
           }}
         >
-          {t('workflows.start')}
+          {submitLabel}
         </ActionButton>
       </div>
     </div>
+  )
+}
+
+/** Where a run waits for the user: one form per waiting step that described its event. */
+function Waits({ runId, waits }: { runId: string; waits: WorkflowRunWait[] }) {
+  const { t } = useTranslation()
+  const sendEvent = useWorkflowsStore((s) => s.sendEvent)
+  return (
+    <>
+      {waits.map((wait) => (
+        <section key={`${wait.step}:${wait.eventType}`} className="workflow-wait">
+          <h3>
+            <span className="workflow-dot wait" aria-hidden />
+            {wait.step}
+          </h3>
+          <InputForm
+            schema={wait.schema}
+            submitLabel={t('workflows.send')}
+            doneLabel={t('workflows.sent')}
+            onSubmit={(payload) => sendEvent(runId, wait.eventType, payload)}
+          />
+        </section>
+      ))}
+    </>
+  )
+}
+
+/** Starts a run: at once when the script takes no params, else through its params form. */
+function RunButton({
+  detail,
+  running,
+  onOpen
+}: {
+  detail: WorkflowDetail
+  running: boolean
+  onOpen: () => void
+}) {
+  const { t } = useTranslation()
+  const run = useWorkflowsStore((s) => s.run)
+  if (running) return null
+  if (detail.paramsSchema)
+    return (
+      <Button size="sm" variant="outline" onClick={onOpen}>
+        <PlayIcon size={14} />
+        {t('workflows.run')}
+      </Button>
+    )
+  return (
+    <ActionButton
+      size="sm"
+      variant="outline"
+      icon={<PlayIcon size={14} />}
+      doneLabel={t('workflows.started')}
+      onAction={async () => {
+        await run(detail.name, {})
+        return 'done'
+      }}
+    >
+      {t('workflows.run')}
+    </ActionButton>
   )
 }
 
@@ -191,6 +250,7 @@ function Detail({ detail, now }: { detail: WorkflowDetail; now: number }) {
   const [view, setView] = useState<'flow' | 'code'>('flow')
   const [line, setLine] = useState<number | null>(null)
   const [running, setRunning] = useState(false)
+  const run = useWorkflowsStore((s) => s.run)
   const openStep = (step: WorkflowOutlineStep) => {
     setLine(step.line)
     setView('code')
@@ -215,14 +275,25 @@ function Detail({ detail, now }: { detail: WorkflowDetail; now: number }) {
               { value: 'code', label: t('workflows.code') }
             ]}
           />
-          {running ? null : (
-            <Button size="sm" variant="outline" onClick={() => setRunning(true)}>
-              <PlayIcon size={14} />
-              {t('workflows.run')}
-            </Button>
-          )}
+          <RunButton detail={detail} running={running} onOpen={() => setRunning(true)} />
         </div>
-        {running ? <RunForm name={detail.name} onClose={() => setRunning(false)} /> : null}
+        {running && detail.paramsSchema ? (
+          <InputForm
+            key={detail.version}
+            schema={detail.paramsSchema}
+            submitLabel={t('workflows.start')}
+            doneLabel={t('workflows.started')}
+            icon={<PlayIcon size={14} />}
+            onSubmit={async (params) => {
+              await run(detail.name, params)
+              setTimeout(() => setRunning(false), 900)
+            }}
+            onCancel={() => setRunning(false)}
+          />
+        ) : null}
+        {detail.lastRun?.waits.length ? (
+          <Waits runId={detail.lastRun.runId} waits={detail.lastRun.waits} />
+        ) : null}
       </div>
       {view === 'flow' ? (
         <div className="workflow-chart-wrap">
