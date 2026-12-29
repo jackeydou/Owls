@@ -12,13 +12,15 @@ export function antigravityMode(permission: Permission): 'plan' | 'default' | 'a
   return permission === 'full-access' ? 'accept-edits' : 'default'
 }
 
-/** Antigravity's thinking levels, lowest first, as its model picker names them. */
-export const ANTIGRAVITY_EFFORTS = ['low', 'medium', 'high', 'extra', 'max'] as const
+/** Antigravity's thinking levels, lowest first, as ACP `thought_level` accepts them. */
+export const ANTIGRAVITY_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
-const MODEL_LINE = /^\s*(?:[-*•>]\s+)?([A-Za-z0-9][\w.:/-]*)(?:\s+(?:-|—|–|\|)\s+|\s{2,})(.+?)\s*$/
+const MODEL_LINE =
+  /^\s*(?:[-*•>]\s+)?([A-Za-z0-9][\w.:/-]*)(?:\s+(?:-|—|–|\|)\s+|\s*\t\s*| {2,})(.+?)\s*$/
 const BARE_MODEL_LINE =
   /^\s*(?:[-*•>]\s+)?([a-z0-9][a-z0-9.:/-]*[0-9][a-z0-9.:/-]*)\s*(\((?:current|default)\))?\s*$/i
 const MARKERS = /\s*[([](current|default|selected)(,\s*(current|default|selected))*[)\]]\s*/gi
+const FIXED_EFFORT_ID = /-(?:none|minimal|low|medium|high|xhigh|extra|max)$/i
 
 function model(id: string, label: string, isDefault: boolean): AgentModel {
   return {
@@ -26,7 +28,7 @@ function model(id: string, label: string, isDefault: boolean): AgentModel {
     name: safeText(label.replace(MARKERS, ' ').trim()).slice(0, 120) || id,
     description: '',
     isDefault,
-    efforts: [...ANTIGRAVITY_EFFORTS],
+    efforts: FIXED_EFFORT_ID.test(id) ? [] : [...ANTIGRAVITY_EFFORTS],
     defaultEffort: null,
     autoMode: false
   }
@@ -59,8 +61,8 @@ function jsonModels(output: string): AgentModel[] | null {
 
 /**
  * Reads the model list `agy models` prints: JSON when the CLI gives it, else one
- * model per line as `id - Name`, `id  Name`, or a bare id. Other lines, such as
- * headings, are skipped; an empty result leaves only the CLI's default model.
+ * model per line as `id\tName`, `id - Name`, `id  Name`, or a bare id. Other lines,
+ * such as headings, are skipped; an empty result leaves only the CLI's default model.
  */
 export function parseAntigravityModels(output: string): AgentModel[] {
   const fromJson = jsonModels(output.trim())

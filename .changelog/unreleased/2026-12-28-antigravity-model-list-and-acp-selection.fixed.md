@@ -1,0 +1,1 @@
+- Antigravity: connecting now loads the tab-separated model list from agy models, applies selected model variants over ACP, and uses xhigh instead of extra for thinking level.

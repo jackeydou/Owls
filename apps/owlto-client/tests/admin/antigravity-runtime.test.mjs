@@ -92,7 +92,22 @@ test('Antigravity normalization reads models, sign-in failures, and modes', () =
       ['gemini-3-flash', 'Gemini 3 Flash', false]
     ]
   )
-  assert.deepEqual(models[0].efforts, ['low', 'medium', 'high', 'extra', 'max'])
+  assert.deepEqual(models[0].efforts, ['low', 'medium', 'high', 'xhigh', 'max'])
+  const tabbed = n.parseAntigravityModels(
+    'gemini-4-neon-high\tGemini Neon (High)\ngemini-4-neon-xhigh\tGemini Neon (XHigh)\ngemini-pro-orchestrator-neon\tOrchestrator (Neon)\n'
+  )
+  assert.deepEqual(
+    tabbed.map((m) => [m.id, m.name, m.efforts]),
+    [
+      ['gemini-4-neon-high', 'Gemini Neon (High)', []],
+      ['gemini-4-neon-xhigh', 'Gemini Neon (XHigh)', []],
+      [
+        'gemini-pro-orchestrator-neon',
+        'Orchestrator (Neon)',
+        ['low', 'medium', 'high', 'xhigh', 'max']
+      ]
+    ]
+  )
   assert.deepEqual(
     n
       .parseAntigravityModels('[{"id":"gemini-3-pro","displayName":"Gemini 3 Pro"}]')
@@ -120,7 +135,7 @@ test('Antigravity service connects and runs a turn with its model, effort, and m
   assert.deepEqual(connection.account, { kind: 'signed-in', email: null })
   assert.deepEqual(
     connection.models.map((m) => m.id),
-    ['gemini-3-pro', 'gemini-3-flash']
+    ['gemini-3-pro', 'gemini-3-flash', 'gemini-4-carbon-medium']
   )
 
   const created = service.createSession({
@@ -191,6 +206,38 @@ test('Antigravity service connects and runs a turn with its model, effort, and m
   await service.send({ sessionId: created.id, commandId: crypto.randomUUID(), text: 'again' })
   await until(() => settled[1], 'the second turn')
   assert.deepEqual(methods(project).slice(6, 8), ['initialize', 'session/load'])
+
+  // A variant model listed by `agy models` uses `session/set_model` when `configOptions`
+  // only exposes base model ids.
+  const variant = service.createSession({
+    provider: 'antigravity',
+    cwd: project,
+    model: 'gemini-4-carbon-medium',
+    effort: null,
+    permission: 'full-access'
+  })
+  await service.send({ sessionId: variant.id, commandId: crypto.randomUUID(), text: 'variant' })
+  await until(() => settled[2], 'the variant turn')
+  const setModel = frames(project).find((e) => e.frame?.method === 'session/set_model')
+  assert.equal(setModel?.frame.params.modelId, 'gemini-4-carbon-medium')
+
+  // Switching to a model whose refreshed config options drop `xhigh` does not send it.
+  const narrowed = service.createSession({
+    provider: 'antigravity',
+    cwd: project,
+    model: 'gemini-3-flash',
+    effort: 'extra',
+    permission: 'full-access'
+  })
+  await service.send({ sessionId: narrowed.id, commandId: crypto.randomUUID(), text: 'narrowed' })
+  await until(() => settled[3], 'the narrowed effort turn')
+  const configCalls = frames(project)
+    .filter((e) => e.frame?.method === 'session/set_config_option')
+    .map((e) => [e.frame.params.configId, e.frame.params.value])
+  assert.equal(
+    configCalls.some(([, value]) => value === 'xhigh' || value === 'extra'),
+    false
+  )
 })
 
 test('Antigravity read-only work uses plan mode, asks before commands, and stops', async (t) => {

@@ -44,5 +44,5 @@ export const antigravityAgent: AcpAgent = {
   args: () => ['acp'],
   authMethod: null,
   mode: antigravityMode,
-  thoughtLevel: (effort) => effort
+  thoughtLevel: (effort) => (effort === 'extra' ? 'xhigh' : effort)
 }
