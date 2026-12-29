@@ -147,6 +147,16 @@ export const AutomationIcon = createIcon(
     <path d="M8 3.75 L8 8 L9.375 10.382" />
   </g>
 )
+export const FlowIcon = createIcon(
+  'Flow',
+  'outline',
+  <g>
+    <path d="M2.25 8 H4.5 C7 8 7.25 4 9.75 4 H13.75" />
+    <path d="M4.5 8 C7 8 7.25 12 9.75 12 H13.75" />
+    <path d="M11.982 5.768 L13.75 4 L11.982 2.232" />
+    <path d="M11.982 13.768 L13.75 12 L11.982 10.232" />
+  </g>
+)
 export const CardsIcon = createIcon(
   'Cards',
   'outline',
