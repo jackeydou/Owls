@@ -1,151 +1,371 @@
 import SwiftUI
+import UIKit
 
-/// Pairs with a Mac: by scanning the QR code it shows in Settings → Devices, by its long code
-/// from anywhere, or by its address and short code on the same network.
+/// What a scanned QR code represents during pairing.
+enum ScannedQR: Equatable {
+  /// A valid `owlto://pair?...` invite from Owlto on a Mac.
+  case invite(RemoteInvite)
+  /// The install QR code from step 1 of the Mac's "Add device → iPhone" wizard.
+  case installLink
+  /// Any other QR code.
+  case unrelated
+
+  init(_ text: String) {
+    if let invite = RemoteInvite(text) {
+      self = .invite(invite)
+      return
+    }
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if trimmed.hasPrefix("https://owlto.dev/ios") || trimmed.hasPrefix("http://owlto.dev/ios") {
+      self = .installLink
+      return
+    }
+    self = .unrelated
+  }
+}
+
+/// User-facing explanation and recovery guidance when pairing does not complete.
+struct PairFailureNotice: Equatable {
+  enum Kind: Equatable {
+    case expiredOrInvalidCode(scanned: Bool)
+    case macOffline
+    case timeout
+    case relayNetwork
+    case localNetwork
+    case versionMismatch
+    case other(String)
+  }
+
+  let kind: Kind
+
+  init(_ error: Error, scanned: Bool = true) {
+    guard let remote = error as? RemoteError else {
+      self.kind = .other(describe(error))
+      return
+    }
+    switch remote {
+    case .pairingFailed:
+      self.kind = .expiredOrInvalidCode(scanned: scanned)
+    case .unreachable(let detail) where detail == "relay_denied":
+      // While pairing, a refused relay ticket is an expired or already-used pairing code.
+      self.kind = .expiredOrInvalidCode(scanned: scanned)
+    case .offline:
+      self.kind = .macOffline
+    case .timeout:
+      self.kind = .timeout
+    case .unreachable(let detail) where detail?.hasPrefix("relay_") == true:
+      self.kind = .relayNetwork
+    case .unreachable:
+      self.kind = .localNetwork
+    case .version:
+      self.kind = .versionMismatch
+    default:
+      self.kind = .other(describe(remote))
+    }
+  }
+
+  var title: String {
+    switch kind {
+    case .expiredOrInvalidCode(true):
+      return String(localized: "QR code expired or invalid")
+    case .expiredOrInvalidCode(false):
+      return String(localized: "Pairing code did not work")
+    case .macOffline:
+      return String(localized: "Could not reach your Mac")
+    case .timeout:
+      return String(localized: "Connection timed out")
+    case .relayNetwork:
+      return String(localized: "Could not connect")
+    case .localNetwork:
+      return String(localized: "Could not reach your Mac on Wi-Fi")
+    case .versionMismatch:
+      return String(localized: "Update Owlto")
+    case .other:
+      return String(localized: "Could not connect")
+    }
+  }
+
+  var message: String {
+    switch kind {
+    case .expiredOrInvalidCode(true):
+      return String(localized: "Click New code on your Mac to refresh the QR code, then scan again.")
+    case .expiredOrInvalidCode(false):
+      return String(localized: "Check the code, or click New code on your Mac and try again.")
+    case .macOffline:
+      return String(localized: "Make sure your Mac is awake, connected to the internet, and running Owlto.")
+    case .timeout:
+      return String(localized: "Your Mac did not answer in time. Check your connection and try again.")
+    case .relayNetwork:
+      return String(localized: "Check that both your iPhone and Mac are connected to the internet, then try again.")
+    case .localNetwork:
+      return String(localized: "Connect your iPhone and Mac to the same Wi-Fi, and allow Local Network for Owlto in Settings.")
+    case .versionMismatch:
+      return String(localized: "Your Mac and iPhone run different versions of Owlto. Update both apps and try again.")
+    case .other(let detail):
+      return detail
+    }
+  }
+
+  var offersSettings: Bool {
+    if case .localNetwork = kind { return true }
+    return false
+  }
+}
+
+/// Parsing for the tucked manual fallback sheet (relay code, pasted invite, or LAN address + code).
+enum ManualPairInput {
+  static func target(primary: String, shortCode: String) -> PairTarget? {
+    let trimmed = primary.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let invite = RemoteInvite(trimmed) { return .invite(invite) }
+    if let relayCode = RelayCode(trimmed) { return .relayCode(relayCode) }
+    guard RemoteAddress(trimmed) != nil, PairingCode.isValid(shortCode) else { return nil }
+    return .address(trimmed, code: shortCode)
+  }
+
+  /// Shows the second 8-character code field only when `primary` looks like a network
+  /// address rather than an empty field, a 12-character relay code, or an invite link.
+  static func needsShortCode(_ primary: String) -> Bool {
+    let trimmed = primary.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, RemoteInvite(trimmed) == nil, RelayCode(trimmed) == nil else { return false }
+    if trimmed.lowercased().hasPrefix("owlto:") { return false }
+    if trimmed.contains(".") || trimmed.contains(":") || trimmed.contains("[") {
+      return RemoteAddress(trimmed) != nil
+    }
+    let compact = PairingCode.normalize(trimmed)
+    let maxCodeLength = RelayCode.rendezvousLength + PairingCode.length
+    let looksLikePartialCode = compact.count <= maxCodeLength && trimmed.allSatisfy { character in
+      if character == "-" || character.isWhitespace { return true }
+      guard let upper = character.uppercased().first else { return false }
+      return PairingCode.alphabet.contains(upper)
+    }
+    return !looksLikePartialCode && RemoteAddress(trimmed) != nil
+  }
+}
+
+/// Pairs with a Mac by scanning the QR code shown in Owlto → Settings → Devices.
+/// Manual code entry is tucked behind a low-emphasis fallback sheet for devices that cannot scan.
 struct PairView: View {
   @Environment(RemoteHub.self) private var hub
   @Environment(\.dismiss) private var dismiss
   var onPaired: () -> Void = {}
-  /// Shown as a sheet from Devices, with a Cancel button.
+  /// Shown as a sheet when adding another Mac, with a Cancel button.
   var cancellable = false
 
-  @State private var address = ""
-  @State private var code = ""
-  @State private var error: String?
+  private enum Phase: Equatable {
+    case idle
+    case connecting
+    case failed(PairFailureNotice)
+  }
+
+  @State private var phase: Phase = .idle
   @State private var scanning = false
+  @State private var manualEntry = false
+  @State private var pendingManualEntry = false
   /// In the sheet from Devices, the safety code shows here instead of over the whole app.
   @State private var paired: PairResult?
-  @FocusState private var field: Field?
+  @ScaledMetric(relativeTo: .caption) private var stepBadgeSize: CGFloat = 24
   @Environment(\.skin) private var skin
-
-  enum Field { case address, code }
-
-  /// What the first field holds: a relay code or an invite pairs on its own, an address
-  /// needs the short code too.
-  private var target: PairTarget? {
-    let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-    if let invite = RemoteInvite(text) { return .invite(invite) }
-    if let relayCode = RelayCode(text) { return .relayCode(relayCode) }
-    guard RemoteAddress(text) != nil, PairingCode.isValid(code) else { return nil }
-    return .address(text, code: code)
-  }
-
-  private var needsCode: Bool {
-    let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-    return RemoteInvite(text) == nil && RelayCode(text) == nil
-  }
 
   var body: some View {
     if let paired {
       SafetyCodeView(result: paired)
     } else {
-      form
+      mainScreen
     }
   }
 
-  private var form: some View {
+  private var isConnecting: Bool {
+    phase == .connecting
+  }
+
+  private var hasFailure: Bool {
+    if case .failed = phase { return true }
+    return false
+  }
+
+  private var mainScreen: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
-        HStack(spacing: -8) {
-          OwlAvatar(speaker: .router, size: 44).owlRing()
-          OwlAvatar(speaker: .claudeCode, working: true, size: 44).owlRing()
-          OwlAvatar(speaker: .codex, working: true, size: 44).owlRing()
-          OwlAvatar(speaker: .cursor, working: true, size: 44).owlRing()
-        }
-        VStack(alignment: .leading, spacing: 10) {
-          Text("Connect your Mac").displayFont(.title.bold(), size: 32, relativeTo: .title)
-          Text("Messages go to the Router on your Mac; workers run there with its agents, and the results show up here. This phone keeps no threads of its own.")
-            .font(.subheadline)
-            .foregroundStyle(Theme.secondary)
-        }
-        VStack(alignment: .leading, spacing: 12) {
-          step(1, "On the Mac, open Owlto → Settings → Devices and click Add device.")
-          step(2, "Choose iPhone, then “Already have it? Show the code”. The code works for 5 minutes.")
-          step(3, "Scan the QR code, or type the long code. On the same network, the address and short code work too.")
-        }
-        .padding(16)
-        .owlCard(skin == .doodle ? Theme.elevated : Theme.fill)
-
-        Button {
-          scanning = true
-        } label: {
-          Label("Scan QR code", systemImage: "qrcode.viewfinder")
-        }
-        .buttonStyle(OwltoButtonStyle())
-
-        VStack(alignment: .leading, spacing: 14) {
-          labeled("Code or address of the Mac", focused: field == .address) {
-            TextField("K7Q2-ABCD-EFGH or 192.168.1.20", text: $address)
-              .textInputAutocapitalization(.never)
-              .autocorrectionDisabled()
-              .keyboardType(.asciiCapable)
-              .focused($field, equals: .address)
-              .submitLabel(needsCode ? .next : .go)
-              .onSubmit { if needsCode { field = .code } }
-          }
-          if needsCode {
-            labeled("Pairing code", focused: field == .code) {
-              TextField("ABCD-EFGH", text: $code)
-                .font(.title3.monospaced())
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .focused($field, equals: .code)
-                .submitLabel(.go)
-            }
-          }
-          AsyncButton(action: pair, onError: { error = describe($0) }) {
-            Text("Pair")
-          }
-          .buttonStyle(OwltoButtonStyle())
-          .disabled(target == nil)
-          if let error {
-            Label(error, systemImage: "exclamationmark.circle")
-              .font(.footnote)
-              .foregroundStyle(Theme.danger)
-          }
-        }
-
-        Label("The connection is encrypted end to end. On the same network it goes straight to the Mac; from elsewhere it passes through the Owlto relay, which only sees ciphertext.", systemImage: "lock")
-          .font(.footnote)
-          .foregroundStyle(Theme.tertiary)
+      VStack(alignment: .leading, spacing: 24) {
+        header
+        macStepsCard
+        statusCard
+        actions
       }
       .padding(24)
+      .frame(maxWidth: 460, alignment: .leading)
+      .frame(maxWidth: .infinity)
     }
     .background(Theme.background)
-    .scrollDismissesKeyboard(.interactively)
     .toolbar {
       if cancellable {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
+            .disabled(isConnecting)
         }
       }
     }
-    .fullScreenCover(isPresented: $scanning) {
+    .fullScreenCover(
+      isPresented: $scanning,
+      onDismiss: {
+        if pendingManualEntry {
+          pendingManualEntry = false
+          manualEntry = true
+        }
+      }
+    ) {
       NavigationStack {
-        QRScannerView { scanned in
-          address = scanned
-          error = RemoteInvite(scanned) == nil ? String(localized: "That QR code is not an Owlto pairing code.") : nil
-          if let invite = RemoteInvite(scanned) {
-            Task { await pairScanned(invite) }
+        QRScannerView(
+          onInvite: { invite in
+            Task { await connect(.invite(invite), scanned: true) }
+          },
+          onManualFallback: {
+            pendingManualEntry = true
+            scanning = false
+          }
+        )
+      }
+    }
+    .sheet(isPresented: $manualEntry) {
+      NavigationStack {
+        ManualPairSheet { result in
+          manualEntry = false
+          finish(result)
+        }
+      }
+    }
+  }
+
+  private var header: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      HStack(spacing: -8) {
+        OwlAvatar(speaker: .router, size: 48).owlRing()
+        OwlAvatar(speaker: .claudeCode, working: true, size: 48).owlRing()
+        OwlAvatar(speaker: .codex, working: true, size: 48).owlRing()
+        OwlAvatar(speaker: .cursor, working: true, size: 48).owlRing()
+      }
+      .accessibilityHidden(true)
+
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Connect your Mac")
+          .displayFont(.title.bold(), size: 32, relativeTo: .title)
+          .accessibilityAddTraits(.isHeader)
+        Text("Follow tasks, reply to messages, and approve requests from Owlto on your Mac.")
+          .font(.body)
+          .foregroundStyle(Theme.secondary)
+      }
+    }
+  }
+
+  private var macStepsCard: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      SectionLabel("On your Mac")
+      step(1, "Open Owlto → Settings → Devices.")
+      step(2, "Click Pair an iPhone (or Add device → iPhone) to show the QR code.")
+    }
+    .padding(18)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .owlCard(skin == .doodle ? Theme.elevated : Theme.card, radius: 20)
+  }
+
+  @ViewBuilder
+  private var statusCard: some View {
+    switch phase {
+    case .idle:
+      EmptyView()
+    case .connecting:
+      HStack(spacing: 14) {
+        ProgressView()
+          .controlSize(.regular)
+        VStack(alignment: .leading, spacing: 3) {
+          Text("Connecting to your Mac…")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.foreground)
+          Text("Keep the QR code open on your Mac.")
+            .font(.footnote)
+            .foregroundStyle(Theme.secondary)
+        }
+      }
+      .padding(16)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .owlCard(Theme.fill, radius: 16, shadow: 0)
+      .accessibilityElement(children: .combine)
+    case .failed(let notice):
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(alignment: .top, spacing: 10) {
+          Image(systemName: "exclamationmark.triangle.fill")
+            .foregroundStyle(Theme.danger)
+            .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(notice.title)
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(Theme.foreground)
+            Text(notice.message)
+              .font(.footnote)
+              .foregroundStyle(Theme.secondary)
           }
         }
+        if notice.offersSettings {
+          Button("Open Settings") {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+              UIApplication.shared.open(url)
+            }
+          }
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(Theme.foreground)
+          .padding(.leading, 28)
+        }
       }
+      .padding(16)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .owlCard(Theme.dangerTint, radius: 16, stroke: Theme.danger.opacity(0.3), shadow: 0)
     }
   }
 
-  private func pairScanned(_ invite: RemoteInvite) async {
+  private var actions: some View {
+    VStack(spacing: 8) {
+      Button {
+        scanning = true
+      } label: {
+        if isConnecting {
+          HStack(spacing: 10) {
+            ProgressView().tint(Theme.onPrimary)
+            Text("Connecting…")
+          }
+        } else {
+          Label(
+            hasFailure ? "Scan QR code again" : "Scan QR code",
+            systemImage: "qrcode.viewfinder"
+          )
+        }
+      }
+      .buttonStyle(OwltoButtonStyle(height: 52))
+      .disabled(isConnecting)
+
+      Button {
+        manualEntry = true
+      } label: {
+        Text("Can’t scan the QR code?")
+          .font(.footnote.weight(.medium))
+          .foregroundStyle(Theme.secondary)
+          .frame(maxWidth: .infinity, minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(PressStyle())
+      .disabled(isConnecting)
+    }
+  }
+
+  private func connect(_ target: PairTarget, scanned: Bool) async {
+    guard !isConnecting else { return }
+    phase = .connecting
     do {
-      finish(try await hub.pair(.invite(invite)))
+      let result = try await hub.pair(target)
+      phase = .idle
+      finish(result)
     } catch {
-      self.error = describe(error)
+      UINotificationFeedbackGenerator().notificationOccurred(.error)
+      phase = .failed(PairFailureNotice(error, scanned: scanned))
     }
-  }
-
-  private func pair() async throws {
-    error = nil
-    field = nil
-    guard let target else { throw RemoteError.invalidAddress }
-    finish(try await hub.pair(target))
   }
 
   private func finish(_ result: PairResult) {
@@ -158,37 +378,162 @@ struct PairView: View {
 
   @ViewBuilder
   private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
+    let badgeSize = max(22, stepBadgeSize)
     HStack(alignment: .top, spacing: 12) {
       if skin == .doodle {
-        // The website numbers its steps in the owls' pigments.
         let colors = [Theme.doodleCoral, Theme.doodleIndigo, Theme.doodleTeal]
-        Text("\(number)")
+        Text(verbatim: "\(number)")
           .font(.caption.weight(.bold))
           .foregroundStyle(Theme.background)
-          .frame(width: 22, height: 22)
+          .frame(width: badgeSize, height: badgeSize)
           .background(colors[(number - 1) % colors.count], in: Circle())
       } else {
-        Text("\(number)")
+        Text(verbatim: "\(number)")
           .font(.caption.weight(.bold))
           .foregroundStyle(Theme.background)
-          .frame(width: 22, height: 22)
+          .frame(width: badgeSize, height: badgeSize)
           .background(Theme.accent, in: Circle())
       }
-      Text(text).font(.subheadline)
+      Text(text)
+        .font(.subheadline)
+        .foregroundStyle(Theme.foreground)
     }
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// Low-emphasis fallback sheet for Simulator, unavailable camera, or remote Macs where
+/// scanning a screen with the camera is not possible.
+private struct ManualPairSheet: View {
+  @Environment(RemoteHub.self) private var hub
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.skin) private var skin
+  var onPaired: (PairResult) -> Void
+
+  private enum Field { case primary, shortCode }
+
+  @State private var primary = ""
+  @State private var shortCode = ""
+  @State private var notice: PairFailureNotice?
+  @FocusState private var field: Field?
+
+  private var needsShortCode: Bool {
+    ManualPairInput.needsShortCode(primary)
+  }
+
+  private var target: PairTarget? {
+    ManualPairInput.target(primary: primary, shortCode: shortCode)
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        Text("On your Mac’s pairing window, find “Can’t scan?” and enter the code shown there.")
+          .font(.subheadline)
+          .foregroundStyle(Theme.secondary)
+
+        labeled("Pairing code", focused: field == .primary) {
+          TextField("XXXX-XXXX-XXXX", text: $primary)
+            .font(.body.monospaced())
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .keyboardType(.asciiCapable)
+            .focused($field, equals: .primary)
+            .submitLabel(needsShortCode ? .next : .go)
+            .onSubmit {
+              if needsShortCode { field = .shortCode }
+            }
+        }
+
+        if needsShortCode {
+          labeled("8-character code on your Mac", focused: field == .shortCode) {
+            TextField("ABCD-EFGH", text: $shortCode)
+              .font(.title3.monospaced())
+              .textInputAutocapitalization(.characters)
+              .autocorrectionDisabled()
+              .keyboardType(.asciiCapable)
+              .focused($field, equals: .shortCode)
+              .submitLabel(.go)
+          }
+        }
+
+        if let notice {
+          VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+              Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.danger)
+                .accessibilityHidden(true)
+              VStack(alignment: .leading, spacing: 3) {
+                Text(notice.title)
+                  .font(.footnote.weight(.semibold))
+                  .foregroundStyle(Theme.foreground)
+                Text(notice.message)
+                  .font(.footnote)
+                  .foregroundStyle(Theme.secondary)
+              }
+            }
+            if notice.offersSettings {
+              Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                  UIApplication.shared.open(url)
+                }
+              }
+              .font(.footnote.weight(.semibold))
+              .foregroundStyle(Theme.foreground)
+              .padding(.leading, 26)
+            }
+          }
+          .padding(14)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .owlCard(Theme.dangerTint, radius: 14, stroke: Theme.danger.opacity(0.3), shadow: 0)
+        }
+
+        AsyncButton(action: pair, onError: { notice = PairFailureNotice($0, scanned: false) }) {
+          Text("Connect")
+        }
+        .buttonStyle(OwltoButtonStyle())
+        .disabled(target == nil)
+
+        Text("If your Mac is on the same Wi-Fi without internet relay, enter its address first to reveal the short code field.")
+          .font(.footnote)
+          .foregroundStyle(Theme.tertiary)
+      }
+      .padding(20)
+      .frame(maxWidth: 460, alignment: .leading)
+      .frame(maxWidth: .infinity)
+    }
+    .background(Theme.background)
+    .scrollDismissesKeyboard(.interactively)
+    .navigationTitle("Enter pairing code")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .cancellationAction) {
+        Button("Cancel") { dismiss() }
+      }
+    }
+    .onAppear { field = .primary }
+  }
+
+  private func pair() async throws {
+    notice = nil
+    field = nil
+    guard let target else { throw RemoteError.invalidAddress }
+    let result = try await hub.pair(target)
+    onPaired(result)
   }
 
   private func labeled<Content: View>(_ title: LocalizedStringKey, focused: Bool, @ViewBuilder content: () -> Content) -> some View {
     let doodle = skin == .doodle
     let shape = HandDrawnRect(radius: 10)
     return VStack(alignment: .leading, spacing: 6) {
-      Text(title).font(.footnote.weight(doodle ? .semibold : .medium)).foregroundStyle(Theme.secondary)
+      Text(title)
+        .font(.footnote.weight(doodle ? .semibold : .medium))
+        .foregroundStyle(Theme.secondary)
       content()
         .padding(.horizontal, 14)
         .frame(minHeight: 48)
         .owlCard(Theme.elevated, radius: 10, stroke: Theme.border, shadow: 0)
         .overlay {
-          // Hand-drawn shows focus on the field's border in amber, never a black ring.
           if doodle && focused {
             shape.strokeBorder(Theme.doodleAmber, lineWidth: 1.5)
               .background(shape.stroke(Theme.doodleAmber.opacity(0.3), lineWidth: 5))
@@ -214,35 +559,61 @@ struct SafetyCodeView: View {
   let result: PairResult
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      Image(systemName: "checkmark.shield").font(.largeTitle).foregroundStyle(Theme.success)
-      Text("Paired with \(result.host.name)").font(.title2.bold())
-      Text("Check that the Mac shows the same safety code:").font(.subheadline).foregroundStyle(Theme.secondary)
-      Text(formatted)
-        .font(.system(size: 40, weight: .semibold, design: .monospaced))
-        .accessibilityLabel(Text(result.safetyCode.map(String.init).joined(separator: " ")))
-      Text("If the numbers differ, someone may be in the middle. Remove the Mac and pair again.")
-        .font(.footnote)
-        .foregroundStyle(Theme.tertiary)
-      Spacer()
-      Button {
-        hub.justPaired = nil
-        dismiss()
-      } label: {
-        Text("They match")
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        Image(systemName: "checkmark.shield.fill")
+          .font(.largeTitle)
+          .foregroundStyle(Theme.success)
+          .accessibilityHidden(true)
+        Text("Paired with \(result.host.name)")
+          .displayFont(.title2.bold(), size: 26, relativeTo: .title2)
+          .accessibilityAddTraits(.isHeader)
+        Text("Check that the Mac shows the same safety code:")
+          .font(.subheadline)
+          .foregroundStyle(Theme.secondary)
+        Text(formatted)
+          .font(OwlFont.mono(38, relativeTo: .largeTitle, bold: true))
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .padding(.vertical, 18)
+          .padding(.horizontal, 20)
+          .frame(maxWidth: .infinity)
+          .owlCard(Theme.card, radius: 20, shadow: 0)
+          .accessibilityLabel(Text(result.safetyCode.map(String.init).joined(separator: " ")))
+        Text("If the numbers differ, someone may be in the middle. Remove the Mac and pair again.")
+          .font(.footnote)
+          .foregroundStyle(Theme.tertiary)
       }
-      .buttonStyle(OwltoButtonStyle())
-      Button(role: .destructive) {
-        hub.remove(result.host.deviceId)
-        hub.justPaired = nil
-        dismiss()
-      } label: {
-        Text("Remove it").frame(maxWidth: .infinity)
-      }
-      .frame(minHeight: 44)
+      .padding(24)
+      .frame(maxWidth: 460, alignment: .leading)
+      .frame(maxWidth: .infinity)
     }
-    .padding(24)
     .background(Theme.background)
+    .bottomBar {
+      VStack(spacing: 10) {
+        Button {
+          hub.justPaired = nil
+          dismiss()
+        } label: {
+          Text("They match")
+        }
+        .buttonStyle(OwltoButtonStyle())
+        Button(role: .destructive) {
+          hub.remove(result.host.deviceId)
+          hub.justPaired = nil
+          dismiss()
+        } label: {
+          Text("Remove it")
+        }
+        .buttonStyle(OwltoButtonStyle(kind: .danger))
+      }
+      .padding(.horizontal, 24)
+      .padding(.top, 8)
+      .padding(.bottom, 16)
+      .frame(maxWidth: 460)
+      .frame(maxWidth: .infinity)
+      .background(Theme.background)
+    }
     .interactiveDismissDisabled()
   }
 
