@@ -1,0 +1,1 @@
+- Router on Codex: a thread no longer sends the worker state, projects, channel instructions, and memory again with every message, and a thread that moves from Claude Code to Codex now takes them along. (#418)

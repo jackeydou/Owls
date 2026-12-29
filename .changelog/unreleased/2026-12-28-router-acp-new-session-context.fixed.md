@@ -1,0 +1,1 @@
+- Router on Grok Build and Antigravity: when a thread has to start a new agent session, because the Router instructions changed or the agent lost the old one, the new session now gets the worker state, projects, channel instructions, and memory. (#418)
