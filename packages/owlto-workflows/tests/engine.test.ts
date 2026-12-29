@@ -390,9 +390,11 @@ export class Triage extends WorkflowEntrypoint {
 
 test('an agent call is aborted when its run is terminated', async () => {
   let aborted = false
+  let asked = false
   const { engine } = setup({
     agents: (_request, signal) =>
       new Promise((_, reject) => {
+        asked = true
         signal.addEventListener('abort', () => {
           aborted = true
           reject(new Error('aborted'))
@@ -411,8 +413,9 @@ export class Slow extends WorkflowEntrypoint {
   })
   const created = engine.create('slow', {})
   const started = Date.now()
-  while (!engine.detail(created.id)?.steps.some((s) => s.name === 'ask')) {
-    if (Date.now() - started > 10_000) throw new Error('the step never started')
+  // The step's row comes first; the agent call reaches the host a moment later.
+  while (!asked) {
+    if (Date.now() - started > 10_000) throw new Error('the agent was never asked')
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
   engine.terminate(created.id)
