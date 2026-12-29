@@ -35,10 +35,21 @@ const fit = (text: string, width: number) => {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-/** A vertical line, or an elbow when the ends are not above each other. */
+/**
+ * A vertical line, or one that eases sideways in an S-curve when the ends are not above
+ * each other. The curve is centered where an elbow would turn and spans a band that grows
+ * with the sideways distance, so long joins stay straight and clear of the boxes beside them.
+ */
 function edge(x1: number, y1: number, x2: number, y2: number, key: string, arrow = true) {
-  const mid = (y1 + y2) / 2
-  const d = x1 === x2 ? `M${x1},${y1} V${y2}` : `M${x1},${y1} V${mid} H${x2} V${y2}`
+  let d = `M${x1},${y1} V${y2}`
+  if (x1 !== x2) {
+    const mid = (y1 + y2) / 2
+    const band = Math.min(Math.abs(y2 - y1), Math.max(32, Math.abs(x2 - x1) * 0.5))
+    const top = mid - band / 2
+    const bottom = mid + band / 2
+    // Control points straight above and below keep the line vertical where it meets a box.
+    d = `M${x1},${y1} V${top} C${x1},${mid} ${x2},${mid} ${x2},${bottom} V${y2}`
+  }
   return (
     <path
       key={key}
