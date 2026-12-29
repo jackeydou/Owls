@@ -104,6 +104,7 @@ function ToolkitTable({
     void saveToolkitQuietly(() =>
       window.owlto.toolkit.setAgents({ kind, id: row.id, agents: next })
     )
+  if (!rows.length) return <p className="owlto-toolkit-empty">{empty}</p>
   return (
     <>
       <div className="owlto-toolkit-columns owlto-toolkit-head" style={columns(agents.length)}>
@@ -117,46 +118,42 @@ function ToolkitTable({
         ))}
         <span />
       </div>
-      {rows.length ? (
-        <ul className="owlto-toolkit-list" data-kind={kind}>
-          {rows.map((row) => {
-            const all = row.agents === 'all'
-            return (
-              <li key={row.id} className="owlto-toolkit-columns" style={columns(agents.length)}>
-                <span className="owlto-toolkit-name">
-                  <span className="owlto-toolkit-glyph" aria-hidden="true">
-                    {kind === 'skill' ? <SparklesIcon size={15} /> : <NetworkIcon size={15} />}
-                  </span>
-                  <span>
-                    <strong>{row.name}</strong>
-                    {row.detail ? <small>{row.detail}</small> : null}
-                  </span>
+      <ul className="owlto-toolkit-list" data-kind={kind}>
+        {rows.map((row) => {
+          const all = row.agents === 'all'
+          return (
+            <li key={row.id} className="owlto-toolkit-columns" style={columns(agents.length)}>
+              <span className="owlto-toolkit-name">
+                <span className="owlto-toolkit-glyph" aria-hidden="true">
+                  {kind === 'skill' ? <SparklesIcon size={15} /> : <NetworkIcon size={15} />}
                 </span>
+                <span>
+                  <strong>{row.name}</strong>
+                  {row.detail ? <small>{row.detail}</small> : null}
+                </span>
+              </span>
+              <Check
+                checked={all}
+                label={t('toolkit.forAll', { item: row.name })}
+                onChange={() => setAgents(row, all ? [] : 'all')}
+              />
+              {agents.map((provider) => (
                 <Check
-                  checked={all}
-                  label={t('toolkit.forAll', { item: row.name })}
-                  onChange={() => setAgents(row, all ? [] : 'all')}
+                  key={provider}
+                  checked={toolkitTargets(row.agents, provider)}
+                  covered={all}
+                  label={t('toolkit.forAgent', {
+                    item: row.name,
+                    agent: t(`agent.${provider}`)
+                  })}
+                  onChange={() => setAgents(row, toggledAgents(row.agents, provider, agents))}
                 />
-                {agents.map((provider) => (
-                  <Check
-                    key={provider}
-                    checked={toolkitTargets(row.agents, provider)}
-                    covered={all}
-                    label={t('toolkit.forAgent', {
-                      item: row.name,
-                      agent: t(`agent.${provider}`)
-                    })}
-                    onChange={() => setAgents(row, toggledAgents(row.agents, provider, agents))}
-                  />
-                ))}
-                <span className="owlto-toolkit-cell">{menu(row)}</span>
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <p className="owlto-toolkit-empty">{empty}</p>
-      )}
+              ))}
+              <span className="owlto-toolkit-cell">{menu(row)}</span>
+            </li>
+          )
+        })}
+      </ul>
     </>
   )
 }
@@ -223,19 +220,6 @@ function SkillsTab() {
     .sort((a, b) => a.name.localeCompare(b.name))
   return (
     <>
-      <div className="owlto-toolkit-bar">
-        <ActionButton
-          size="sm"
-          variant="outline"
-          icon={<PlusIcon size={15} />}
-          onAction={async () => {
-            await saveToolkitQuietly(() => window.owlto.toolkit.addSkill())
-            return 'quiet'
-          }}
-        >
-          {t('toolkit.addSkill')}
-        </ActionButton>
-      </div>
       <ToolkitTable
         kind="skill"
         rows={rows}
@@ -264,11 +248,11 @@ export function mcpDetail(server: ToolkitMcp['server']): string {
   return server.type === 'stdio' ? joinCommandLine([server.command, ...server.args]) : server.url
 }
 
-function McpTab() {
+type McpDialog = { kind: 'edit'; server: ToolkitMcp | null } | { kind: 'json' }
+
+function McpTab({ onOpen }: { onOpen(dialog: McpDialog): void }) {
   const { t } = useTranslation()
   const servers = useAppStore((s) => s.settings.toolkit.mcp)
-  const [editing, setEditing] = useState<ToolkitMcp | 'new' | null>(null)
-  const [pasting, setPasting] = useState(false)
   const [removing, setRemoving] = useState<Row | null>(null)
   const rows = servers
     .map((m) => ({
@@ -281,34 +265,18 @@ function McpTab() {
     .sort((a, b) => a.name.localeCompare(b.name))
   return (
     <>
-      <div className="owlto-toolkit-bar">
-        <Menu>
-          <MenuTrigger asChild>
-            <Button size="sm" variant="outline">
-              <PlusIcon size={15} />
-              {t('toolkit.add')}
-              <ChevronDownIcon size={14} />
-            </Button>
-          </MenuTrigger>
-          <MenuContent align="end">
-            <MenuItem onSelect={() => setEditing('new')}>
-              <PlusIcon size={15} />
-              {t('toolkit.newMcp')}
-            </MenuItem>
-            <MenuItem onSelect={() => setPasting(true)}>
-              <PencilIcon size={15} />
-              {t('toolkit.pasteJson')}
-            </MenuItem>
-          </MenuContent>
-        </Menu>
-      </div>
       <ToolkitTable
         kind="mcp"
         rows={rows}
         empty={t('toolkit.noMcp')}
         menu={(row) => (
           <RowMenu row={row}>
-            <MenuItem onSelect={() => setEditing(servers.find((m) => m.id === row.id) ?? null)}>
+            <MenuItem
+              onSelect={() => {
+                const server = servers.find((m) => m.id === row.id)
+                if (server) onOpen({ kind: 'edit', server })
+              }}
+            >
               <PencilIcon size={15} />
               {t('toolkit.edit')}
             </MenuItem>
@@ -320,13 +288,6 @@ function McpTab() {
           </RowMenu>
         )}
       />
-      {editing ? (
-        <McpServerDialog
-          server={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
-      {pasting ? <McpJsonDialog onClose={() => setPasting(false)} /> : null}
       {removing ? <RemoveDialog row={removing} onClose={() => setRemoving(null)} /> : null}
     </>
   )
@@ -336,6 +297,41 @@ function McpTab() {
 export function ToolkitSettingsPane() {
   const { t } = useTranslation()
   const [tab, setTab] = useState<ToolkitKind>('skill')
+  const [dialog, setDialog] = useState<McpDialog | null>(null)
+  const actions =
+    tab === 'skill' ? (
+      <ActionButton
+        size="sm"
+        variant="outline"
+        icon={<PlusIcon size={15} />}
+        onAction={async () => {
+          await saveToolkitQuietly(() => window.owlto.toolkit.addSkill())
+          return 'quiet'
+        }}
+      >
+        {t('toolkit.addSkill')}
+      </ActionButton>
+    ) : (
+      <Menu>
+        <MenuTrigger asChild>
+          <Button size="sm" variant="outline">
+            <PlusIcon size={15} />
+            {t('toolkit.add')}
+            <ChevronDownIcon size={14} />
+          </Button>
+        </MenuTrigger>
+        <MenuContent align="end">
+          <MenuItem onSelect={() => setDialog({ kind: 'edit', server: null })}>
+            <PlusIcon size={15} />
+            {t('toolkit.newMcp')}
+          </MenuItem>
+          <MenuItem onSelect={() => setDialog({ kind: 'json' })}>
+            <PencilIcon size={15} />
+            {t('toolkit.pasteJson')}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+    )
   return (
     <section className="owlto-settings-section owlto-toolkit">
       <h2>{t('toolkit.title')}</h2>
@@ -347,9 +343,14 @@ export function ToolkitSettingsPane() {
         ]}
         current={tab}
         onSelect={setTab}
+        actions={actions}
       >
-        {tab === 'skill' ? <SkillsTab /> : <McpTab />}
+        {tab === 'skill' ? <SkillsTab /> : <McpTab onOpen={setDialog} />}
       </SettingsTabs>
+      {dialog?.kind === 'edit' ? (
+        <McpServerDialog server={dialog.server} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'json' ? <McpJsonDialog onClose={() => setDialog(null)} /> : null}
     </section>
   )
 }

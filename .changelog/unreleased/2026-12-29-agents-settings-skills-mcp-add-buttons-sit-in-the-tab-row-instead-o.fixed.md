@@ -1,0 +1,1 @@
+- Settings: Skills & MCP Add buttons sit in the tab row instead of over its divider, and the empty table no longer shows agent columns. (#422)

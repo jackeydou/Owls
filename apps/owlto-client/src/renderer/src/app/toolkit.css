@@ -1,19 +1,5 @@
 /* Settings → Agents → Skills & MCP. Rows are items, columns are All plus each
    connected coding agent, so the same check means the same thing in every cell. */
-.owlto-toolkit .owlto-settings-tabpanel {
-  position: relative;
-}
-/* Sits at the right end of the tab row, above the open tab's table. */
-.owlto-toolkit-bar {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
 .owlto-toolkit-columns {
   display: grid;
   gap: 8px;
@@ -99,6 +85,7 @@
   justify-content: center;
 }
 .owlto-toolkit-empty {
+  margin-top: 16px;
   padding: 28px 12px;
   border: 1px dashed var(--color-border);
   border-radius: var(--owl-radius-md);
