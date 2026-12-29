@@ -60,6 +60,7 @@ import { mentionChipSchema } from './mentions.js'
 import type { MenuCommand } from './menu.js'
 import { defaultMiniappSettings, type MiniappsAPI, miniappSettingsSchema } from './miniapps.js'
 import { type OpenInApp, type OpenWorkerIn, openInAppIdSchema } from './open-in.js'
+import type { OpenArtifactsAccount } from './openartifacts.js'
 import { peerItemSchema } from './peers.js'
 import { defaultProfile, type Profile, type ProfileUpdate, profileSchema } from './profile.js'
 import {
@@ -764,6 +765,8 @@ export type AppSnapshot = {
   routers: Router[]
   workers: RouterWorker[]
   github: GitHubAccount
+  /** The user's OpenArtifacts connection on this device. Missing from an older host. */
+  openArtifacts?: OpenArtifactsAccount
   /** This device's assistant, as other devices show it. Missing from an older host. */
   assistant?: AssistantIdentity
 }
@@ -782,6 +785,7 @@ export type AppEvent =
   | { type: 'thread-items'; routerId: string; items: ThreadItem[] }
   | { type: 'worker'; worker: RouterWorker }
   | { type: 'github-account'; account: GitHubAccount }
+  | { type: 'openartifacts-account'; account: OpenArtifactsAccount }
   | { type: 'worker-github'; workerId: string; status: WorkerGitHubStatus }
   /** The profile changed outside the settings page, e.g. to the GitHub avatar. */
   | { type: 'profile'; profile: Profile }
@@ -939,6 +943,15 @@ export interface OwltoAPI {
   gitHubConnectToken(token: string): Promise<Reply<GitHubAccount>>
   gitHubCancelSignIn(): Promise<Reply<void>>
   gitHubSignOut(): Promise<Reply<void>>
+  /** Starts the device sign-in on the user's OpenArtifacts server. */
+  openArtifactsSignIn(server: string): Promise<Reply<OpenArtifactsAccount>>
+  /** Connects with a publisher key, for a server without browser sign-in. */
+  openArtifactsConnectKey(input: {
+    server: string
+    key: string
+  }): Promise<Reply<OpenArtifactsAccount>>
+  openArtifactsCancelSignIn(): Promise<Reply<void>>
+  openArtifactsSignOut(): Promise<Reply<void>>
   watchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
   unwatchWorkerGitHub(input: WorkerAction): Promise<Reply<void>>
   /** The app and system facts feedback can attach, for the dialog's preview. */

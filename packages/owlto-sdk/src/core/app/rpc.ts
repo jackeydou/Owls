@@ -35,6 +35,10 @@ import {
   memorySaveSchema
 } from '../../shared/memory.js'
 import {
+  openArtifactsConnectKeySchema,
+  openArtifactsServerSchema
+} from '../../shared/openartifacts.js'
+import {
   cloneProjectSchema,
   createProjectSchema,
   saveProjectSchema
@@ -254,6 +258,14 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   handle('github-connect-token', (input) => host.gitHubConnectToken(gitHubTokenSchema.parse(input)))
   handle('github-cancel-sign-in', () => host.gitHubCancelSignIn())
   handle('github-sign-out', () => host.gitHubSignOut())
+  handle('openartifacts-sign-in', (input) =>
+    host.openArtifactsSignIn(openArtifactsServerSchema.parse(input))
+  )
+  handle('openartifacts-connect-key', (input) =>
+    host.openArtifactsConnectKey(openArtifactsConnectKeySchema.parse(input))
+  )
+  handle('openartifacts-cancel-sign-in', () => host.openArtifactsCancelSignIn())
+  handle('openartifacts-sign-out', () => host.openArtifactsSignOut())
   handle('github-watch-worker', (input) => host.watchWorkerGitHub(workerActionSchema.parse(input)))
   handle('github-unwatch-worker', (input) =>
     host.unwatchWorkerGitHub(workerActionSchema.parse(input))

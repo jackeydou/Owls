@@ -282,6 +282,8 @@ Release MR flow:
   `docs/NOTE_DIRECTIVES.md`.
 - Mini app sharing (signed source-only `.owltoapp` files, import checks):
   `docs/MINIAPP_SHARING.md`.
+- OpenArtifacts (user's own server, sign-in, agent publish/comment tools):
+  `docs/OPENARTIFACTS.md`.
 - Agent app debugging: `apps/owlto-client/scripts/debug-app.mjs` and
   `.agents/skills/owlto-app-debug/SKILL.md`.
 

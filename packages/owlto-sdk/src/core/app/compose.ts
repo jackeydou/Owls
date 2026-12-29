@@ -38,6 +38,7 @@ import { MemorySweeper } from '../memory/sweep.js'
 import { DreamingTriggers } from '../memory/triggers.js'
 import { type MiniappResources, MiniappService } from '../miniapps/service.js'
 import { MiniappStore } from '../miniapps/store.js'
+import { OpenArtifactsAuth } from '../openartifacts/auth.js'
 import { DeviceDirectoryCache } from '../remote/device-directory.js'
 import { connectFrames } from '../remote/frames.js'
 import { remoteHostApi } from '../remote/host-api.js'
@@ -458,6 +459,17 @@ export function createOwltoCore(platform: CorePlatform) {
     deliver: (pr, events, followUp) => threads.pullRequestEvents(pr, events, followUp)
   })
   host.attachGitHub({ auth: github, workers: workerGitHub, feedback, watcher })
+  const openArtifacts = new OpenArtifactsAuth(
+    routerStore,
+    platform.cipher,
+    (account) => emit({ type: 'openartifacts-account', account }),
+    () => `Owlto on ${deviceName()}`
+  )
+  host.attachOpenArtifacts(openArtifacts)
+  threads.attachOpenArtifacts({
+    client: () => openArtifacts.client(),
+    invalidate: () => openArtifacts.invalidate()
+  })
   const remoteService = new RemoteService({
     deviceName,
     store: new RemoteStore(store.db),
@@ -631,6 +643,7 @@ export function createOwltoCore(platform: CorePlatform) {
         console.warn('[notes] could not check iCloud:', error.message)
       })
       void github.load()
+      void openArtifacts.load()
       startRemote(store.settings().updateChannel)
       analytics?.start()
       void shellPath.then(() => host.connectAtStartup())

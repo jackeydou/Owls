@@ -71,6 +71,13 @@ import {
 } from '../cards/tools.js'
 import type { RouterMemory } from '../memory/service.js'
 import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
+import {
+  OPENARTIFACTS_ROUTER_AGENT,
+  type OpenArtifactsToolHost,
+  openArtifactsAgentName,
+  routerOpenArtifactsTools,
+  workerOpenArtifactsTools
+} from '../openartifacts/tools.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
 import { batchAgents } from './agent-choice.js'
 import { readChannelTool, sendToChannelTool, updateChannelTool } from './channel-tool.js'
@@ -236,6 +243,8 @@ export class RouterService implements TurnProfiles {
   private browser: WorkerBrowser | null = null
   private simulator: WorkerSimulator | null = null
   private miniapps: WorkerMiniapps | null = null
+  /** The user's OpenArtifacts server; its tools are left out until attached and connected. */
+  private openArtifacts: OpenArtifactsToolHost | null = null
   private miniappSkill: string | null = null
   /** The user's Notes, for the note tools; the tools are left out until attached. */
   private notes: AgentNotes | null = null
@@ -1300,6 +1309,33 @@ export class RouterService implements TurnProfiles {
    * Gives workers the `simulator_*` tools while Settings allows them. The tools drive the iOS
    * Simulator panel's devices, so they only exist on a Mac.
    */
+  attachOpenArtifacts(host: OpenArtifactsToolHost): void {
+    this.openArtifacts = host
+  }
+
+  /** A worker's OpenArtifacts tools: pages it publishes from a file come from its task artifacts folder. */
+  private workerOpenArtifacts(worker: RouterWorker): WorkerTool[] {
+    const host = this.openArtifacts
+    if (!host?.client()) return []
+    const artifacts = this.artifacts
+    return workerOpenArtifactsTools(
+      host,
+      openArtifactsAgentName(worker.provider),
+      artifacts
+        ? {
+            resolve: (ref) => {
+              const checked = artifacts.check(worker.id, ref, 'html')
+              if (!checked.ok)
+                throw new Error(
+                  'file must be an .html file inside your task artifacts folder; write the page there or pass html.'
+                )
+              return checked.path
+            }
+          }
+        : null
+    )
+  }
+
   attachSimulator(simulator: WorkerSimulator): void {
     this.simulator = simulator
   }
@@ -1574,6 +1610,7 @@ export class RouterService implements TurnProfiles {
         : []
     return [
       ...notes,
+      ...this.workerOpenArtifacts(worker),
       ...this.workerAutomationTools(worker),
       ...browser,
       ...simulator,
@@ -2114,6 +2151,9 @@ export class RouterService implements TurnProfiles {
           ...(memory ? { searchMemory: (input) => this.memory.search(input) } : {})
         }),
         ...this.routerAutomationTools(router),
+        ...(this.openArtifacts?.client()
+          ? routerOpenArtifactsTools(this.openArtifacts, OPENARTIFACTS_ROUTER_AGENT)
+          : []),
         ...(notes
           ? routerNoteTools({
               list: (input) =>

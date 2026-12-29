@@ -32,6 +32,7 @@ import { defaultBrowserSettings } from '@owlto/sdk/shared/browser-panel'
 import type { GitHubAccount } from '@owlto/sdk/shared/github'
 import { defaultMemorySettings } from '@owlto/sdk/shared/memory'
 import { defaultMiniappSettings } from '@owlto/sdk/shared/miniapps'
+import type { OpenArtifactsAccount } from '@owlto/sdk/shared/openartifacts'
 import { defaultProfile, type ProfileUpdate } from '@owlto/sdk/shared/profile'
 import type {
   CloneProject,
@@ -107,7 +108,7 @@ export type SettingsTab =
   | 'workspace'
   /** Remote Router: paired devices and remote access. */
   | 'devices'
-export type DevToolsSettingsTab = 'github' | 'browser' | 'simulator' | 'appStore'
+export type DevToolsSettingsTab = 'github' | 'openArtifacts' | 'browser' | 'simulator' | 'appStore'
 export const projectSettingsPages = [
   'general',
   'agents',
@@ -144,6 +145,7 @@ type State = {
   /** The project and page shown while `settingsTab` is `project`. */
   settingsProject: { projectId: string; page: ProjectSettingsPage } | null
   github: GitHubAccount
+  openArtifacts: OpenArtifactsAccount
   /**
    * The thread on screen: a channel, or one of the user's own threads. Null is General, or a
    * new thread with no message yet while `drafting`.
@@ -179,6 +181,10 @@ type State = {
   gitHubConnectToken(token: string): Promise<void>
   gitHubCancelSignIn(): Promise<void>
   gitHubSignOut(): Promise<void>
+  openArtifactsSignIn(server: string): Promise<void>
+  openArtifactsConnectKey(server: string, key: string): Promise<void>
+  openArtifactsCancelSignIn(): Promise<void>
+  openArtifactsSignOut(): Promise<void>
   leaveSettings(): void
   /** Opens the current thread, or a project's latest thread when given one. */
   showChat(projectId?: string): void
@@ -286,6 +292,7 @@ let claudeEvents = 0
 let cursorEvents = 0
 let antigravityEvents = 0
 let gitHubEvents = 0
+let openArtifactsEvents = 0
 export const useAppStore = create<State>((set, get) => {
   async function action<T>(fn: () => Promise<Reply<T>>): Promise<T | undefined> {
     try {
@@ -346,6 +353,7 @@ export const useAppStore = create<State>((set, get) => {
     drafting: false,
     composerFocus: 0,
     github: { status: 'signed-out', failure: null },
+    openArtifacts: { status: 'signed-out', failure: null },
     routerProjectId: null,
     sessions: [],
     projects: [],
@@ -431,6 +439,7 @@ export const useAppStore = create<State>((set, get) => {
       const cursorVersion = cursorEvents
       const antigravityVersion = antigravityEvents
       const gitHubVersion = gitHubEvents
+      const openArtifactsVersion = openArtifactsEvents
       const device = viewingDevice()
       const fresh = options?.fresh ?? false
       const snapshot = await action(() => backend().snapshot())
@@ -480,7 +489,11 @@ export const useAppStore = create<State>((set, get) => {
           antigravityVersion === antigravityEvents
             ? (snapshot.antigravity ?? state.antigravity)
             : state.antigravity,
-        github: own && gitHubVersion === gitHubEvents ? own.github : state.github
+        github: own && gitHubVersion === gitHubEvents ? own.github : state.github,
+        openArtifacts:
+          own?.openArtifacts && openArtifactsVersion === openArtifactsEvents
+            ? own.openArtifacts
+            : state.openArtifacts
       }))
     },
     viewDevice: async (deviceId) => {
@@ -519,6 +532,11 @@ export const useAppStore = create<State>((set, get) => {
       if (event.type === 'github-account') {
         gitHubEvents++
         set({ github: event.account })
+        return
+      }
+      if (event.type === 'openartifacts-account') {
+        openArtifactsEvents++
+        set({ openArtifacts: event.account })
         return
       }
       if (event.type === 'initial-router') {
@@ -582,6 +600,18 @@ export const useAppStore = create<State>((set, get) => {
     },
     gitHubSignOut: async () => {
       await action(() => window.owlto.gitHubSignOut())
+    },
+    openArtifactsSignIn: async (server) => {
+      await action(() => window.owlto.openArtifactsSignIn(server))
+    },
+    openArtifactsConnectKey: async (server, key) => {
+      await action(() => window.owlto.openArtifactsConnectKey({ server, key }))
+    },
+    openArtifactsCancelSignIn: async () => {
+      await action(() => window.owlto.openArtifactsCancelSignIn())
+    },
+    openArtifactsSignOut: async () => {
+      await action(() => window.owlto.openArtifactsSignOut())
     },
     showGuide: () => {
       onThisMac()

@@ -22,6 +22,7 @@ import { usageEn, usageZh } from '../usage/i18n'
 import { usageStatsEn, usageStatsZh } from '../usage/stats-i18n'
 import { archivesEn, archivesZh } from './i18n-archives'
 import { featuresEn, featuresZh } from './i18n-features'
+import { openArtifactsEn, openArtifactsZh } from './i18n-openartifacts'
 import { pathFieldEn, pathFieldZh } from './i18n-path-field'
 import { profileEn, profileZh } from './i18n-profile'
 import { projectSettingsEn, projectSettingsZh } from './i18n-project-settings'
@@ -130,7 +131,8 @@ const en = {
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   skin: 'Style',
-  skinHelp: 'Hand-drawn lettering on warm paper in light mode and a midnight blue page in dark mode.',
+  skinHelp:
+    'Hand-drawn lettering on warm paper in light mode and a midnight blue page in dark mode.',
   'skin.standard': 'Standard',
   'skin.doodle': 'Hand-drawn',
   appLogo: 'App logo',
@@ -479,6 +481,7 @@ void i18next.use(initReactI18next).init({
         ...usageStatsEn,
         ...workspaceEn,
         ...pathFieldEn,
+        ...openArtifactsEn,
         ...archivesEn,
         ...threadActionsEn,
         ...workerComposerEn,
@@ -511,6 +514,7 @@ void i18next.use(initReactI18next).init({
         ...usageStatsZh,
         ...workspaceZh,
         ...pathFieldZh,
+        ...openArtifactsZh,
         ...archivesZh,
         ...threadActionsZh,
         ...workerComposerZh,

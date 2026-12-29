@@ -1,0 +1,1 @@
+- OpenArtifacts: connect your own OpenArtifacts server in Settings → Developer tools, and every agent can publish pages, read them, and reply to comments. (#414)

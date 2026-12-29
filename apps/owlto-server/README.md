@@ -75,6 +75,8 @@ owlto status | stop
 owlto agents                         # coding agent state
 owlto agents connect claude
 owlto github login                   # GitHub device code
+owlto openartifacts login api.example.com    # your OpenArtifacts server, device code
+owlto openartifacts key api.example.com < key # or a publisher key from stdin
 owlto relay login && owlto relay on  # reach this server from your Mac and iPhone
 owlto relay server owlto-relay.you.workers.dev  # or use a relay you deployed (packages/owlto-relay/SELF_HOSTING.md)
 owlto pair                           # pairing code for a new device
