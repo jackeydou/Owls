@@ -457,11 +457,17 @@ export type RemoteCall<M extends RemoteMethod = RemoteMethod> = {
 /** Host events a client receives; settings-wide events stay on each device. */
 export type RemoteEvent = Exclude<
   AppEvent,
-  { type: 'initial-router' } | { type: 'profile' } | { type: 'github-account' }
+  | { type: 'initial-router' }
+  | { type: 'profile' }
+  | { type: 'github-account' }
+  | { type: 'openartifacts-account' }
 >
 export function isRemoteEvent(event: AppEvent): event is RemoteEvent {
   return (
-    event.type !== 'initial-router' && event.type !== 'profile' && event.type !== 'github-account'
+    event.type !== 'initial-router' &&
+    event.type !== 'profile' &&
+    event.type !== 'github-account' &&
+    event.type !== 'openartifacts-account'
   )
 }
 /** A host event, tagged with the host it came from. */

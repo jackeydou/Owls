@@ -59,6 +59,7 @@ import type {
   MemoryView
 } from '../../shared/memory.js'
 import { MINIAPP_SKILL_NAME } from '../../shared/miniapps.js'
+import type { OpenArtifactsAccount } from '../../shared/openartifacts.js'
 import type {
   CloneProject,
   CreateProject,
@@ -98,6 +99,7 @@ import type { DreamingRunner } from '../memory/dreaming.js'
 import type { MemoryService } from '../memory/service.js'
 import type { MemorySweeper } from '../memory/sweep.js'
 import type { DreamingTriggers } from '../memory/triggers.js'
+import type { OpenArtifactsAuth } from '../openartifacts/auth.js'
 import type { RouterService, WorkerHost } from '../router/service.js'
 import type { WorkerGitHub } from '../router/worker-github.js'
 import type { UsageLedger } from '../usage/ledger.js'
@@ -144,6 +146,7 @@ export class OwltoHost {
     /** Turns changes on agent pull requests into follow-ups. */
     watcher: PullRequestWatcher
   } | null = null
+  private openArtifacts: OpenArtifactsAuth | null = null
   private memory: {
     service: MemoryService
     dreaming: DreamingRunner
@@ -211,6 +214,9 @@ export class OwltoHost {
   }
   attachGitHub(github: NonNullable<OwltoHost['github']>): void {
     this.github = github
+  }
+  attachOpenArtifacts(auth: OpenArtifactsAuth): void {
+    this.openArtifacts = auth
   }
   attachMemory(memory: NonNullable<OwltoHost['memory']>): void {
     this.memory = memory
@@ -310,6 +316,7 @@ export class OwltoHost {
       cursor: this.cursor.connectionState(),
       antigravity: this.antigravity.connectionState(),
       github: this.github?.auth.account() ?? { status: 'signed-out', failure: null },
+      openArtifacts: this.openArtifacts?.account() ?? { status: 'signed-out', failure: null },
       ...router,
       ...(this.assistantOf ? { assistant: this.assistantOf() } : {})
     }
@@ -626,6 +633,18 @@ export class OwltoHost {
   gitHubSignOut(): void {
     this.requireGitHub().auth.signOut()
   }
+  openArtifactsSignIn(server: string): Promise<OpenArtifactsAccount> {
+    return this.requireOpenArtifacts().signIn(server)
+  }
+  openArtifactsConnectKey(input: { server: string; key: string }): Promise<OpenArtifactsAccount> {
+    return this.requireOpenArtifacts().connectKey(input.server, input.key)
+  }
+  openArtifactsCancelSignIn(): void {
+    this.requireOpenArtifacts().cancelSignIn()
+  }
+  openArtifactsSignOut(): void {
+    this.requireOpenArtifacts().signOut()
+  }
   watchWorkerGitHub(input: WorkerAction): void {
     this.requireGitHub().workers.watch(input)
   }
@@ -761,6 +780,11 @@ export class OwltoHost {
   private requireGitHub(): NonNullable<OwltoHost['github']> {
     if (!this.github) throw new OwltoError('github_unavailable', 'GitHub is not available.')
     return this.github
+  }
+  private requireOpenArtifacts(): OpenArtifactsAuth {
+    if (!this.openArtifacts)
+      throw new OwltoError('request_unavailable', 'OpenArtifacts is not available.')
+    return this.openArtifacts
   }
   private requireRouter(): RouterService {
     if (!this.router) throw new OwltoError('router_unavailable', 'The Router is not available.')
@@ -949,6 +973,7 @@ export class OwltoHost {
     this.github?.watcher.close()
     this.github?.workers.close()
     this.github?.auth.close()
+    this.openArtifacts?.close()
     this.router?.close()
     this.claude.close()
     this.cursor.close()

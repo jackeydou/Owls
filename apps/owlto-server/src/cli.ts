@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import type { AppEvent, AppSnapshot, Project, Router, ThreadItem } from '@owlto/sdk/shared/app.js'
+import type { OpenArtifactsAccount } from '@owlto/sdk/shared/openartifacts.js'
 import type { RemoteOverview } from '@owlto/sdk/shared/remote.js'
 import { findChromium } from './browser/find-chromium.js'
 import {
@@ -43,6 +44,10 @@ Agents and accounts
   agents                            List coding agents and their state
   agents connect <codex|claude|cursor|antigravity>
   github login                      Sign in to GitHub (device code)
+  openartifacts                     Show the OpenArtifacts connection
+  openartifacts login <server>      Sign in to your OpenArtifacts server (device code)
+  openartifacts key <server>        Use a publisher key, read from stdin
+  openartifacts logout              Forget the OpenArtifacts connection
   relay login                       Sign in to the Owlto relay (device code)
   relay on|off                      Turn the relay connection on or off
   relay server <address>|default    Use a relay you deployed, or the Owlto relay again
@@ -279,6 +284,46 @@ async function command(args: Args): Promise<void> {
           snapshot.github.status === 'signed-in'
             ? `Signed in to GitHub as ${snapshot.github.login}.`
             : 'GitHub sign-in did not finish.'
+        )
+        return
+      }
+      case 'openartifacts': {
+        const server = more[0] ?? ''
+        if (sub === 'login') {
+          if (!server) throw new Error('Usage: owlto openartifacts login <server>')
+          await client.request({ op: 'watch' })
+          const account = await call<OpenArtifactsAccount>('openartifacts-sign-in', server)
+          if (account.status === 'pending') {
+            console.log(`Open ${account.verificationUri} and approve ${account.userCode}`)
+            await waitFor(
+              client,
+              (channel, payload) =>
+                channel === 'owlto:event' &&
+                (payload as { type?: string }).type === 'openartifacts-account' &&
+                (payload as { account: { status: string } }).account.status !== 'pending'
+            )
+          }
+        } else if (sub === 'key') {
+          if (!server) throw new Error('Usage: owlto openartifacts key <server> < key-file')
+          // Read from stdin so the key stays out of the shell history and the process list.
+          const chunks: Buffer[] = []
+          for await (const chunk of process.stdin) chunks.push(chunk as Buffer)
+          const key = Buffer.concat(chunks).toString('utf8').trim()
+          if (!key) throw new Error('Pipe the publisher key in on stdin.')
+          await call('openartifacts-connect-key', { server, key })
+        } else if (sub === 'logout') {
+          await call('openartifacts-sign-out')
+        } else if (sub !== undefined) {
+          throw new Error('Usage: owlto openartifacts [login <server> | key <server> | logout]')
+        }
+        const snapshot = await call<AppSnapshot>('snapshot')
+        const account = snapshot.openArtifacts ?? { status: 'signed-out', failure: null }
+        console.log(
+          account.status === 'signed-in'
+            ? `Connected to OpenArtifacts at ${account.server} (${account.method === 'key' ? 'publisher key' : 'signed in'}).`
+            : account.status === 'pending'
+              ? 'OpenArtifacts sign-in is waiting for approval.'
+              : `Not connected to OpenArtifacts${account.failure ? ` (${account.failure})` : ''}.`
         )
         return
       }

@@ -129,6 +129,12 @@ export { MiniappSharing } from '@owlto/sdk/core/miniapps/sharing.js'
 export { MiniappSkillInstaller } from '@owlto/sdk/core/miniapps/skill.js'
 export { MiniappStore } from '@owlto/sdk/core/miniapps/store.js'
 export { miniappTools } from '@owlto/sdk/core/miniapps/tool.js'
+export { OpenArtifactsAuth } from '@owlto/sdk/core/openartifacts/auth.js'
+export { OpenArtifactsClient } from '@owlto/sdk/core/openartifacts/client.js'
+export {
+  routerOpenArtifactsTools,
+  workerOpenArtifactsTools
+} from '@owlto/sdk/core/openartifacts/tools.js'
 export { HostLinks, linkFailure } from '@owlto/sdk/core/remote/client.js'
 export { FrameCipher, generateKeyPair, newPairingCode } from '@owlto/sdk/core/remote/crypto.js'
 export { DeviceDirectoryCache } from '@owlto/sdk/core/remote/device-directory.js'
@@ -253,6 +259,7 @@ export {
   noteFrameHeight,
   parseNoteDirective
 } from '@owlto/sdk/shared/note-directives.js'
+export { normalizeOpenArtifactsServer } from '@owlto/sdk/shared/openartifacts.js'
 export { peerAskSummaries } from '@owlto/sdk/shared/peers.js'
 export { parseGitHubRepo, saveProjectSchema } from '@owlto/sdk/shared/projects.js'
 export {
