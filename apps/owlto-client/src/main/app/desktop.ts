@@ -312,6 +312,7 @@ void app
       trash: (path) => shell.trashItem(path),
       openUrl: (url) => shell.openExternal(url),
       faviconGet: electronFaviconGet,
+      workflows: { runnerEntry: join(__dirname, 'workflows/runner.js') },
       miniapps: {
         resources: electronMiniappResources,
         appearance: currentMiniappAppearance,

@@ -350,6 +350,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.29.0
         version: 1.29.0(zod@4.4.3)
+      '@owlto/workflows':
+        specifier: workspace:*
+        version: link:../owlto-workflows
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.0.3
@@ -384,6 +387,28 @@ importers:
       drizzle-kit:
         specifier: ^0.31.10
         version: 0.31.10
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/owlto-workflows:
+    dependencies:
+      '@owlto/workflows-sdk':
+        specifier: workspace:*
+        version: link:../owlto-workflows-sdk
+    devDependencies:
+      '@types/node':
+        specifier: ^22.19.1
+        version: 22.19.15
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/owlto-workflows-sdk:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.19.1
+        version: 22.19.15
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -7618,7 +7643,7 @@ snapshots:
 
   '@babel/helper-annotate-as-pure@7.29.7':
     dependencies:
-      '@babel/types': 7.29.7
+      '@babel/types': 7.29.8
 
   '@babel/helper-compilation-targets@7.28.6':
     dependencies:
@@ -7653,7 +7678,7 @@ snapshots:
   '@babel/helper-module-imports@7.29.7':
     dependencies:
       '@babel/traverse': 7.29.7
-      '@babel/types': 7.29.7
+      '@babel/types': 7.29.8
     transitivePeerDependencies:
       - supports-color
 

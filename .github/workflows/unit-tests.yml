@@ -114,6 +114,13 @@ jobs:
       - name: Typecheck server
         run: pnpm --filter owlto-server typecheck
 
+      # The durable workflow engine and its SDK, run from source with Node's type stripping.
+      - name: Workflow engine
+        run: |
+          pnpm --filter @owlto/workflows-sdk typecheck
+          pnpm --filter @owlto/workflows typecheck
+          pnpm --filter @owlto/workflows test
+
       # Starts a real daemon on a temporary data root (CLI socket, sign-in link, WebSocket
       # calls) and drives the runner's Chromium through Owlto's browser.
       - name: Run server tests

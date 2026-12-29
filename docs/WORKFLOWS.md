@@ -1,0 +1,71 @@
+# Workflows
+
+Durable workflow scripts that agents write once and run again. The authoring syntax is
+Cloudflare Workflows' (`WorkflowEntrypoint`, `step.do`, `step.sleep`, `step.sleepUntil`,
+`step.waitForEvent`, `NonRetryableError`), and the engine runs inside Owlto with no
+Cloudflare dependency.
+
+## Packages
+
+| Package | What it holds |
+| --- | --- |
+| `packages/owlto-workflows-sdk` (`@owlto/workflows-sdk`) | What a script imports: `WorkflowEntrypoint`, the step and event types, `NonRetryableError`, durations and the default step config. No runtime dependencies. |
+| `packages/owlto-workflows` (`@owlto/workflows`) | The engine: schema and store for its own SQLite database, script compiler, the worker thread runner (`src/runner/worker.ts`), the per-run executor and the scheduler (`WorkflowEngine`). |
+| `packages/owlto-sdk/src/core/workflows/` | Owlto's use of it: `WorkflowService` (database location, finished-run delivery) and the Router and worker tools. |
+
+Hosts build `@owlto/workflows/runner` as its own file and pass its path in
+`CorePlatform.workflows.runnerEntry`: `out/main/workflows/runner.js` in the Electron app
+(`electron.vite.config.ts`), `dist/workflow-runner.mjs` on the server
+(`apps/owlto-server/scripts/build.mjs`). A host that leaves `workflows` out gets no
+workflow tools.
+
+## Storage
+
+`<dataRoot>/workflows/workflows.db` is the engine's own database, never `owlto.db`. It
+keeps its schema version in `PRAGMA user_version`; migrations in `src/database.ts` are
+append-only. Tables: `workflows` and `workflow_versions` (every saved source, so an
+instance replays the version it started on), `instances`, `steps`, `events`, `logs` (the
+newest 500 lines per instance). Compiled scripts go in `<dataRoot>/workflows/build/<hash>.mjs`
+and are rebuilt from the database when missing.
+
+## How a run works
+
+1. `saveWorkflow` compiles the script (TypeScript through Node's `stripTypeScriptTypes`,
+   SDK imports rewritten to a shim), loads it in a worker thread to check it exports one
+   `WorkflowEntrypoint` subclass, then stores it as the next version.
+2. `create` stores a `queued` instance. At most four run at once.
+3. Each start of `run` gets a fresh worker thread. Every step call goes to the engine,
+   which answers from the `steps` table (a stored result or error) or tells the thread to
+   run the callback (`attempt` n) and stores what it returns.
+4. A retry delay or sleep of at most 30 seconds waits in the thread. Anything longer, and
+   every `waitForEvent` without a stored event, suspends the run: steps already running
+   finish and are stored, the thread ends, and the instance is `waiting` with a wake time
+   and the event types it waits for. A timer or `sendEvent` queues it again and `run`
+   replays from the top.
+5. Quitting stops all threads. At the next start, instances that were `running` are queued
+   again; steps that were mid-flight run again (at-least-once, as on Cloudflare).
+
+Step keys are `<type>:<name>:<count>`, so the same name twice in one run is fine but names
+must not change between replays. Values are JSON, at most 1 MiB.
+
+## Agent tools
+
+- Workers with full access: `save_workflow` (from a file they wrote or inline source),
+  `read_workflow`, `list_workflows`, `run_workflow`, `workflow_runs`, `control_workflow_run`
+  (send_event, pause, resume, terminate, restart), `delete_workflow`.
+- The Router: the same without `save_workflow` and `delete_workflow`. It runs workflows
+  that full-access workers wrote, and dispatches one to write a new workflow.
+- Workers with less access get none: a script runs as plain Node with the user's access.
+
+A run belongs to the thread and agent that started it. When it ends on its own (complete
+or errored), the worker gets the result as its next message, or the Router gets a
+`workflow_run` inbox event when the worker is gone or the Router started it.
+
+## Not built yet
+
+- A UI listing workflows and runs (the engine's `changed` callback is there for it).
+- Workflow tools for the server CLI.
+- Bindings in `env` (for example starting another workflow from a script) and `restart`
+  from a given step.
+- A packaged Electron build has not been checked yet. Electron supports asar in worker
+  threads since 18, so the runner should load from `app.asar`.

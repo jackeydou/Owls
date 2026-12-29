@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { cipher, commands, memoryRouterStore } from '../fixtures/router-store.mjs'
 
@@ -12,7 +15,8 @@ const {
   renderBatch,
   RouterCredentials,
   RouterService,
-  scheduleFromInput
+  scheduleFromInput,
+  WorkflowService
 } = require('../../out/main/app/runtime.js')
 
 const local = (...parts) => new Date(...parts)
@@ -809,4 +813,47 @@ test('each channel and the main conversation keep their own scheduled tasks', as
       .sort(),
     ['Inbox', 'Ops check', 'Ops digest']
   )
+})
+
+test('a workflow run the Router starts reports back to its thread when it ends', async (t) => {
+  const { router, runs, tools } = app()
+  const dataRoot = mkdtempSync(join(tmpdir(), 'owlto-workflows-'))
+  const workflows = new WorkflowService({
+    dataRoot,
+    runnerEntry: join(import.meta.dirname, '../../out/main/workflows/runner.js'),
+    finished: (owner, run) => void router.workflowRunFinished(owner, run)
+  })
+  router.attachWorkflows({ engine: workflows.engine })
+  workflows.start()
+  t.after(() => {
+    router.close()
+    workflows.close()
+    rmSync(dataRoot, { recursive: true, force: true })
+  })
+  await workflows.engine.saveWorkflow({
+    name: 'double',
+    description: 'Doubles params.n.',
+    language: 'ts',
+    source: `import { WorkflowEntrypoint } from 'owlto:workflows'
+export class Double extends WorkflowEntrypoint<{}, { n: number }> {
+  async run(event, step) {
+    return await step.do('double', () => event.payload.n * 2)
+  }
+}`
+  })
+  const thread = router.createThread({ projectId: null })
+  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
+  await waitFor(() => runs.length === 1, 'the first batch')
+  const names = tools().map((tool) => tool.name)
+  assert.ok(names.includes('run_workflow'))
+  assert.ok(!names.includes('save_workflow'), 'the Router runs workflows but does not write them')
+  const started = JSON.parse(
+    await tools()
+      .find((tool) => tool.name === 'run_workflow')
+      .execute({ name: 'double', params: { n: 21 } })
+  )
+  assert.equal(started.run.workflow, 'double')
+  await waitFor(() => runs.length === 2, 'the workflow result batch')
+  assert.match(runs[1].text, /workflow_run · [0-9a-f-]+ · .* · double · complete/)
+  assert.match(runs[1].text, /"output":42/)
 })

@@ -10,11 +10,16 @@ const sdk = resolve(root, '../../packages/owlto-sdk')
 const dist = join(root, 'dist')
 const { version } = JSON.parse(readFileSync(resolve(root, '../owlto-client/package.json'), 'utf8'))
 
+const packages = resolve(root, '../../packages')
 const sdkSource = {
   name: 'owlto-sdk-source',
   setup(context) {
     context.onResolve({ filter: /^@owlto\/sdk\// }, (args) => ({
       path: join(sdk, 'src', args.path.slice('@owlto/sdk/'.length).replace(/\.js$/, '.ts'))
+    }))
+    // The workflow packages are TypeScript source too.
+    context.onResolve({ filter: /^@owlto\/workflows(-sdk)?$/ }, (args) => ({
+      path: join(packages, args.path.slice(1).replace('/', '-'), 'src/index.ts')
     }))
   }
 }
@@ -51,6 +56,12 @@ await build({
   ...options,
   entryPoints: [join(sdk, 'src/core/browser/host.ts')],
   outfile: join(dist, 'browser-host.mjs')
+})
+// Each workflow run starts a worker thread from this file.
+await build({
+  ...options,
+  entryPoints: [join(packages, 'owlto-workflows/src/runner/worker.ts')],
+  outfile: join(dist, 'workflow-runner.mjs')
 })
 await build({
   ...options,

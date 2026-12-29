@@ -16,6 +16,7 @@ register the same method table (`registerRpc`).
 | `src/core/remote/` | Remote Router: pairing, direct and relay transports, peers |
 | `src/core/{memory,cards,automations,github,usage,sync,analytics,app-store}/` | The other services |
 | `src/core/miniapps/`, `src/core/browser/`, `src/core/simulator/` | The platform-free halves of those features; windows, processes and native bindings stay in the host |
+| `src/core/workflows/` | Durable workflows in a host: the engine from `@owlto/workflows`, its own database under the data root, and the agent tools ([docs/WORKFLOWS.md](../../docs/WORKFLOWS.md)) |
 | `src/client/` | `createOwltoApi(transport)`, the renderer's `window.owlto` over any transport, and the Web UI's wire format |
 | `migrations/` | Drizzle migrations for `owlto.db` (`pnpm --filter @owlto/sdk db:generate`) |
 

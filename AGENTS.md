@@ -286,6 +286,8 @@ Release MR flow:
   `docs/OPENARTIFACTS.md`.
 - Skills & MCP for coding agents (Settings page, per-agent injection):
   `docs/SKILLS_MCP.md`.
+- Durable workflows (Cloudflare Workflows syntax, own `workflows.db`, agent tools):
+  `docs/WORKFLOWS.md`, `packages/owlto-workflows`, `packages/owlto-workflows-sdk`.
 - Agent app debugging: `apps/owlto-client/scripts/debug-app.mjs` and
   `.agents/skills/owlto-app-debug/SKILL.md`.
 

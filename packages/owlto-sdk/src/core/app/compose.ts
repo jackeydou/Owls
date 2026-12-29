@@ -78,6 +78,7 @@ import { activeWorker } from '../router/workers.js'
 import { GitWorkspaces } from '../router/worktrees.js'
 import { Toolkit } from '../toolkit/service.js'
 import { UsageLedger } from '../usage/ledger.js'
+import { WorkflowService } from '../workflows/service.js'
 import { OwltoError, toFailure } from './errors.js'
 import { type FaviconGet, FaviconService } from './favicons.js'
 import { OwltoHost } from './host.js'
@@ -134,6 +135,11 @@ export type CorePlatform = {
     /** Told after each successful build, so open surfaces can load the new files. */
     built: (appId: string) => void
   }
+  /**
+   * The host's build of `@owlto/workflows/runner`, the worker thread entry each workflow run
+   * starts from. Left out, agents get no workflow tools.
+   */
+  workflows?: { runnerEntry: string }
 }
 
 const closedAcp: AcpAgentConnection = {
@@ -572,6 +578,24 @@ export function createOwltoCore(platform: CorePlatform) {
     // Peers ride on Remote Router connections, like the collaboration experiment itself.
     handoff: () => remoteStarted && store.settings().experiments.crossDevice
   })
+  let workflows: WorkflowService | null = null
+  if (platform.workflows) {
+    try {
+      workflows = new WorkflowService({
+        dataRoot: platform.dataRoot,
+        runnerEntry: platform.workflows.runnerEntry,
+        openDatabase: platform.openDatabase,
+        finished: (owner, run) => {
+          void threads.workflowRunFinished(owner, run).catch((error: Error) => {
+            console.warn('[workflows] could not deliver a finished run:', error.message)
+          })
+        }
+      })
+      threads.attachWorkflows({ engine: workflows.engine })
+    } catch (error) {
+      console.warn('[workflows] could not open the workflows database:', (error as Error).message)
+    }
+  }
   const appStore = new AppStoreService({
     store: new AscAccountStore(store.db),
     cipher: platform.cipher,
@@ -605,6 +629,7 @@ export function createOwltoCore(platform: CorePlatform) {
     miniapps,
     miniappStore,
     appStore,
+    workflows,
     engineDeps,
     recordUsage,
     firstRun,
@@ -662,6 +687,7 @@ export function createOwltoCore(platform: CorePlatform) {
         inboxRouter.start()
         automations.start()
         watcher.start()
+        workflows?.start()
       })
       return { recovered }
     },
@@ -670,6 +696,7 @@ export function createOwltoCore(platform: CorePlatform) {
       peerService.close()
       remoteService.close()
       inboxRouter.close()
+      workflows?.close()
       host.close()
       codexRouter.close()
       routerTools.close()

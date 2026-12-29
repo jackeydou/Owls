@@ -1,0 +1,169 @@
+/**
+ * The authoring API of an Owlto workflow script. It follows Cloudflare Workflows
+ * (`cloudflare:workers`): a class that extends `WorkflowEntrypoint` and implements
+ * `run(event, step)`, where every `step.do`, `step.sleep`, `step.sleepUntil` and
+ * `step.waitForEvent` is durable. A script imports it as `owlto:workflows`;
+ * `cloudflare:workers` is accepted too, so scripts written for Cloudflare run unchanged
+ * as long as they use only this API.
+ *
+ * Durable means: Owlto stores each finished step in SQLite and, after a sleep, a wait, a
+ * retry with a long delay, or an app restart, runs `run` again from the top. Finished steps
+ * return their stored result without running again, so code outside steps must be
+ * deterministic and side effects belong inside `step.do`.
+ */
+
+/** A value a step or run may return: it is stored as JSON. */
+export type Serializable =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | Serializable[]
+  | { [key: string]: Serializable }
+
+export type WorkflowDurationLabel = 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
+
+/** Milliseconds, or text such as `'30 seconds'`, `'10 minutes'`, `'1 day'`. */
+export type WorkflowSleepDuration = `${number} ${WorkflowDurationLabel}${'s' | ''}` | number
+export type WorkflowDelayDuration = WorkflowSleepDuration
+export type WorkflowTimeoutDuration = WorkflowSleepDuration
+export type WorkflowBackoff = 'constant' | 'linear' | 'exponential'
+
+export type WorkflowStepConfig = {
+  retries?: {
+    /** Retries after the first attempt; 0 runs the step once. */
+    limit: number
+    /** Before the first retry; later retries grow with `backoff`. A function decides per failure. */
+    delay:
+      | WorkflowDelayDuration
+      | ((context: WorkflowStepContext, error: Error) => WorkflowDelayDuration)
+    backoff?: WorkflowBackoff
+  }
+  /** How long one attempt may run before it fails with `WorkflowTimeoutError`. */
+  timeout?: WorkflowTimeoutDuration
+}
+
+type StepRetries = NonNullable<WorkflowStepConfig['retries']>
+
+/** The step config after defaults, as a step callback sees it. */
+export type ResolvedStepConfig = {
+  retries: Required<StepRetries>
+  timeout: WorkflowTimeoutDuration
+}
+
+export type WorkflowStepContext = {
+  step: {
+    name: string
+    /** 1 for the first `step.do` with this name in the run, 2 for the second, … */
+    count: number
+  }
+  /** 1 on the first try. */
+  attempt: number
+  config: ResolvedStepConfig
+}
+
+export type WorkflowEvent<T = unknown> = {
+  readonly payload: T
+  readonly timestamp: Date
+  readonly instanceId: string
+  readonly workflowName: string
+}
+
+/** What `waitForEvent` returns: an event sent to this instance with `sendEvent`. */
+export type WorkflowStepEvent<T = unknown> = {
+  payload: T
+  timestamp: Date
+  type: string
+}
+
+export interface WorkflowStep {
+  do<T extends Serializable>(
+    name: string,
+    callback: (context: WorkflowStepContext) => Promise<T> | T
+  ): Promise<T>
+  do<T extends Serializable>(
+    name: string,
+    config: WorkflowStepConfig,
+    callback: (context: WorkflowStepContext) => Promise<T> | T
+  ): Promise<T>
+  sleep(name: string, duration: WorkflowSleepDuration): Promise<void>
+  sleepUntil(name: string, timestamp: Date | number): Promise<void>
+  waitForEvent<T = unknown>(
+    name: string,
+    options: { type: string; timeout?: WorkflowTimeoutDuration }
+  ): Promise<WorkflowStepEvent<T>>
+}
+
+/** What a run may reach besides its steps. Owlto gives no bindings yet, so `env` is empty. */
+export type WorkflowContext = {
+  readonly instanceId: string
+  readonly workflowName: string
+}
+
+/**
+ * Extend this class and export it (as the default export, or as the module's only
+ * `WorkflowEntrypoint` subclass). Owlto creates one per run and calls `run`; its return
+ * value becomes the instance's output.
+ */
+export abstract class WorkflowEntrypoint<Env = Record<string, never>, Params = unknown> {
+  protected readonly ctx: WorkflowContext
+  protected readonly env: Env
+  constructor(ctx: WorkflowContext, env: Env) {
+    this.ctx = ctx
+    this.env = env
+  }
+  abstract run(event: Readonly<WorkflowEvent<Params>>, step: WorkflowStep): Promise<unknown>
+}
+
+/** Thrown in a step, it fails the step at once with no retries; `run` sees the error. */
+export class NonRetryableError extends Error {
+  constructor(message: string, name = 'NonRetryableError') {
+    super(message)
+    this.name = name
+  }
+}
+
+/** Marks the classes above, so a runner can find them across module copies. */
+export const WORKFLOW_ENTRYPOINT_BRAND = Symbol.for('owlto.workflows.entrypoint')
+Object.defineProperty(WorkflowEntrypoint, WORKFLOW_ENTRYPOINT_BRAND, { value: true })
+
+const UNIT_MS: Record<WorkflowDurationLabel, number> = {
+  second: 1000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+  week: 604_800_000,
+  month: 2_592_000_000,
+  year: 31_536_000_000
+}
+
+/** A duration in milliseconds; throws on text it cannot read. */
+export function durationMs(duration: WorkflowSleepDuration | string): number {
+  if (typeof duration === 'number') {
+    if (!Number.isFinite(duration) || duration < 0)
+      throw new TypeError(`Invalid duration ${duration}: use milliseconds of 0 or more.`)
+    return Math.floor(duration)
+  }
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(second|minute|hour|day|week|month|year)s?\s*$/i.exec(
+    duration
+  )
+  if (!match)
+    throw new TypeError(
+      `Invalid duration "${duration}": use milliseconds or text such as "10 minutes".`
+    )
+  return Math.floor(Number(match[1]) * UNIT_MS[match[2].toLowerCase() as WorkflowDurationLabel])
+}
+
+/** Cloudflare's defaults: 5 retries, 10 seconds apart and doubling, 10 minutes per attempt. */
+export const DEFAULT_STEP_CONFIG = {
+  retries: { limit: 5, delay: 10_000, backoff: 'exponential' },
+  timeout: '10 minutes'
+} as const satisfies WorkflowStepConfig
+
+/** How long to wait before retry number `attempt` (1 = the first retry). */
+export function backoffMs(delayMs: number, backoff: WorkflowBackoff, attempt: number): number {
+  if (backoff === 'constant') return delayMs
+  if (backoff === 'linear') return delayMs * attempt
+  return delayMs * 2 ** (attempt - 1)
+}
