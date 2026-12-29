@@ -25,6 +25,7 @@ import { recordSchema, safeText, string } from '../app/values.js'
 import { turnDiff } from '../claude/normalize.js'
 import { REPORT_SERVER_NAME } from '../router/report.js'
 import type { TurnProfiles } from '../router/service.js'
+import { EMPTY_TOOLKIT, type ResolvedMcp, resolveCommand } from '../toolkit/service.js'
 import type { AcpAgent } from './agent.js'
 import { AcpConnection, AcpReplyError, METHOD_NOT_FOUND } from './connection.js'
 import { discoverExecutable } from './discovery.js'
@@ -327,9 +328,13 @@ export class AcpAgentService {
         instructions && init.agentCapabilities.sessionCapabilities.systemPrompt
           ? { systemPrompt: { mode: 'append', content: [{ type: 'text', text: instructions }] } }
           : {}
-      const mcpServers = reportUrl
-        ? [{ type: 'http', name: REPORT_SERVER_NAME, url: reportUrl, headers: [] }]
-        : []
+      const toolkit = profile ? await profile.toolkit() : EMPTY_TOOLKIT
+      const mcpServers = [
+        ...acpMcpServers(toolkit.mcp, init.agentCapabilities.mcpCapabilities.http),
+        ...(reportUrl
+          ? [{ type: 'http', name: REPORT_SERVER_NAME, url: reportUrl, headers: [] }]
+          : [])
+      ]
       const opened = await this.openSession(session, runtime, connection, init, {
         mcpServers,
         ...systemPrompt
@@ -681,4 +686,27 @@ export class AcpAgentService {
     this.flush()
     this.closed = true
   }
+}
+
+/**
+ * The user's MCP servers in ACP's shape. Every ACP agent takes stdio servers, started by
+ * absolute path; an HTTP server goes only to an agent that advertises them.
+ */
+function acpMcpServers(servers: readonly ResolvedMcp[], http: boolean): unknown[] {
+  const pairs = (values: Record<string, string>) =>
+    Object.entries(values).map(([name, value]) => ({ name, value }))
+  return servers.flatMap((server): unknown[] =>
+    server.type === 'stdio'
+      ? [
+          {
+            name: server.name,
+            command: resolveCommand(server.command),
+            args: server.args,
+            env: pairs(server.env)
+          }
+        ]
+      : http
+        ? [{ type: 'http', name: server.name, url: server.url, headers: pairs(server.headers) }]
+        : []
+  )
 }

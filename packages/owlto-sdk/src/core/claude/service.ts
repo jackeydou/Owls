@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 import type {
   CanUseTool,
   McpSdkServerConfigWithInstance,
+  McpServerConfig,
   Options,
   PermissionResult,
   Query,
@@ -42,6 +43,7 @@ import {
   REPORT_TOOL_SCHEMA
 } from '../router/report.js'
 import type { TurnProfile, TurnProfiles } from '../router/service.js'
+import { EMPTY_TOOLKIT, type ResolvedMcp } from '../toolkit/service.js'
 import { claudeResultUsage } from '../usage/turn-usage.js'
 import { discoverClaudeExecutable } from './discovery.js'
 import { claudeContent, type InputStream, inputStream } from './input.js'
@@ -357,6 +359,7 @@ export class ClaudeService {
     session.status = 'starting'
     this.changed(session, true)
     if (!(await this.prepared(session, previous))) return
+    const toolkit = (await this.profiles?.profile(session.id)?.toolkit()) ?? EMPTY_TOOLKIT
     const turnId = crypto.randomUUID()
     session.error = null
     session.diff = ''
@@ -407,7 +410,13 @@ export class ClaudeService {
                   preset: 'claude_code' as const,
                   append: profile.instructions
                 },
-                mcpServers: { [REPORT_SERVER_NAME]: this.reportServer(profile) }
+                mcpServers: {
+                  ...claudeMcpServers(toolkit.mcp),
+                  [REPORT_SERVER_NAME]: this.reportServer(profile)
+                },
+                ...(toolkit.plugin
+                  ? { plugins: [{ type: 'local' as const, path: toolkit.plugin }] }
+                  : {})
               }
             : {}),
           ...this.accessOptions(session, profile?.writable ?? []),
@@ -949,4 +958,16 @@ export class ClaudeService {
     this.flush()
     this.closed = true
   }
+}
+
+/** The user's MCP servers in the Agent SDK's shape. */
+function claudeMcpServers(servers: readonly ResolvedMcp[]): Record<string, McpServerConfig> {
+  return Object.fromEntries(
+    servers.map((server) => [
+      server.name,
+      server.type === 'stdio'
+        ? { type: 'stdio', command: server.command, args: server.args, env: server.env }
+        : { type: 'http', url: server.url, headers: server.headers }
+    ])
+  )
 }

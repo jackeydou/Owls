@@ -103,6 +103,16 @@ import {
   simulatorSettingsSchema
 } from './simulator.js'
 import { defaultThreadTitleSettings, threadTitleSettingsSchema } from './thread-titles.js'
+import {
+  defaultToolkitSettings,
+  type ToolkitImportMcpJson,
+  type ToolkitItem,
+  type ToolkitSaveMcp,
+  type ToolkitSetAgents,
+  type ToolkitTestMcp,
+  type ToolkitTestResult,
+  toolkitSettingsSchema
+} from './toolkit.js'
 import { type UpdateSnapshot, updateChannelSchema } from './updates.js'
 import type { UsageOverview } from './usage.js'
 import type { UsageStats, UsageStatsRequest } from './usage-stats.js'
@@ -146,6 +156,14 @@ export const failureSchema = z.object({
     'router_auth_failed',
     'router_unavailable',
     'secure_storage_unavailable',
+    /** A Skills & MCP folder without a usable SKILL.md, or one too large to copy. */
+    'toolkit_skill_invalid',
+    /** Another skill or MCP server already has this name, or Owlto uses it. */
+    'toolkit_name_taken',
+    /** An MCP server's environment variable or header has no value yet. */
+    'toolkit_secret_missing',
+    /** Pasted MCP JSON with no server Owlto can read. */
+    'toolkit_json_invalid',
     'github_unavailable',
     'worktree_failed',
     'project_url_invalid',
@@ -462,6 +480,8 @@ export const settingsSchema = z.object({
   memory: memorySettingsSchema.default(defaultMemorySettings),
   /** Added with mini apps, so older rows get the defaults. */
   miniapps: miniappSettingsSchema.default(defaultMiniappSettings),
+  /** Skills & MCP for coding agents' workers; added later, so older rows have none. Changed only through its own methods. */
+  toolkit: toolkitSettingsSchema.catch(defaultToolkitSettings).default(defaultToolkitSettings),
   /** How new threads get their titles; added later, so older rows get the defaults. */
   titles: threadTitleSettingsSchema
     .catch(defaultThreadTitleSettings)
@@ -629,7 +649,8 @@ export const settingsUpdateSchema = settingsSchema
     remoteRelayServer: true,
     remoteKeepAwake: true,
     browserDownloadsPath: true,
-    notesLocation: true
+    notesLocation: true,
+    toolkit: true
   })
   .partial({ router: true })
   .strict()
@@ -984,6 +1005,19 @@ export interface OwltoAPI {
   simulator: SimulatorAPI
   appStore: AppStoreAPI
   miniapps: MiniappsAPI
+  toolkit: ToolkitAPI
+}
+/** `window.owlto.toolkit`: Skills & MCP for coding agents' workers. Each method returns the saved settings. */
+export interface ToolkitAPI {
+  /** Asks for a folder with a SKILL.md and copies it into Owlto; null when the user cancels. */
+  addSkill(): Promise<Reply<AppSettings | null>>
+  /** Shows Owlto's copy of a skill in the file manager. */
+  revealSkill(id: string): Promise<Reply<void>>
+  saveMcp(input: ToolkitSaveMcp): Promise<Reply<AppSettings>>
+  importMcpJson(input: ToolkitImportMcpJson): Promise<Reply<AppSettings>>
+  testMcp(input: ToolkitTestMcp): Promise<Reply<ToolkitTestResult>>
+  setAgents(input: ToolkitSetAgents): Promise<Reply<AppSettings>>
+  remove(input: ToolkitItem): Promise<Reply<AppSettings>>
 }
 /** `window.owlto.automations`: tasks that wake the Router or a worker on a schedule. */
 export interface AutomationsAPI {

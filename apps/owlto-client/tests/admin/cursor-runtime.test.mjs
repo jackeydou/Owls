@@ -215,7 +215,8 @@ test('Cursor normalization reads accounts, models, tools, and approvals', () => 
 test('Cursor service connects and runs a turn over ACP with approvals and streaming', async (t) => {
   const { project, service, profiles } = setup(t, {
     instructions: 'You are an Owlto worker.',
-    reportSchema: { type: 'object' }
+    reportSchema: { type: 'object' },
+    toolkit: async () => ({ mcp: [], plugin: null, skillsRoot: null })
   })
   const connection = await service.connect()
   assert.equal(connection.status, 'ready')

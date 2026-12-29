@@ -79,6 +79,7 @@ import {
   workerOpenArtifactsTools
 } from '../openartifacts/tools.js'
 import { simulatorTools, type WorkerSimulator } from '../simulator/tool.js'
+import type { Toolkit } from '../toolkit/service.js'
 import { batchAgents } from './agent-choice.js'
 import { readChannelTool, sendToChannelTool, updateChannelTool } from './channel-tool.js'
 import type { RouterCredentials } from './credentials.js'
@@ -1311,6 +1312,11 @@ export class RouterService implements TurnProfiles {
    */
   attachOpenArtifacts(host: OpenArtifactsToolHost): void {
     this.openArtifacts = host
+  }
+
+  /** Gives workers the Skills & MCP the user added for their coding agent. */
+  attachToolkit(toolkit: Toolkit): void {
+    this.pool.attachToolkit((provider) => toolkit.forAgent(provider))
   }
 
   /** A worker's OpenArtifacts tools: pages it publishes from a file come from its task artifacts folder. */

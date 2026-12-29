@@ -284,6 +284,8 @@ Release MR flow:
   `docs/MINIAPP_SHARING.md`.
 - OpenArtifacts (user's own server, sign-in, agent publish/comment tools):
   `docs/OPENARTIFACTS.md`.
+- Skills & MCP for coding agents (Settings page, per-agent injection):
+  `docs/SKILLS_MCP.md`.
 - Agent app debugging: `apps/owlto-client/scripts/debug-app.mjs` and
   `.agents/skills/owlto-app-debug/SKILL.md`.
 
