@@ -11,6 +11,22 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2900-beta.2
+
+### Highlights
+
+- New icons for mini apps and the Reusable flows tab, and a tidier Skills & MCP page.
+
+### Changes
+
+- Mini apps: mini apps now have their own icon in the sidebar tab, app list, cards, and worker references. (#423)
+
+- Workflows: the Reusable flows tab has its own flow icon. (#421)
+
+### Fixes
+
+- Settings: Skills & MCP Add buttons sit in the tab row instead of over its divider, and the empty table no longer shows agent columns; MCP uses the official MCP logo. (#422)
+
 ## 2026.12.2900-beta.1
 
 ### Highlights
