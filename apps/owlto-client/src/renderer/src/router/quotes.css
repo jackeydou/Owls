@@ -68,11 +68,6 @@
   height: 24px;
   padding: 0;
 }
-.owlto-quote-panel-full {
-  margin: 0;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-}
 
 /* Tags above the editor, one line each. */
 .router-draft-quotes {
@@ -119,6 +114,39 @@
   width: 20px;
   height: 20px;
 }
+.router-draft-quotes li.router-draft-quotes-more {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.router-draft-quotes-more button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border-radius: var(--owl-radius-sm);
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 120ms ease,
+    transform 80ms ease;
+}
+.router-draft-quotes-more button:hover,
+.router-draft-quotes-more button[aria-expanded="true"] {
+  background: var(--color-sidebar-hover);
+  color: var(--color-foreground);
+}
+.router-draft-quotes-more button:active {
+  transform: scale(0.96);
+}
+.router-draft-quotes-more svg {
+  transition: transform 120ms ease;
+}
+.router-draft-quotes-more button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .router-quote-tooltip {
   max-width: min(420px, calc(100vw - 16px));
   max-height: 60vh;
@@ -163,7 +191,7 @@ html[data-skin="doodle"] .owlto-quote-panel {
   box-shadow: var(--doodle-shadow-lg);
 }
 html[data-skin="doodle"] .owlto-quote-panel-field,
-html[data-skin="doodle"] .router-draft-quotes li {
+html[data-skin="doodle"] .router-draft-quotes li:not(.router-draft-quotes-more) {
   border: var(--doodle-border);
   background: var(--doodle-card);
 }

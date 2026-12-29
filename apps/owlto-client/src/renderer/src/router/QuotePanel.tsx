@@ -4,7 +4,7 @@ import { ArrowUpIcon } from '@renderer/components/ui/icons'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { DRAFT_QUOTE_LIMIT, QUOTE_NOTE_LIMIT, useQuoteStore, useThreadQuotes } from './quotes'
+import { QUOTE_NOTE_LIMIT, useQuoteStore } from './quotes'
 import type { Selected } from './SelectionActions'
 
 /**
@@ -23,7 +23,6 @@ export function QuotePanel({
 }) {
   const { t } = useTranslation()
   const add = useQuoteStore((s) => s.add)
-  const full = useThreadQuotes(routerId).length >= DRAFT_QUOTE_LIMIT
   const [note, setNote] = useState('')
   const panel = useRef<HTMLDivElement | null>(null)
   const field = useRef<HTMLTextAreaElement | null>(null)
@@ -66,7 +65,8 @@ export function QuotePanel({
   }, [onClose])
   function confirm() {
     // Closing moves the passage into a tag above the editor, which is the visible result.
-    if (add(routerId, selected.text, note)) onClose()
+    add(routerId, selected.text, note)
+    onClose()
   }
   const setFloating = (node: HTMLDivElement | null) => {
     panel.current = node
@@ -82,37 +82,31 @@ export function QuotePanel({
       style={{ ...floatingStyles, visibility: hidden ? 'hidden' : 'visible' }}
     >
       <blockquote className="owlto-quote-panel-text">{selected.text}</blockquote>
-      {full ? (
-        <p className="owlto-quote-panel-full" role="alert">
-          {t('quote.full', { count: DRAFT_QUOTE_LIMIT })}
-        </p>
-      ) : (
-        <div className="owlto-quote-panel-field">
-          <textarea
-            ref={field}
-            rows={1}
-            value={note}
-            maxLength={QUOTE_NOTE_LIMIT}
-            aria-label={t('quote.note')}
-            placeholder={t('quote.placeholder')}
-            onChange={(event) => setNote(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
-              event.preventDefault()
-              confirm()
-            }}
-          />
-          <IconButton
-            size="sm"
-            variant="default"
-            className="owlto-quote-panel-add"
-            label={t('quote.add')}
-            tooltip={t('quote.add')}
-            icon={<ArrowUpIcon size={14} />}
-            onClick={confirm}
-          />
-        </div>
-      )}
+      <div className="owlto-quote-panel-field">
+        <textarea
+          ref={field}
+          rows={1}
+          value={note}
+          maxLength={QUOTE_NOTE_LIMIT}
+          aria-label={t('quote.note')}
+          placeholder={t('quote.placeholder')}
+          onChange={(event) => setNote(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+            event.preventDefault()
+            confirm()
+          }}
+        />
+        <IconButton
+          size="sm"
+          variant="default"
+          className="owlto-quote-panel-add"
+          label={t('quote.add')}
+          tooltip={t('quote.add')}
+          icon={<ArrowUpIcon size={14} />}
+          onClick={confirm}
+        />
+      </div>
     </div>,
     document.body
   )

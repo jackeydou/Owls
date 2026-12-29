@@ -8,7 +8,12 @@ import {
 } from '../../shared/agents.js'
 import type { Project } from '../../shared/app.js'
 import type { AttachedCard } from '../../shared/cards.js'
-import { artifactLine, type RouterWorker, type WorkerArtifact } from '../../shared/router.js'
+import {
+  artifactLine,
+  ROUTER_MESSAGE_LIMIT,
+  type RouterWorker,
+  type WorkerArtifact
+} from '../../shared/router.js'
 import type { InboxEvent } from './events.js'
 
 /** Upper bound for the Owlto engine's request context, estimated in UTF-8 bytes. */
@@ -57,7 +62,7 @@ function eventText(event: InboxEvent): string {
       const picked = agents.length ? ` · agents ${agents.join(', ')}` : ''
       const named = event.mentions?.length ? ` · mentions ${event.mentions.join(', ')}` : ''
       const agent = `${picked}${named}`
-      const head = `[${event.seq}] user_message · user · ${clock(event.at)}${event.workerId ? ` · to ${event.workerId}` : ''}${agent}\n${escapeBatch(clip(event.text, USER_TEXT_LIMIT, event.seq))}${files}`
+      const head = `[${event.seq}] user_message · user · ${clock(event.at)}${event.workerId ? ` · to ${event.workerId}` : ''}${agent}\n${escapeBatch(clip(event.text, ROUTER_MESSAGE_LIMIT, event.seq))}${files}`
       if (!event.cards?.length) return head
       return `${head}\n${escapeBatch(cardsText(event.cards, { chars: CARD_TEXT_LIMIT, seq: event.seq }))}`
     }
@@ -211,7 +216,7 @@ export function renderBatch(
     !memory &&
     !channel
   )
-    return clip(only.text, USER_TEXT_LIMIT, only.seq)
+    return clip(only.text, ROUTER_MESSAGE_LIMIT, only.seq)
   const header = `<owlto-batch id="${batchId}" events="${ordered.length}">`
   const parts = [header]
   if (state) parts.push(`Current workers:\n${escapeBatch(state)}`)

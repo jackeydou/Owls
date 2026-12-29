@@ -3,17 +3,14 @@ import { create } from 'zustand'
 /** A passage of the thread the user quoted, with an optional note on it, waiting in the draft. */
 export type DraftQuote = { id: string; text: string; note: string }
 
-/** Characters kept from one selection; a message has an 8000-character budget in all. */
+/** Characters kept from one selection. */
 export const QUOTE_LIMIT = 1200
 export const QUOTE_NOTE_LIMIT = 300
-/** Quotes one message can carry. */
-export const DRAFT_QUOTE_LIMIT = 4
 
 type QuoteState = {
   /** Each thread's quotes, in the order they were added. */
   byThread: Record<string, DraftQuote[]>
-  /** Returns false when the thread already carries the most quotes a message can take. */
-  add(threadId: string, text: string, note: string): boolean
+  add(threadId: string, text: string, note: string): void
   remove(threadId: string, quoteId: string): void
   clear(threadId: string): void
 }
@@ -24,14 +21,12 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
   byThread: {},
   add: (threadId, text, note) => {
     const list = get().byThread[threadId] ?? NONE
-    if (list.length >= DRAFT_QUOTE_LIMIT) return false
     const quote = {
       id: crypto.randomUUID(),
       text: text.slice(0, QUOTE_LIMIT),
       note: note.trim().slice(0, QUOTE_NOTE_LIMIT)
     }
     set((s) => ({ byThread: { ...s.byThread, [threadId]: [...list, quote] } }))
-    return true
   },
   remove: (threadId, quoteId) =>
     set((s) => ({
