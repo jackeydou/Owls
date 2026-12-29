@@ -171,6 +171,11 @@ export async function initializeAgent(
   return init
 }
 
+const setConfigResultSchema = z
+  .object({ configOptions: configOptionsSchema })
+  .loose()
+  .catch({ configOptions: null })
+
 /**
  * Applies a session's permission mode, and its model and thinking level when
  * the agent lets a client choose them in the session (ACP config options, or
@@ -184,7 +189,8 @@ export async function configureSession(
   wanted: { permission: Permission; model: string | null; effort: string | null }
 ): Promise<void> {
   const mode = agent.mode(wanted.permission)
-  const { modes, models, configOptions } = opened
+  const { modes, models } = opened
+  let configOptions = opened.configOptions
   if (
     mode &&
     modes &&
@@ -193,23 +199,27 @@ export async function configureSession(
   )
     await connection.request('session/set_mode', { sessionId, modeId: mode }, 30_000)
   const modelOption = configOption(configOptions, 'model')
-  if (shouldSet(modelOption, wanted.model))
-    await connection.request(
-      'session/set_config_option',
-      { sessionId, configId: modelOption?.id, value: wanted.model },
-      30_000
-    )
-  else if (
-    !modelOption &&
-    wanted.model &&
-    models &&
-    models.currentModelId !== wanted.model &&
-    models.availableModels.some((m) => m.modelId === wanted.model)
-  )
-    await connection.request('session/set_model', { sessionId, modelId: wanted.model }, 30_000)
+  let switchedBySetModel = false
+  if (wanted.model && modelOption && optionValues(modelOption).includes(wanted.model)) {
+    if (modelOption.currentValue !== wanted.model) {
+      const reply = setConfigResultSchema.parse(
+        await connection.request(
+          'session/set_config_option',
+          { sessionId, configId: modelOption.id, value: wanted.model },
+          30_000
+        )
+      )
+      if (reply.configOptions) configOptions = reply.configOptions
+    }
+  } else if (wanted.model && models?.availableModels.some((m) => m.modelId === wanted.model)) {
+    if (models.currentModelId !== wanted.model) {
+      await connection.request('session/set_model', { sessionId, modelId: wanted.model }, 30_000)
+      switchedBySetModel = true
+    }
+  }
   const level = wanted.effort ? (agent.thoughtLevel?.(wanted.effort) ?? null) : null
   const levelOption = configOption(configOptions, 'thought_level')
-  if (shouldSet(levelOption, level))
+  if (!switchedBySetModel && shouldSet(levelOption, level))
     await connection.request(
       'session/set_config_option',
       { sessionId, configId: levelOption?.id, value: level },

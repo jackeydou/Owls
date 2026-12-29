@@ -19,7 +19,7 @@ if (args[0] === 'models') {
     process.exit(1)
   }
   process.stdout.write(
-    'Available models\n\ngemini-3-pro - Gemini 3 Pro (default)\ngemini-3-flash - Gemini 3 Flash\n'
+    'Available models\n\ngemini-3-pro - Gemini 3 Pro (default)\ngemini-3-flash - Gemini 3 Flash\ngemini-4-carbon-medium\tGemini Carbon (Medium)\n'
   )
   process.exit(0)
 }
@@ -53,13 +53,21 @@ const select = (id, currentValue, values) => ({
 function opened(sessionId) {
   return {
     sessionId,
+    models: {
+      currentModelId: 'gemini-3-pro',
+      availableModels: [
+        { modelId: 'gemini-3-pro', name: 'Gemini 3 Pro' },
+        { modelId: 'gemini-3-flash', name: 'Gemini 3 Flash' },
+        { modelId: 'gemini-4-carbon-medium', name: 'Gemini Carbon (Medium)' }
+      ]
+    },
     modes: {
       currentModeId: 'default',
       availableModes: [{ id: 'default' }, { id: 'accept-edits' }, { id: 'plan' }]
     },
     configOptions: [
-      select('model', 'gemini-3-pro', ['gemini-3-pro', 'gemini-3-flash']),
-      select('thought_level', 'medium', ['low', 'medium', 'high', 'extra', 'max'])
+      select('model', 'gemini-3-pro', ['gemini-3-pro', 'gemini-3-flash', 'gemini-4-carbon']),
+      select('thought_level', 'medium', ['low', 'medium', 'high', 'xhigh', 'max'])
     ]
   }
 }
@@ -134,7 +142,21 @@ lines.on('line', async (line) => {
     case 'session/load':
       return reply(opened(frame.params.sessionId))
     case 'session/set_mode':
+    case 'session/set_model':
+      return reply({})
     case 'session/set_config_option':
+      if (frame.params?.configId === 'model' && frame.params?.value === 'gemini-3-flash') {
+        return reply({
+          configOptions: [
+            select('model', 'gemini-3-flash', [
+              'gemini-3-pro',
+              'gemini-3-flash',
+              'gemini-4-carbon'
+            ]),
+            select('thought_level', 'medium', ['low', 'medium', 'high'])
+          ]
+        })
+      }
       return reply({})
     case 'session/prompt':
       return reply(await prompt(frame.params))
