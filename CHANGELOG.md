@@ -11,6 +11,25 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2900-beta.1
+
+### Highlights
+
+- Add your own skills and MCP servers once in Settings → Agents → Skills & MCP and pick which coding agents' workers get them.
+- Agents can save durable workflow scripts and run them again, shown in a new Reusable flows tab.
+
+### Changes
+
+- Settings: new Agents → Skills & MCP page adds your own skills (from a folder) and MCP servers (new or pasted JSON) and picks which connected coding agents' workers get each, or all of them. (#419)
+
+- Workflows: agents save durable JS/TS workflow scripts in Cloudflare Workflows syntax and run them again; state lives in its own workflows.db. Saved workflows and their recent runs show in a new Reusable flows tab in the right sidebar. (#417)
+
+### Fixes
+
+- Router on Grok Build and Antigravity: when a thread has to start a new agent session, because the Router instructions changed or the agent lost the old one, the new session now gets the worker state, projects, channel instructions, and memory. (#418)
+
+- Router on Codex: a thread no longer sends the worker state, projects, channel instructions, and memory again with every message, and a thread that moves from Claude Code to Codex now takes them along. (#418)
+
 ## 2026.12.2800
 
 ### Highlights
