@@ -140,8 +140,14 @@ project, so they never mix with the project's own HTML files.
   worker did not report as a preview (reported as a plain `file`, or only
   linked) renders the same way, titled by its file name, under the same checks
   and limits. Any other file, including HTML in a project, shows as source.
-- The worker's Artifacts list shows a preview's title and format with an
-  **Open preview** button. A Router link to the same path opens the same view.
+- The worker's Artifacts list shows a preview's title and format. Resting the
+  pointer on the title (or focusing it from the keyboard) shows the preview in
+  a small card at the pointer: the image, or the HTML page laid out 1280 px
+  wide and scaled down in the same sandboxed frame. A click shows it large: an
+  image in the image viewer, a page in a modal with a button to the file
+  viewer (where its source is). What the device cannot render, such as another
+  Mac's HTML page, opens in the file viewer. A Router link to the same path
+  opens the file viewer.
 - An HTML preview opens in Preview mode with a Preview / Source switch
   (`SegmentedControl`, a keyboard-operable radio group) in the viewer's path
   bar. Source mode is the existing code view. An image preview uses the
