@@ -20,6 +20,7 @@ import { FileBaseContext, FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { useFilesStore } from '../files/store'
 import { useMiniappOpen } from '../miniapps/use-miniapps'
+import { useScopeDevice } from '../remote/device-scope'
 
 type Artifact = WorkerReport['artifacts'][number]
 
@@ -100,6 +101,7 @@ function PreviewArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'pre
   const { t } = useTranslation()
   const base = useContext(FileBaseContext)
   const openFile = useFilesStore((s) => s.openFile)
+  const device = useScopeDevice()
   return (
     <span className="worker-artifact-ref worker-artifact-preview">
       <span className="worker-artifact-name">{entry.title}</span>
@@ -109,7 +111,7 @@ function PreviewArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'pre
         size="sm"
         className="worker-artifact-open"
         aria-label={t('worker.openPreviewLabel', { title: entry.title })}
-        onClick={() => openFile({ ref: entry.ref, base })}
+        onClick={() => openFile({ ref: entry.ref, base }, device)}
       >
         {t('worker.openPreview')}
       </Button>

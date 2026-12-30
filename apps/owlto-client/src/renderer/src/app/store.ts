@@ -47,7 +47,7 @@ import { defaultToolkitSettings } from '@owlto/sdk/shared/toolkit'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { create } from 'zustand'
 import { useCardsStore } from '../cards/store'
-import { backend } from '../remote/backend'
+import { backend, backendFor } from '../remote/backend'
 import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
 import { zoomBetweenViews } from '../router/motion'
@@ -268,7 +268,8 @@ type State = {
   saveProfile(update: ProfileUpdate): Promise<boolean>
   /** Switches the avatar to the GitHub one; resolves to whether it worked. */
   applyGitHubAvatar(): Promise<boolean>
-  respond(input: RespondRequest): Promise<void>
+  /** Answers on the device the window shows, or on `device` (null is this Mac) when given. */
+  respond(input: RespondRequest, device?: string | null): Promise<void>
 }
 export const paneWidthKey = {
   sidebar: 'sidebarWidth',
@@ -718,7 +719,8 @@ export const useAppStore = create<State>((set, get) => {
       const router = useRouterStore.getState().routers.find((r) => r.id === threadId)
       set((state) => ({
         view: 'chat',
-        threadId,
+        // A thread its channel's message router started shows in that channel.
+        threadId: router?.channelId ?? threadId,
         drafting: false,
         routerProjectId: router ? router.projectId : state.routerProjectId,
         error: null
@@ -969,8 +971,9 @@ export const useAppStore = create<State>((set, get) => {
       if (saved) set({ settings: saved })
       return Boolean(saved)
     },
-    respond: async (input) => {
-      await action(() => backend().respond(input))
+    respond: async (input, device) => {
+      const target = device === undefined ? backend() : backendFor(device)
+      await action(() => target.respond(input))
     }
   }
 })

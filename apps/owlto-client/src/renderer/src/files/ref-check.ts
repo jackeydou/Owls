@@ -1,7 +1,7 @@
 import { FILE_REFS_CHECK_LIMIT, type FileBase } from '@owlto/sdk/shared/file-preview'
 import { useEffect, useSyncExternalStore } from 'react'
 import { backendFor } from '../remote/backend'
-import { useViewingStore } from '../remote/viewing'
+import { useScopeDevice } from '../remote/device-scope'
 
 /**
  * A reference that did not open is asked about again after this long, since an agent may
@@ -79,7 +79,7 @@ function request(device: string | null, base: FileBase, ref: string) {
  * once checked, null until then. `ref` null asks nothing.
  */
 export function useFileRefOpens(ref: string | null, base: FileBase): boolean | null {
-  const device = useViewingStore((s) => s.deviceId)
+  const device = useScopeDevice()
   const group = groupKey(device, base)
   const opens = useSyncExternalStore(subscribe, () =>
     ref === null ? null : (entries.get(entryKey(group, ref))?.opens ?? null)
