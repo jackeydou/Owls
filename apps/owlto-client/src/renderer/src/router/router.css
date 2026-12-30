@@ -154,11 +154,6 @@ html[data-platform="darwin"] {
   margin-top: 20px;
   overflow-y: auto;
 }
-.router-sidebar-group {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-}
 .router-sidebar-threads header {
   display: flex;
   align-items: center;
@@ -185,10 +180,6 @@ html[data-platform="darwin"] {
   gap: 2px;
   min-height: 0;
   overflow-y: auto;
-}
-/* In the thread column the groups scroll together, not each list on its own. */
-.router-sidebar-group > .router-sidebar-list {
-  overflow: visible;
 }
 .router-project > b {
   display: grid;
@@ -894,10 +885,6 @@ html.pane-resizing * {
 }
 .router-chat .owlto-conversation {
   padding-bottom: 48px;
-}
-.router-topbar .owlto-task-title {
-  font-size: var(--owl-text-sm);
-  font-weight: 500;
 }
 .router-thread-heading {
   display: flex;
@@ -2366,7 +2353,6 @@ html[data-theme="dark"] .router-automation-run a {
 }
 
 /* The agent a message picked for its workers: its owl ahead of the name. */
-.router-target-agent .owlto-owl-avatar,
 .router-mentions .owlto-owl-avatar,
 .router-directed-agent .owlto-owl-avatar {
   flex-shrink: 0;

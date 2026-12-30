@@ -792,14 +792,8 @@
   width: 15px;
   height: 15px;
 }
-.owlto-settings-tabs > button:not([aria-selected="true"]) .router-agent-icon,
-.owlto-settings-tabs > button:not([aria-selected="true"]) .owlto-settings-tab-owl {
+.owlto-settings-tabs > button:not([aria-selected="true"]) .router-agent-icon {
   opacity: 0.7;
-}
-.owlto-settings-tab-owl {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
 }
 .owlto-settings-tabpanel > .owlto-setting-row:first-child,
 .owlto-settings-tab-body + .owlto-setting-row {
@@ -981,16 +975,6 @@ button.owlto-workspace-folder-name:hover {
   background: var(--color-sidebar-hover);
   color: var(--color-foreground);
 }
-/* A group of rows inside a tab, such as one coding agent's settings. */
-.owlto-settings-subhead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 28px;
-  padding-bottom: 4px;
-  font-size: var(--owl-text-sm);
-  font-weight: 600;
-}
 /* Section headings on a page without tabs (General): one page, read top to bottom. */
 .owlto-settings-heading {
   margin-top: 36px;
@@ -1011,17 +995,6 @@ button.owlto-workspace-folder-name:hover {
   line-height: var(--owl-leading-normal);
 }
 .owlto-settings-heading-body + .owlto-setting-row {
-  border-top: 0;
-}
-.owlto-settings-tab-body + .owlto-settings-subhead {
-  margin-top: 20px;
-}
-.owlto-settings-subhead .router-agent-icon {
-  flex-shrink: 0;
-  width: 15px;
-  height: 15px;
-}
-.owlto-settings-subhead + .owlto-setting-row {
   border-top: 0;
 }
 /*
@@ -1409,7 +1382,6 @@ button.owlto-workspace-folder-name:hover {
   justify-content: flex-end;
   gap: 2px;
 }
-.owlto-agent-actions .owlto-button,
 .owlto-agent-actions button {
   flex-shrink: 0;
 }

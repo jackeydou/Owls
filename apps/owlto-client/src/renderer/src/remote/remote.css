@@ -15,12 +15,6 @@
   background: var(--owl-wait);
 }
 
-.remote-intro {
-  margin: 4px 0 8px;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-sm);
-  line-height: var(--owl-leading-normal);
-}
 .remote-error {
   margin: 8px 0;
   color: var(--owl-bad);

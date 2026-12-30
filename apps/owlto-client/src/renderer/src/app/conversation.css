@@ -364,35 +364,6 @@
   align-items: center;
   justify-content: space-between;
 }
-.owlto-folder-button {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--color-muted-foreground);
-  padding: 6px 4px;
-  font-size: var(--owl-text-xs);
-  min-width: 0;
-}
-.owlto-folder-button > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 125px;
-}
-.owlto-folder-button:disabled {
-  cursor: default;
-}
-.owlto-existing-options {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-2xs);
-  padding: 0 8px;
-}
-.owlto-existing-options > span {
-  opacity: 0.5;
-}
 .owlto-send,
 .owlto-stop {
   border-radius: var(--owl-radius-md);
@@ -402,14 +373,6 @@
 }
 .owlto-stop {
   border: 1px solid var(--color-border);
-}
-.owlto-another-task {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 8px auto 0;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-2xs);
 }
 /* A request waiting on the user. Approvals keep the label, the agent and its command, and the
    buttons on one row that wraps when the command is long; the reason sits underneath. */

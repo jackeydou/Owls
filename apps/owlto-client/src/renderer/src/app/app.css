@@ -72,41 +72,12 @@
 .owlto-topbar button {
   -webkit-app-region: no-drag;
 }
-.owlto-bar-button {
-  width: var(--owl-toggle-size);
-  height: var(--owl-toggle-size);
-  border-radius: var(--owl-radius-sm);
-}
-.owlto-task-title {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 16px;
-  font-size: var(--owl-text-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.owlto-task-title > span {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--color-muted-foreground);
-  font-size: var(--owl-text-xs);
-  flex-shrink: 0;
-}
 .owlto-topbar-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 16px;
   flex-shrink: 0;
-}
-.owlto-chat-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  position: relative;
 }
 .owlto-conversation-column {
   flex: 1;
