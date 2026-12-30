@@ -14,7 +14,7 @@ import type {
   AscVersionRef
 } from '@owlto/sdk/shared/app-store'
 import { create } from 'zustand'
-import { UIError } from '../app/failures'
+import { uiFailure, unwrapReply } from '../app/failures'
 import { revealRight } from '../router/right-reveal'
 
 /** One project's App Store data as the panel last loaded it. */
@@ -43,16 +43,7 @@ export const useAppStoreStore = create<AppStoreState>(() => ({
 const api = () => window.owlto.appStore
 
 /** Unwraps a reply; a failure throws, so action buttons show it and callers can catch it. */
-async function call<T>(run: () => Promise<Reply<T>>): Promise<T> {
-  const reply = await run()
-  if (!reply.ok) throw new UIError(reply.error)
-  return reply.value
-}
-
-const failureOf = (error: unknown): Failure =>
-  error instanceof UIError
-    ? error.failure
-    : { code: 'native_error', message: error instanceof Error ? error.message : '' }
+const call = async <T,>(run: () => Promise<Reply<T>>): Promise<T> => unwrapReply(await run())
 
 export const appStoreActions = {
   async loadAccounts(): Promise<void> {
@@ -83,7 +74,7 @@ export const appStoreActions = {
     try {
       set({ status: 'ready', data: await call(() => api().overview(projectId)) })
     } catch (error) {
-      set({ status: 'failed', data: before?.data ?? null, failure: failureOf(error) })
+      set({ status: 'failed', data: before?.data ?? null, failure: uiFailure(error) })
     }
   },
   async distribute(input: AscDistribute): Promise<AscDistributed> {
@@ -143,4 +134,4 @@ export function watchAppStore(): () => void {
   }
 }
 
-export { failureOf as appStoreFailure }
+export { uiFailure as appStoreFailure }

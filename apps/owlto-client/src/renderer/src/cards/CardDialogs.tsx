@@ -1,19 +1,16 @@
 import { CARD_REMOVE_LIMIT, CARD_TITLE_LIMIT } from '@owlto/sdk/shared/cards'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
-import { LoaderIcon, PlusIcon, TrashIcon } from '@renderer/components/ui/icons'
+import { LoaderIcon, TrashIcon } from '@renderer/components/ui/icons'
 import { Select } from '@renderer/components/ui/select'
-import { useId, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
-import { byRecent, threadTitle, useThreadTitle } from '../router/activity'
-import { useRouterStore } from '../router/store'
+import { NEW_THREAD, ThreadTargetFieldset } from '../router/ForwardDialog'
 import { parseTags } from './CardEditor'
 import { type Deleting, deleteEnded, noticeParts } from './delete-state'
 import { type Capturing, useCardsStore } from './store'
 
-const NEW_THREAD = 'new'
-const TARGET_LIMIT = 8
 const PREVIEW_LIMIT = 600
 
 /** Saves a thread message or worker result as a card. */
@@ -108,21 +105,10 @@ function SendCardsForm() {
   const { t } = useTranslation()
   const count = useCardsStore((s) => s.selected.length)
   const { chooseTarget, takeSelected, setPending } = useCardsStore()
-  const routers = useRouterStore((s) => s.routers)
-  const projects = useAppStore((s) => s.projects)
   const routerProjectId = useAppStore((s) => s.routerProjectId)
   const { showThread, newThread } = useAppStore()
-  const untitled = useThreadTitle()
   const [target, setTarget] = useState(NEW_THREAD)
   const [projectId, setProjectId] = useState<string | null>(routerProjectId)
-  const threads = useMemo(
-    () =>
-      routers
-        .filter((r) => r.itemCount && !r.archivedAt)
-        .sort(byRecent)
-        .slice(0, TARGET_LIMIT),
-    [routers]
-  )
   function submit() {
     setPending(takeSelected())
     if (target === NEW_THREAD) newThread(projectId ?? undefined)
@@ -136,44 +122,13 @@ function SendCardsForm() {
     >
       <h2>{t('cards.sendTitle', { count })}</h2>
       <p className="cards-dialog-note">{t('cards.sendNote')}</p>
-      <fieldset>
-        <legend>{t('forward.to')}</legend>
-        <label>
-          <input
-            type="radio"
-            name="cards-target"
-            checked={target === NEW_THREAD}
-            onChange={() => setTarget(NEW_THREAD)}
-          />
-          <PlusIcon size={15} aria-hidden />
-          <span>{t('thread.new')}</span>
-        </label>
-        {target === NEW_THREAD && projects.length ? (
-          <Select
-            aria-label={t('thread.project')}
-            value={projectId ?? ''}
-            onChange={(event) => setProjectId(event.target.value || null)}
-          >
-            <option value="">{t('thread.noProject')}</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </Select>
-        ) : null}
-        {threads.map((thread) => (
-          <label key={thread.id}>
-            <input
-              type="radio"
-              name="cards-target"
-              checked={target === thread.id}
-              onChange={() => setTarget(thread.id)}
-            />
-            <span>{threadTitle(thread, untitled)}</span>
-          </label>
-        ))}
-      </fieldset>
+      <ThreadTargetFieldset
+        name="cards-target"
+        target={target}
+        onTarget={setTarget}
+        projectId={projectId}
+        onProjectId={setProjectId}
+      />
       <footer>
         <Button size="sm" variant="ghost" onClick={() => chooseTarget(false)}>
           {t('cards.cancel')}

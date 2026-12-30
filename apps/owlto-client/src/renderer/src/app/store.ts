@@ -39,7 +39,7 @@ import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
 import { zoomBetweenViews } from '../router/motion'
 import { useRouterStore } from '../router/store'
-import { UIError, uiFailure } from './failures'
+import { uiFailure, unwrapReply } from './failures'
 
 export function agentConnection(
   state: {
@@ -68,10 +68,6 @@ export function isAgentStarting(
   const { status } = agentConnection(state, provider)
   if (status === 'connecting') return true
   return status === 'disconnected' && state.settings.connectedAgents.includes(provider)
-}
-function unwrap<T>(reply: Reply<T>): T {
-  if (!reply.ok) throw new UIError(reply.error)
-  return reply.value
 }
 export type SettingsTab =
   /** The user's profile, appearance, and updates, on one page. */
@@ -308,7 +304,7 @@ export const useAppStore = create<State>((set, get) => {
   async function action<T>(fn: () => Promise<Reply<T>>): Promise<T | undefined> {
     try {
       set({ error: null })
-      return unwrap(await fn())
+      return unwrapReply(await fn())
     } catch (error) {
       set({ error: uiFailure(error) })
       return undefined
@@ -383,7 +379,7 @@ export const useAppStore = create<State>((set, get) => {
   }
   async function addProject(fn: () => Promise<Reply<Project>>): Promise<Failure | null> {
     try {
-      await openProject(unwrap(await fn()))
+      await openProject(unwrapReply(await fn()))
       return null
     } catch (error) {
       return uiFailure(error)

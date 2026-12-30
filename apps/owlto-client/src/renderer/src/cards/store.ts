@@ -9,7 +9,7 @@ import type {
   CardSave
 } from '@owlto/sdk/shared/cards'
 import { create } from 'zustand'
-import { UIError, uiFailure } from '../app/failures'
+import { uiFailure, unwrapReply } from '../app/failures'
 import {
   askDeleting,
   type Deleting,
@@ -17,11 +17,6 @@ import {
   runDeleting,
   settleDeleting
 } from './delete-state'
-
-function unwrap<T>(reply: Reply<T>): T {
-  if (!reply.ok) throw new UIError(reply.error)
-  return reply.value
-}
 
 /** The editor's id for a card that is not saved yet. */
 export const NEW_CARD = 'new'
@@ -111,7 +106,7 @@ export const useCardsStore = create<State>((set, get) => {
   async function action<T>(fn: () => Promise<Reply<T>>): Promise<T | null> {
     try {
       set({ error: null })
-      return unwrap(await fn())
+      return unwrapReply(await fn())
     } catch (error) {
       set({ error: uiFailure(error) })
       return null

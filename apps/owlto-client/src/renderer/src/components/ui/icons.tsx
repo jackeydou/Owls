@@ -77,38 +77,16 @@ export const ArchiveIcon = createIcon(
     <line x1="6.5" y1="9" x2="9.5" y2="9" />
   </g>
 )
-export const ArrowDownIcon = createIcon(
-  'ArrowDown',
-  'outline',
-  <g transform="rotate(90 8 8)">
+const arrowGlyph = (angle?: number) => (
+  <g transform={angle ? `rotate(${angle} 8 8)` : undefined}>
     <line x1="2.75" y1="8" x2="13.25" y2="8" />
     <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
   </g>
 )
-export const ArrowLeftIcon = createIcon(
-  'ArrowLeft',
-  'outline',
-  <g transform="rotate(180 8 8)">
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
-export const ArrowRightIcon = createIcon(
-  'ArrowRight',
-  'outline',
-  <g>
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
-export const ArrowUpIcon = createIcon(
-  'ArrowUp',
-  'outline',
-  <g transform="rotate(-90 8 8)">
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
+export const ArrowDownIcon = createIcon('ArrowDown', 'outline', arrowGlyph(90))
+export const ArrowLeftIcon = createIcon('ArrowLeft', 'outline', arrowGlyph(180))
+export const ArrowRightIcon = createIcon('ArrowRight', 'outline', arrowGlyph())
+export const ArrowUpIcon = createIcon('ArrowUp', 'outline', arrowGlyph(-90))
 export const BoardIcon = createIcon(
   'Board',
   'outline',
@@ -183,20 +161,13 @@ export const CheckIcon = createIcon(
     <path d="M2.75 8.5 L6.25 12 L13.25 4.5" />
   </g>
 )
-export const ChevronDownIcon = createIcon(
-  'ChevronDown',
-  'outline',
-  <g transform="rotate(90 8 8)">
+const chevronGlyph = (angle?: number) => (
+  <g transform={angle ? `rotate(${angle} 8 8)` : undefined}>
     <path d="M5.875 3.75 L10.125 8 L5.875 12.25" />
   </g>
 )
-export const ChevronRightIcon = createIcon(
-  'ChevronRight',
-  'outline',
-  <g>
-    <path d="M5.875 3.75 L10.125 8 L5.875 12.25" />
-  </g>
-)
+export const ChevronDownIcon = createIcon('ChevronDown', 'outline', chevronGlyph(90))
+export const ChevronRightIcon = createIcon('ChevronRight', 'outline', chevronGlyph())
 export const CircleCheckIcon = createIcon(
   'CircleCheck',
   'outline',

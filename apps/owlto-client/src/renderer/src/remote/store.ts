@@ -8,7 +8,7 @@ import type {
   RemoteRelayProvider
 } from '@owlto/sdk/shared/remote'
 import { create } from 'zustand'
-import { UIError, uiFailure } from '../app/failures'
+import { uiFailure, unwrapReply } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { viewingDevice } from './viewing'
 
@@ -59,16 +59,11 @@ type RemoteState = {
   setPeerPermission(deviceId: string, permission: PeerPermission): Promise<void>
 }
 
-function unwrap<T>(reply: Reply<T>): T {
-  if (!reply.ok) throw new UIError(reply.error)
-  return reply.value
-}
-
 export const useRemoteStore = create<RemoteState>((set, get) => {
   async function update(fn: () => Promise<Reply<RemoteOverview>>): Promise<void> {
     try {
       set({ error: null })
-      set({ overview: unwrap(await fn()) })
+      set({ overview: unwrapReply(await fn()) })
     } catch (error) {
       set({ error: uiFailure(error) })
     }
@@ -81,7 +76,7 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     setRelay: (enabled) => update(() => window.owlto.remote.setRelay(enabled)),
     setRelayServer: async (url) => {
       try {
-        set({ overview: unwrap(await window.owlto.remote.setRelayServer(url)) })
+        set({ overview: unwrapReply(await window.owlto.remote.setRelayServer(url)) })
         return null
       } catch (error) {
         return uiFailure(error)
@@ -94,7 +89,7 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     revokeClient: (deviceId) => update(() => window.owlto.remote.revokeClient(deviceId)),
     pair: async (input) => {
       try {
-        const paired = unwrap(await window.owlto.remote.pair(input))
+        const paired = unwrapReply(await window.owlto.remote.pair(input))
         await get().load()
         return { paired }
       } catch (error) {
@@ -135,7 +130,7 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     relayMacsError: null,
     loadRelayMacs: async () => {
       try {
-        set({ relayMacs: unwrap(await window.owlto.remote.relayMacs()), relayMacsError: null })
+        set({ relayMacs: unwrapReply(await window.owlto.remote.relayMacs()), relayMacsError: null })
       } catch (error) {
         set({ relayMacsError: uiFailure(error) })
       }
@@ -143,7 +138,7 @@ export const useRemoteStore = create<RemoteState>((set, get) => {
     relayRemoveMac: async (mailbox) => {
       try {
         set({
-          relayMacs: unwrap(await window.owlto.remote.relayRemoveMac(mailbox)),
+          relayMacs: unwrapReply(await window.owlto.remote.relayRemoveMac(mailbox)),
           relayMacsError: null
         })
       } catch (error) {
