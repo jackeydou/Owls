@@ -2,7 +2,7 @@ import { type AgentProvider, effectiveTiers, providerSchema } from '@owlto/sdk/s
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { ChevronDownIcon, ChevronRightIcon } from '@renderer/components/ui/icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import routerOwl from '../../../../resources/hand-drawn/router.webp'
@@ -132,15 +132,21 @@ export function ModelTiers() {
   const saved = useAppStore((s) => s.settings.agentTiers)
   const saveSettings = useAppStore((s) => s.saveSettings)
   const ready = useReadyAgents()
+  // Shown at once, so a dragged row stays where it was dropped while the save runs.
+  const [tiers, setTiers] = useState(saved)
+  useEffect(() => setTiers(saved), [saved])
   return (
     <>
       <TiersHeading />
       <TierList
-        tiers={effectiveTiers(saved)}
+        tiers={effectiveTiers(tiers)}
         ready={ready}
         onChange={(agentTiers) => {
+          setTiers(agentTiers)
           const settings = useAppStore.getState().settings
-          void saveSettings({ ...settings, agentTiers })
+          void saveSettings({ ...settings, agentTiers }).then((ok) => {
+            if (!ok) setTiers(useAppStore.getState().settings.agentTiers)
+          })
         }}
       />
     </>

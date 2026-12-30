@@ -12,7 +12,7 @@ import { Ladder } from '@renderer/components/ui/ladder'
 import { MenuContent } from '@renderer/components/ui/menu'
 import { ModelPicker, type ModelPickerCopy } from '@renderer/components/ui/model-picker'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AgentIcon } from '../router/AgentIcon'
 import { EffortSelect, hasEffort, pickableModels, useAgentModels } from './AgentDefaults'
@@ -162,8 +162,17 @@ export function TierList({
 }) {
   const { t } = useTranslation()
   const copy = useRankedCopy()
-  // Rows have no id of their own: the same agent and model may repeat.
-  const id = (index: number) => `tier-${index}`
+  // Rows have no id of their own (the same agent and model may repeat), so each row gets a
+  // key that follows it through drags, adds, and removes. An index would hand the dragged
+  // row's key to another row on drop, and dnd-kit would animate it back from its old place.
+  const rowKeys = useRef<string[]>([])
+  const added = useRef(0)
+  const keys =
+    rowKeys.current.length === tiers.length ? rowKeys.current : tiers.map((_, i) => `tier-${i}`)
+  function change(next: AgentTiers, nextKeys: string[]) {
+    rowKeys.current = nextKeys
+    onChange(next)
+  }
   return (
     <div className="owlto-tiers">
       <span className="owlto-tier-end harder" aria-hidden="true">
@@ -187,14 +196,19 @@ export function TierList({
             agent: t(`agent.${tier.provider}`)
           })
           return {
-            id: id(index),
+            id: keys[index],
             label: name,
             content: (
               <div className="owlto-agent-columns tiers">
                 <TierCells
                   tier={tier}
                   disabled={disabled}
-                  onChange={(next) => onChange(tiers.map((row, i) => (i === index ? next : row)))}
+                  onChange={(next) =>
+                    change(
+                      tiers.map((row, i) => (i === index ? next : row)),
+                      keys
+                    )
+                  }
                 />
                 <span className="owlto-agent-actions">
                   {disabled ? null : (
@@ -204,7 +218,12 @@ export function TierList({
                       label={t('agentsPage.removeTier', { position: index + 1 })}
                       tooltip={t('agentsPage.removeTier', { position: index + 1 })}
                       disabled={tiers.length === 1}
-                      onClick={() => onChange(tiers.filter((_, i) => i !== index))}
+                      onClick={() =>
+                        change(
+                          tiers.filter((_, i) => i !== index),
+                          keys.filter((_, i) => i !== index)
+                        )
+                      }
                     />
                   )}
                 </span>
@@ -212,7 +231,12 @@ export function TierList({
             )
           }
         })}
-        onReorder={(ids) => onChange(ids.map((key) => tiers[Number(key.slice('tier-'.length))]))}
+        onReorder={(ids) =>
+          change(
+            ids.map((key) => tiers[keys.indexOf(key)]),
+            ids
+          )
+        }
       />
       <span className="owlto-tier-end easier" aria-hidden="true">
         {t('agentsPage.easier')}
@@ -221,7 +245,13 @@ export function TierList({
         <AddTier
           ready={ready}
           disabled={tiers.length >= TIER_LIMIT}
-          onAdd={(provider) => onChange([...tiers, { provider, model: null, effort: null }])}
+          onAdd={(provider) => {
+            added.current += 1
+            change(
+              [...tiers, { provider, model: null, effort: null }],
+              [...keys, `added-${added.current}`]
+            )
+          }}
         />
       )}
     </div>
