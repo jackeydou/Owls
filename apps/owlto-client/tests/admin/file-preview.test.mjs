@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   fileRefOpens,
   frontmatterAsCode,
@@ -17,13 +15,9 @@ const {
   OpenInApps,
   parseFileRef,
   previewFileRef
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-function tempFolder(t) {
-  const root = mkdtempSync(join(tmpdir(), 'owlto-file-preview-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  return root
-}
+const tempFolder = (t) => tempDir(t, 'owlto-file-preview-')
 
 test('a reference splits into its path and the line it points at', () => {
   assert.deepEqual(parseFileRef('src/main/app/ipc.ts:134'), {
@@ -112,18 +106,21 @@ test('a relative path is found under the first base that has it, and read as tex
   })
 })
 
-test('files outside every root are not read, even through a symlink', async (t) => {
+test('files outside every root are not read (including symlinks), and only openable refs link', async (t) => {
   const root = tempFolder(t)
   const project = join(root, 'project')
   const secret = join(root, 'secret.txt')
-  mkdirSync(project)
+  mkdirSync(join(project, 'src'), { recursive: true })
+  writeFileSync(join(project, 'src', 'a.ts'), 'a')
   writeFileSync(secret, 'token')
   symlinkSync(secret, join(project, 'link.txt'))
   const roots = [{ path: project, name: 'project' }]
-  const direct = await previewFileRef(secret, [], roots)
-  assert.equal(direct.status, 'outside')
-  const linked = await previewFileRef('link.txt', [project], roots)
-  assert.equal(linked.status, 'outside')
+  assert.equal((await previewFileRef(secret, [], roots)).status, 'outside')
+  assert.equal((await previewFileRef('link.txt', [project], roots)).status, 'outside')
+  assert.equal(await fileRefOpens('src/a.ts:3', [project], roots), true)
+  assert.equal(await fileRefOpens('a.ts', [project], roots), false)
+  assert.equal(await fileRefOpens('/logs/verifier/reward.json', [project], roots), false)
+  assert.equal(await fileRefOpens(secret, [project], roots), false)
 })
 
 test('images, binaries, and folders get their own preview kinds', async (t) => {
@@ -173,7 +170,7 @@ test('opening a file goes to the editor; a terminal opens its folder', async () 
   await assert.rejects(apps.openFile('cursor', '/repo/gone.ts'))
 })
 
-test('an open file is kept as a right sidebar tab', () => {
+test('an open file persists as a right tab and keeps its conversation as nested link base', () => {
   const file = {
     kind: 'file',
     target: { ref: 'notes.md', base: { kind: 'file', path: '/repo/README.md' } },
@@ -187,9 +184,7 @@ test('an open file is kept as a right sidebar tab', () => {
     rightTabs: { tabs: [file], active: 0 }
   })
   assert.deepEqual(layout.rightTabs.tabs, [file])
-})
 
-test('a file opened from a conversation keeps it as the place its links are looked up', () => {
   const worker = {
     kind: 'worker',
     routerId: '00000000-0000-4000-8000-000000000001',
@@ -204,19 +199,6 @@ test('a file opened from a conversation keeps it as the place its links are look
   const nested = nestedFileBase('/a/notes.md', nestedFileBase('/a/report.md', worker))
   assert.deepEqual(nested, { kind: 'file', path: '/a/notes.md', parent: worker })
   assert.deepEqual(nestedFileBase('/a/b.md', { kind: 'none' }), { kind: 'file', path: '/a/b.md' })
-})
-
-test('only references that would open are links', async (t) => {
-  const root = tempFolder(t)
-  const project = join(root, 'project')
-  mkdirSync(join(project, 'src'), { recursive: true })
-  writeFileSync(join(project, 'src', 'a.ts'), 'a')
-  writeFileSync(join(root, 'outside.txt'), 'x')
-  const roots = [{ path: project, name: 'project' }]
-  assert.equal(await fileRefOpens('src/a.ts:3', [project], roots), true)
-  assert.equal(await fileRefOpens('a.ts', [project], roots), false)
-  assert.equal(await fileRefOpens('/logs/verifier/reward.json', [project], roots), false)
-  assert.equal(await fileRefOpens(join(root, 'outside.txt'), [project], roots), false)
 })
 
 test('a path in a removed worktree is found in the project checkout', async (t) => {

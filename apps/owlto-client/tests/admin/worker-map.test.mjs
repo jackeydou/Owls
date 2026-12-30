@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { buildWorkerMap, signalRoute, workerSignals } = require('../../out/main/app/runtime.js')
+const { buildWorkerMap, signalRoute, workerSignals } = loadRuntime()
 
 let clock = 0
 function worker(id, options = {}) {
@@ -63,26 +62,25 @@ function overlaps(result) {
   return found
 }
 
-test('every project hangs off the center and workers hang off their parent', () => {
-  const result = map([
+test('projects split to both sides and workers hang off their parent away from center', () => {
+  const tree = map([
     project('owlto', [worker('a'), worker('b', { parentId: 'a' }), worker('c', { parentId: 'b' })]),
     project('site', [worker('d')])
   ])
-  assert.equal(parentOf(result, 'project:owlto'), 'root')
-  assert.equal(parentOf(result, 'a'), 'project:owlto')
-  assert.equal(parentOf(result, 'b'), 'a')
-  assert.equal(parentOf(result, 'c'), 'b')
-  assert.equal(parentOf(result, 'd'), 'project:site')
-})
+  for (const [id, parent] of [
+    ['project:owlto', 'root'],
+    ['a', 'project:owlto'],
+    ['b', 'a'],
+    ['c', 'b'],
+    ['d', 'project:site']
+  ])
+    assert.equal(parentOf(tree, id), parent)
 
-test('projects split to both sides and children grow away from the center', () => {
   const result = map([
     project('a', [worker('a1'), worker('a2', { parentId: 'a1' })]),
     project('b', [worker('b1'), worker('b2', { parentId: 'b1' })])
   ])
-  const a = node(result, 'project:a')
-  const b = node(result, 'project:b')
-  assert.notEqual(a.side, b.side)
+  assert.notEqual(node(result, 'project:a').side, node(result, 'project:b').side)
   for (const [parent, child] of [
     ['project:a', 'a1'],
     ['a1', 'a2'],
@@ -111,17 +109,16 @@ test('nodes never overlap, including deep and tall subtrees', () => {
   assert.deepEqual(overlaps(result), [])
 })
 
-test('the layout is deterministic and ignores input order', () => {
+test('layout is deterministic, order-independent, and keeps project sides when growing', () => {
   const a = worker('a')
   const b = worker('b', { parentId: 'a' })
   const c = worker('c')
-  const first = map([project('x', [a, b]), project('y', [c])])
-  const second = map([project('y', [c]), project('x', [b, a])])
   const strip = (r) => r.nodes.map(({ id, x, y }) => ({ id, x, y }))
-  assert.deepEqual(strip(first), strip(second))
-})
+  assert.deepEqual(
+    strip(map([project('x', [a, b]), project('y', [c])])),
+    strip(map([project('y', [c]), project('x', [b, a])]))
+  )
 
-test('a project keeps its side when other projects grow', () => {
   const before = map([project('a', [worker('a1')]), project('b', [worker('b1')])])
   const grown = Array.from({ length: 8 }, (_, i) => worker(`a${i + 2}`))
   const after = map([project('a', [worker('a1'), ...grown]), project('b', [worker('b1')])], {
@@ -131,7 +128,7 @@ test('a project keeps its side when other projects grow', () => {
   assert.equal(after.sides.get('b'), before.sides.get('b'))
 })
 
-test('finished work folds into one node, but failed and undecided work stays', () => {
+test('finished and resolved work fold into one node while failed and undecided work stay', () => {
   const needsYou = { status: 'needs_input', summary: 'Pick one.', artifacts: [] }
   const blocked = { status: 'blocked', summary: 'Stuck.', artifacts: [] }
   const result = map([
@@ -156,19 +153,16 @@ test('finished work folds into one node, but failed and undecided work stays', (
   ])
   assert.equal(node(result, 'done:p').count, 2)
   assert.equal(node(result, 'done:p').open, false)
-})
 
-test('resolved failed and undecided work folds away with finished work', () => {
-  const blocked = { status: 'blocked', summary: 'Stuck.', artifacts: [] }
-  const result = map([
+  const resolved = map([
     project('p', [
       worker('failed', { status: 'failed', resolved: true }),
       worker('stuck', { status: 'idle', report: blocked, resolved: true }),
       worker('open', { status: 'idle', report: blocked })
     ])
   ])
-  assert.deepEqual(ids(result).sort(), ['done:p', 'open', 'project:p', 'root'])
-  assert.equal(node(result, 'done:p').count, 2)
+  assert.deepEqual(ids(resolved).sort(), ['done:p', 'open', 'project:p', 'root'])
+  assert.equal(node(resolved, 'done:p').count, 2)
 })
 
 test('a finished parent stays while work continues below it', () => {
@@ -184,15 +178,13 @@ test('a finished parent stays while work continues below it', () => {
   assert.ok(!ids(result).includes('sibling'), 'finished siblings stay out of the active view')
 })
 
-test('a per-project toggle shows finished work', () => {
-  const workers = [worker('finished', { status: 'idle', report: done })]
-  assert.ok(!ids(map([project('p', workers)])).includes('finished'))
-  const open = map([project('p', workers)], { openDone: new Set(['p']) })
-  assert.equal(parentOf(open, 'finished'), 'day:p:2026-11-04')
-  assert.equal(parentOf(open, 'day:p:2026-11-04'), 'done:p')
-})
+test('opening finished work groups into days with newest open and toggleable days', () => {
+  const single = [worker('finished', { status: 'idle', report: done })]
+  assert.ok(!ids(map([project('p', single)])).includes('finished'))
+  const toggled = map([project('p', single)], { openDone: new Set(['p']) })
+  assert.equal(parentOf(toggled, 'finished'), 'day:p:2026-11-04')
+  assert.equal(parentOf(toggled, 'day:p:2026-11-04'), 'done:p')
 
-test('finished work opens into days, newest day open and older days folded', () => {
   const on = (day, hour) => new Date(Date.UTC(2026, 10, day, hour)).toISOString()
   const finished = (id, at) =>
     worker(id, { status: 'idle', report: done, createdAt: at, updatedAt: at })
@@ -203,17 +195,19 @@ test('finished work opens into days, newest day open and older days folded', () 
     finished('middle', on(2, 12))
   ]
   const open = map([project('p', workers)], { openDone: new Set(['p']) })
-  const days = open.nodes.filter((n) => n.kind === 'day')
   assert.deepEqual(
-    days.map((n) => [n.day, n.count, n.open]),
+    open.nodes.filter((n) => n.kind === 'day').map((n) => [n.day, n.count, n.open]),
     [
       ['2026-11-03', 2, true],
       ['2026-11-02', 1, false],
       ['2026-11-01', 1, false]
     ]
   )
-  const shown = open.nodes.filter((n) => n.kind === 'worker').map((n) => n.id)
-  assert.deepEqual(shown, ['evening', 'morning'], 'newest worker first inside a day')
+  assert.deepEqual(
+    open.nodes.filter((n) => n.kind === 'worker').map((n) => n.id),
+    ['evening', 'morning'],
+    'newest worker first inside a day'
+  )
   assert.deepEqual(overlaps(open), [])
 
   const flipped = map([project('p', workers)], {
@@ -235,7 +229,7 @@ test('a collapsed worker hides its children and still counts them', () => {
   assert.equal(node(result, 'a').collapsed, true)
 })
 
-test('children of a removed worker move up, and kept worktrees stay visible', () => {
+test('removed parents reparent children, keep worktrees visible, and survive cycles', () => {
   const kept = {
     kind: 'worktree',
     repo: '/repo',
@@ -258,17 +252,15 @@ test('children of a removed worker move up, and kept worktrees stay visible', ()
   assert.equal(parentOf(result, 'orphan'), 'project:p')
   assert.ok(!ids(result).includes('mid'))
   assert.equal(parentOf(result, 'kept:mid'), 'project:p')
-})
 
-test('a parent cycle in stored data does not hang the map', () => {
-  const result = map([
+  const cyclic = map([
     project('p', [
       worker('a', { parentId: 'b', status: 'removed' }),
       worker('b', { parentId: 'a', status: 'removed' }),
       worker('c', { parentId: 'a' })
     ])
   ])
-  assert.equal(parentOf(result, 'c'), 'project:p')
+  assert.equal(parentOf(cyclic, 'c'), 'project:p')
 })
 
 test('node height follows what the node shows', () => {
@@ -289,7 +281,7 @@ test('node height follows what the node shows', () => {
   assert.ok(node(result, 'project:empty').height < node(result, 'project:p').height)
 })
 
-test('workerSignals announces reports and answers, not first sightings', () => {
+test('workerSignals announces reports and answers, handles batched updates, and skips first sightings', () => {
   const projects = [
     project('p', [
       worker('reported', { status: 'reported' }),
@@ -309,33 +301,35 @@ test('workerSignals announces reports and answers, not first sightings', () => {
     { kind: 'report', workerId: 'reported', projectId: 'p' },
     { kind: 'answer', workerId: 'answered', projectId: 'p' }
   ])
-})
 
-test('workerSignals keeps both signals when updates arrive batched', () => {
-  const projects = [
+  const batched = [
     project('p', [
       worker('fast', { status: 'reported' }),
       worker('read', { status: 'idle' }),
       worker('settled', { status: 'idle' })
     ])
   ]
-  const previous = new Map([
-    ['fast', 'waiting'],
-    ['read', 'running'],
-    ['settled', 'reported']
-  ])
-  assert.deepEqual(workerSignals(previous, projects), [
-    { kind: 'answer', workerId: 'fast', projectId: 'p' },
-    { kind: 'report', workerId: 'fast', projectId: 'p' },
-    { kind: 'report', workerId: 'read', projectId: 'p' }
-  ])
+  assert.deepEqual(
+    workerSignals(
+      new Map([
+        ['fast', 'waiting'],
+        ['read', 'running'],
+        ['settled', 'reported']
+      ]),
+      batched
+    ),
+    [
+      { kind: 'answer', workerId: 'fast', projectId: 'p' },
+      { kind: 'report', workerId: 'fast', projectId: 'p' },
+      { kind: 'report', workerId: 'read', projectId: 'p' }
+    ]
+  )
 })
 
-test('signalRoute follows the branch and stops where the signal ends', () => {
-  const projects = [
+test('signalRoute follows active branches and reaches folded workers through done groups', () => {
+  const result = map([
     project('p', [worker('a'), worker('b', { parentId: 'a' }), worker('c', { parentId: 'b' })])
-  ]
-  const result = map(projects)
+  ])
   assert.deepEqual(signalRoute(result, { kind: 'report', workerId: 'c', projectId: 'p' }), [
     'project:p',
     'a',
@@ -348,9 +342,7 @@ test('signalRoute follows the branch and stops where the signal ends', () => {
     'a',
     'b'
   ])
-})
 
-test('signalRoute reaches a folded worker through its finished group', () => {
   const folded = map([project('p', [worker('a', { status: 'reported', report: done })])])
   assert.ok(!ids(folded).includes('a'))
   assert.deepEqual(signalRoute(folded, { kind: 'report', workerId: 'a', projectId: 'p' }), [
@@ -358,8 +350,10 @@ test('signalRoute reaches a folded worker through its finished group', () => {
     'done:p'
   ])
   assert.deepEqual(signalRoute(folded, { kind: 'answer', workerId: 'a', projectId: 'p' }), [])
-  const empty = map([project('p')])
-  assert.deepEqual(signalRoute(empty, { kind: 'report', workerId: 'a', projectId: 'p' }), [])
+  assert.deepEqual(
+    signalRoute(map([project('p')]), { kind: 'report', workerId: 'a', projectId: 'p' }),
+    []
+  )
 })
 
 const hubbed = (projects, devices, options = {}) => map(projects, { devices, ...options })
