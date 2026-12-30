@@ -1,0 +1,1 @@
+- Right sidebar: with many tabs open, the last tab no longer slides under the + button where it couldn't be closed. (#439)
