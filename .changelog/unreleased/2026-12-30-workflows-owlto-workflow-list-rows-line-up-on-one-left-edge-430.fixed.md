@@ -1,1 +1,1 @@
-- Owlto Workflow: list rows line up on one left edge, and a long description in a workflow's detail shows two lines until clicked. (#430)
+- Owlto Workflow: list rows and the detail header (back arrow, title) line up on one left edge, and a long description in a workflow's detail shows two lines until clicked. (#430)
