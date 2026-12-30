@@ -324,6 +324,23 @@ test('workers get an artifacts folder, report previews into it, and lose it with
   })
   assert.equal(pool.taskPreview(join(folder, 'other.html')), null)
 
+  // An HTML page the worker saved in its folder without reporting it as a preview still
+  // renders, titled by its name; other files there, and other folders, stay source.
+  mkdirSync(join(folder, 'mock'), { recursive: true })
+  writeFileSync(join(folder, 'mock', 'page.html'), '<h1>Page</h1>')
+  writeFileSync(join(folder, 'notes.md'), '# Notes')
+  assert.deepEqual(pool.taskPreview(join(folder, 'mock', 'page.html')), {
+    workerId,
+    title: 'page.html',
+    format: 'html',
+    tooLarge: false
+  })
+  assert.equal(pool.taskPreview(join(folder, 'notes.md')), null)
+  const stranger = join(artifacts.trustedRoot(), 'w_unknown')
+  mkdirSync(stranger, { recursive: true })
+  writeFileSync(join(stranger, 'page.html'), '<h1>Stranger</h1>')
+  assert.equal(pool.taskPreview(join(stranger, 'page.html')), null, 'no such worker')
+
   // A worker saved before it kept a list: its last report's previews seed the list, so a
   // new preview does not lose the old one.
   delete pool.get(workerId).previews

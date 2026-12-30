@@ -1,0 +1,1 @@
+- Previews: HTML pages a worker saves in its artifacts folder render in the file viewer even when not reported as a preview.
