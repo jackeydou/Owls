@@ -52,7 +52,7 @@ export const assistantIdentitySchema = z.object({
 export type AssistantIdentity = z.infer<typeof assistantIdentitySchema>
 
 /** A stable, well-spread index for a key, so a device keeps its default color. */
-function hashIndex(key: string, size: number): number {
+export function hashIndex(key: string, size: number): number {
   let hash = 2166136261
   for (let index = 0; index < key.length; index++) {
     hash ^= key.charCodeAt(index)

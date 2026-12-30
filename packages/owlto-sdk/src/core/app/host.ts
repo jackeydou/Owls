@@ -363,25 +363,22 @@ export class OwltoHost {
   antigravityConnection(): AcpAgentConnection {
     return this.antigravity.connectionState()
   }
-  connect(): Promise<CodexConnection> {
-    const connection = this.codex.connect()
-    this.rememberConnected('codex', true)
+  private connectRuntime<T>(provider: AgentProvider, start: () => Promise<T>): Promise<T> {
+    const connection = start()
+    this.rememberConnected(provider, true)
     return connection
+  }
+  connect(): Promise<CodexConnection> {
+    return this.connectRuntime('codex', () => this.codex.connect())
   }
   connectClaude(): Promise<ClaudeConnection> {
-    const connection = this.claude.connect()
-    this.rememberConnected('claude-code', true)
-    return connection
+    return this.connectRuntime('claude-code', () => this.claude.connect())
   }
   connectCursor(): Promise<AcpAgentConnection> {
-    const connection = this.cursor.connect()
-    this.rememberConnected('cursor', true)
-    return connection
+    return this.connectRuntime('cursor', () => this.cursor.connect())
   }
   connectAntigravity(): Promise<AcpAgentConnection> {
-    const connection = this.antigravity.connect()
-    this.rememberConnected('antigravity', true)
-    return connection
+    return this.connectRuntime('antigravity', () => this.antigravity.connect())
   }
   /**
    * Reconnects only the agents the user connected before; a new install connects none.
@@ -696,7 +693,7 @@ export class OwltoHost {
    */
   async updateAgent(provider: AgentProvider): Promise<void> {
     const runtime = this.runtimes[provider]
-    const { status, executablePath } = this.agentConnection(provider)
+    const { status, executablePath } = runtime.connectionState()
     if (status !== 'ready' || !executablePath) throw new OwltoError('not_connected')
     if (runtime.hasActiveTasks()) throw new OwltoError('busy')
     await runAgentUpdate(executablePath)
@@ -704,12 +701,6 @@ export class OwltoHost {
     else if (provider === 'claude-code') await this.connectClaude()
     else if (provider === 'cursor') await this.connectCursor()
     else await this.connectAntigravity()
-  }
-  private agentConnection(provider: AgentProvider): AgentConnection {
-    if (provider === 'claude-code') return this.claude.connectionState()
-    if (provider === 'cursor') return this.cursor.connectionState()
-    if (provider === 'antigravity') return this.antigravity.connectionState()
-    return this.codex.connectionState()
   }
   /**
    * Every worker agent's plan usage. Answers are kept for a minute so opening
@@ -800,31 +791,26 @@ export class OwltoHost {
   cardFilePath(id: string): string {
     return this.requireCards().filePath(id)
   }
-  private requireCards(): CardService {
-    if (!this.cards) throw new OwltoError('router_unavailable', 'Cards are not available.')
-    return this.cards
+  private requireService<T>(
+    value: T | null,
+    code: ConstructorParameters<typeof OwltoError>[0],
+    message: string
+  ): T {
+    if (!value) throw new OwltoError(code, message)
+    return value
   }
-  private requireMemory(): NonNullable<OwltoHost['memory']> {
-    if (!this.memory) throw new OwltoError('router_unavailable', 'Memory is not available.')
-    return this.memory
-  }
-  private requireProfile(): UserProfile {
-    if (!this.profile) throw new OwltoError('request_unavailable', 'The profile is not available.')
-    return this.profile
-  }
-  private requireGitHub(): NonNullable<OwltoHost['github']> {
-    if (!this.github) throw new OwltoError('github_unavailable', 'GitHub is not available.')
-    return this.github
-  }
-  private requireOpenArtifacts(): OpenArtifactsAuth {
-    if (!this.openArtifacts)
-      throw new OwltoError('request_unavailable', 'OpenArtifacts is not available.')
-    return this.openArtifacts
-  }
-  private requireRouter(): RouterService {
-    if (!this.router) throw new OwltoError('router_unavailable', 'The Router is not available.')
-    return this.router
-  }
+  private requireCards = () =>
+    this.requireService(this.cards, 'router_unavailable', 'Cards are not available.')
+  private requireMemory = () =>
+    this.requireService(this.memory, 'router_unavailable', 'Memory is not available.')
+  private requireProfile = () =>
+    this.requireService(this.profile, 'request_unavailable', 'The profile is not available.')
+  private requireGitHub = () =>
+    this.requireService(this.github, 'github_unavailable', 'GitHub is not available.')
+  private requireOpenArtifacts = () =>
+    this.requireService(this.openArtifacts, 'request_unavailable', 'OpenArtifacts is not available.')
+  private requireRouter = () =>
+    this.requireService(this.router, 'router_unavailable', 'The Router is not available.')
   addProject(path: string): Project {
     return this.codex.addProject(path)
   }
