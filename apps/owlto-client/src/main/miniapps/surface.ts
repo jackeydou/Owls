@@ -1,10 +1,59 @@
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { sandboxedNavigationAllowed } from '@owlto/sdk/core/app/sandboxed-files.js'
-import type { BrowserWindow, WebPreferences } from 'electron'
+import type { BrowserWindow, WebContents, WebPreferences } from 'electron'
 
 /** Where a window shows a mini app: its own window, or a floating panel. */
 export type MiniappSurface = 'app' | 'panel'
+
+/** Shared window map and lifecycle for mini app windows and floating panels. */
+export class MiniappWindowMap {
+  protected readonly windows = new Map<string, BrowserWindow>()
+
+  protected live(appId: string): BrowserWindow | null {
+    const win = this.windows.get(appId)
+    return win && !win.isDestroyed() ? win : null
+  }
+
+  protected track(appId: string, surface: MiniappSurface, window: BrowserWindow): void {
+    window.on('closed', () => {
+      if (this.windows.get(appId) === window) this.windows.delete(appId)
+    })
+    this.windows.set(appId, window)
+    loadMiniappSurface(window, surface, appId)
+  }
+
+  /** Reloads an open window after its app was rebuilt. */
+  appBuilt(appId: string): void {
+    this.live(appId)?.webContents.reload()
+  }
+
+  /** Every open window's contents, for checking who sent an IPC call. */
+  contents(): WebContents[] {
+    return [...this.windows.values()]
+      .filter((window) => !window.isDestroyed())
+      .map((window) => window.webContents)
+  }
+
+  /** The app an open window shows, by its contents; null for anything else. */
+  appOf(contents: WebContents): string | null {
+    for (const [appId, window] of this.windows)
+      if (!window.isDestroyed() && window.webContents === contents) return appId
+    return null
+  }
+
+  /** Closes the app's window, such as when the app is deleted. */
+  close(appId: string): void {
+    const open = this.windows.get(appId)
+    this.windows.delete(appId)
+    if (open && !open.isDestroyed()) open.destroy()
+  }
+
+  closeAll(): void {
+    for (const window of this.windows.values()) if (!window.isDestroyed()) window.destroy()
+    this.windows.clear()
+  }
+}
 
 export const miniappWebPreferences = (): WebPreferences => ({
   preload: join(__dirname, '../preload/index.js'),
