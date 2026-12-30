@@ -56,7 +56,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 6px;
-  padding-inline-start: 18px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
   font-variant-numeric: tabular-nums;
@@ -67,7 +66,6 @@
 }
 .workflow-description {
   overflow: hidden;
-  padding-inline-start: 18px;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
   text-overflow: ellipsis;
@@ -158,9 +156,6 @@
   flex-direction: column;
   gap: 8px;
   padding: 2px 8px 10px;
-}
-.workflow-detail-head .workflow-meta {
-  padding-inline-start: 0;
 }
 .workflow-detail-description {
   color: var(--color-muted-foreground);
