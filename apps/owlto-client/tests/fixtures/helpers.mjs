@@ -1,7 +1,16 @@
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openSqlite } from './sqlite.mjs'
 
@@ -69,6 +78,40 @@ export function memoryAgentStore(project, settings = {}) {
       return true
     }
   }
+}
+
+/** Opens a SQLite-backed CardStore + CardService with a fake Trash folder for notes tests. */
+export function openCardsHarness(
+  t,
+  {
+    prefix = 'owlto-cards-',
+    folder,
+    projects = [],
+    content = () => assert.fail('no capture expected'),
+    now = new Date('2026-11-12T12:00:00.000Z')
+  } = {}
+) {
+  const { dir, client, store: owlto } = openTestStore(t, prefix)
+  const notes = folder ? folder(dir) : join(dir, 'notes')
+  const { CardService, CardStore } = loadRuntime()
+  const store = new CardStore(owlto, notes, () => now)
+  const trash = { folder: join(dir, 'Trash'), moved: [], before: null }
+  let changes = 0
+  const service = new CardService({
+    store,
+    projects: () => projects,
+    content,
+    changed: () => changes++,
+    trash: async (path) => {
+      if (trash.before) await trash.before(path)
+      mkdirSync(trash.folder, { recursive: true })
+      const to = join(trash.folder, `${trash.moved.length} ${basename(path)}`)
+      renameSync(path, to)
+      trash.moved.push(to)
+    },
+    now: () => now
+  })
+  return { dir, client, owlto, store, notes, service, trash, changes: () => changes }
 }
 
 export function readJsonl(path) {

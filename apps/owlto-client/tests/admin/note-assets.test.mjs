@@ -1,26 +1,10 @@
 import assert from 'node:assert/strict'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync
-} from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { loadRuntime, openCardsHarness, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
 const {
-  CardService,
-  CardStore,
   checkNoteAssetFiles,
   directiveAppId,
   MESSAGE_DIRECTIVE_NAMES,
@@ -29,18 +13,13 @@ const {
   noteAssetUrl,
   noteFrameHeight,
   publicWebRequestAllowed,
-  OwltoStore,
   parseNoteDirective,
   pendingNotes,
   privateAddress,
   sandboxedNavigationAllowed,
   transferNotes
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
 const NOW = new Date('2026-12-03T12:00:00.000Z')
 const SOURCE = {
   kind: 'message',
@@ -50,37 +29,12 @@ const SOURCE = {
   workerId: null
 }
 
-function setup(t) {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-note-assets-')))
-  const client = openSqlite(join(dir, 'owlto.db'))
-  t.after(() => {
-    client.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
-  const notes = join(dir, 'notes')
-  const store = new CardStore(new OwltoStore(client, MIGRATIONS), notes, () => NOW)
-  const trashed = []
-  const service = new CardService({
-    store,
-    projects: () => [],
-    content: () => assert.fail('no capture expected'),
-    changed: () => {},
-    trash: async (path) => {
-      const to = join(dir, 'Trash', `${trashed.length} ${basename(path)}`)
-      mkdirSync(dirname(to), { recursive: true })
-      renameSync(path, to)
-      trashed.push(to)
-    },
-    now: () => NOW
-  })
-  return { dir, notes, service, trashed }
-}
-
+const setup = (t) => openCardsHarness(t, { prefix: 'owlto-note-assets-', now: NOW })
 const agentNote = (service, files, body = '::html{src="chart.html" height=400}') =>
   service.addFromAgent({ title: 'Chart', body, tags: [], projectId: null, source: SOURCE, files })
 const get = (service, url) => service.serveAsset({ url, method: 'GET' })
 
-test('an app directive names a mini app by id, and only it reaches messages', () => {
+test('note and app directives parse attributes, validate asset paths, and clamp heights', () => {
   const app = parseNoteDirective('::app{id="english-grammar" title="英语语法"}')
   assert.deepEqual(app, { name: 'app', attrs: { id: 'english-grammar', title: '英语语法' } })
   assert.equal(directiveAppId(app), 'english-grammar')
@@ -95,9 +49,7 @@ test('an app directive names a mini app by id, and only it reaches messages', ()
     assert.equal(directiveAppId(parseNoteDirective(line)), null, line)
   assert.equal(directiveAppId(parseNoteDirective('::html{id="hello"}')), null)
   assert.deepEqual([...MESSAGE_DIRECTIVE_NAMES], ['app'])
-})
 
-test('a note directive line reads as a name and attributes, and nothing else does', () => {
   assert.deepEqual(parseNoteDirective('::html{src="chart.html" height=400}'), {
     name: 'html',
     attrs: { src: 'chart.html', height: '400' }
@@ -138,11 +90,14 @@ test('a note directive line reads as a name and attributes, and nothing else doe
   assert.equal(noteAssetUrl('C_0123456789AB', 'a.html'), null, 'only store-made ids')
   assert.equal(noteAssetUrl('c_0123456789ab', '../a.html'), null)
 
-  assert.equal(noteFrameHeight(undefined), 320)
-  assert.equal(noteFrameHeight('400'), 400)
-  assert.equal(noteFrameHeight('5'), 80)
-  assert.equal(noteFrameHeight('99999'), 2000)
-  assert.equal(noteFrameHeight('tall'), 320)
+  for (const [input, expected] of [
+    [undefined, 320],
+    ['400', 400],
+    ['5', 80],
+    ['99999', 2000],
+    ['tall', 320]
+  ])
+    assert.equal(noteFrameHeight(input), expected)
 })
 
 test("agent files land in the note's assets folder and are served sandboxed, own files only", async (t) => {
@@ -279,20 +234,20 @@ test("read_note lists a note's files and reads the text ones asked for, never th
 })
 
 test('deleting a note moves its assets folder to the Trash with it', async (t) => {
-  const { notes, service, trashed } = setup(t)
+  const { notes, service, trash } = setup(t)
   const card = agentNote(service, [{ path: 'chart.html', content: 'x' }])
   const plain = agentNote(service, undefined, 'no files')
   const result = await service.remove([card.id, plain.id])
   assert.deepEqual(result.trashed, [card.id, plain.id])
   assert.equal(existsSync(join(notes, 'assets', card.id)), false)
   assert.deepEqual(
-    trashed.map((path) => basename(path).replace(/^\d+ /, '')),
+    trash.moved.map((path) => basename(path).replace(/^\d+ /, '')),
     ['Chart.md', card.id, 'Chart 2.md']
   )
   assert.equal((await get(service, `owlto-note-asset://${card.id}/chart.html`)).status, 404)
 })
 
-test('note pages may load and fetch https, but cannot submit forms, frame pages, or start workers', () => {
+test('note page CSP and sandboxed frames stay restricted to their scheme and host', () => {
   const csp = noteAssetCsp()
   assert.match(csp, /script-src 'self' 'unsafe-inline' https:/)
   assert.match(csp, /connect-src https: wss:/)
@@ -301,6 +256,16 @@ test('note pages may load and fetch https, but cannot submit forms, frame pages,
     assert.match(csp, new RegExp(`${directive} 'none'`), directive)
   assert.match(csp, /sandbox allow-scripts(;|$)/)
   assert.doesNotMatch(csp, /http:|ws:|\*/)
+
+  const allowed = (current, target, fromApp = false) =>
+    sandboxedNavigationAllowed({ current, target, fromApp })
+  const note = 'owlto-note-asset://c_0123456789ab/chart.html'
+  assert.equal(allowed('about:blank', note, true), true, 'the app opens a note page')
+  assert.equal(allowed(note, 'owlto-note-asset://c_0123456789ab/next.html'), true)
+  assert.equal(allowed(note, 'owlto-note-asset://c_ba9876543210/chart.html'), false, 'another note')
+  assert.equal(allowed(note, 'owlto-preview://c_0123456789ab/chart.html'), false, 'another scheme')
+  assert.equal(allowed(note, 'https://example.com'), false)
+  assert.equal(allowed('https://example.com', note), false, 'only the app opens a note page')
 })
 
 test('note page requests reach public https hosts only, never this machine or the LAN', async () => {
@@ -351,21 +316,8 @@ test('note page requests reach public https hosts only, never this machine or th
   assert.equal(privateAddress('::ffff:8.8.8.8'), false)
 })
 
-test('sandboxed frames stay on their own scheme and host', () => {
-  const allowed = (current, target, fromApp = false) =>
-    sandboxedNavigationAllowed({ current, target, fromApp })
-  const note = 'owlto-note-asset://c_0123456789ab/chart.html'
-  assert.equal(allowed('about:blank', note, true), true, 'the app opens a note page')
-  assert.equal(allowed(note, 'owlto-note-asset://c_0123456789ab/next.html'), true)
-  assert.equal(allowed(note, 'owlto-note-asset://c_ba9876543210/chart.html'), false, 'another note')
-  assert.equal(allowed(note, 'owlto-preview://c_0123456789ab/chart.html'), false, 'another scheme')
-  assert.equal(allowed(note, 'https://example.com'), false)
-  assert.equal(allowed('https://example.com', note), false, 'only the app opens a note page')
-})
-
 test('moving notes into or out of iCloud brings their assets folders along', (t) => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-note-assets-move-')))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = tempDir(t, 'owlto-note-assets-move-')
   const from = join(dir, 'local')
   const to = join(dir, 'icloud')
   mkdirSync(join(from, 'assets', 'c_0123456789ab', 'lib'), { recursive: true })

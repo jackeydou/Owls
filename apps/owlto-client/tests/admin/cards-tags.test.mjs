@@ -12,21 +12,16 @@ import {
 
 const card = (tags) => ({ tags })
 
-test('tags are counted and listed most used first, then by name', () => {
+test('tags count by usage, fit within row width, and promote a hidden picked tag', () => {
   assert.deepEqual(tagCounts([card(['b', 'a']), card(['b']), card(['c'])]), [
     { tag: 'b', notes: 2 },
     { tag: 'a', notes: 1 },
     { tag: 'c', notes: 1 }
   ])
-})
-
-test('the row keeps room for the more button only when something is left out', () => {
   assert.equal(fitCount([50, 50, 50], 162, 6, 40), 3, 'everything fits without the button')
   assert.equal(fitCount([50, 50, 50], 150, 6, 40), 1, 'the button takes the room of one chip')
   assert.equal(fitCount([200], 100, 6, 40), 0)
-})
 
-test('a picked tag the row would hide moves to its front', () => {
   const fits = (order) => (order[0] === 'd' ? 2 : 3)
   const tags = ['a', 'b', 'c', 'd', 'e']
   assert.deepEqual(rowTags(tags, null, fits), ['a', 'b', 'c'])
