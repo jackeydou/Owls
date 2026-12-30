@@ -8,10 +8,8 @@ import {
   GlobeIcon,
   HandIcon,
   LockIcon,
-  PlusIcon,
   RefreshIcon,
-  UserIcon,
-  XIcon
+  UserIcon
 } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -19,7 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { WorkingDots } from '../app/WorkingDots'
 import { StreamViewport } from './StreamViewport'
-import { browserActions, tabNeed, useBrowserStore } from './store'
+import { browserActions, useBrowserStore } from './store'
 import './browser.css'
 
 /** Matches the ring browser.css draws around a page a worker drives. */
@@ -28,84 +26,9 @@ const RING_WIDTH = 2
 const ownerName = (tab: BrowserTab) => (tab.owner.kind === 'worker' ? tab.owner.title : null)
 
 /** The tab's owner as a small mark: the worker's owl, or a person for the user's own tab. */
-function OwnerMark({ tab }: { tab: BrowserTab }) {
+export function OwnerMark({ tab }: { tab: BrowserTab }) {
   if (tab.owner.kind === 'user') return <UserIcon size={14} className="browser-tab-user" />
   return <OwlAvatar speaker={tab.owner.provider} working={tab.control.kind === 'agent'} />
-}
-
-function BrowserTabs({ tabs, activeId }: { tabs: BrowserTab[]; activeId: string | null }) {
-  const { t } = useTranslation()
-  const newTab = useRef<HTMLButtonElement>(null)
-  /** Set when a tab's own close button had focus, so its removal does not drop focus. */
-  const refocus = useRef(false)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when main removes a tab.
-  useLayoutEffect(() => {
-    if (!refocus.current) return
-    const focused = document.activeElement
-    if (focused && focused !== document.body && focused.isConnected) return
-    refocus.current = false
-    newTab.current?.focus()
-  }, [tabs])
-  return (
-    <div className="browser-tabs" role="tablist" aria-label={t('browser.tabs')}>
-      {tabs.map((tab) => {
-        const owner = ownerName(tab)
-        const ownerLabel = owner ? t('browser.tabOwner', { owner }) : t('browser.yourTab')
-        const title = tab.title || t('browser.newTab')
-        return (
-          <div
-            key={tab.id}
-            className="browser-tab"
-            data-active={tab.id === activeId || undefined}
-            data-control={tab.control.kind}
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab.id === activeId}
-                  onClick={() => void browserActions.activate(tab.id)}
-                >
-                  <OwnerMark tab={tab} />
-                  <span>{title}</span>
-                  <span className="sr-only">{ownerLabel}</span>
-                  {tabNeed(tab) ? (
-                    <i
-                      className="browser-tab-alert"
-                      role="img"
-                      aria-label={t('browser.needsYou')}
-                    />
-                  ) : null}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{ownerLabel}</TooltipContent>
-            </Tooltip>
-            <IconButton
-              size="sm"
-              className="browser-tab-close"
-              label={t('browser.closeTab', { title })}
-              icon={<XIcon size={13} />}
-              onClick={(event) => {
-                refocus.current = document.activeElement === event.currentTarget
-                void browserActions.close(tab.id)
-              }}
-            />
-          </div>
-        )
-      })}
-      <IconButton
-        ref={newTab}
-        size="sm"
-        className="browser-tab-new"
-        label={t('browser.newTab')}
-        tooltip={t('browser.newTab')}
-        tooltipSide="bottom"
-        icon={<PlusIcon size={15} />}
-        onClick={() => void browserActions.newTab()}
-      />
-    </div>
-  )
 }
 
 /** The address: read-only while a worker drives, a field the user can type in otherwise. */
@@ -392,7 +315,27 @@ function Viewport({ tab }: { tab: BrowserTab }) {
   )
 }
 
-/** The right sidebar's browser: the tabs main owns, and the active tab's page. */
+function BrowserEmptyState() {
+  const { t } = useTranslation()
+  return (
+    <div className="browser-empty">
+      <GlobeIcon size={22} />
+      <p>{t('browser.empty')}</p>
+    </div>
+  )
+}
+
+/** The Browser tab before its first page opens. */
+export function BrowserEmpty() {
+  const { t } = useTranslation()
+  return (
+    <section className="router-right-pane browser-pane" aria-label={t('router.panel.browser')}>
+      <BrowserEmptyState />
+    </section>
+  )
+}
+
+/** The page of the right sidebar's shown browser tab. */
 export function BrowserPane() {
   const { t } = useTranslation()
   const tabs = useBrowserStore((s) => s.tabs)
@@ -404,7 +347,6 @@ export function BrowserPane() {
   }, [tab])
   return (
     <section className="router-right-pane browser-pane" aria-label={t('router.panel.browser')}>
-      <BrowserTabs tabs={tabs} activeId={activeId} />
       {tab ? (
         <>
           <BrowserToolbar tab={tab} />
@@ -416,10 +358,7 @@ export function BrowserPane() {
           )}
         </>
       ) : (
-        <div className="browser-empty">
-          <GlobeIcon size={22} />
-          <p>{t('browser.empty')}</p>
-        </div>
+        <BrowserEmptyState />
       )}
     </section>
   )

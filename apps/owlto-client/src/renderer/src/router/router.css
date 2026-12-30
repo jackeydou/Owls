@@ -489,20 +489,262 @@ div.router-project:hover {
 .router-projects-head button {
   -webkit-app-region: no-drag;
 }
-/* One icon per list the sidebar can show; the current one keeps the active background. */
-.router-right-tabs {
+/* The head's tabs, browser style: the shown tab keeps the active background and its title;
+   in a crowded row the others shrink to their icons. */
+.right-tabs {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 2px;
+  min-width: 0;
+  overflow: hidden;
 }
-.router-right-tab {
-  width: var(--owl-toggle-size);
-  height: var(--owl-toggle-size);
+.right-tabs-list {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.right-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 180px;
+  min-width: 96px;
+  height: 30px;
   border-radius: var(--owl-radius-sm);
   color: var(--color-foreground);
+  transition: background 120ms ease;
+  -webkit-app-region: no-drag;
 }
-.router-right-tab[aria-pressed="true"] {
+.right-tab:hover {
+  background: var(--color-sidebar-hover);
+}
+.right-tab[data-active] {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 220px;
   background: var(--color-sidebar-active);
+}
+.right-tabs-list:has(.right-tab[data-icon-only]) .right-tab[data-active] {
+  width: 168px;
+}
+.right-tab[data-icon-only] {
+  flex: none;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+}
+.right-tab[data-drop] {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+.right-tab > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 8px;
+  font-size: var(--owl-text-sm);
+}
+.right-tab[data-icon-only] > button:first-child {
+  justify-content: center;
+  padding: 0;
+}
+.right-tab > button:first-child:active {
+  opacity: 0.7;
+}
+.right-tab-title {
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.right-tab[data-active] .right-tab-title {
+  font-weight: 600;
+}
+.right-tab-icon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+.right-tab-icon .owlto-owl-avatar {
+  width: 18px;
+  height: 18px;
+}
+.right-tab-alert {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--owl-browser-handoff);
+  box-shadow: 0 0 0 1.5px var(--color-sidebar);
+}
+/* The X shows on the shown tab and on hover, so a row of titles stays quiet. */
+.right-tab .right-tab-close {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  border-radius: var(--owl-radius-xs);
+  color: var(--color-muted-foreground);
+  opacity: 0;
+}
+.right-tab:hover .right-tab-close,
+.right-tab[data-active] .right-tab-close,
+.right-tab .right-tab-close:focus-visible {
+  opacity: 1;
+}
+.right-tabs-new {
+  flex: none;
+  border-radius: var(--owl-radius-sm);
+  color: var(--color-foreground);
+  -webkit-app-region: no-drag;
+}
+.right-tabs-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--owl-radius-sm);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-xs);
+  -webkit-app-region: no-drag;
+}
+.right-tabs-all:hover,
+.right-tabs-all[aria-expanded="true"] {
+  background: var(--color-sidebar-hover);
+}
+.right-tabs-all:active {
+  opacity: 0.7;
+}
+.right-all-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 260px;
+  max-height: 420px;
+  padding: 6px;
+}
+.right-all-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--owl-radius-sm);
+  background: var(--color-card-muted);
+  color: var(--color-muted-foreground);
+}
+.right-all-search:focus-within {
+  border-color: var(--owl-field-focus-border);
+  box-shadow: var(--owl-field-focus-shadow);
+}
+.right-all-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--color-foreground);
+  outline: none;
+}
+.right-all-tabs ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.right-all-tab {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-radius: var(--owl-radius-xs);
+}
+.right-all-tab[hidden] {
+  display: none;
+}
+.right-all-tab:hover {
+  background: var(--color-card-muted);
+}
+.right-all-tab[data-active] {
+  background: var(--color-sidebar-active);
+}
+.right-all-tab > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+}
+.right-all-tab .right-tab-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border-radius: var(--owl-radius-xs);
+  color: var(--color-muted-foreground);
+}
+.right-all-empty {
+  padding: 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-xs);
+}
+/* No tab open, or a new tab: every kind of tab as a plain button, down the middle. */
+.right-launcher {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+}
+.right-launcher > nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 196px;
+}
+.right-launcher-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--owl-radius-md);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
+  text-align: left;
+  transition: background 120ms ease;
+}
+.right-launcher-item:hover {
+  background: var(--color-sidebar-hover);
+}
+.right-launcher-item:active {
+  background: var(--color-sidebar-active);
+}
+.right-launcher-icon {
+  display: inline-flex;
+  flex: none;
+}
+.right-tab-state {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
 }
 .router-right-pane {
   display: flex;
@@ -751,6 +993,12 @@ html.pane-resizing * {
 }
 .router-sidebar-worker:hover .router-worker-avatar {
   --owl-avatar-ring: var(--color-sidebar-hover);
+}
+.right-tab .router-worker-avatar {
+  --owl-avatar-ring: var(--color-sidebar);
+}
+.right-tab[data-active] .router-worker-avatar {
+  --owl-avatar-ring: var(--color-sidebar-active);
 }
 .router-sidebar-worker[aria-current="true"] .router-worker-avatar {
   --owl-avatar-ring: var(--color-sidebar-active);

@@ -3,6 +3,7 @@ import type { SimulatorAnswer, SimulatorSnapshot } from '@owlto/sdk/shared/simul
 import { create } from 'zustand'
 import { UIError, uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
+import { revealRight } from '../router/right-reveal'
 import { useRouterStore } from '../router/store'
 
 /** The simulator panel's state as main last reported it; main owns the devices. */
@@ -27,7 +28,7 @@ export function watchSimulator(): () => void {
     const before = useSimulatorStore.getState().ask?.id ?? null
     useSimulatorStore.setState({ ...snapshot, loaded: true })
     if (snapshot.ask && snapshot.ask.id !== before)
-      useAppStore.getState().showRightPanel('simulator')
+      revealRight({ kind: 'list', panel: 'simulator' })
   }
   void window.owlto.simulator.snapshot().then((reply) => {
     if (reply.ok) apply(reply.value)

@@ -173,15 +173,20 @@ test('opening a file goes to the editor; a terminal opens its folder', async () 
   await assert.rejects(apps.openFile('cursor', '/repo/gone.ts'))
 })
 
-test('the file viewer tab is kept in the layout', () => {
+test('an open file is kept as a right sidebar tab', () => {
+  const file = {
+    kind: 'file',
+    target: { ref: 'notes.md', base: { kind: 'file', path: '/repo/README.md' } },
+    device: null
+  }
   const layout = layoutSettingsSchema.parse({
     sidebarWidth: null,
     rightWidth: null,
     panelWidth: null,
     projectsOpen: true,
-    rightPanel: 'files'
+    rightTabs: { tabs: [file], active: 0 }
   })
-  assert.equal(layout.rightPanel, 'files')
+  assert.deepEqual(layout.rightTabs.tabs, [file])
 })
 
 test('a file opened from a conversation keeps it as the place its links are looked up', () => {

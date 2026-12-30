@@ -35,6 +35,7 @@ import {
   type CardRetag,
   type CardRetagResult,
   type CardSave,
+  cardIdSchema,
   cardRefSchema,
   type NotesStorage,
   type NotesStorageSwitch
@@ -42,7 +43,13 @@ import {
 import { deviceIconSchema } from './device-icons.js'
 import { handoffItemSchema } from './devices.js'
 import type { FeedbackDiagnostics, FeedbackInput, FeedbackResult } from './feedback.js'
-import type { FilePreviewResult, FileRefsCheck, FileTarget, OpenFileIn } from './file-preview.js'
+import {
+  type FilePreviewResult,
+  type FileRefsCheck,
+  type FileTarget,
+  fileTargetSchema,
+  type OpenFileIn
+} from './file-preview.js'
 import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
 import {
   defaultMemorySettings,
@@ -366,6 +373,36 @@ export const rightPanelSchema = z.enum([
   'workflows'
 ])
 export type RightPanel = z.infer<typeof rightPanelSchema>
+/**
+ * One of the right sidebar's open tabs, as saved for the next launch. Browser pages are left
+ * out: main does not keep them across a restart.
+ */
+export const savedRightTabSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('list'), panel: rightPanelSchema }),
+  z.object({
+    kind: z.literal('worker'),
+    workerId: z.string().min(1).max(128),
+    /** The device that runs the worker: null is this Mac. */
+    device: deviceIdSchema.nullable()
+  }),
+  z.object({ kind: z.literal('note'), cardId: cardIdSchema }),
+  z.object({
+    kind: z.literal('file'),
+    target: fileTargetSchema,
+    /** The device the file is read from: null is this Mac. */
+    device: deviceIdSchema.nullable()
+  })
+])
+export type SavedRightTab = z.infer<typeof savedRightTabSchema>
+/** Past this many saved tabs, the oldest are not kept. */
+export const SAVED_RIGHT_TAB_LIMIT = 40
+/** The right sidebar's tabs, left to right, and which one shows. */
+export const rightTabsSchema = z.object({
+  tabs: z.array(savedRightTabSchema).max(SAVED_RIGHT_TAB_LIMIT),
+  /** Index into `tabs`, or null when no saved tab was showing. */
+  active: z.number().int().min(0).nullable()
+})
+export type RightTabs = z.infer<typeof rightTabsSchema>
 export const layoutSettingsSchema = z.object({
   sidebarWidth: paneWidthSchema,
   /** The right sidebar, shared by all its tabs; replaced per-tab widths, so older rows reset. */
@@ -373,8 +410,8 @@ export const layoutSettingsSchema = z.object({
   panelWidth: paneWidthSchema,
   /** Whether the right-hand sidebar is open; named for its first and once only content. */
   projectsOpen: z.boolean(),
-  /** Which list the right-hand sidebar shows; added later, so older rows show projects. */
-  rightPanel: rightPanelSchema.catch('projects'),
+  /** The right sidebar's open tabs; added later, so older rows open with none. */
+  rightTabs: rightTabsSchema.catch({ tabs: [], active: null }).default({ tabs: [], active: null }),
   /** The Notes page's layout; added later, so older rows show cards. */
   notesView: notesViewSchema.catch('cards').default('cards'),
   /**
@@ -434,7 +471,7 @@ export const defaultLayoutSettings: LayoutSettings = {
   rightWidth: null,
   panelWidth: null,
   projectsOpen: false,
-  rightPanel: 'projects',
+  rightTabs: { tabs: [], active: null },
   notesView: 'cards',
   threadDevices: null,
   channelGroups: {}

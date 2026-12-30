@@ -11,6 +11,7 @@ import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { UIError, uiFailure } from '../app/failures'
 import { useAppStore } from '../app/store'
+import { revealRight } from '../router/right-reveal'
 import { useRouterStore } from '../router/store'
 
 /** The browser's tabs as main last reported them; main owns the tabs and their pages. */
@@ -40,23 +41,22 @@ export function useWorkerTab(workerId: string): { tabId: string; needsYou: boole
   return found.tabId ? { tabId: found.tabId, needsYou: found.needsYou } : null
 }
 
-/** Opens the Browser panel on a tab, as when the user picks it from a worker. */
+/** Shows a browser tab in the right sidebar, as when the user picks it from a worker. */
 export function showBrowserTab(tabId: string): void {
   if (!useBrowserStore.getState().tabs.some((tab) => tab.id === tabId)) return
-  useAppStore.getState().showRightPanel('browser')
-  void browserActions.activate(tabId)
+  revealRight({ kind: 'web', tabId })
 }
 
 /**
  * Follows main's tabs for as long as the shell is mounted. A tab that starts waiting on the
- * user opens the Browser panel, so a hand-off or an ask never sits out of sight.
+ * user comes to the front of the right sidebar, so a hand-off or an ask never sits out of sight.
  */
 export function watchBrowser(): () => void {
   const apply = (snapshot: BrowserSnapshot) => {
     const before = new Set(useBrowserStore.getState().tabs.map(tabNeed).filter(Boolean))
     useBrowserStore.setState(snapshot)
-    if (snapshot.tabs.some((tab) => tabNeed(tab) && !before.has(tabNeed(tab))))
-      useAppStore.getState().showRightPanel('browser')
+    const waiting = snapshot.tabs.find((tab) => tabNeed(tab) && !before.has(tabNeed(tab)))
+    if (waiting) revealRight({ kind: 'web', tabId: waiting.id })
   }
   let useInitialSnapshot = true
   const unsubscribe = window.owlto.browser.onChanged((snapshot) => {

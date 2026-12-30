@@ -1,4 +1,4 @@
-/* The right sidebar's in-app browser: tabs, toolbar, who-drives line, and the page. */
+/* The right sidebar's in-app browser: toolbar, who-drives line, and the page. */
 .browser-pane {
   flex: 1;
   gap: 0;
@@ -6,81 +6,11 @@
   margin: 0 -8px -12px;
 }
 
-/* Tabs, editor style like the file viewer: the active one is a filled chip. */
-.browser-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  min-height: 40px;
-  padding: 0 8px 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--color-border);
-}
-.browser-tab {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex-shrink: 1;
-  min-width: 96px;
-  max-width: 200px;
-  height: 30px;
-  padding: 0 2px 0 6px;
-  border-radius: var(--owl-radius-sm);
-  color: var(--color-muted-foreground);
-  transition: background 120ms ease;
-}
-.browser-tab:hover {
-  background: var(--color-sidebar-hover);
-}
-.browser-tab[data-active] {
-  background: var(--color-sidebar-active);
-  color: var(--color-foreground);
-}
-.browser-tab > button:first-child {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-  font-size: var(--owl-text-sm);
-}
-.browser-tab > button:first-child:active {
-  opacity: 0.7;
-}
-.browser-tab > button:first-child > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.browser-tab .owlto-owl-avatar {
-  width: 18px;
-  height: 18px;
-}
+/* The person mark of a page the user opened, in its tab. */
 .browser-tab-user {
   flex: none;
   margin: 0 2px;
 }
-.browser-tab-alert {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--owl-browser-handoff);
-}
-.browser-tab .browser-tab-close {
-  width: 22px;
-  height: 22px;
-  margin-left: 2px;
-  color: inherit;
-}
-.browser-tabs .browser-tab-new {
-  flex: none;
-  width: 26px;
-  height: 26px;
-}
-
 .browser-toolbar {
   display: flex;
   align-items: center;

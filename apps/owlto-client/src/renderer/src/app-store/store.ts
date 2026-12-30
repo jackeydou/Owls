@@ -15,7 +15,7 @@ import type {
 } from '@owlto/sdk/shared/app-store'
 import { create } from 'zustand'
 import { UIError } from '../app/failures'
-import { useAppStore } from '../app/store'
+import { revealRight } from '../router/right-reveal'
 
 /** One project's App Store data as the panel last loaded it. */
 export type OverviewState =
@@ -135,7 +135,7 @@ export function watchAppStore(): () => void {
   })
   const offOpen = api().onOpen(({ projectId }) => {
     appStoreActions.pickProject(projectId)
-    useAppStore.getState().showRightPanel('appStore')
+    revealRight({ kind: 'list', panel: 'appStore' })
   })
   return () => {
     offChanged()

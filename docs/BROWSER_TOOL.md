@@ -3,7 +3,7 @@
 Workers on every agent get two Owlto tools: `browser` (`owlto_browser` on
 Codex), which drives a tab of Owlto's own browser by running a Playwright
 script, and `browser_handoff`, which hands that tab to the user for one step.
-The tab shows in the right sidebar's Browser panel (see
+Each page is its own tab in the right sidebar's tab row (see
 `docs/RFC_OWLTO_IN_APP_BROWSER.md`), where the user can watch it and take over. It is
 served like the other worker tools: Codex as a dynamic tool, Cursor through
 the local HTTP MCP server, and Claude Code through the SDK MCP server.
@@ -32,10 +32,9 @@ Input: `code`, the body of an async function, and optional `timeoutMs`
 
 - `page`: the worker's own Playwright `Page`. The same worker keeps the same
   tab between calls and across turns until it is closed or goes idle. Use
-  `await page.close()` to close it in Owlto when you finish with it. If Browser
-  is showing when its last page closes, it stays open with its empty state and
-  the New tab button. The button opens a page when the user clicks it. When
-  the user closes the last page from its tab, focus moves to New tab. The
+  `await page.close()` to close it in Owlto when you finish with it. Its tab
+  closes with it, and the sidebar shows the tab beside it. A page a worker opens
+  joins the tab row without coming to the front. The
   tool description and the shared Worker instructions both tell workers to
   close the pages they have finished with this way. They also tell workers to
   leave pages the user holds or asked to keep. Owlto cannot close a held page
@@ -60,7 +59,7 @@ the worker's next `browser` or `browser_handoff` reply lists their paths
 
 `browser_handoff` takes `reason` (one sentence, up to 300 characters) and
 optional `timeoutMs` (10 s to 60 min, default 15 min). It marks the worker's
-tab `handoff`: the panel opens on it with the amber "needs you" strip, the
+tab `handoff`: its sidebar tab comes to the front with the amber "needs you" strip, the
 worker's row in the thread says "Needs you", and Owlto sends a system
 notification and counts it on the dock badge while the app is not focused.
 The call returns when the user hands the tab back (with the tab's URL), closes

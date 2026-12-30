@@ -88,12 +88,13 @@ export type PanelWorker = {
 }
 
 /**
- * The open worker panel's worker. One on the device the window shows comes from the window's
+ * A worker tab's worker. One on the device the window shows comes from the window's
  * stores; one on another device from the fleet's threads, with its sessions loaded apart, so
  * opening it never moves the window.
  */
-export function usePanelWorker(): PanelWorker | null {
-  const target = useRouterStore((s) => (s.panel?.kind === 'worker' ? s.panel : null))
+export function usePanelWorker(
+  target: { workerId: string; device?: string | null } | null
+): PanelWorker | null {
   const viewed = useViewingStore((s) => s.deviceId)
   const { device, foreign } = panelDevice(target?.device, viewed)
   const workerId = target?.workerId ?? null
@@ -140,4 +141,17 @@ export function usePanelWorker(): PanelWorker | null {
     projectPath: (foreign ? fleetPath : ownPath) ?? session?.cwd ?? '',
     device
   }
+}
+
+/** A worker tab's worker, for its title and owl: from the window's stores or the fleet's. */
+export function useTabWorker(workerId: string, device: string | null): RouterWorker | undefined {
+  const viewed = useViewingStore((s) => s.deviceId)
+  const foreign = device !== viewed
+  const own = useRouterStore((s) =>
+    foreign ? undefined : s.workers.find((w) => w.id === workerId)
+  )
+  const fleet = useFleetStore((s) =>
+    foreign ? threadsOf(s, device)?.workers.find((w) => w.id === workerId) : undefined
+  )
+  return own ?? fleet
 }

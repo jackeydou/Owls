@@ -15,7 +15,7 @@ import type {
   Reply,
   ResizablePane,
   RespondRequest,
-  RightPanel,
+  RightTabs,
   Router,
   Session
 } from '@owlto/sdk/shared/app'
@@ -46,7 +46,6 @@ import { defaultThreadTitleSettings } from '@owlto/sdk/shared/thread-titles'
 import { defaultToolkitSettings } from '@owlto/sdk/shared/toolkit'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { create } from 'zustand'
-import { useCardsStore } from '../cards/store'
 import { backend, backendFor } from '../remote/backend'
 import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
@@ -242,8 +241,8 @@ type State = {
   toggleProjects(): void
   /** Opens the right-hand sidebar on whatever it shows, as when a worker opens there. */
   openRightSidebar(): void
-  /** Opens the right-hand sidebar on one of its lists. */
-  showRightPanel(panel: RightPanel): void
+  /** Saves the right-hand sidebar's open tabs for the next launch. */
+  saveRightTabs(rightTabs: RightTabs): void
   /** Lays out the Notes page as tiles or as rows, and remembers it. */
   setNotesView(view: NotesView): void
   /** Persists the devices the merged thread list and the map show: null for all. */
@@ -831,15 +830,10 @@ export const useAppStore = create<State>((set, get) => {
       set({ settings: { ...settings, layout } })
       void saveSettings({ ...settings, layout })
     },
-    showRightPanel: (rightPanel) => {
+    saveRightTabs: (rightTabs) => {
       const { settings, saveSettings } = get()
-      // A worker's conversation or a note covers the sidebar's lists, so showing a list closes it.
-      const router = useRouterStore.getState()
-      if (router.panel?.kind === 'worker') router.showPanel(null)
-      const cards = useCardsStore.getState()
-      if (cards.openCardId) cards.openCard(null)
-      if (settings.layout.projectsOpen && settings.layout.rightPanel === rightPanel) return
-      const layout = { ...settings.layout, projectsOpen: true, rightPanel }
+      if (JSON.stringify(settings.layout.rightTabs) === JSON.stringify(rightTabs)) return
+      const layout = { ...settings.layout, rightTabs }
       set({ settings: { ...settings, layout } })
       void saveSettings({ ...settings, layout })
     },
