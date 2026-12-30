@@ -1,14 +1,14 @@
+import type { Router } from '@owlto/sdk/shared/app'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { ArrowUpIcon, LoaderIcon, PaperclipIcon } from '@renderer/components/ui/icons'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useViewingRemote } from '../remote/viewing'
+import { useScopeDevice } from '../remote/device-scope'
 import { workerTitle } from './activity'
 import { DraftAttachmentChips, useDraftAttachments } from './DraftAttachments'
 import { workerDraftKey } from './drafts'
 import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDraft'
-import { useRouterStore } from './store'
 import { isBusy, WorkerPendingQueue } from './WorkerPendingQueue'
 
 /**
@@ -17,9 +17,16 @@ import { isBusy, WorkerPendingQueue } from './WorkerPendingQueue'
  * as Markdown source, which the worker reads as is. While the worker is busy the
  * message joins the queue above the input instead of reaching the running turn.
  */
-export function WorkerComposer({ worker }: { worker: RouterWorker }) {
+export function WorkerComposer({
+  worker,
+  router
+}: {
+  worker: RouterWorker
+  /** The thread that started the worker, from the device that runs it. */
+  router: Router | undefined
+}) {
   const { t } = useTranslation()
-  const router = useRouterStore((s) => s.routers.find((r) => r.id === worker.routerId))
+  const device = useScopeDevice()
   const draftKey = workerDraftKey(worker.id)
   const attachments = useDraftAttachments(draftKey)
   const draft = useRouterDraft({
@@ -27,11 +34,12 @@ export function WorkerComposer({ worker }: { worker: RouterWorker }) {
     projectId: worker.projectId,
     router,
     target: worker,
-    attachments
+    attachments,
+    device
   })
   const picker = useRef<HTMLInputElement>(null)
   // Files stay on this Mac; another device's workers cannot take them yet.
-  const remote = useViewingRemote()
+  const remote = device !== null
   if (worker.status === 'removed')
     return (
       <p className="worker-composer-note worker-composer-removed">{t('workerComposer.removed')}</p>

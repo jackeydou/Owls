@@ -22,7 +22,6 @@ import { type OverflowAction, OverflowBar } from '@renderer/components/ui/overfl
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAppStore } from '../app/store'
 import { showBrowserTab, useWorkerTab } from '../browser/store'
 import { SaveCardAction, SaveCardMenuItem } from '../cards/CardActions'
 import { canStop, type WorkerState, workerState, workerTitle } from './activity'
@@ -30,13 +29,14 @@ import { DiffCounts, DiffView } from './DiffView'
 import { diffStats, parseDiff } from './diff'
 import { useFollowScroll } from './follow-scroll'
 import { OpenInButton, OpenInMenuItems } from './OpenInButton'
+import type { PanelWorker } from './panel-worker'
 import { useRouterStore } from './store'
 import { WorkerComposer } from './WorkerComposer'
 import { WorkerConversation } from './WorkerConversation'
 import { WorkerGitHub } from './WorkerGitHub'
 import { WorkerModel } from './WorkerModel'
 import './worker-detail.css'
-import { useViewingRemote } from '../remote/viewing'
+import { useScopeForeign } from '../remote/device-scope'
 
 /** The bar's padding and gaps, the back button, and the least room the title and its change counts keep. */
 const HEADER_RESERVE = 14 + 8 + 32 + 200
@@ -69,16 +69,20 @@ function WorkerStateIcon({ worker }: { worker: RouterWorker }) {
     </Tooltip>
   )
 }
-export function WorkerDetail({ worker }: { worker: RouterWorker }) {
+export function WorkerDetail({
+  worker,
+  router,
+  session,
+  sessionState,
+  projectPath,
+  device
+}: PanelWorker) {
   const { t } = useTranslation()
-  const session = useAppStore((s) => s.sessions.find((x) => x.id === worker.sessionId))
-  // A workspace worker has no project; its session's folder shortens paths instead.
-  const projectPath = useAppStore(
-    (s) => s.projects.find((p) => p.id === worker.projectId)?.path ?? session?.cwd ?? ''
-  )
   const { stopWorker, removeWorker, showPanel, startForward } = useRouterStore()
   // Folders, notes, forwarding, and removing stay with the device that runs the worker.
-  const remote = useViewingRemote()
+  const remote = device !== null
+  // Pull request status follows the window's device; a worker of another one goes without.
+  const foreign = useScopeForeign()
   const openInApps = useRouterStore((s) => s.openInApps)
   const loadOpenInApps = useRouterStore((s) => s.loadOpenInApps)
   useEffect(() => {
@@ -135,11 +139,11 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           label={t('worker.stop')}
           tooltip={t('worker.stop')}
           icon={<StopIcon size={14} />}
-          onAction={() => stopWorker(worker.routerId, worker.id)}
+          onAction={() => stopWorker(worker.routerId, worker.id, device)}
         />
       ),
       menu: (
-        <MenuItem onSelect={() => void stopWorker(worker.routerId, worker.id)}>
+        <MenuItem onSelect={() => void stopWorker(worker.routerId, worker.id, device)}>
           <StopIcon size={14} />
           {t('worker.stop')}
         </MenuItem>
@@ -261,7 +265,7 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           className="worker-actions"
         />
       </header>
-      <WorkerGitHub worker={worker} />
+      {foreign ? null : <WorkerGitHub worker={worker} />}
       <div className="worker-body">
         <div
           className="router-panel-body"
@@ -272,6 +276,20 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           <div ref={follow.content}>
             {showChanges ? (
               <DiffView files={files} projectPath={projectPath} />
+            ) : sessionState !== 'ready' ? (
+              <p
+                className="router-panel-empty"
+                role={sessionState === 'failed' ? 'alert' : 'status'}
+              >
+                {sessionState === 'failed' ? (
+                  t('worker.loadFailed')
+                ) : (
+                  <>
+                    <LoaderIcon size={14} className="animate-spin" aria-hidden />
+                    {t('worker.loading')}
+                  </>
+                )}
+              </p>
             ) : (
               <WorkerConversation
                 worker={worker}
@@ -307,7 +325,7 @@ export function WorkerDetail({ worker }: { worker: RouterWorker }) {
           ) : null}
         </div>
       ) : null}
-      <WorkerComposer key={worker.id} worker={worker} />
+      <WorkerComposer key={worker.id} worker={worker} router={router} />
     </section>
   )
 }

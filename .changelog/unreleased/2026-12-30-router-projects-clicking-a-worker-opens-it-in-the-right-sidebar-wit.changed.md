@@ -1,0 +1,1 @@
+- Projects: clicking a worker opens it in the right sidebar without moving the main area, on this Mac or another device; workers started in a channel open that channel instead of General.

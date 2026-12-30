@@ -17,13 +17,21 @@ import { UIError, uiFailure } from '../app/failures'
 import { backend, backendFor } from '../remote/backend'
 import { viewingDevice } from '../remote/viewing'
 
+/** The device the window shows, or `device` (null is this Mac) when given. */
+const on = (device: string | null | undefined) =>
+  device === undefined ? backend() : backendFor(device)
+
 function unwrap<T>(reply: Reply<T>): T {
   if (!reply.ok) throw new UIError(reply.error)
   return reply.value
 }
 /** What the right-hand panel shows. Never persisted; a restart opens the conversation. */
 export type RouterPanel =
-  | { kind: 'worker'; workerId: string }
+  /**
+   * `device` is the device that runs the worker (null is this Mac), for a worker opened without
+   * moving the window to its device; left out, the worker is on the device the window shows.
+   */
+  | { kind: 'worker'; workerId: string; device?: string | null }
   | { kind: 'router'; routerId: string }
 /** Where a message goes besides the Router's model: one worker, or agents and named workers. */
 export type SendTarget =
@@ -108,7 +116,9 @@ type State = {
     cardIds?: string[],
     attachments?: Attachment[],
     /** The `@` chips in `text`, in order, so the thread shows them where they were typed. */
-    chips?: MentionChip[]
+    chips?: MentionChip[],
+    /** Sends on the device the window shows, or on this one (null is this Mac) when given. */
+    device?: string | null
   ): Promise<boolean>
   interrupt(routerId: string): Promise<void>
   /** Resolves true once the thread is archived or back in the sidebar. */
@@ -121,13 +131,14 @@ type State = {
   /** Deletes a channel of the device the window shows once the user confirmed it. */
   deleteChannel(routerId: string): Promise<boolean>
   resolveBatch(routerId: string, batchId: string, decision: 'retry' | 'ignore'): Promise<void>
-  stopWorker(routerId: string, workerId: string): Promise<void>
+  /** Runs on the device the window shows, or on `device` (null is this Mac) when given. */
+  stopWorker(routerId: string, workerId: string, device?: string | null): Promise<void>
   /** Marks a failed or blocked worker as handled; the row folding away shows that it worked. */
   /** Resolves on the device the window shows, or on `device` (null is this Mac) when given. */
   resolveWorker(routerId: string, workerId: string, device?: string | null): Promise<void>
   /** Sends a pending message now; the row leaving the queue shows that it went. */
-  steerPending(input: PendingMessageAction): Promise<void>
-  dropPending(input: PendingMessageAction): Promise<void>
+  steerPending(input: PendingMessageAction, device?: string | null): Promise<void>
+  dropPending(input: PendingMessageAction, device?: string | null): Promise<void>
   loadOpenInApps(): Promise<void>
   /** Resolves true once the app was asked to open the worker's folder. */
   openWorkerIn(input: OpenWorkerIn): Promise<boolean>
@@ -212,16 +223,18 @@ export const useRouterStore = create<State>((set, get) => {
         workers: workers.reduce(newer, state.workers)
       })),
     clearDevice: () =>
-      set({
+      set((state) => ({
         routers: [],
         workers: [],
         items: {},
         itemsLoaded: {},
         gitHub: {},
-        panel: null,
+        // A worker opened on its own device stays open; one on the device left behind closes.
+        panel:
+          state.panel?.kind === 'worker' && state.panel.device !== undefined ? state.panel : null,
         sending: false,
         error: null
-      }),
+      })),
     router: (router) => set((state) => ({ routers: newerThread(state.routers, router) })),
     removeThread: (routerId, workerIds) =>
       set((state) => {
@@ -314,12 +327,12 @@ export const useRouterStore = create<State>((set, get) => {
       set({ forwarding: null })
       return router
     },
-    send: async (routerId, text, to, cardIds = [], attachments = [], chips = []) => {
+    send: async (routerId, text, to, cardIds = [], attachments = [], chips = [], device) => {
       if (get().sending) return false
       set({ sending: true, error: null, queued: false })
       try {
         const result = unwrap(
-          await backend().sendRouter({
+          await on(device).sendRouter({
             routerId,
             commandId: crypto.randomUUID(),
             text,
@@ -415,18 +428,17 @@ export const useRouterStore = create<State>((set, get) => {
       })
       return opened === true
     },
-    stopWorker: async (routerId, workerId) => {
-      await action(() => backend().stopWorker({ routerId, workerId }))
+    stopWorker: async (routerId, workerId, device) => {
+      await action(() => on(device).stopWorker({ routerId, workerId }))
     },
     resolveWorker: async (routerId, workerId, device) => {
-      const target = device === undefined ? backend() : backendFor(device)
-      await action(() => target.resolveWorker({ routerId, workerId }))
+      await action(() => on(device).resolveWorker({ routerId, workerId }))
     },
-    steerPending: async (input) => {
-      await action(() => backend().steerPendingMessage(input))
+    steerPending: async (input, device) => {
+      await action(() => on(device).steerPendingMessage(input))
     },
-    dropPending: async (input) => {
-      await action(() => backend().dropPendingMessage(input))
+    dropPending: async (input, device) => {
+      await action(() => on(device).dropPendingMessage(input))
     },
     removeWorker: async (routerId, workerId) => {
       await action(() => window.owlto.removeWorker({ routerId, workerId }))

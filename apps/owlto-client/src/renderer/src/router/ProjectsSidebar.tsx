@@ -18,7 +18,6 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../app/store'
 import { useWorkspaceStore } from '../app/workspace'
 import { DeviceAvatar, useDeviceLook } from '../remote/device-look'
-import { viewingDevice } from '../remote/viewing'
 import { AddProjectMenu } from './AddProjectMenu'
 import { isWaitingOnUser, isWorking, projectHue, workerState, workerTitle } from './activity'
 import { ProjectIcon } from './ProjectIcon'
@@ -27,26 +26,15 @@ import { useRouterStore } from './store'
 import { WorkerAvatar } from './WorkerLink'
 import { WorkspaceIcon } from './WorkspaceIcon'
 
-/** Opens a worker on the device that runs it, switching the window there first. */
-async function openWorker(worker: RouterWorker, home: string, owner: string | null) {
-  const { viewDevice } = useAppStore.getState()
-  if (viewingDevice() !== owner) await viewDevice(owner)
-  const { view, showThread, focusProject } = useAppStore.getState()
-  // The conversation follows the worker; the map stays where it is.
-  if (view === 'chat') showThread(worker.routerId)
-  else focusProject(home)
-  useRouterStore.getState().showPanel({ kind: 'worker', workerId: worker.id })
+/**
+ * Opens a worker in the right sidebar from the device that runs it. The window stays where
+ * it is, on whichever device and thread it shows.
+ */
+function openWorker(worker: RouterWorker, owner: string | null) {
+  useRouterStore.getState().showPanel({ kind: 'worker', workerId: worker.id, device: owner })
 }
 
-function WorkerRow({
-  worker,
-  home,
-  owner
-}: {
-  worker: RouterWorker
-  home: string
-  owner: string | null
-}) {
+function WorkerRow({ worker, owner }: { worker: RouterWorker; owner: string | null }) {
   const { t } = useTranslation()
   const resolveWorker = useRouterStore((s) => s.resolveWorker)
   const current = useRouterStore(
@@ -69,7 +57,7 @@ function WorkerRow({
               state: t(`workerState.${workerState(worker)}`)
             })}
             aria-current={current || undefined}
-            onClick={() => void openWorker(worker, home, owner)}
+            onClick={() => openWorker(worker, owner)}
           >
             <WorkerAvatar worker={worker} />
             <span>{title}</span>
@@ -191,7 +179,7 @@ function HomeRow({
           aria-label={t('router.project.workers', { project: entry.name })}
         >
           {workers.slice(0, shown).map((worker) => (
-            <WorkerRow key={worker.id} worker={worker} home={entry.id} owner={group.owner} />
+            <WorkerRow key={worker.id} worker={worker} owner={group.owner} />
           ))}
           {workers.length > shown ? (
             <li>

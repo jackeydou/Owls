@@ -28,7 +28,7 @@ import { CodeView } from './CodeView'
 import { FileMarkdown } from './FileMarkdown'
 import { type FileTab, useFilesStore } from './store'
 import './files.css'
-import { useViewingRemote } from '../remote/viewing'
+import { DeviceScope, useScopeDevice } from '../remote/device-scope'
 
 const MARKDOWN = /\.(md|mdx|markdown)$/i
 
@@ -118,7 +118,7 @@ function FileMenu({
     if (apps === null) void loadOpenInApps()
   }, [apps, loadOpenInApps])
   // The file is on the other device, so this Mac's apps cannot open it.
-  const remote = useViewingRemote()
+  const remote = useScopeDevice() !== null
   const choices = remote ? [] : fileApps(apps ?? [])
   const open = (app: OpenInApp) => {
     if (app.kind === 'editor' && app.id !== settings.openInApp)
@@ -196,6 +196,7 @@ function Breadcrumb({ label }: { label: string }) {
 function FolderList({ preview }: { preview: FilePreview }) {
   const { t } = useTranslation()
   const openFile = useFilesStore((s) => s.openFile)
+  const device = useScopeDevice()
   if (preview.body.kind !== 'folder') return null
   const { entries, truncated } = preview.body
   if (!entries.length) return <p className="file-viewer-note">{t('files.emptyFolder')}</p>
@@ -207,7 +208,7 @@ function FolderList({ preview }: { preview: FilePreview }) {
             <button
               type="button"
               onClick={() =>
-                openFile({ ref: `${preview.path}/${entry.name}`, base: { kind: 'none' } })
+                openFile({ ref: `${preview.path}/${entry.name}`, base: { kind: 'none' } }, device)
               }
             >
               {entry.folder ? <FolderIcon size={15} /> : <FileIcon size={15} />}
@@ -388,7 +389,8 @@ export function FileViewerPane() {
   const activeId = useFilesStore((s) => s.activeId)
   const [sourceIds, setSourceIds] = useState<ReadonlySet<number>>(new Set())
   const tab = tabs.find((t) => t.id === activeId) ?? null
-  const remote = useViewingRemote()
+  // A file read from another device than this Mac can only be shown, not run or opened here.
+  const remote = tab !== null && tab.device !== null
 
   if (!tab)
     return (
@@ -414,41 +416,43 @@ export function FileViewerPane() {
       return changed
     })
   return (
-    <section className="router-right-pane file-viewer" aria-label={t('router.panel.files')}>
-      <FileTabs tabs={tabs} activeId={activeId} />
-      <div className="file-viewer-path">
-        <Breadcrumb label={preview?.label ?? tab.target.ref} />
-        {task ? (
-          <SegmentedControl
-            label={t('files.viewMode')}
-            value={source ? 'source' : 'preview'}
-            onValueChange={(mode) => setSource(mode === 'source')}
-            options={[
-              { value: 'preview', label: t('files.previewMode') },
-              { value: 'source', label: t('files.sourceMode') }
-            ]}
-          />
+    <DeviceScope value={tab.device}>
+      <section className="router-right-pane file-viewer" aria-label={t('router.panel.files')}>
+        <FileTabs tabs={tabs} activeId={activeId} />
+        <div className="file-viewer-path">
+          <Breadcrumb label={preview?.label ?? tab.target.ref} />
+          {task ? (
+            <SegmentedControl
+              label={t('files.viewMode')}
+              value={source ? 'source' : 'preview'}
+              onValueChange={(mode) => setSource(mode === 'source')}
+              options={[
+                { value: 'preview', label: t('files.previewMode') },
+                { value: 'source', label: t('files.sourceMode') }
+              ]}
+            />
+          ) : null}
+          {preview ? (
+            <FileMenu
+              preview={preview}
+              markdown={markdown}
+              source={source}
+              onToggleSource={() => setSource(!source)}
+            />
+          ) : null}
+        </div>
+        {preview?.taskPreview?.format === 'html' && remote && tooLarge === null ? (
+          <p className="file-viewer-note">{t('files.previewRemote')}</p>
         ) : null}
-        {preview ? (
-          <FileMenu
-            preview={preview}
-            markdown={markdown}
-            source={source}
-            onToggleSource={() => setSource(!source)}
-          />
+        {tooLarge !== null ? (
+          <p className="file-viewer-note" role="status">
+            {t('files.previewTooLarge', { size: formatSize(tooLarge) })}
+          </p>
         ) : null}
-      </div>
-      {preview?.taskPreview?.format === 'html' && remote && tooLarge === null ? (
-        <p className="file-viewer-note">{t('files.previewRemote')}</p>
-      ) : null}
-      {tooLarge !== null ? (
-        <p className="file-viewer-note" role="status">
-          {t('files.previewTooLarge', { size: formatSize(tooLarge) })}
-        </p>
-      ) : null}
-      <div className="file-viewer-body" role="tabpanel" aria-busy={tab.loading || undefined}>
-        <TabBody key={tab.id} tab={tab} source={source} task={task} />
-      </div>
-    </section>
+        <div className="file-viewer-body" role="tabpanel" aria-busy={tab.loading || undefined}>
+          <TabBody key={tab.id} tab={tab} source={source} task={task} />
+        </div>
+      </section>
+    </DeviceScope>
   )
 }
