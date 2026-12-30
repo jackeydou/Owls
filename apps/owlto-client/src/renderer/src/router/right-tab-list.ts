@@ -85,6 +85,8 @@ export const TAB_ROW = {
   minTitled: 96,
   /** The shown tab in a crowded row. */
   active: 168,
+  /** The widest the shown tab gets while every tab shows its title (`.right-tab[data-active]`). */
+  activeTitled: 220,
   /** A tab shown as its icon only. */
   icon: 32,
   gap: 2,
@@ -104,8 +106,13 @@ export function fitTabs(
 ): { titled: boolean; visible: { from: number; to: number }; menu: boolean } {
   const all = { from: 0, to: count }
   const plus = TAB_ROW.button + TAB_ROW.gap
-  if (count * (TAB_ROW.minTitled + TAB_ROW.gap) + plus <= width)
-    return { titled: true, visible: all, menu: false }
+  // The shown tab sizes to its title up to `activeTitled` and the rest never shrink below
+  // `minTitled`, so reserve both or the last tab slides under the new-tab button.
+  const titledWidth =
+    activeIndex < 0
+      ? count * (TAB_ROW.minTitled + TAB_ROW.gap)
+      : (count - 1) * (TAB_ROW.minTitled + TAB_ROW.gap) + TAB_ROW.activeTitled + TAB_ROW.gap
+  if (titledWidth + plus <= width) return { titled: true, visible: all, menu: false }
   const others = count - (activeIndex < 0 ? 0 : 1)
   const shown = activeIndex < 0 ? 0 : TAB_ROW.active + TAB_ROW.gap
   if (shown + others * (TAB_ROW.icon + TAB_ROW.gap) + plus <= width)
