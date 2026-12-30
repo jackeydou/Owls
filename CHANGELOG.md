@@ -29,6 +29,8 @@ development history is intentionally not carried forward.
 
 - Workflows: scripts can ask Claude Code, Codex, Grok Build or Antigravity with claude(), codex(), grok() and antigravity(), passing a prompt and an optional output schema, and use the answer in their next steps. (#425)
 
+- Projects: clicking a worker opens it in the right sidebar without moving the main area, on this Mac or another device; workers started in a channel open that channel instead of General. (#429)
+
 ### Fixes
 
 - Worker panel: sending a message no longer unfolds earlier messages or moves the report. (#428)
