@@ -56,6 +56,10 @@ test('notes layout and channel group folds use safe defaults and drop invalid va
   assert.equal(layoutSettingsSchema.parse({ ...base, notesView: 'list' }).notesView, 'list')
   assert.equal(layoutSettingsSchema.parse({ ...base, notesView: 'board' }).notesView, 'cards')
 
+  assert.equal(defaults.mapInput, 'trackpad')
+  assert.equal(layoutSettingsSchema.parse({ ...base, mapInput: 'mouse' }).mapInput, 'mouse')
+  assert.equal(layoutSettingsSchema.parse({ ...base, mapInput: 'pen' }).mapInput, 'trackpad')
+
   assert.deepEqual(defaults.channelGroups, {})
   const groups = { dv_0123abcd: true, dv_89abcdef: false }
   assert.deepEqual(
