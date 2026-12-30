@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 import { memoryRecords } from '../fixtures/memory-records.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   CodexRouterServer,
   DreamingRunner,
@@ -16,13 +15,29 @@ const {
   looksSecret,
   renderInjection,
   renderMarkdown
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
 const PROJECTS = [
   { id: 'p1', name: 'Owlto', path: '/tmp/owlto' },
   { id: 'p2', name: 'Reports', path: '/tmp/reports' }
 ]
 const NOW = new Date('2026-11-08T12:00:00.000Z')
+const stageOf = (memories, categories, runId = 'mr_1') =>
+  new DreamingStage(memories, categories, { runId, threadId: 't1', projects: PROJECTS, now: NOW })
+const fakeTimers = () => {
+  const timers = []
+  return {
+    timers,
+    setTimer: (run, ms) => {
+      const timer = { run, ms, cleared: false }
+      timers.push(timer)
+      return timer
+    },
+    clearTimer: (timer) => {
+      timer.cleared = true
+    }
+  }
+}
 
 function settingsOf(overrides = {}) {
   return {
@@ -150,12 +165,7 @@ test('merging categories moves memories and leaves a pointer; removing deletes t
     [['invest', 2]]
   )
   // A late Dreaming write that still names the merged category follows the pointer.
-  const stage = new DreamingStage(records.memories(), records.categories(), {
-    runId: 'mr_1',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const stage = stageOf(records.memories(), records.categories())
   const [result] = stage.stage([
     { op: 'add', store: 'personal', category: money, text: 'Prefers index funds', sources: [] }
   ])
@@ -172,12 +182,7 @@ test('the Dreaming stage refuses what the RFC rules out and explains why', () =>
     text: 'Works at a startup',
     scope: { store: 'personal', categoryId: work }
   })
-  const stage = new DreamingStage(records.memories(), records.categories(), {
-    runId: 'mr_1',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const stage = stageOf(records.memories(), records.categories())
   const results = stage.stage([
     { op: 'archive', id: owned.id, reason: 'old' },
     { op: 'create_category', name: 'WORK', description: 'dup' },
@@ -242,12 +247,7 @@ test('the category limit holds, and supersede archives the old fact for the new 
       }
     ]
   })
-  const stage = new DreamingStage(records.memories(), records.categories(), {
-    runId: 'mr_1',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const stage = stageOf(records.memories(), records.categories())
   const results = stage.stage([
     { op: 'create_category', name: 'travel', description: 'Trips' },
     {
@@ -265,12 +265,7 @@ test('the category limit holds, and supersede archives the old fact for the new 
     ['category_limit', 'ok', 'ok']
   )
   // A category created in a run and left empty is not saved.
-  const empty = new DreamingStage([], [], {
-    runId: 'mr_2',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const empty = stageOf([], [], 'mr_2')
   empty.stage([{ op: 'create_category', name: 'style', description: 'Reply style' }])
   assert.deepEqual(empty.writes(), [])
   const summary = stage.summary()
@@ -550,35 +545,36 @@ test("Dreaming reads what the user wrote in a worker's panel, and not the thread
   assert.equal(records.cursor('t1').eventSeq, 3)
 })
 
-test('the runner names the thread it is dreaming over only while the run goes', async () => {
+test('dreaming tracks activeThreadId, runs one thread on request, and recovers after empty runs', async () => {
   const seen = []
   let runner
   const engine = scriptedEngine(async () => {
     seen.push(runner.activeThreadId)
   })
-  const items = { t1: [item('u1', 'user', 'I like tea', 3, 0)] }
-  ;({ runner } = dreamingSetup({ engine: engine.factory, items }))
-  assert.equal(runner.activeThreadId, null)
-  await runner.runNow()
-  assert.deepEqual(seen, ['t1'])
-  assert.equal(runner.activeThreadId, null)
-})
-
-test('dreaming over one thread on request waits for its run and skips a read thread', async () => {
-  const engine = scriptedEngine(async () => {})
   const items = {
-    t1: [item('u1', 'user', 'I like tea', 3, 0)],
+    t1: [],
     t2: [item('u2', 'user', 'still running', 4, 0)]
   }
-  const { runner } = dreamingSetup({ engine: engine.factory, items })
+  ;({ runner } = dreamingSetup({ engine: engine.factory, items }))
+  assert.equal(runner.activeThreadId, null)
+  // Run now with nothing to read leaves the queue ready for later runs.
+  await runner.runNow()
+  assert.equal(engine.runs.length, 0)
+  items.t1.push(item('u1', 'user', 'I like tea', 3, 0))
   const run = await runner.dreamThread('t1')
   assert.equal(run?.threadId, 't1')
   assert.equal(run?.status, 'completed')
+  assert.deepEqual(seen, ['t1'])
+  assert.equal(runner.activeThreadId, null)
   assert.equal(engine.runs.length, 1)
   assert.equal(await runner.dreamThread('t1'), null)
   assert.equal(engine.runs.length, 1)
   await assert.rejects(runner.dreamThread('t2'), /still working/)
   await assert.rejects(runner.dreamThread('missing'), /does not exist/)
+  items.t1.push(item('u3', 'user', 'And green tea most', 4, 1))
+  runner.schedule('t1')
+  await runner.runNow()
+  assert.equal(engine.runs.length, 2)
 })
 
 test('a failed or disconnected run keeps the cursor and discards what it staged', async () => {
@@ -637,20 +633,6 @@ test('a long thread is read in slices that never split one save', async () => {
   assert.equal(lastIndex % 2, 1)
 })
 
-test('a Run now with nothing to read leaves the queue able to start later runs', async () => {
-  const engine = scriptedEngine(async () => {})
-  const items = { t1: [] }
-  const { runner } = dreamingSetup({ engine: engine.factory, items })
-  await runner.runNow()
-  items.t1.push(item('u1', 'user', 'I like tea', 3, 0))
-  await runner.runNow()
-  assert.equal(engine.runs.length, 1)
-  items.t1.push(item('u2', 'user', 'And green tea most', 4, 1))
-  runner.schedule('t1')
-  await runner.runNow()
-  assert.equal(engine.runs.length, 2)
-})
-
 test('turning learning off stops threads already queued', async () => {
   let setSettings = () => {}
   const engine = scriptedEngine(async () => setSettings({ memory: { learn: false } }))
@@ -669,22 +651,12 @@ test('turning learning off stops threads already queued', async () => {
 test('a rejected stage op changes nothing, even after a check it passed', () => {
   const { service, records } = setup()
   const work = category(service, 'work')
-  const seed = new DreamingStage([], records.categories(), {
-    runId: 'mr_0',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const seed = stageOf([], records.categories(), 'mr_0')
   const [{ id }] = seed.stage([
     { op: 'add', store: 'personal', category: work, text: 'Works at Acme', sources: [] }
   ])
   records.commit({ mode: 'each', writes: seed.writes() })
-  const stage = new DreamingStage(records.memories(), records.categories(), {
-    runId: 'mr_1',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const stage = stageOf(records.memories(), records.categories())
   const [rejected] = stage.stage([{ op: 'update', id, text: 'Works at Globex', category: 'nope' }])
   assert.equal(rejected.error, 'category_not_found')
   assert.deepEqual(stage.writes(), [])
@@ -706,12 +678,7 @@ test('a Dreaming commit follows a category merged mid-run and refuses one remove
   const money = category(service, 'money')
   const invest = category(service, 'invest')
   const sport = category(service, 'sport')
-  const stage = new DreamingStage(records.memories(), records.categories(), {
-    runId: 'mr_1',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const stage = stageOf(records.memories(), records.categories())
   const [merged, removed] = stage.stage([
     { op: 'add', store: 'personal', category: money, text: 'Prefers index funds', sources: [] },
     { op: 'add', store: 'personal', category: sport, text: 'Runs on Sundays', sources: [] }
@@ -732,7 +699,7 @@ test('a Dreaming commit follows a category merged mid-run and refuses one remove
 })
 
 test('idle and startup triggers schedule threads without busy workers', () => {
-  const timers = []
+  const { timers, setTimer, clearTimer } = fakeTimers()
   const scheduled = []
   const threads = [
     { id: 't1', status: 'idle' },
@@ -745,14 +712,8 @@ test('idle and startup triggers schedule threads without busy workers', () => {
     threads: () => threads,
     workers: () => workers,
     schedule: (id) => scheduled.push(id),
-    setTimer: (run, ms) => {
-      const timer = { run, ms, cleared: false }
-      timers.push(timer)
-      return timer
-    },
-    clearTimer: (timer) => {
-      timer.cleared = true
-    }
+    setTimer,
+    clearTimer
   })
   timers[0].run()
   assert.deepEqual(scheduled, ['t1'])
@@ -947,21 +908,15 @@ test('the sweep archives expired memories and removes old tombstones', () => {
 })
 
 test('the sweeper runs soon after startup, then daily, until closed', () => {
-  const timers = []
+  const { timers, setTimer, clearTimer } = fakeTimers()
   let sweeps = 0
   const sweeper = new MemorySweeper({
     sweep: () => {
       sweeps++
       if (sweeps === 1) throw new Error('database closed')
     },
-    setTimer: (run, ms) => {
-      const timer = { run, ms, cleared: false }
-      timers.push(timer)
-      return timer
-    },
-    clearTimer: (timer) => {
-      timer.cleared = true
-    }
+    setTimer,
+    clearTimer
   })
   assert.equal(timers[0].ms, 10 * 1000)
   // A failed sweep still schedules the next one.
@@ -976,12 +931,7 @@ test('the sweeper runs soon after startup, then daily, until closed', () => {
 test('Dreaming merges an agent category into another and leaves user ones alone', () => {
   const { service, records } = setup()
   const invest = category(service, 'investing')
-  const stage0 = new DreamingStage([], records.categories(), {
-    runId: 'mr_0',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const stage0 = stageOf([], records.categories(), 'mr_0')
   stage0.stage([
     { op: 'create_category', name: 'stocks', description: 'Stock picks' },
     { op: 'create_category', name: 'notes', description: 'Notes' },
@@ -1000,12 +950,7 @@ test('Dreaming merges an agent category into another and leaves user ones alone'
     text: 'Writes notes in Markdown'
   })
   const stocks = byName('stocks')
-  const stage = new DreamingStage(records.memories(), records.categories(), {
-    runId: 'mr_1',
-    threadId: 't1',
-    projects: PROJECTS,
-    now: NOW
-  })
+  const stage = stageOf(records.memories(), records.categories())
   const results = stage.stage([
     { op: 'merge_category', from: 'investing', into: 'stocks' },
     { op: 'merge_category', from: 'notes', into: 'investing' },
