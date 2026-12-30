@@ -31,6 +31,8 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+- Worker panel: sending a message no longer unfolds earlier messages or moves the report. (#428)
+
 ## 2026.12.2900-beta.2
 
 ### Highlights
