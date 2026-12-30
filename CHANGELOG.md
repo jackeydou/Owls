@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.3000-beta.2
+
+### Highlights
+
+- Right sidebar: with many tabs open, the last tab stays clear of the + button so it can still be closed.
+
+### Changes
+
+### Fixes
+
+- Right sidebar: with many tabs open, the last tab no longer slides under the + button where it couldn't be closed. (#439)
+
+- Model tiers: a dragged row now stays where it is dropped instead of jumping back first. (#438)
+
 ## 2026.12.3000-beta.1
 
 ### Highlights
