@@ -144,8 +144,16 @@
   align-items: center;
   gap: 4px;
 }
-.workflow-detail-title h2 {
+/* The back arrow's stroke lines up with the text below; the button's hover area hangs left. */
+.workflow-detail-title > button:first-child {
+  width: 28px;
+  margin-inline-start: -8px;
+  padding: 0;
+}
+.workflows-pane > .workflow-detail-title h2 {
   flex: 1;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-sm);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
