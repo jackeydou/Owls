@@ -18,7 +18,7 @@ import {
 } from '@renderer/components/ui/icons'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@renderer/components/ui/menu'
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMinuteClock, useRelativeTime } from '../app/relative-time'
 import { CodeView } from '../files/CodeView'
@@ -243,6 +243,36 @@ function RunButton({
   )
 }
 
+/** The description, cut to two lines; a click shows the rest when there is more. */
+function Description({ text }: { text: string }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const [long, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node || open) return
+    const measure = () => setLong(node.scrollHeight > node.clientHeight + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [open, text])
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="workflow-detail-description"
+      data-open={open || undefined}
+      data-long={long || undefined}
+      aria-expanded={long || open ? open : undefined}
+      disabled={!long && !open}
+      onClick={() => setOpen(!open)}
+    >
+      {text}
+    </button>
+  )
+}
+
 function Detail({ detail, now }: { detail: WorkflowDetail; now: number }) {
   const { t } = useTranslation()
   const relative = useRelativeTime()
@@ -262,9 +292,7 @@ function Detail({ detail, now }: { detail: WorkflowDetail; now: number }) {
           <span>{t('workflows.version', { version: detail.version })}</span>
           <span>{t('workflows.updated', { time: relative(detail.updatedAt, now) })}</span>
         </span>
-        {detail.description ? (
-          <p className="workflow-detail-description">{detail.description}</p>
-        ) : null}
+        {detail.description ? <Description text={detail.description} /> : null}
         <div className="workflow-detail-bar">
           <SegmentedControl
             label={t('workflows.view')}

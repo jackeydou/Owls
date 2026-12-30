@@ -1,1 +1,1 @@
-- Owlto Workflow: list rows line up on one left edge. (#430)
+- Owlto Workflow: list rows line up on one left edge, and a long description in a workflow's detail shows two lines until clicked. (#430)

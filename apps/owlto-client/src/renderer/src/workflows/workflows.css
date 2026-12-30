@@ -158,9 +158,29 @@
   padding: 2px 8px 10px;
 }
 .workflow-detail-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--color-muted-foreground);
   font-size: var(--owl-text-xs);
   line-height: var(--owl-leading-normal);
+  text-align: start;
+  white-space: pre-wrap;
+}
+.workflow-detail-description[data-long] {
+  cursor: pointer;
+}
+.workflow-detail-description[data-long]:hover {
+  color: var(--color-foreground);
+}
+.workflow-detail-description[data-open] {
+  display: block;
+  cursor: pointer;
+}
+.workflow-detail-description:disabled {
+  cursor: text;
+  user-select: text;
 }
 .workflow-detail-bar {
   display: flex;
