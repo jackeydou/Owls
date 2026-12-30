@@ -1,0 +1,1 @@
+- Worker panel: sending a message no longer unfolds earlier messages or moves the report. (#428)

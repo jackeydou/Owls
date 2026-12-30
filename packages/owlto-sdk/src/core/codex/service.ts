@@ -784,7 +784,12 @@ export class CodexService {
     const text =
       session.items.findLast((i) => i.kind === 'assistant' && (!turnId || i.turnId === turnId))
         ?.text ?? ''
-    this.profiles.settled(session.id, { status, structured: null, text })
+    this.profiles.settled(session.id, {
+      status,
+      structured: null,
+      text,
+      lastItemId: session.items.at(-1)?.id ?? null
+    })
   }
   private validateSelection(model: string | null, effort: Session['effort']): void {
     if (!model && effort)

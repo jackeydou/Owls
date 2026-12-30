@@ -152,7 +152,8 @@ test('a message the user sends to a worker reports back to the Router like any t
   })
   assert.equal(sent.at(-1).text, 'Add a badge')
   assert.equal(engine.runs.length, 2, 'the message itself starts no batch')
-  service.settled(worker.sessionId, report('Added a badge.'))
+  service.settled(worker.sessionId, { ...report('Added a badge.'), lastItemId: 'item-9' })
+  assert.equal(service.snapshot().workers[0].reportedThrough, 'item-9')
   await waitFor(() => engine.runs.length === 3, 'report batch')
   assert.match(engine.runs[2].text, /· to w_[0-9a-f]+\nAdd a badge/)
   assert.match(

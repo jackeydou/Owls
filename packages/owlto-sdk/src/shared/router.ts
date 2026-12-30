@@ -232,6 +232,11 @@ export const workerSchema = z.object({
   pullRequest: workerPullRequestLinkSchema.nullable(),
   report: workerReportSchema.nullable(),
   /**
+   * The worker session's last item when `report` came in. The worker panel folds everything
+   * up to it behind the report, so a later turn does not unfold it. Missing on older workers.
+   */
+  reportedThrough: z.string().nullable().optional(),
+  /**
    * Every preview the worker reported, final or progress, checked when it came in and
    * newest last, one per file. The viewer finds previews here, so a later report does
    * not break the link to an earlier one while the thread exists.

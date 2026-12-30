@@ -12,6 +12,7 @@ import { FileBaseContext } from '../files/FileLink'
 import { isWorking, openRequests } from './activity'
 import { WorkerArtifacts } from './WorkerArtifacts'
 import { WorkerUserMessage } from './WorkerUserMessage'
+import { splitAtReport } from './worker-fold'
 
 /** A worker's final message is its JSON report; this reads it back so it is never shown raw. */
 function itemReport(item: SessionItem): WorkerReport | null {
@@ -94,7 +95,7 @@ function WorkingIndicator({ provider, agent }: { provider: AgentProvider; agent:
 
 /**
  * The worker's whole run as one conversation. Once it has reported, the report leads and
- * everything before it folds away until the user opens it.
+ * everything before it folds away until the user opens it, also while a later turn runs.
  */
 export function WorkerConversation({
   worker,
@@ -116,18 +117,12 @@ export function WorkerConversation({
   )
   if (!session) return <p className="router-panel-empty">{t('worker.notStarted')}</p>
   const agent = t(`agent.${session.provider}`)
-  const settled = worker.report !== null && ['reported', 'idle'].includes(worker.status)
-  // The report is the last JSON report message, or, when the agent returned it as structured
-  // output instead of text, it follows the whole run.
-  let reportIndex = -1
-  if (settled)
-    for (let i = session.items.length - 1; i >= 0 && reportIndex < 0; i--)
-      if (itemReport(session.items[i])) reportIndex = i
-  const before = settled
-    ? session.items.slice(0, reportIndex < 0 ? session.items.length : reportIndex)
-    : session.items
-  const after = settled && reportIndex >= 0 ? session.items.slice(reportIndex + 1) : []
-  const folded = settled ? before.filter(isShown).length : 0
+  const { report, before, reportItem, after } = splitAtReport(
+    worker,
+    session.items,
+    (item) => itemReport(item) !== null
+  )
+  const folded = before.filter(isShown).length
   const renderItem = (item: SessionItem) => {
     if (item.kind === 'user')
       return item.author === 'user' ? (
@@ -135,13 +130,13 @@ export function WorkerConversation({
       ) : (
         <RouterMessage key={item.id} text={item.text} />
       )
-    const report = itemReport(item)
-    if (report)
+    const itemAsReport = itemReport(item)
+    if (itemAsReport)
       return (
         <ReportMessage
           key={item.id}
           id={item.id}
-          report={report}
+          report={itemAsReport}
           agent={agent}
           provider={session.provider}
           projectPath={projectPath}
@@ -169,11 +164,11 @@ export function WorkerConversation({
             </span>
           </button>
         ) : null}
-        {!settled || expanded ? before.map(renderItem) : null}
-        {settled && worker.report ? (
+        {expanded ? before.map(renderItem) : null}
+        {report ? (
           <ReportMessage
-            id={reportIndex >= 0 ? session.items[reportIndex].id : `${worker.id}:report`}
-            report={worker.report}
+            id={reportItem?.id ?? `${worker.id}:report`}
+            report={report}
             agent={agent}
             provider={session.provider}
             projectPath={projectPath}

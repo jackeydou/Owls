@@ -465,7 +465,8 @@ export class AcpAgentService {
       this.profiles?.settled(session.id, {
         status: outcome,
         structured: null,
-        text: outcome === 'completed' ? runtime.view.lastText : ''
+        text: outcome === 'completed' ? runtime.view.lastText : '',
+        lastItemId: session.items.at(-1)?.id ?? null
       })
   }
   private notification(session: Session, runtime: Runtime, method: string, params: unknown): void {
