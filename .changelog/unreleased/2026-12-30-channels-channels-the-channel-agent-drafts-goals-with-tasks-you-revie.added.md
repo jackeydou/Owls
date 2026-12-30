@@ -1,0 +1,1 @@
+- Channels: the channel agent drafts goals with tasks, you review and start them, and it follows up on its own; goals show beside the channel or as a card that folds into the top bar. (#435)
