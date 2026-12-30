@@ -97,6 +97,8 @@ export {
   lookupPullRequests,
   parseGitHubRemote
 } from '@owlto/sdk/core/github/pull-requests.js'
+export { renderGoals } from '@owlto/sdk/core/goals/render.js'
+export { GoalError, GoalService } from '@owlto/sdk/core/goals/service.js'
 export { DreamingRunner } from '@owlto/sdk/core/memory/dreaming.js'
 export { DREAMING_INSTRUCTIONS } from '@owlto/sdk/core/memory/prompt.js'
 export { liveCategory } from '@owlto/sdk/core/memory/records.js'
@@ -247,6 +249,7 @@ export {
   nestedFileBase,
   parseFileRef
 } from '@owlto/sdk/shared/file-preview.js'
+export { goalNeedsUser, nextGoalCheck, sortGoals } from '@owlto/sdk/shared/goals.js'
 export { mapAsks } from '@owlto/sdk/shared/map-asks.js'
 export {
   isMiniappHotkey,

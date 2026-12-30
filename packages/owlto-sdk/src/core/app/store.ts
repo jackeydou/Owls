@@ -20,6 +20,7 @@ import {
 } from '../../shared/app.js'
 import { defaultDeviceSettings } from '../../shared/assistant.js'
 import { defaultBrowserSettings } from '../../shared/browser-panel.js'
+import { DEFAULT_GOAL_CHECK_MINUTES } from '../../shared/goals.js'
 import { defaultMemorySettings } from '../../shared/memory.js'
 import { defaultMiniappSettings } from '../../shared/miniapps.js'
 import { defaultProfile } from '../../shared/profile.js'
@@ -76,6 +77,7 @@ export class OwltoStore {
           updateChannel: null,
           pullRequestFollowUps: true,
           requestNotifications: true,
+          goalCheckMinutes: DEFAULT_GOAL_CHECK_MINUTES,
           usageData: true,
           workspacePath: null,
           appsPath: null,

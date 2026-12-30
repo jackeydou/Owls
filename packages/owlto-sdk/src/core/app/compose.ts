@@ -32,6 +32,8 @@ import { cursorAgent } from '../cursor/agent.js'
 import { GitHubAuth } from '../github/auth.js'
 import { fetchGitHubAvatar } from '../github/avatar.js'
 import { FeedbackSender } from '../github/feedback.js'
+import { GoalService } from '../goals/service.js'
+import { GoalStore } from '../goals/store.js'
 import { DreamingRunner } from '../memory/dreaming.js'
 import { MemoryService } from '../memory/service.js'
 import { MemoryStore } from '../memory/store.js'
@@ -204,6 +206,7 @@ export function createOwltoCore(platform: CorePlatform) {
   }
   const memoryChanged = () => platform.send('owlto:memory-changed')
   const automationsChanged = () => platform.send('owlto:automations-changed')
+  const goalsChanged = (channelId: string) => platform.send('owlto:goals-changed', channelId)
   const cardsChanged = () => platform.send('owlto:cards-changed')
 
   mkdirSync(platform.dataRoot, { recursive: true })
@@ -326,6 +329,17 @@ export function createOwltoCore(platform: CorePlatform) {
     automations
   )
   router = threads
+  const goals = new GoalService({
+    records: new GoalStore(store),
+    // With the switch off, goals stay but nothing wakes the agent for them.
+    wake: (goal, reason, text) => {
+      if (store.settings().features.goals) threads.wakeGoal(goal, reason, text)
+    },
+    changed: goalsChanged,
+    checkMinutes: () => store.settings().goalCheckMinutes
+  })
+  threads.attachGoals(goals)
+  host.attachGoals(goals)
   // A Mac that listed threads keeps them in Threads; saving drops the old mode from settings.
   const legacyMode = store.legacyThreadMode()
   if (legacyMode === false) threads.markThreadsManual()
@@ -690,6 +704,7 @@ export function createOwltoCore(platform: CorePlatform) {
           if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
             peerService.settingsChanged()
           if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
+          if (saved.goalCheckMinutes !== previous.goalCheckMinutes) goals.intervalChanged()
           if (saved.features.hideThreads !== previous.features.hideThreads)
             emit({
               type: 'conversation-mode',
@@ -725,6 +740,7 @@ export function createOwltoCore(platform: CorePlatform) {
       const recovered = threads.recovered.then(() => {
         inboxRouter.start()
         automations.start()
+        goals.start()
         watcher.start()
         workflows?.start()
       })
@@ -735,6 +751,7 @@ export function createOwltoCore(platform: CorePlatform) {
       peerService.close()
       remoteService.close()
       inboxRouter.close()
+      goals.close()
       if (workflowsTimer) clearTimeout(workflowsTimer)
       workflows?.close()
       host.close()

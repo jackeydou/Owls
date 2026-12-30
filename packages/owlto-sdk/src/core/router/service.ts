@@ -20,6 +20,7 @@ import { type AttachedCard, attachedCardSchema, type Card } from '../../shared/c
 import { channelsOf } from '../../shared/conversation.js'
 import type { TaskPreview } from '../../shared/file-preview.js'
 import type { AgentPullRequest } from '../../shared/github.js'
+import type { Goal } from '../../shared/goals.js'
 import type { ProjectGitRefs } from '../../shared/projects.js'
 import type {
   ArchiveThread,
@@ -70,6 +71,14 @@ import {
   type SaveNoteInput,
   workerNoteTools
 } from '../cards/tools.js'
+import { renderGoals } from '../goals/render.js'
+import {
+  type GoalCaller,
+  GoalError,
+  type GoalService,
+  type GoalWakeReason
+} from '../goals/service.js'
+import { describeGoal, goalTools } from '../goals/tools.js'
 import type { RouterMemory } from '../memory/service.js'
 import { miniappTools, type WorkerMiniapps } from '../miniapps/tool.js'
 import {
@@ -273,6 +282,7 @@ export class RouterService implements TurnProfiles {
   private titles: ThreadTitles | null = null
   /** Places single-thread inbox messages in threads. */
   private inboxRouter: InboxRouter | null = null
+  private goals: GoalService | null = null
   /** Inbox messages being placed, one after another, and how many are queued. */
   private routing: Promise<void> = Promise.resolve()
   private placing = 0
@@ -623,12 +633,18 @@ export class RouterService implements TurnProfiles {
     if (!this.ownRouter(routerId).channel)
       throw new OwltoError('invalid_request', 'This is not a channel.')
     this.deleteThread(routerId)
+    this.goals?.channelRemoved(routerId)
   }
 
   /** The channel a thread belongs to, as its Router reads it; null outside channels. */
   private channelText(router: Router): string | null {
     const channel = router.channelId ? this.routers.get(router.channelId)?.channel : null
-    return channel ? renderChannel(channel) : null
+    if (!channel || !router.channelId) return null
+    // Goals ride with the channel block, so a change to them reaches the Router the same way.
+    const goals = this.activeGoals()
+    return goals
+      ? `${renderChannel(channel)}\n${renderGoals(goals.list(router.channelId))}`
+      : renderChannel(channel)
   }
 
   /** The update_channel_instructions tool: a channel thread's Router saves what the user agreed. */
@@ -643,7 +659,7 @@ export class RouterService implements TurnProfiles {
     channel.channel = { ...channel.channel, instructions }
     this.changed(channel)
     // This Router wrote them, so its next batch need not repeat them.
-    router.channelShown = renderChannel(channel.channel)
+    router.channelShown = this.channelText(router)
     this.changed(router)
     return { updated: true }
   }
@@ -656,6 +672,76 @@ export class RouterService implements TurnProfiles {
   /** The message router that places inbox messages; without it they follow the fallback rule. */
   attachInbox(inboxRouter: InboxRouter): void {
     this.inboxRouter = inboxRouter
+  }
+
+  /** Channel goals; channel threads get the goal tools and see the goals once attached. */
+  attachGoals(goals: GoalService): void {
+    this.goals = goals
+  }
+
+  /**
+   * Wakes the thread that follows a goal up with one goal event. When that thread is gone, a
+   * new thread in the goal's channel takes the goal over.
+   */
+  wakeGoal(goal: Goal, reason: GoalWakeReason, text: string): void {
+    if (this.closed) return
+    const channel = this.routers.get(goal.channelId)
+    if (!channel?.channel || !this.local(channel)) return
+    const known = this.routers.get(goal.threadId)
+    let router = known && known.channelId === channel.id && this.local(known) ? known : null
+    if (!router) {
+      router = this.createThread({ projectId: null })
+      router.channelId = channel.id
+      router.title = titleOf(goal.title)
+      this.changed(router)
+      this.goals?.reassign(goal.id, router.id)
+    }
+    if (router.archivedAt) {
+      router.archivedAt = null
+      this.changed(router)
+    }
+    const body = {
+      kind: 'goal' as const,
+      at: new Date().toISOString(),
+      goalId: goal.id,
+      title: goal.title,
+      reason,
+      text
+    }
+    this.add(router.id, `goal:${goal.id}:${crypto.randomUUID().slice(0, 8)}`, body, true)
+  }
+
+  /** The goal tools of a channel thread, limited to its own channel. */
+  private routerGoalTools(router: Router) {
+    const goals = this.activeGoals()
+    const channelId = router.channelId
+    if (!goals || !channelId) return []
+    const caller: GoalCaller = { channelId, threadId: router.id }
+    const run = <T>(work: () => T): T => {
+      try {
+        return work()
+      } catch (error) {
+        if (error instanceof GoalError) throw new RouterToolError('invalid_request', error.message)
+        throw error
+      }
+    }
+    return goalTools({
+      upsertGoal: (input) => run(() => ({ goal: describeGoal(goals.upsertGoal(caller, input)) })),
+      upsertTask: (input) =>
+        run(() => {
+          const { goal, task } = goals.upsertTask(caller, input)
+          return {
+            goal: describeGoal(goal),
+            taskId: task.id,
+            ...(task.proposal === 'add'
+              ? { note: 'The goal already started, so this task waits for the user to approve it.' }
+              : {})
+          }
+        }),
+      deleteGoal: (goalId) => run(() => ({ goalId, result: goals.deleteGoal(caller, goalId) })),
+      deleteTask: (goalId, taskId) =>
+        run(() => ({ goalId, taskId, result: goals.deleteTask(caller, goalId, taskId) }))
+    })
   }
 
   /**
@@ -1431,6 +1517,10 @@ export class RouterService implements TurnProfiles {
     return this.host.settings().features.notes ? this.notes : null
   }
 
+  private activeGoals(): GoalService | null {
+    return this.host.settings().features.goals ? this.goals : null
+  }
+
   private activeWorkflows(): WorkflowToolHost | null {
     return this.host.settings().features.workflows ? this.workflows : null
   }
@@ -2200,7 +2290,8 @@ export class RouterService implements TurnProfiles {
       notes,
       peers?.key ?? null,
       handoff,
-      channels
+      channels,
+      this.activeGoals() !== null
     ])
     const cached = this.engines.get(router.id)
     if (cached?.key === key) return cached.engine
@@ -2260,6 +2351,7 @@ export class RouterService implements TurnProfiles {
             ]
           : []),
         ...(workflows ? routerWorkflowTools(workflows, router.id) : []),
+        ...this.routerGoalTools(router),
         ...(router.channelId
           ? [
               updateChannelTool((input) =>
@@ -2383,7 +2475,9 @@ export class RouterService implements TurnProfiles {
                         ? event.events.map((e) => e.detail).join('\n')
                         : event.kind === 'workflow_run'
                           ? event.result
-                          : null
+                          : event.kind === 'goal'
+                            ? event.text
+                            : null
       return {
         id: base,
         kind: event.kind,
@@ -2405,7 +2499,9 @@ export class RouterService implements TurnProfiles {
               ? { workerId: event.workerId, automationId: event.automationId, name: event.name }
               : event.kind === 'workflow_run'
                 ? { workerId: event.workerId, runId: event.runId, workflow: event.workflow }
-                : { workerId: event.workerId, goal: event.goal }),
+                : event.kind === 'goal'
+                  ? { goalId: event.goalId, name: event.title }
+                  : { workerId: event.workerId, goal: event.goal }),
         ...(event.kind === 'forwarded'
           ? { from: event.from, note: event.note, branch: event.branch }
           : {}),

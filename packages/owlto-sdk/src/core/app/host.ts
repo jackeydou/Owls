@@ -48,6 +48,7 @@ import type {
   FileTarget
 } from '../../shared/file-preview.js'
 import type { GitHubAccount } from '../../shared/github.js'
+import type { Goal, GoalAction } from '../../shared/goals.js'
 import type {
   MemoryCategoryAction,
   MemoryExportFormat,
@@ -95,6 +96,7 @@ import type { ClaudeService } from '../claude/service.js'
 import type { CodexService } from '../codex/service.js'
 import type { GitHubAuth } from '../github/auth.js'
 import type { FeedbackSender } from '../github/feedback.js'
+import { GoalError, type GoalService } from '../goals/service.js'
 import type { DreamingRunner } from '../memory/dreaming.js'
 import type { MemoryService } from '../memory/service.js'
 import type { MemorySweeper } from '../memory/sweep.js'
@@ -157,6 +159,7 @@ export class OwltoHost {
   } | null = null
   private cards: CardService | null = null
   private automations: AutomationService | null = null
+  private goals: GoalService | null = null
   private profile: UserProfile | null = null
   private assistantOf: (() => AssistantIdentity) | null = null
   private ledger: UsageLedger | null = null
@@ -256,6 +259,22 @@ export class OwltoHost {
   }
   automationRun(id: string): Promise<Automation> {
     return this.requireAutomations().runNow(id)
+  }
+  attachGoals(goals: GoalService): void {
+    this.goals = goals
+  }
+  /** One channel's goals, needs-you first; empty for a channel on another device. */
+  goalList(input: { channelId: string }): Goal[] {
+    return this.goals?.list(input.channelId) ?? []
+  }
+  goalAct(action: GoalAction): Goal | null {
+    if (!this.goals) throw new OwltoError('router_unavailable', 'Goals are not available.')
+    try {
+      return this.goals.act(action)
+    } catch (error) {
+      if (error instanceof GoalError) throw new OwltoError('request_unavailable', error.message)
+      throw error
+    }
   }
   private requireAutomations(): AutomationService {
     if (!this.automations)

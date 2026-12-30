@@ -52,6 +52,12 @@ import {
 } from './file-preview.js'
 import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
 import {
+  DEFAULT_GOAL_CHECK_MINUTES,
+  type Goal,
+  type GoalAction,
+  goalCheckMinutesSchema
+} from './goals.js'
+import {
   defaultMemorySettings,
   type MemoryCategoryAction,
   type MemoryExportFormat,
@@ -353,7 +359,9 @@ export const paneWidthBounds = {
    * an open worker), so switching tabs never makes it jump; only the user's drag changes it.
    */
   right: { min: 260, max: 1280, initial: 360 },
-  panel: { min: 360, max: 960, initial: 480 }
+  panel: { min: 360, max: 960, initial: 480 },
+  /** A channel's goals, beside its conversation while the right sidebar is closed. */
+  goals: { min: 320, max: 800, initial: 440 }
 } as const
 export type ResizablePane = keyof typeof paneWidthBounds
 /** A width the user dragged to, or null to follow the pane's current default. */
@@ -408,6 +416,8 @@ export const layoutSettingsSchema = z.object({
   /** The right sidebar, shared by all its tabs; replaced per-tab widths, so older rows reset. */
   rightWidth: paneWidthSchema.catch(null),
   panelWidth: paneWidthSchema,
+  /** The channel goals split view; added later, so older rows use the default. */
+  goalsWidth: paneWidthSchema.catch(null).default(null),
   /** Whether the right-hand sidebar is open; named for its first and once only content. */
   projectsOpen: z.boolean(),
   /** The right sidebar's open tabs; added later, so older rows open with none. */
@@ -440,6 +450,8 @@ export const featureSettingsSchema = z.object({
    * the right sidebar's Owlto Workflow tab. Saved workflows and their runs stay either way.
    */
   workflows: z.boolean().catch(false),
+  /** Channel goals: the goal panel, the channel agent's goal tools, and the regular check. Goals stay either way. */
+  goals: z.boolean().catch(true),
   /**
    * Hides the sidebar's Threads section and its new-thread button, so the user writes only
    * to General and channels, where the message router places each message in a thread.
@@ -452,6 +464,7 @@ export const defaultFeatureSettings: FeatureSettings = {
   notes: false,
   miniapps: true,
   workflows: false,
+  goals: true,
   hideThreads: false
 }
 /** Features still being tried out; each is off until the user turns it on. */
@@ -470,6 +483,7 @@ export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
   rightWidth: null,
   panelWidth: null,
+  goalsWidth: null,
   projectsOpen: false,
   rightTabs: { tabs: [], active: null },
   notesView: 'cards',
@@ -549,6 +563,10 @@ export const settingsSchema = z.object({
    * or an answer while Owlto is in the background; added later, so older rows have it on.
    */
   requestNotifications: z.boolean().catch(true).default(true),
+  /** How often, in minutes, Owlto looks at active channel goals; added later, so older rows get hourly. */
+  goalCheckMinutes: goalCheckMinutesSchema
+    .catch(DEFAULT_GOAL_CHECK_MINUTES)
+    .default(DEFAULT_GOAL_CHECK_MINUTES),
   /**
    * Sends anonymous usage data (installs, launches, feature use, no content) in release
    * builds that carry analytics; added later, so older rows have it on. Builds without
@@ -1044,6 +1062,7 @@ export interface OwltoAPI {
   memory: MemoryAPI
   cards: CardsAPI
   automations: AutomationsAPI
+  goals: GoalsAPI
   updates: UpdatesAPI
   remote: RemoteAPI
   browser: BrowserAPI
@@ -1076,6 +1095,15 @@ export interface AutomationsAPI {
   /** Runs it now, off its schedule; resolves once the run reached its thread. */
   runNow(id: string): Promise<Reply<Automation>>
   onChanged(listener: () => void): () => void
+}
+/** `window.owlto.goals`: a channel's goals and their tasks, which its agent follows up. */
+export interface GoalsAPI {
+  /** One channel's goals, needs-you first. */
+  list(channelId: string): Promise<Reply<Goal[]>>
+  /** What the user does in the goal panel; null once the goal is deleted. */
+  act(action: GoalAction): Promise<Reply<Goal | null>>
+  /** A channel's goals changed; the listener gets its id. */
+  onChanged(listener: (channelId: string) => void): () => void
 }
 /** `window.owlto.cards`: the user's notes, one Markdown file each, and boards. */
 export interface CardsAPI {
