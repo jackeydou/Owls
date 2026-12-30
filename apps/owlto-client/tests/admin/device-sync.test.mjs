@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { loadRuntime, MIGRATIONS, tempDir as mkTempDir } from '../fixtures/helpers.mjs'
 import { memoryRouterStore } from '../fixtures/router-store.mjs'
 import { openSqlite } from '../fixtures/sqlite.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   applyCommand,
   checkoutOnly,
@@ -20,20 +16,11 @@ const {
   RouterStore,
   SyncLog,
   WorkerPool
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
 const NOW = '2026-11-08T12:00:00.000Z'
 const DEVICE_ID = /^dv_[0-9a-f]{8}$/
-
-function tempDir(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-device-sync-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  return dir
-}
+const tempDir = (t) => mkTempDir(t, 'owlto-device-sync-')
 function openStore(t, path, migrations = MIGRATIONS) {
   const client = openSqlite(path)
   const store = new OwltoStore(client, migrations)
@@ -121,36 +108,23 @@ const category = (id) => ({
 const entries = (log, after) =>
   log.pending(after).map((e) => `${e.deviceSeq} ${e.kind} ${e.recordId}`)
 
-test('the device id is made once and kept across restarts', (t) => {
-  const path = join(tempDir(t), 'owlto.db')
-  const first = openStore(t, path)
-  assert.match(first.store.deviceId, DEVICE_ID)
-  first.client.close()
-  const again = openStore(t, path)
-  assert.equal(again.store.deviceId, first.store.deviceId)
-})
-
-test('new profiles use the owl circle and keep the selected logo across restarts', (t) => {
+test('device id and logo settings persist across restarts and fall back from removed logos', (t) => {
   const path = join(tempDir(t), 'owlto.db')
   let current = openStore(t, path)
+  const firstId = current.store.deviceId
+  assert.match(firstId, DEVICE_ID)
   assert.equal(current.store.settings().appLogo, 'circle')
-  for (const appLogo of ['peek', 'flip', 'lean-cream', 'circle']) {
+  for (const appLogo of ['peek', 'flip', 'lean-cream', 'duo-night', 'circle']) {
     current.store.saveSettings({ ...current.store.settings(), appLogo })
     current.client.close()
     current = openStore(t, path)
+    assert.equal(current.store.deviceId, firstId)
     assert.equal(current.store.settings().appLogo, appLogo)
   }
-})
-
-test('settings saved with a logo that no longer exists load with the default logo', (t) => {
-  const path = join(tempDir(t), 'owlto.db')
-  const first = openStore(t, path)
-  first.store.saveSettings({ ...first.store.settings(), appLogo: 'duo-night' })
-  assert.equal(first.store.settings().appLogo, 'duo-night')
-  first.client
+  current.client
     .prepare("UPDATE settings SET value = json_set(value, '$.appLogo', 'trio-night')")
     .run()
-  first.client.close()
+  current.client.close()
   assert.equal(openStore(t, path).store.settings().appLogo, 'circle')
 })
 

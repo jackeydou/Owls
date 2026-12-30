@@ -1,37 +1,14 @@
 import assert from 'node:assert/strict'
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { chmodSync, copyFileSync, existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { executableFixture, loadRuntime, openTestStore, readJsonl } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  CodexService,
-  OwltoHost,
-  OwltoStore,
-  ClaudeService,
-  AcpAgentService,
-  antigravityAgent,
-  cursorAgent
-} = require('../../out/main/app/runtime.js')
-const fixture = fileURLToPath(new URL('../fixtures/codex/mock-codex.cjs', import.meta.url))
-const migrations = fileURLToPath(
-  new URL('../../../../packages/owlto-sdk/migrations', import.meta.url)
-)
-
+const { CodexService, OwltoHost, ClaudeService, AcpAgentService, antigravityAgent, cursorAgent } =
+  loadRuntime()
+const fixture = executableFixture('codex/mock-codex.cjs')
+// Uses real timers/promises sleep so t.mock.timers on setTimeout does not freeze polling.
 async function until(check) {
   const deadline = Date.now() + 5000
   while (!check()) {
@@ -51,7 +28,7 @@ function exited(pid) {
 }
 
 function setup(t) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-codex-link-')))
+  const { dir: root, store, beforeClose } = openTestStore(t, 'owlto-codex-link-')
   const exe = join(root, 'codex.cjs')
   copyFileSync(fixture, exe)
   chmodSync(exe, 0o755)
@@ -59,16 +36,7 @@ function setup(t) {
   control({})
   const log = join(root, 'requests.jsonl')
   const requests = (method) =>
-    existsSync(log)
-      ? readFileSync(log, 'utf8')
-          .trim()
-          .split('\n')
-          .filter(Boolean)
-          .map((line) => JSON.parse(line))
-          .filter((r) => r.method === method)
-      : []
-  const db = openSqlite(join(root, 'owlto.db'))
-  const store = new OwltoStore(db, migrations)
+    existsSync(log) ? readJsonl(log).filter((r) => r.method === method) : []
   store.saveSettings({ ...store.settings(), executablePath: exe })
   const transitions = []
   const codex = new CodexService(store, (event) => {
@@ -90,11 +58,7 @@ function setup(t) {
       effort: 'medium',
       permission: 'workspace-write'
     })
-  t.after(() => {
-    host.close()
-    db.close()
-    rmSync(root, { recursive: true, force: true })
-  })
+  beforeClose(() => host.close())
   return { codex, host, control, requests, createSession, store, transitions }
 }
 

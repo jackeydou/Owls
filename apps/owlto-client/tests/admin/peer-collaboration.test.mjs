@@ -1,33 +1,34 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { loadRuntime, MIGRATIONS, tempDir } from '../fixtures/helpers.mjs'
 import { openSqlite } from '../fixtures/sqlite.mjs'
 
-const require = createRequire(import.meta.url)
-const { OwltoStore, PeerService, PeerStore } = require('../../out/main/app/runtime.js')
-
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
-
+const { OwltoStore, PeerService, PeerStore } = loadRuntime()
 const NAMES = { A: 'MacBook', B: 'iMac' }
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
 }
+const batchOf = (routerId, fields) => ({
+  routerId,
+  askIds: [],
+  reportedWorkers: [],
+  engagedWorkers: [],
+  busyWorkers: [],
+  text: null,
+  failed: false,
+  ...fields
+})
+const peerReplies = (mac) =>
+  mac.router.delivered.filter((d) => d.event?.kind === 'peer_reply' && d.event.text !== 'Started.')
 
 /**
  * Two Macs, A and B, paired both ways. Each has its own database, a stand-in Router that
  * records what reaches it, and a transport that calls the other Mac's service.
  */
 function twoMacs(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-peers-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = tempDir(t, 'owlto-peers-')
   const macs = {}
   const net = { up: true }
   const paired = { on: true }
@@ -265,8 +266,8 @@ test('a resent envelope is confirmed but handled once', async (t) => {
   assert.equal(b.router.delivered.filter((d) => d.event?.kind === 'peer_message').length, 1)
 })
 
-test('collaboration turned off on one Mac hides it on the other, and the other is refused', async (t) => {
-  const { a, b } = await linked(t)
+test('collaboration turned off or unpaired hides the peer and refuses its requests', async (t) => {
+  const { a, b, paired } = await linked(t)
   b.service.setPermission('A', 'off')
   a.service.connectionsChanged(true)
   await settle()
@@ -277,10 +278,6 @@ test('collaboration turned off on one Mac hides it on the other, and the other i
     [['A', 'off']],
     'the link stays, so the choice is kept'
   )
-})
-
-test('a Mac that is no longer paired drops out of the links', async (t) => {
-  const { a, paired } = await linked(t)
   paired.on = false
   assert.deepEqual(a.service.links(), [])
   assert.equal(a.service.active(), null)
@@ -291,21 +288,9 @@ test('the Router reply goes back on its own: progress while its workers run, the
   const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Run the tests' })
   await settle()
   const threadB = b.router.delivered.find((d) => d.event?.kind === 'peer_ask').routerId
-  const batch = (fields) => ({
-    routerId: threadB,
-    askIds: [],
-    reportedWorkers: [],
-    engagedWorkers: [],
-    busyWorkers: [],
-    text: null,
-    failed: false,
-    ...fields
-  })
-  const replies = () =>
-    a.router.delivered.filter((d) => d.event?.kind === 'peer_reply' && d.event.text !== 'Started.')
 
   b.service.batchFinished(
-    batch({
+    batchOf(threadB, {
       askIds: [asked.askId],
       engagedWorkers: ['w_1'],
       busyWorkers: ['w_1'],
@@ -314,26 +299,28 @@ test('the Router reply goes back on its own: progress while its workers run, the
   )
   await settle()
   assert.deepEqual(
-    replies().map((d) => [d.event.status, d.event.text, d.wake]),
+    peerReplies(a).map((d) => [d.event.status, d.event.text, d.wake]),
     [['progress', 'Running them now.', false]]
   )
   // A batch about something else in that thread does not answer the ask.
-  b.service.batchFinished(batch({ text: 'Unrelated' }))
+  b.service.batchFinished(batchOf(threadB, { text: 'Unrelated' }))
   await settle()
-  assert.equal(replies().length, 1)
+  assert.equal(peerReplies(a).length, 1)
 
-  b.service.batchFinished(batch({ reportedWorkers: ['w_1'], text: 'All 40 tests pass.' }))
+  b.service.batchFinished(
+    batchOf(threadB, { reportedWorkers: ['w_1'], text: 'All 40 tests pass.' })
+  )
   await settle()
-  const done = replies().at(-1)
+  const done = peerReplies(a).at(-1)
   assert.deepEqual(
     [done.event.status, done.event.text, done.wake],
     ['done', 'All 40 tests pass.', true]
   )
   assert.equal(done.routerId, 'thread-A')
   // Settled: later batches send nothing more.
-  b.service.batchFinished(batch({ reportedWorkers: ['w_1'], text: 'Again' }))
+  b.service.batchFinished(batchOf(threadB, { reportedWorkers: ['w_1'], text: 'Again' }))
   await settle()
-  assert.equal(replies().length, 2)
+  assert.equal(peerReplies(a).length, 2)
 })
 
 test('an ask handed to a worker that already exists stays open until that worker reports', async (t) => {
@@ -341,21 +328,9 @@ test('an ask handed to a worker that already exists stays open until that worker
   const asked = await call(a, 'thread-A', 'ask_peer', { peer: 'B', text: 'Have w_old retry' })
   await settle()
   const threadB = b.router.delivered.find((d) => d.event?.kind === 'peer_ask').routerId
-  const batch = (fields) => ({
-    routerId: threadB,
-    askIds: [],
-    reportedWorkers: [],
-    engagedWorkers: [],
-    busyWorkers: [],
-    text: null,
-    failed: false,
-    ...fields
-  })
-  const replies = () =>
-    a.router.delivered.filter((d) => d.event?.kind === 'peer_reply' && d.event.text !== 'Started.')
   // The Router messages w_old, started for an earlier ask, instead of starting a worker.
   b.service.batchFinished(
-    batch({
+    batchOf(threadB, {
       askIds: [asked.askId],
       engagedWorkers: ['w_old'],
       busyWorkers: ['w_old'],
@@ -364,13 +339,15 @@ test('an ask handed to a worker that already exists stays open until that worker
   )
   await settle()
   assert.deepEqual(
-    replies().map((d) => d.event.status),
+    peerReplies(a).map((d) => d.event.status),
     ['progress'],
     'not answered as done while w_old works'
   )
-  b.service.batchFinished(batch({ reportedWorkers: ['w_old'], text: 'Still blocked: signing.' }))
+  b.service.batchFinished(
+    batchOf(threadB, { reportedWorkers: ['w_old'], text: 'Still blocked: signing.' })
+  )
   await settle()
-  const done = replies().at(-1)
+  const done = peerReplies(a).at(-1)
   assert.deepEqual(
     [done.event.status, done.event.text, done.wake, done.routerId],
     ['done', 'Still blocked: signing.', true, 'thread-A']
@@ -387,21 +364,10 @@ test('an ask the Router answered itself gets no second, automatic answer', async
     status: 'progress',
     text: 'Checking'
   })
-  b.service.batchFinished({
-    routerId: threadB,
-    askIds: [asked.askId],
-    reportedWorkers: [],
-    engagedWorkers: [],
-    busyWorkers: [],
-    text: 'Checking',
-    failed: false
-  })
+  b.service.batchFinished(batchOf(threadB, { askIds: [asked.askId], text: 'Checking' }))
   await settle()
-  const replies = a.router.delivered.filter(
-    (d) => d.event?.kind === 'peer_reply' && d.event.text !== 'Started.'
-  )
   assert.deepEqual(
-    replies.map((d) => d.event.status),
+    peerReplies(a).map((d) => d.event.status),
     ['progress'],
     'only the reply the Router sent'
   )
