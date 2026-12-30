@@ -332,7 +332,8 @@ export function createOwltoCore(platform: CorePlatform) {
   const goals = new GoalService({
     records: new GoalStore(store),
     wake: (goal, reason, text) => threads.wakeGoal(goal, reason, text),
-    changed: goalsChanged
+    changed: goalsChanged,
+    checkMinutes: () => store.settings().goalCheckMinutes
   })
   threads.attachGoals(goals)
   host.attachGoals(goals)
@@ -700,6 +701,7 @@ export function createOwltoCore(platform: CorePlatform) {
           if (saved.experiments.crossDevice !== previous.experiments.crossDevice)
             peerService.settingsChanged()
           if (saved.updateChannel !== previous.updateChannel) startRemote(saved.updateChannel)
+          if (saved.goalCheckMinutes !== previous.goalCheckMinutes) goals.intervalChanged()
           if (saved.features.hideThreads !== previous.features.hideThreads)
             emit({
               type: 'conversation-mode',

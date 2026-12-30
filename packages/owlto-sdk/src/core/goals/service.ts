@@ -10,8 +10,6 @@ import {
   sortGoals
 } from '../../shared/goals.js'
 
-/** The default daily check, in the user's local time. */
-export const DEFAULT_GOAL_CHECK = '09:00'
 /** The longest the check timer sleeps, so a clock change or sleep/wake is noticed within a minute. */
 const MAX_SLEEP_MS = 60_000
 
@@ -21,7 +19,7 @@ export type GoalRecords = {
   remove(id: string): void
 }
 
-/** Why the goal's agent is woken: the user acted in the goal panel, or the daily check came due. */
+/** Why the goal's agent is woken: the user acted in the goal panel, or the regular check came due. */
 export type GoalWakeReason = 'user' | 'check'
 
 export type GoalDeps = {
@@ -30,6 +28,8 @@ export type GoalDeps = {
   wake(goal: Goal, reason: GoalWakeReason, text: string): void
   /** A channel's goals changed; the renderer reads them again. */
   changed(channelId: string): void
+  /** The user's check interval, in minutes. */
+  checkMinutes(): number
   now?: () => Date
 }
 
@@ -44,7 +44,6 @@ export type UpsertGoal = {
   title?: string
   criteria?: { text: string; met?: boolean }[]
   question?: string | null
-  checkTime?: string | null
 }
 
 export type UpsertTask = {
@@ -59,7 +58,7 @@ export type UpsertTask = {
 
 /**
  * Channel goals on this device: their records, the agent's edits through its tools, the
- * user's actions from the goal panel, and the daily check that wakes an active goal's
+ * user's actions from the goal panel, and the regular check that wakes an active goal's
  * agent when one of its tasks is ready and nothing else woke it.
  */
 export class GoalService {
@@ -125,18 +124,12 @@ export class GoalService {
     )
     if (input.goalId) {
       const goal = this.own(caller, input.goalId)
-      const checkTime = input.checkTime === undefined ? goal.checkTime : input.checkTime
       return this.save(
         {
           ...goal,
           title: input.title ?? goal.title,
           criteria: criteria ?? goal.criteria,
           question: input.question === undefined ? goal.question : input.question,
-          checkTime,
-          nextCheckAt:
-            goal.status === 'active' && checkTime !== goal.checkTime
-              ? this.nextCheck(checkTime)
-              : goal.nextCheckAt,
           // The thread that edits a goal follows it up from then on.
           threadId: caller.threadId
         },
@@ -158,7 +151,6 @@ export class GoalService {
       status: 'draft',
       question: input.question ?? null,
       deleteProposed: false,
-      checkTime: input.checkTime === undefined ? DEFAULT_GOAL_CHECK : input.checkTime,
       nextCheckAt: null,
       tasks: [],
       createdAt: at,
@@ -263,10 +255,7 @@ export class GoalService {
       case 'start':
         if (goal.status !== 'draft') return goal
         return wake(
-          this.save(
-            { ...goal, status: 'active', nextCheckAt: this.nextCheck(goal.checkTime) },
-            goal
-          ),
+          this.save({ ...goal, status: 'active', nextCheckAt: this.nextCheck() }, goal),
           'The user started this goal: its tasks as listed are approved. Dispatch the ones that are ready now.'
         )
       case 'pause':
@@ -275,10 +264,7 @@ export class GoalService {
       case 'resume':
         if (goal.status !== 'paused') return goal
         return wake(
-          this.save(
-            { ...goal, status: 'active', nextCheckAt: this.nextCheck(goal.checkTime) },
-            goal
-          ),
+          this.save({ ...goal, status: 'active', nextCheckAt: this.nextCheck() }, goal),
           'The user resumed this goal. Pick up where it stopped.'
         )
       case 'complete':
@@ -294,7 +280,7 @@ export class GoalService {
               ...goal,
               status: 'active',
               doneAt: null,
-              nextCheckAt: this.nextCheck(goal.checkTime)
+              nextCheckAt: this.nextCheck()
             },
             goal
           ),
@@ -368,8 +354,15 @@ export class GoalService {
       }
   }
 
-  private nextCheck(checkTime: string | null): string | null {
-    return nextGoalCheck(checkTime, this.now())?.toISOString() ?? null
+  private nextCheck(): string {
+    return nextGoalCheck(this.deps.checkMinutes(), this.now()).toISOString()
+  }
+
+  /** The user picked another interval: every active goal's next check follows it from now. */
+  intervalChanged(): void {
+    for (const goal of [...this.goals.values()])
+      if (goal.status === 'active') this.save({ ...goal, nextCheckAt: this.nextCheck() }, goal)
+    this.arm()
   }
 
   private arm(): void {
@@ -398,14 +391,14 @@ export class GoalService {
     for (const goal of [...this.goals.values()]) {
       if (goal.status !== 'active' || !goal.nextCheckAt) continue
       if (Date.parse(goal.nextCheckAt) > now.getTime()) continue
-      const saved = this.save({ ...goal, nextCheckAt: this.nextCheck(goal.checkTime) }, goal)
+      const saved = this.save({ ...goal, nextCheckAt: this.nextCheck() }, goal)
       const ready = saved.tasks.filter((t) => readyTask(saved, t))
       const running = saved.tasks.some((t) => t.state === 'running')
       if (!ready.length || running) continue
       this.deps.wake(
         saved,
         'check',
-        `Daily check: ${ready.map((t) => `${t.id} "${t.title}"`).join(', ')} ${ready.length === 1 ? 'is' : 'are'} ready and nothing is running. Dispatch them, or tell the user what blocks them.`
+        `Regular check: ${ready.map((t) => `${t.id} "${t.title}"`).join(', ')} ${ready.length === 1 ? 'is' : 'are'} ready and nothing is running. Dispatch them, or tell the user what blocks them.`
       )
     }
     this.arm()

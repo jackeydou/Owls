@@ -51,7 +51,12 @@ import {
   type OpenFileIn
 } from './file-preview.js'
 import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
-import type { Goal, GoalAction } from './goals.js'
+import {
+  DEFAULT_GOAL_CHECK_MINUTES,
+  type Goal,
+  type GoalAction,
+  goalCheckMinutesSchema
+} from './goals.js'
 import {
   defaultMemorySettings,
   type MemoryCategoryAction,
@@ -555,6 +560,10 @@ export const settingsSchema = z.object({
    * or an answer while Owlto is in the background; added later, so older rows have it on.
    */
   requestNotifications: z.boolean().catch(true).default(true),
+  /** How often, in minutes, Owlto looks at active channel goals; added later, so older rows get hourly. */
+  goalCheckMinutes: goalCheckMinutesSchema
+    .catch(DEFAULT_GOAL_CHECK_MINUTES)
+    .default(DEFAULT_GOAL_CHECK_MINUTES),
   /**
    * Sends anonymous usage data (installs, launches, feature use, no content) in release
    * builds that carry analytics; added later, so older rows have it on. Builds without

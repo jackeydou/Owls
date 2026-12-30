@@ -8,7 +8,7 @@ user reviews and starts a goal, and the agent then works the tasks on its own.
 
 - Shared types and limits: `packages/owlto-sdk/src/shared/goals.ts`.
 - Store (`goals` table, JSON `value`): `packages/owlto-sdk/src/core/goals/store.ts`.
-- Rules and the daily check: `packages/owlto-sdk/src/core/goals/service.ts`.
+- Rules and the regular check: `packages/owlto-sdk/src/core/goals/service.ts`.
 - Agent tools `upsert_goal`, `upsert_task`, `delete_goal`, `delete_task`:
   `packages/owlto-sdk/src/core/goals/tools.ts`. Channel threads get them with the
   `<goals>` block (`core/goals/render.ts`), which is re-sent whenever it changes.
@@ -22,8 +22,9 @@ user reviews and starts a goal, and the agent then works the tasks on its own.
 - `active`: the agent's new tasks and deletions become proposals that the user accepts or
   rejects. Deleting an active goal also needs the user's OK. A proposed task never starts.
 - Wakes: the user's Start, Resume, Reopen, a finished user task, an accepted proposal, and
-  the daily check (default 09:00 local). The daily check wakes the goal's thread only when a
-  task is ready and none is running.
+  the regular check. Owlto looks at active goals at the interval the user picks in
+  Settings → General → Goals (`goalCheckMinutes`, default every hour). A check wakes the
+  goal's thread only when a task is ready and none is running; looking costs no tokens.
 - If the goal's thread is gone, the next wake opens a new thread in the channel.
 
 ## UI

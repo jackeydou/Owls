@@ -30,6 +30,7 @@ import {
 import { defaultDeviceSettings } from '@owlto/sdk/shared/assistant'
 import { defaultBrowserSettings } from '@owlto/sdk/shared/browser-panel'
 import type { GitHubAccount } from '@owlto/sdk/shared/github'
+import { DEFAULT_GOAL_CHECK_MINUTES } from '@owlto/sdk/shared/goals'
 import { defaultMemorySettings } from '@owlto/sdk/shared/memory'
 import { defaultMiniappSettings } from '@owlto/sdk/shared/miniapps'
 import type { OpenArtifactsAccount } from '@owlto/sdk/shared/openartifacts'
@@ -384,6 +385,7 @@ export const useAppStore = create<State>((set, get) => {
       updateChannel: null,
       pullRequestFollowUps: true,
       requestNotifications: true,
+      goalCheckMinutes: DEFAULT_GOAL_CHECK_MINUTES,
       usageData: true,
       workspacePath: null,
       appsPath: null,
@@ -944,6 +946,7 @@ export const useAppStore = create<State>((set, get) => {
           updateChannel: settings.updateChannel,
           pullRequestFollowUps: settings.pullRequestFollowUps,
           requestNotifications: settings.requestNotifications,
+          goalCheckMinutes: settings.goalCheckMinutes,
           usageData: settings.usageData,
           openInApp: settings.openInApp,
           browser: settings.browser,

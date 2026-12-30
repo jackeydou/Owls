@@ -6,7 +6,6 @@ import {
   ChevronRightIcon,
   CircleCheckIcon,
   CircleDashedIcon,
-  ClockIcon,
   CollapseIcon,
   EllipsisIcon,
   GoalIcon,
@@ -271,12 +270,6 @@ function GoalBody({ goal }: { goal: Goal }) {
           <strong>{t('goals.question')}</strong>
           {goal.question}
         </p>
-      ) : null}
-      {goal.checkTime && open ? (
-        <div className="goal-meta">
-          <ClockIcon size={13} />
-          {t('goals.check', { time: goal.checkTime })}
-        </div>
       ) : null}
       {goal.status === 'draft' ? (
         <div className="goal-actions">

@@ -106,7 +106,7 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
   }),
   /**
    * A channel goal this thread follows up needs it: the user acted in the goal panel, or the
-   * daily check found tasks ready that nothing works on. `text` is Owlto's own sentence.
+   * regular check found tasks ready that nothing works on. `text` is Owlto's own sentence.
    */
   z.object({
     kind: z.literal('goal'),

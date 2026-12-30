@@ -1,4 +1,11 @@
 export const goalsEn = {
+  'goals.checkEvery': 'Check every',
+  'goals.every.15': '15 minutes',
+  'goals.every.30': '30 minutes',
+  'goals.every.60': 'Hour',
+  'goals.every.120': '2 hours',
+  'goals.every.240': '4 hours',
+  'goals.every.1440': 'Day',
   'goals.title': 'Goals',
   'goals.needsYou': '{{count}} need you',
   'goals.draft': 'Draft',
@@ -9,7 +16,6 @@ export const goalsEn = {
   'goals.question': 'Needs your answer',
   'goals.after': 'After {{tasks}}',
   'goals.you': 'You',
-  'goals.check': 'Daily at {{time}}',
   'goals.start': 'Start',
   'goals.finishedTask': 'Done',
   'goals.complete': 'Complete',
@@ -38,6 +44,13 @@ export const goalsEn = {
 }
 
 export const goalsZh: Record<keyof typeof goalsEn, string> = {
+  'goals.checkEvery': '检查间隔',
+  'goals.every.15': '15 分钟',
+  'goals.every.30': '30 分钟',
+  'goals.every.60': '1 小时',
+  'goals.every.120': '2 小时',
+  'goals.every.240': '4 小时',
+  'goals.every.1440': '1 天',
   'goals.title': '目标',
   'goals.needsYou': '{{count}} 项需要你',
   'goals.draft': '草稿',
@@ -48,7 +61,6 @@ export const goalsZh: Record<keyof typeof goalsEn, string> = {
   'goals.question': '要你回答',
   'goals.after': '在 {{tasks}} 之后',
   'goals.you': '你',
-  'goals.check': '每天 {{time}}',
   'goals.start': '开始',
   'goals.finishedTask': '完成了',
   'goals.complete': '完成',

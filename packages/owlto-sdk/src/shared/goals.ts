@@ -11,8 +11,15 @@ export const GOAL_QUESTION_LIMIT = 1000
 export const goalIdSchema = z.string().min(1).max(64)
 export const goalTaskIdSchema = z.string().min(1).max(64)
 
-/** A daily check time in the user's local time, `HH:MM`. */
-export const goalCheckTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+/** How often, in minutes, Owlto looks at active goals; the user picks one in Settings. */
+export const GOAL_CHECK_MINUTES = [15, 30, 60, 120, 240, 1440] as const
+export type GoalCheckMinutes = (typeof GOAL_CHECK_MINUTES)[number]
+export const DEFAULT_GOAL_CHECK_MINUTES: GoalCheckMinutes = 60
+export const goalCheckMinutesSchema = z
+  .number()
+  .refine((value): value is GoalCheckMinutes =>
+    (GOAL_CHECK_MINUTES as readonly number[]).includes(value)
+  )
 
 /**
  * A step of a goal. `proposal` marks a change the agent asked for after the goal started:
@@ -55,8 +62,7 @@ export const goalSchema = z.object({
   question: z.string().min(1).max(GOAL_QUESTION_LIMIT).nullable(),
   /** The agent wants the whole goal dropped and waits for the user's OK. */
   deleteProposed: z.boolean(),
-  /** When the agent checks on its own each day; null for no daily check. */
-  checkTime: goalCheckTimeSchema.nullable(),
+  /** When Owlto next looks at an active goal; null while it is not active. */
   nextCheckAt: z.string().nullable(),
   tasks: z.array(goalTaskSchema).max(GOAL_TASK_LIMIT),
   createdAt: z.string(),
@@ -131,11 +137,7 @@ export function sortGoals(goals: Goal[]): Goal[] {
   )
 }
 
-/** The next local `HH:MM` after `after`, or null without a check time. */
-export function nextGoalCheck(checkTime: string | null, after: Date): Date | null {
-  if (!checkTime) return null
-  const [h, m] = checkTime.split(':').map(Number)
-  const next = new Date(after.getFullYear(), after.getMonth(), after.getDate(), h, m, 0, 0)
-  while (next <= after) next.setDate(next.getDate() + 1)
-  return next
+/** The check `minutes` after `after`. */
+export function nextGoalCheck(minutes: number, after: Date): Date {
+  return new Date(after.getTime() + minutes * 60_000)
 }

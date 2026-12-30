@@ -10,6 +10,7 @@ const local = (...parts) => new Date(...parts)
 const caller = { channelId: 'ch_1', threadId: 'th_1' }
 
 function service(now = local(2026, 11, 30, 8, 0)) {
+  let minutes = 60
   const rows = new Map()
   const wakes = []
   const changed = []
@@ -25,6 +26,7 @@ function service(now = local(2026, 11, 30, 8, 0)) {
     wake: (goal, reason, text) =>
       wakes.push({ goalId: goal.id, threadId: goal.threadId, reason, text }),
     changed: (channelId) => changed.push(channelId),
+    checkMinutes: () => minutes,
     now: () => now
   })
   return {
@@ -34,6 +36,9 @@ function service(now = local(2026, 11, 30, 8, 0)) {
     changed,
     setNow: (value) => {
       now = value
+    },
+    setMinutes: (value) => {
+      minutes = value
     }
   }
 }
@@ -54,7 +59,6 @@ test('an agent drafts a goal and edits it freely until the user starts it', (t) 
   t.after(() => goals.close())
   const goal = draft(goals)
   assert.equal(goal.status, 'draft')
-  assert.equal(goal.checkTime, '09:00')
   assert.deepEqual(
     goal.tasks.map((task) => [task.id, task.assignee, task.proposal]),
     [
@@ -109,7 +113,7 @@ test('starting a goal wakes its thread; later changes wait for the user', (t) =>
   assert.equal(goals.get(goal.id), undefined)
 })
 
-test('the daily check wakes only a goal with ready work and nothing running', () => {
+test('the regular check wakes only a goal with ready work and nothing running', () => {
   const s = service()
   const goal = draft(s.goals)
   s.goals.act({ kind: 'start', goalId: goal.id })
@@ -118,14 +122,14 @@ test('the daily check wakes only a goal with ready work and nothing running', ()
   s.setNow(local(2026, 11, 30, 9, 1))
   s.goals.tick()
   assert.equal(s.wakes.length, 0, 'a running task means a worker will report')
-  assert.equal(s.goals.get(goal.id).nextCheckAt, local(2026, 11, 31, 9, 0).toISOString())
+  assert.equal(s.goals.get(goal.id).nextCheckAt, local(2026, 11, 30, 10, 1).toISOString())
   s.goals.upsertTask(caller, { goalId: goal.id, taskId: 't1', state: 'done' })
-  s.setNow(local(2026, 11, 31, 9, 1))
+  s.setNow(local(2026, 11, 30, 10, 2))
   s.goals.tick()
   assert.equal(s.wakes.length, 0, 't3 still waits on the user task')
   s.goals.act({ kind: 'task-done', goalId: goal.id, taskId: 't2' })
   s.wakes.length = 0
-  s.setNow(local(2027, 0, 1, 9, 1))
+  s.setNow(local(2026, 11, 30, 11, 3))
   s.goals.tick()
   assert.equal(s.wakes.length, 1)
   assert.equal(s.wakes[0].reason, 'check')
@@ -135,10 +139,16 @@ test('the daily check wakes only a goal with ready work and nothing running', ()
   s.goals.close()
 })
 
-test('next checks follow local time', () => {
-  assert.deepEqual(nextGoalCheck('09:00', local(2026, 11, 30, 10, 0)), local(2026, 11, 31, 9, 0))
-  assert.deepEqual(nextGoalCheck('23:30', local(2026, 11, 30, 10, 0)), local(2026, 11, 30, 23, 30))
-  assert.equal(nextGoalCheck(null, local(2026, 11, 30)), null)
+test('checks follow the interval the user picks', (t) => {
+  assert.deepEqual(nextGoalCheck(60, local(2026, 11, 30, 10, 0)), local(2026, 11, 30, 11, 0))
+  const s = service()
+  t.after(() => s.goals.close())
+  const goal = draft(s.goals)
+  s.goals.act({ kind: 'start', goalId: goal.id })
+  s.setMinutes(15)
+  s.setNow(local(2026, 11, 30, 8, 30))
+  s.goals.intervalChanged()
+  assert.equal(s.goals.get(goal.id).nextCheckAt, local(2026, 11, 30, 8, 45).toISOString())
 })
 
 test('the goals block lists goals and tasks for the Router', (t) => {
@@ -161,10 +171,10 @@ test('the goals block lists goals and tasks for the Router', (t) => {
         goalId: goal.id,
         title: goal.title,
         reason: 'check',
-        text: 'Daily check: t1 is ready.'
+        text: 'Regular check: t1 is ready.'
       }
     ],
     null
   )
-  assert.match(batch, /\[4\] goal · goal_\w+ · 09:00:00 · daily check · Move checkout/)
+  assert.match(batch, /\[4\] goal · goal_\w+ · 09:00:00 · regular check · Move checkout/)
 })

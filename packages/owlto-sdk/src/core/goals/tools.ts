@@ -3,8 +3,7 @@ import {
   GOAL_CRITERIA_LIMIT,
   GOAL_QUESTION_LIMIT,
   GOAL_TITLE_LIMIT,
-  type Goal,
-  goalCheckTimeSchema
+  type Goal
 } from '../../shared/goals.js'
 import { defineTool, type RouterTool } from '../router/tools.js'
 import type { UpsertGoal, UpsertTask } from './service.js'
@@ -43,13 +42,7 @@ export const upsertGoalInput = z
       .max(GOAL_QUESTION_LIMIT)
       .nullable()
       .optional()
-      .describe('What you need the user to answer for this goal; null once they answered.'),
-    checkTime: goalCheckTimeSchema
-      .nullable()
-      .optional()
-      .describe(
-        "Daily check time HH:MM in the user's local time (default 09:00), or null for none."
-      )
+      .describe('What you need the user to answer for this goal; null once they answered.')
   })
   .strict()
 

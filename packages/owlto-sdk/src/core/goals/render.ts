@@ -11,12 +11,11 @@ const RULES = [
   '- While a goal is a draft, change it freely as the user adds information. Only the user starts it, from the panel.',
   '- Once a goal is active: dispatch its ready tasks (yours, still todo, everything they wait on done) with dispatch_task, then mark each running with its workerId. When a worker reports, mark its task done, or keep it todo to retry it at most twice, and dispatch what became ready. Mark a criterion met once you have the evidence. Never call a goal finished yourself: the user closes it from the panel.',
   "- On a started goal, new tasks and deletions wait for the user's OK in the panel; say so in a few words.",
-  '- A goal event means the user acted in the goal panel, or the daily check found ready tasks that nothing is working on.'
+  '- A goal event means the user acted in the goal panel, or the regular check found ready tasks that nothing is working on.'
 ].join('\n')
 
 function goalLines(goal: Goal): string[] {
-  const check = goal.status === 'active' && goal.checkTime ? ` · daily check ${goal.checkTime}` : ''
-  const head = `- ${goal.id} · ${goal.status}${check} · "${clean(goal.title, 160)}"`
+  const head = `- ${goal.id} · ${goal.status} · "${clean(goal.title, 160)}"`
   if (goal.status === 'done') return [head]
   const lines = [head]
   if (goal.deleteProposed) lines.push('  You asked to delete this goal; waiting for the user.')

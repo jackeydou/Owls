@@ -283,14 +283,6 @@
 .goal-question > strong {
   margin-right: 10px;
 }
-.goal-meta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 10px;
-  font-size: var(--owl-text-xs);
-  color: var(--color-muted-foreground);
-}
 .goal-actions {
   display: flex;
   justify-content: flex-end;
