@@ -1,28 +1,15 @@
 import assert from 'node:assert/strict'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  realpathSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { loadRuntime, openTestStore, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   CodexService,
   MiniappAi,
   MiniappBridge,
   MiniappService,
   MiniappStore,
-  OwltoStore,
   artifactLine,
   removeMiniapp,
   isMiniappHotkey,
@@ -35,21 +22,11 @@ const {
   sandboxedCsp,
   withMiniappAppearance,
   workerReportSchema
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
-
-function tempStore(t) {
-  const root = mkdtempSync(join(tmpdir(), 'owlto-miniapps-'))
-  const client = openSqlite(join(root, 'owlto.db'))
-  t.after(() => {
-    client.close()
-    rmSync(root, { recursive: true, force: true })
-  })
-  return { root, store: new OwltoStore(client, MIGRATIONS) }
+const tempStore = (t) => {
+  const { dir: root, store } = openTestStore(t, 'owlto-miniapps-')
+  return { root, store, kv: new MiniappStore(store.db) }
 }
 
 /**
@@ -93,8 +70,7 @@ function fakeEngine(answers, seen = {}, { texts = [], usage = null } = {}) {
 
 /** A MiniappAi on `kv`'s settings and call log, with a scratch folder that is cleaned up. */
 function aiFor(t, kv, engine, choice = () => ({ provider: 'claude-code', model: null })) {
-  const scratch = mkdtempSync(join(tmpdir(), 'owlto-miniapp-ai-'))
-  t.after(() => rmSync(scratch, { recursive: true, force: true }))
+  const scratch = tempDir(t, 'owlto-miniapp-ai-')
   return {
     scratch,
     ai: new MiniappAi({
@@ -130,16 +106,33 @@ function fakeSystem(seen = {}) {
 const ONE_PIXEL_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
-test('app artifacts parse and show their title and id', () => {
+test('app artifacts, hotkeys, and tools validate ids and trim build logs', async () => {
   const report = workerReportSchema.parse({
     status: 'done',
     summary: 'Made it.',
     artifacts: [{ kind: 'app', ref: 'english-grammar', title: 'English Grammar' }]
   })
   assert.equal(artifactLine(report.artifacts[0]), 'app:"English Grammar" english-grammar')
-})
+  for (const ok of [
+    'Alt+Space',
+    'Command+Shift+G',
+    'Command+Control+Alt+Shift+K',
+    'F5',
+    'Control+/'
+  ])
+    assert.equal(isMiniappHotkey(ok), true, ok)
+  for (const bad of [
+    'G',
+    'Space',
+    'Shift+Command+G',
+    'Alt+Alt+K',
+    'Cmd+K',
+    'Alt+',
+    'Alt+Plus',
+    'Hyper+K'
+  ])
+    assert.equal(isMiniappHotkey(bad), false, bad)
 
-test('the app tools pass ids through and trim long build logs', async () => {
   const calls = []
   const tools = miniappTools({
     list: () => [{ id: 'a', name: 'A', builtAt: null }],
@@ -167,8 +160,7 @@ test('the app tools pass ids through and trim long build logs', async () => {
 })
 
 test('mini app storage keeps each app to its own keys and limits', (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   kv.set('one', 'b', { n: 1 })
   kv.set('one', 'a', [1, 2])
   kv.set('two', 'a', 'other')
@@ -189,11 +181,15 @@ test('mini app storage keeps each app to its own keys and limits', (t) => {
   assert.equal(kv.granted('two', 'ai'), false)
 })
 
-test('AI asks once per app, remembers a yes, and stops asking after a no', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+test('AI asks once per app, remembers a yes, stops after a no, and requires ai permission', async (t) => {
+  const { kv } = tempStore(t)
   const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['hi there friend'] }))
-  const bridge = new MiniappBridge(kv, ai, declaresAi, fakeSystem())
+  const bridge = new MiniappBridge(
+    kv,
+    ai,
+    (appId) => (appId === 'quiet' ? ['network'] : ['ai']),
+    fakeSystem()
+  )
   let asked = 0
   const yes = async () => {
     asked += 1
@@ -203,6 +199,11 @@ test('AI asks once per app, remembers a yes, and stops asking after a no', async
     asked += 1
     return false
   }
+  await assert.rejects(
+    bridge.call('quiet', 'ai.complete', { prompt: 'x' }, yes),
+    /does not declare the "ai" permission/
+  )
+  assert.equal(asked, 0)
   // Two calls while the question is up share one question.
   const both = await Promise.all([
     bridge.call('allowed', 'ai.complete', { prompt: 'Say hi' }, yes),
@@ -234,8 +235,7 @@ test('AI asks once per app, remembers a yes, and stops asking after a no', async
 })
 
 test('system calls need their declared permission and a yes, except naming the source app', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['x'] }))
   const seen = {}
   const declared = (appId) => (appId === 'bare' ? [] : ['insert', 'screen', 'selection'])
@@ -288,25 +288,8 @@ test('system calls need their declared permission and a yes, except naming the s
   assert.deepEqual(kv.grants('app'), ['selection'])
 })
 
-test('an app that does not declare ai is refused before the user is asked', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
-  const { ai } = aiFor(t, kv, fakeEngine([], {}, { texts: ['x'] }))
-  const bridge = new MiniappBridge(kv, ai, () => ['network'], fakeSystem())
-  let asked = 0
-  await assert.rejects(
-    bridge.call('quiet', 'ai.complete', { prompt: 'x' }, async () => {
-      asked += 1
-      return true
-    }),
-    /does not declare the "ai" permission/
-  )
-  assert.equal(asked, 0)
-})
-
 test('ai.json sends bad answers back to the model and returns the fixed one', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   const seen = {}
   const schema = {
     type: 'object',
@@ -353,8 +336,7 @@ test('ai.json sends bad answers back to the model and returns the fixed one', as
 })
 
 test('ai.complete streams the reply as it is written and takes no tools', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   const seen = {}
   const { ai } = aiFor(t, kv, fakeEngine([], seen, { texts: ['Hello world', 'Second part'] }))
   const heard = []
@@ -375,8 +357,7 @@ test('ai.complete streams the reply as it is written and takes no tools', async 
 })
 
 test('images reach the engine as files and are removed after the request', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   const seen = {}
   const { ai, scratch } = aiFor(t, kv, fakeEngine([], seen, { texts: ['A dot.'] }))
   const bridge = new MiniappBridge(kv, ai, declaresAi, fakeSystem())
@@ -401,8 +382,7 @@ test('images reach the engine as files and are removed after the request', async
 })
 
 test("AI calls go in the call log and stop at the app's limits", async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   kv.saveSettings('app', { ...kv.settings('app'), perMinute: 2 })
   const usage = {
     model: 'm',
@@ -441,8 +421,7 @@ test("AI calls go in the call log and stop at the app's limits", async (t) => {
 })
 
 test('app settings save, keep their model only with an agent, and default otherwise', (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   assert.deepEqual(kv.settings('app'), {
     aiProvider: null,
     aiModel: null,
@@ -471,31 +450,8 @@ test('app settings save, keep their model only with an agent, and default otherw
   assert.equal(kv.settings('app').aiModel, null)
 })
 
-test('hotkeys are modifiers in a fixed order and one key, or a function key alone', () => {
-  for (const ok of [
-    'Alt+Space',
-    'Command+Shift+G',
-    'Command+Control+Alt+Shift+K',
-    'F5',
-    'Control+/'
-  ])
-    assert.equal(isMiniappHotkey(ok), true, ok)
-  for (const bad of [
-    'G',
-    'Space',
-    'Shift+Command+G',
-    'Alt+Alt+K',
-    'Cmd+K',
-    'Alt+',
-    'Alt+Plus',
-    'Hyper+K'
-  ])
-    assert.equal(isMiniappHotkey(bad), false, bad)
-})
-
 function appsHome(t, apps) {
-  const home = mkdtempSync(join(tmpdir(), 'owlto-apps-'))
-  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const home = tempDir(t, 'owlto-apps-')
   for (const [id, manifest] of Object.entries(apps)) {
     mkdirSync(join(home, id))
     writeFileSync(join(home, id, 'owlto.app.json'), JSON.stringify(manifest))
@@ -526,9 +482,7 @@ test("app pages follow Owlto's theme and language, with system following macOS",
 })
 
 test('served app pages are marked with the current appearance, other files are not', async (t) => {
-  // The real path: files are served only from inside it, and macOS's temp folder is a link.
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-apps-')))
-  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const home = tempDir(t, 'owlto-apps-')
   const build = join(home, 'notes', '.owlto', 'build')
   mkdirSync(build, { recursive: true })
   writeFileSync(join(home, 'notes', 'owlto.app.json'), JSON.stringify({ name: 'Notes' }))
@@ -577,8 +531,7 @@ test('an app opens as a panel when its manifest declares one, within size limits
 })
 
 test('two apps cannot share a hotkey, and saved hotkeys are listed for registering', (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  const { kv } = tempStore(t)
   const service = appsHome(t, { one: { name: 'One' }, two: { name: 'Two' } })
   const settings = (hotkey) => ({ ...kv.settings('x'), hotkey })
   assert.deepEqual(saveMiniappSettings(service, kv, 'one', settings('Alt+Space')), {
@@ -599,11 +552,9 @@ test('two apps cannot share a hotkey, and saved hotkeys are listed for registeri
   assert.deepEqual(kv.hotkeys(), [{ appId: 'two', hotkey: 'Command+Shift+G' }])
 })
 
-test('deleting an app removes its folder and all its data, and leaves other apps alone', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
-  const home = mkdtempSync(join(tmpdir(), 'owlto-apps-'))
-  t.after(() => rmSync(home, { recursive: true, force: true }))
+test('deleting an app removes its folder and data, leaves others alone, and rejects missing ids', async (t) => {
+  const { kv } = tempStore(t)
+  const home = tempDir(t, 'owlto-apps-')
   for (const id of ['gone', 'kept']) {
     mkdirSync(join(home, id, '.owlto', 'build'), { recursive: true })
     writeFileSync(join(home, id, 'owlto.app.json'), JSON.stringify({ name: id }))
@@ -633,18 +584,16 @@ test('deleting an app removes its folder and all its data, and leaves other apps
   kv.saveSettings('gone', { ...kv.settings('gone'), hotkey: 'Alt+Space', hosts: ['a.example'] })
   kv.saveSettings('kept', { ...kv.settings('kept'), hotkey: 'Alt+K' })
   const seen = { closed: [], forgot: [], hotkeys: null }
-  await removeMiniapp(
-    {
-      miniapps: service,
-      store: kv,
-      close: (id) => seen.closed.push(id),
-      forget: (id) => seen.forgot.push(id),
-      syncHotkeys: (entries) => {
-        seen.hotkeys = entries
-      }
-    },
-    'gone'
-  )
+  const deps = {
+    miniapps: service,
+    store: kv,
+    close: (id) => seen.closed.push(id),
+    forget: (id) => seen.forgot.push(id),
+    syncHotkeys: (entries) => {
+      seen.hotkeys = entries
+    }
+  }
+  await removeMiniapp(deps, 'gone')
   assert.equal(existsSync(join(home, 'gone')), false)
   assert.deepEqual(
     service.list().map((app) => app.id),
@@ -664,38 +613,19 @@ test('deleting an app removes its folder and all its data, and leaves other apps
   assert.deepEqual(kv.grants('kept'), ['ai'])
   assert.equal(kv.calls('kept', 10).length, 1)
   assert.equal(existsSync(join(home, 'kept', '.owlto', 'build', 'index.html')), true)
-})
-
-test('deleting an app that is not there changes nothing', async (t) => {
-  const { store } = tempStore(t)
-  const kv = new MiniappStore(store.db)
+  // Missing or invalid ids change nothing.
   kv.set('ghost', 'k', 1)
-  const service = appsHome(t, {})
-  const deps = {
-    miniapps: service,
-    store: kv,
-    close: () => {},
-    forget: () => {},
-    syncHotkeys: () => {}
-  }
   await assert.rejects(removeMiniapp(deps, 'ghost'), /no mini app "ghost"/)
   assert.equal(kv.get('ghost', 'k'), 1)
   await assert.rejects(removeMiniapp(deps, '../escape'))
 })
 
-test('manifests may declare the system permissions', () => {
-  const parsed = miniappManifestSchema.parse({
+test('manifests validate known permissions, network hosts, and sandboxed CSP', () => {
+  const sys = miniappManifestSchema.parse({
     name: 'Grammar',
     permissions: ['selection', 'insert', 'screen', 'selection']
   })
-  assert.deepEqual(parsed.permissions, ['insert', 'screen', 'selection'])
-  assert.equal(
-    miniappManifestSchema.safeParse({ name: 'x', permissions: ['accessibility'] }).success,
-    false
-  )
-})
-
-test('manifests declare known permissions, and hosts only with network', () => {
+  assert.deepEqual(sys.permissions, ['insert', 'screen', 'selection'])
   const ok = miniappManifestSchema.parse({
     name: ' Weather ',
     permissions: ['network', 'ai', 'ai'],
@@ -707,10 +637,8 @@ test('manifests declare known permissions, and hosts only with network', () => {
   assert.deepEqual(ok.permissions, ['ai', 'network'])
   assert.deepEqual(ok.network.hosts, ['api.example.com', '*.example.org'])
   assert.equal(miniappManifestSchema.parse({ name: 'Plain' }).permissions.length, 0)
-  assert.equal(
-    miniappManifestSchema.safeParse({ name: 'x', permissions: ['camera'] }).success,
-    false
-  )
+  for (const bad of ['accessibility', 'camera'])
+    assert.equal(miniappManifestSchema.safeParse({ name: 'x', permissions: [bad] }).success, false)
   const noNetwork = miniappManifestSchema.safeParse({
     name: 'x',
     network: { hosts: ['api.example.com'] }
@@ -719,9 +647,7 @@ test('manifests declare known permissions, and hosts only with network', () => {
   assert.match(noNetwork.error.issues[0].message, /Add "network" to permissions/)
   for (const host of ['localhost', '127.0.0.1', 'https://a.com', 'a.com/path', 'a.com:8080'])
     assert.equal(miniappHostSchema.safeParse(host).success, false, host)
-})
 
-test('an app page may reach only its allowed hosts', () => {
   assert.match(sandboxedCsp(), /connect-src 'none'/)
   const csp = sandboxedCsp({ hosts: ['api.example.com', '*.example.org'] })
   assert.match(csp, /connect-src https:\/\/api\.example\.com https:\/\/\*\.example\.org(;|$)/)

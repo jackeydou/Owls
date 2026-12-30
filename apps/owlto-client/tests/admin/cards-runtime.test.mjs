@@ -3,7 +3,6 @@ import fs, {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -12,53 +11,23 @@ import fs, {
   utimesSync,
   writeFileSync
 } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { loadRuntime, openCardsHarness, openTestStore } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { CardService, CardStore, OwltoStore } = require('../../out/main/app/runtime.js')
-
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
+const { CardService, CardStore } = loadRuntime()
 const PROJECTS = [{ id: 'p1', name: 'Owlto', path: '/tmp/owlto' }]
 const NOW = new Date('2026-11-12T12:00:00.000Z')
-
-function setup(t, content = () => assert.fail('no capture expected')) {
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-cards-'))
-  const client = openSqlite(join(dir, 'owlto.db'))
-  t.after(() => {
-    client.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
-  let changes = 0
-  const notes = join(dir, 'notes')
-  const owlto = new OwltoStore(client, MIGRATIONS)
-  const store = new CardStore(owlto, notes, () => NOW)
-  // A stand-in for the macOS Trash: files move into a folder of their own, and a test can
-  // act just before a move (another app touching the folder) or make it fail.
-  const trash = { folder: join(dir, 'Trash'), moved: [], before: null }
-  const service = new CardService({
-    store,
-    projects: () => PROJECTS,
-    content,
-    changed: () => changes++,
-    trash: async (path) => {
-      if (trash.before) await trash.before(path)
-      mkdirSync(trash.folder, { recursive: true })
-      const to = join(trash.folder, `${trash.moved.length} ${basename(path)}`)
-      renameSync(path, to)
-      trash.moved.push(to)
-    },
-    now: () => NOW
-  })
-  return { service, store, notes, client, owlto, trash, changes: () => changes }
+const AGENT_SOURCE = {
+  kind: 'message',
+  threadId: 't1',
+  threadTitle: null,
+  itemId: null,
+  workerId: null
 }
+
+const setup = (t, content) =>
+  openCardsHarness(t, { prefix: 'owlto-cards-', projects: PROJECTS, content, now: NOW })
 const files = (notes) =>
   readdirSync(notes)
     .filter((name) => !name.startsWith('.'))
@@ -71,6 +40,8 @@ function writeElsewhere(path, content) {
 }
 const add = (service, title, body = '', extra = {}) =>
   service.save({ action: 'add', title, body, tags: [], projectId: null, ...extra })
+const update = (service, id, fields) =>
+  service.save({ action: 'update', id, tags: [], projectId: null, ...fields })
 
 test('cards save, update, and delete as versioned records', async (t) => {
   const { service, changes } = setup(t)
@@ -80,13 +51,10 @@ test('cards save, update, and delete as versioned records', async (t) => {
   })
   assert.match(card.id, /^c_[0-9a-f]{12}$/)
   assert.equal(card.source, null)
-  const updated = service.save({
-    action: 'update',
-    id: card.id,
+  const updated = update(service, card.id, {
     title: 'OAuth refresh tokens',
     body: 'Rotate on every use.',
-    tags: ['auth'],
-    projectId: null
+    tags: ['auth']
   })
   assert.ok(updated.rev > card.rev, 'every change takes the next version')
   assert.equal(updated.createdAt, card.createdAt)
@@ -492,14 +460,7 @@ test('each note is a Markdown file with YAML frontmatter, named after its title'
   )
   const same = add(service, 'OAuth refresh', '')
   assert.deepEqual(files(notes), ['OAuth refresh 2.md', 'OAuth refresh.md'])
-  service.save({
-    action: 'update',
-    id: same.id,
-    title: 'Tokens',
-    body: 'x',
-    tags: [],
-    projectId: null
-  })
+  update(service, same.id, { title: 'Tokens', body: 'x' })
   assert.deepEqual(files(notes), ['OAuth refresh.md', 'Tokens.md'])
   await service.remove([same.id])
   assert.deepEqual(files(notes), ['OAuth refresh.md'])
@@ -530,14 +491,7 @@ test('edits, renames, copies, and deletions made outside the app are picked up',
     [[card.id, 'Plan']],
     'a renamed file keeps its id'
   )
-  service.save({
-    action: 'update',
-    id: card.id,
-    title: 'Plan',
-    body: 'v3',
-    tags: [],
-    projectId: null
-  })
+  update(service, card.id, { title: 'Plan', body: 'v3' })
   assert.deepEqual(
     files(notes),
     ['My plan.md'],
@@ -565,13 +519,7 @@ test('edits, renames, copies, and deletions made outside the app are picked up',
 test('the index is rebuilt from the files alone', (t) => {
   const { service, notes } = setup(t)
   const card = add(service, 'Kept', 'body', { tags: ['x'] })
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-cards-index-'))
-  const client = openSqlite(join(dir, 'owlto.db'))
-  t.after(() => {
-    client.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
-  const fresh = new CardStore(new OwltoStore(client, MIGRATIONS), notes)
+  const fresh = new CardStore(openTestStore(t, 'owlto-cards-index-').store, notes)
   const [read] = fresh.cards()
   assert.deepEqual(
     { ...read, rev: card.rev },
@@ -614,13 +562,7 @@ test('an agent note is written as a Markdown file and falls back to no project',
 
 test('an agent edits a note by find-and-replace or a whole new body, all or none', (t) => {
   const { service, store, notes } = setup(t)
-  const source = {
-    kind: 'message',
-    threadId: 't1',
-    threadTitle: 'Plan',
-    itemId: null,
-    workerId: null
-  }
+  const source = { ...AGENT_SOURCE, threadTitle: 'Plan' }
   const card = service.addFromAgent({
     title: 'Plan',
     body: '- step one\n- step two\n- step two',
@@ -686,15 +628,8 @@ test('an agent edits a note by find-and-replace or a whole new body, all or none
 
 test('an agent lists notes by tag or words and reads one whole', (t) => {
   const { service } = setup(t)
-  const source = {
-    kind: 'message',
-    threadId: 't1',
-    threadTitle: null,
-    itemId: null,
-    workerId: null
-  }
   const note = (title, body, tags) =>
-    service.addFromAgent({ title, body, tags, projectId: null, source })
+    service.addFromAgent({ title, body, tags, projectId: null, source: AGENT_SOURCE })
   const trip = note('Trip to Kyoto', 'Pack the rail pass.', ['Travel'])
   const recipe = note('Ramen', 'Broth takes six hours.', ['food'])
   note('Paris', 'Pack an umbrella.', ['travel'])
@@ -744,17 +679,13 @@ test('read_note names the notes a note links to and the notes that link to it', 
   const plan = add(service, 'Trip plan')
   const hotel = add(service, 'Hotel', `Booked for the [trip](owlto://note/${plan.id}).`)
   const gone = 'c_0123456789ab'
-  service.save({
-    action: 'update',
-    id: plan.id,
+  update(service, plan.id, {
     title: 'Trip plan',
     body: [
       `See [where we stay](owlto://note/${hotel.id}) and [old](owlto://note/${gone}).`,
       `Again [hotel](owlto://note/${hotel.id}), then [[hotel]] and [[Packing list]].`,
       '`[code](owlto://note/c_aaaaaaaaaaaa)` is an example, not a link.'
-    ].join('\n'),
-    tags: [],
-    projectId: null
+    ].join('\n')
   })
   const read = service.readForAgent(plan.id)
   assert.deepEqual(read.links, [
@@ -826,14 +757,9 @@ test('two devices give a conflict copy or a hand-written note the same id', (t) 
   }
 
   // A second device with its own index reads the same files as they arrived.
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-cards-device-'))
-  const client = openSqlite(join(dir, 'owlto.db'))
-  t.after(() => {
-    client.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
+  const { dir, store: otherOwlto } = openTestStore(t, 'owlto-cards-device-')
   const otherNotes = join(dir, 'notes')
-  const other = new CardStore(new OwltoStore(client, MIGRATIONS), otherNotes)
+  const other = new CardStore(otherOwlto, otherNotes)
   other.cards()
   writeFileSync(join(otherNotes, 'Plan.md'), original)
   other.scan()
@@ -854,15 +780,8 @@ test('two devices give a conflict copy or a hand-written note the same id', (t) 
 
 test("an agent's tags take the spelling the notes already use, and list_notes counts every tag", (t) => {
   const { service } = setup(t)
-  const source = {
-    kind: 'message',
-    threadId: 't1',
-    threadTitle: null,
-    itemId: null,
-    workerId: null
-  }
   const note = (title, tags) =>
-    service.addFromAgent({ title, body: 'x', tags, projectId: null, source })
+    service.addFromAgent({ title, body: 'x', tags, projectId: null, source: AGENT_SOURCE })
   add(service, 'Mine', '', { tags: ['Agent', 'Harbor'] })
   const reused = note('Plugins', ['agent', 'AGENT', 'Plugin'])
   assert.deepEqual(reused.tags, ['Agent', 'Plugin'], 'case-only variants join the existing tag')

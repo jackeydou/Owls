@@ -4,8 +4,6 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
-  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -13,17 +11,13 @@ import {
   writeFileSync
 } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { loadRuntime, MIGRATIONS, tempDir } from '../fixtures/helpers.mjs'
 import { memoryRouterStore } from '../fixtures/router-store.mjs'
 
 const require = createRequire(import.meta.url)
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
+const fsp = require('node:fs/promises')
 const {
   OwltoHost,
   acpNormalize,
@@ -40,12 +34,58 @@ const {
   WORKER_REPORT_JSON_SCHEMA,
   WorkerPool,
   workerReportSchema
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
+
+/** Monkey-patches a method on `node:fs/promises` and restores it when the test ends. */
+function patchFs(t, name, wrap) {
+  const original = fsp[name]
+  fsp[name] = wrap(original)
+  const restore = () => {
+    fsp[name] = original
+  }
+  t.after(restore)
+  return restore
+}
+
+/** A WorkerPool wired to a real TaskArtifacts root and minimal fake host. */
+function previewPool(
+  t,
+  root,
+  artifacts,
+  { store = memoryRouterStore(), inbox, db = 'owlto.db' } = {}
+) {
+  const owlto = new OwltoStore(join(root, db), MIGRATIONS)
+  t.after(() => owlto.close?.())
+  const settings = owlto.settings()
+  const host = {
+    projects: () => [],
+    threadHome: () => root,
+    workspace: () => root,
+    settings: () => ({ ...settings, router: { ...settings.router, worktrees: false } }),
+    providerReady: (provider) => provider === 'codex',
+    agentModels: () => [],
+    createSession: (input) => ({ id: crypto.randomUUID(), ...input }),
+    remove: () => {},
+    send: async () => {},
+    steer: async () => 'steered',
+    interrupt: async () => {},
+    respond: () => {}
+  }
+  const pool = new WorkerPool(
+    store,
+    host,
+    inbox ?? { add: () => {}, settle: () => {} },
+    () => {},
+    checkoutOnly
+  )
+  pool.attachArtifacts(artifacts)
+  t.after(() => pool.close())
+  return pool
+}
 
 /** A task artifacts root with one worker's preview: a page, its stylesheet, and an image. */
 function artifactsRoot(t) {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const base = tempDir(t, 'owlto-task-previews-')
   const root = join(base, 'task-artifacts')
   const artifacts = new TaskArtifacts(base, root)
   const folder = artifacts.ensure('w_0000aaaa')
@@ -233,28 +273,6 @@ test('preview URLs stay on their worker host and cannot navigate away', (t) => {
 
 test('workers get an artifacts folder, report previews into it, and lose it with their thread', async (t) => {
   const { base, root, artifacts } = artifactsRoot(t)
-  const sessions = []
-  const owlto = new OwltoStore(join(root, 'owlto.db'), MIGRATIONS)
-  t.after(() => owlto.close?.())
-  const settings = owlto.settings()
-  const host = {
-    projects: () => [],
-    threadHome: () => root,
-    workspace: () => root,
-    settings: () => ({ ...settings, router: { ...settings.router, worktrees: false } }),
-    providerReady: (provider) => provider === 'codex',
-    agentModels: () => [],
-    createSession: (input) => {
-      const session = { id: crypto.randomUUID(), ...input }
-      sessions.push(session)
-      return session
-    },
-    remove: () => {},
-    send: async () => {},
-    steer: async () => 'steered',
-    interrupt: async () => {},
-    respond: () => {}
-  }
   const events = []
   // Tracks each event's status the way the Inbox does, so superseded notes are visible.
   const status = new Map()
@@ -268,9 +286,7 @@ test('workers get an artifacts folder, report previews into it, and lose it with
         if (status.get(body) === 'pending' && match({ ...body, seq: 0 })) status.set(body, next)
     }
   }
-  const pool = new WorkerPool(memoryRouterStore(), host, inbox, () => {}, checkoutOnly)
-  t.after(() => pool.close())
-  pool.attachArtifacts(artifacts)
+  const pool = previewPool(t, root, artifacts, { inbox })
   const { workerId } = await pool.dispatch({
     routerId: 'thread-1',
     defaultProjectId: null,
@@ -493,6 +509,8 @@ test('edits under the artifacts folder are approved only when they really land i
   mkdirSync(outside)
   symlinkSync(outside, join(folder, 'escape'))
   symlinkSync(join(base, 'secret.html'), join(folder, 'escape.html'))
+  symlinkSync(join(base, 'not-yet', 'dir'), join(folder, 'dangling'))
+  symlinkSync(join(folder, 'loop'), join(folder, 'loop'))
   const cwd = join(base, 'worktree')
   mkdirSync(cwd)
   const edit = (path) =>
@@ -505,16 +523,18 @@ test('edits under the artifacts folder are approved only when they really land i
     )
   assert.equal(edit(join(folder, 'option a', 'index.html')), 'allow', 'an existing file')
   assert.equal(edit(join(folder, 'new', 'deeper', 'page.html')), 'allow', 'a file still to be made')
-  assert.equal(
-    edit(join(folder, 'escape', 'page.html')),
-    'ask',
-    'a new file under a symlinked folder'
-  )
-  assert.equal(edit(join(folder, 'escape.html')), 'ask', 'a symlink to a file outside')
-  // The OS follows `escape` before the `..`, so this lands in the folder above `outside`.
-  assert.equal(edit(`${folder}/escape/../x.html`), 'ask', 'a path with ..')
-  assert.equal(edit(folder), 'ask', 'the folder itself')
-  assert.equal(edit(join(base, 'secret.html')), 'ask')
+  assert.equal(edit(join(folder, 'missing', 'page.html')), 'allow', 'a plain missing folder')
+  for (const [path, label] of [
+    [join(folder, 'escape', 'page.html'), 'a new file under a symlinked folder'],
+    [join(folder, 'escape.html'), 'a symlink to a file outside'],
+    [`${folder}/escape/../x.html`, 'a path with ..'],
+    [folder, 'the folder itself'],
+    [join(base, 'secret.html'), 'outside file'],
+    [join(folder, 'dangling'), 'the dangling link itself'],
+    [join(folder, 'dangling', 'page.html'), 'a file through a dangling link'],
+    [join(folder, 'loop', 'page.html'), 'a symlink loop']
+  ])
+    assert.equal(edit(path), 'ask', label)
   assert.equal(n.realPathInside(folder, 'relative/page.html'), false)
 })
 
@@ -568,8 +588,7 @@ test('an SVG preview carries its source, cut like a text file', async (t) => {
 })
 
 test('an artifacts root redirected by a symlink is never trusted, read, granted, or deleted', async (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-root-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const base = tempDir(t, 'owlto-task-previews-root-')
   const data = join(base, 'data')
   const elsewhere = join(base, 'elsewhere')
   mkdirSync(data)
@@ -601,7 +620,6 @@ test('an artifacts root redirected by a symlink is never trusted, read, granted,
 
 test('the viewer reads the file that passed the check, even if a link is swapped mid-read', async (t) => {
   const { base, artifacts, folder } = artifactsRoot(t)
-  const fsp = require('node:fs/promises')
   const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts' }]
   const link = join(folder, 'swap.html')
   const inside = join(folder, 'option a', 'index.html')
@@ -610,19 +628,12 @@ test('the viewer reads the file that passed the check, even if a link is swapped
     rmSync(link, { force: true })
     symlinkSync(target, link)
   }
-  const patch = (name, replacement) => {
-    const original = fsp[name]
-    fsp[name] = replacement(original)
-    return () => {
-      fsp[name] = original
-    }
-  }
 
   // Swapped after the root check, before the open: the open gets the secret, the path then
   // resolves outside, and nothing is read.
   point(inside)
   let swapped = false
-  let restore = patch('stat', (original) => async (path, ...rest) => {
+  let restore = patchFs(t, 'stat', (original) => async (path, ...rest) => {
     if (!swapped && path.endsWith('index.html')) {
       swapped = true
       point(secret)
@@ -639,7 +650,7 @@ test('the viewer reads the file that passed the check, even if a link is swapped
   // file, but the handle holds the secret, so the inode check refuses it.
   point(secret)
   let calls = 0
-  restore = patch('realpath', (original) => async (path, ...rest) => {
+  restore = patchFs(t, 'realpath', (original) => async (path, ...rest) => {
     if (path === link && ++calls === 2) point(inside)
     return original(path, ...rest)
   })
@@ -649,7 +660,7 @@ test('the viewer reads the file that passed the check, even if a link is swapped
   point(inside)
   calls = 0
   let handleSwapped = false
-  restore = patch('realpath', (original) => async (path, ...rest) => {
+  restore = patchFs(t, 'realpath', (original) => async (path, ...rest) => {
     if (path === link && ++calls === 2) {
       handleSwapped = true
       point(secret)
@@ -670,25 +681,6 @@ test('the viewer reads the file that passed the check, even if a link is swapped
   result = await previewFileRef(link, [], roots)
   assert.equal(result.preview.body.kind, 'text')
   assert.match(result.preview.body.text, /<h1>A<\/h1>/)
-})
-
-test('a dangling symlink under the artifacts folder never gets an edit approved', (t) => {
-  const { base, folder } = artifactsRoot(t)
-  const n = acpNormalize
-  symlinkSync(join(base, 'not-yet', 'dir'), join(folder, 'dangling'))
-  symlinkSync(join(folder, 'loop'), join(folder, 'loop'))
-  const edit = (path) =>
-    n.approvalPolicy(
-      'workspace-write',
-      n.mergeToolCall(undefined, { toolCallId: path, kind: 'edit', locations: [{ path }] }),
-      join(base, 'worktree'),
-      [],
-      [folder]
-    )
-  assert.equal(edit(join(folder, 'dangling')), 'ask', 'the dangling link itself')
-  assert.equal(edit(join(folder, 'dangling', 'page.html')), 'ask', 'a file through it')
-  assert.equal(edit(join(folder, 'loop', 'page.html')), 'ask', 'a symlink loop')
-  assert.equal(edit(join(folder, 'missing', 'page.html')), 'allow', 'a plain missing folder')
 })
 
 test('the protocol holds the image limit, and special files never block a reader', async (t) => {
@@ -722,8 +714,7 @@ test('the protocol holds the image limit, and special files never block a reader
 })
 
 test('a resolved root stays the authority even if its path is swapped for a symlink', async (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-anchor-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const base = tempDir(t, 'owlto-task-previews-anchor-')
   const data = join(base, 'data')
   mkdirSync(data)
   const artifacts = new TaskArtifacts(data, join(data, 'task-artifacts'))
@@ -751,21 +742,16 @@ test('a resolved root stays the authority even if its path is swapped for a syml
 
 test('reads loop over short reads up to the bound, so nothing is cut or marked complete early', async (t) => {
   const { artifacts, folder } = artifactsRoot(t)
-  const fsp = require('node:fs/promises')
   const page = '<!doctype html><p>32 bytes!</p>.'
   writeFileSync(join(folder, 'short.html'), page)
   assert.equal(Buffer.byteLength(page), 32)
   // Every read returns at most 8 bytes, as a slow or networked disk may.
-  const original = fsp.open
-  fsp.open = async (...args) => {
+  patchFs(t, 'open', (original) => async (...args) => {
     const handle = await original(...args)
     const read = handle.read.bind(handle)
     handle.read = (buffer, offset, length, position) =>
       read(buffer, offset, Math.min(length, 8), position)
     return handle
-  }
-  t.after(() => {
-    fsp.open = original
   })
   const served = await artifacts.respond(
     { url: 'owlto-preview://w_0000aaaa/short.html', method: 'GET' },
@@ -806,31 +792,8 @@ test('a file the viewer cannot read is reported as unreadable, not as an empty b
 
 test('a legacy worker keeps its report previews through a direct final report and a reload', async (t) => {
   const { root, artifacts } = artifactsRoot(t)
-  const owlto = new OwltoStore(join(root, 'owlto-legacy.db'), MIGRATIONS)
-  t.after(() => owlto.close?.())
-  const settings = owlto.settings()
-  const host = {
-    projects: () => [],
-    threadHome: () => root,
-    workspace: () => root,
-    settings: () => ({ ...settings, router: { ...settings.router, worktrees: false } }),
-    providerReady: (provider) => provider === 'codex',
-    agentModels: () => [],
-    createSession: (input) => ({ id: crypto.randomUUID(), ...input }),
-    remove: () => {},
-    send: async () => {},
-    steer: async () => 'steered',
-    interrupt: async () => {},
-    respond: () => {}
-  }
-  const inbox = { add: () => {}, settle: () => {} }
   const store = memoryRouterStore()
-  const open = () => {
-    const pool = new WorkerPool(store, host, inbox, () => {}, checkoutOnly)
-    pool.attachArtifacts(artifacts)
-    t.after(() => pool.close())
-    return pool
-  }
+  const open = () => previewPool(t, root, artifacts, { store, db: 'owlto-legacy.db' })
   const pool = open()
   const { workerId } = await pool.dispatch({
     routerId: 'thread-legacy',
@@ -869,7 +832,6 @@ test('a legacy worker keeps its report previews through a direct final report an
 
 test('folders under a worker-writable anchor are not listed, so a swap during listing leaks nothing', async (t) => {
   const { base, artifacts, folder } = artifactsRoot(t)
-  const fsp = require('node:fs/promises')
   const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
   const outside = join(base, 'outside-listing')
   mkdirSync(outside)
@@ -878,8 +840,7 @@ test('folders under a worker-writable anchor are not listed, so a swap during li
   // The folder is swapped for a link outside only while it is being listed, then swapped
   // back, so every check before and after the listing sees the original folder.
   let listed = false
-  const original = fsp.readdir
-  fsp.readdir = async (path, ...rest) => {
+  const restore = patchFs(t, 'readdir', (original) => async (path, ...rest) => {
     if (!String(path).endsWith('option a')) return original(path, ...rest)
     listed = true
     renameSync(sub, `${sub}.kept`)
@@ -890,9 +851,6 @@ test('folders under a worker-writable anchor are not listed, so a swap during li
       rmSync(sub)
       renameSync(`${sub}.kept`, sub)
     }
-  }
-  t.after(() => {
-    fsp.readdir = original
   })
   const result = await previewFileRef(sub, [], roots)
   assert.equal(result.status, 'unlisted', 'a folder in the artifacts root is not enumerated')
@@ -903,7 +861,7 @@ test('folders under a worker-writable anchor are not listed, so a swap during li
   const page = await previewFileRef(join(sub, 'index.html'), [], roots)
   assert.equal(page.status, 'ok')
   // A folder in one of the user's own roots still lists.
-  fsp.readdir = original
+  restore()
   const own = await previewFileRef(sub, [], [{ path: base, name: 'own' }])
   assert.equal(own.status, 'ok')
   assert.deepEqual(
@@ -914,11 +872,9 @@ test('folders under a worker-writable anchor are not listed, so a swap during li
 
 test('an image that shrinks while it is read is a read error, not an empty image', async (t) => {
   const { artifacts, folder } = artifactsRoot(t)
-  const fsp = require('node:fs/promises')
   const svg = join(folder, 'shrinks.svg')
   writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"/>')
-  const original = fsp.open
-  fsp.open = async (...args) => {
+  patchFs(t, 'open', (original) => async (...args) => {
     const handle = await original(...args)
     if (String(args[0]).endsWith('shrinks.svg')) {
       const read = handle.read.bind(handle)
@@ -927,9 +883,6 @@ test('an image that shrinks while it is read is a read error, not an empty image
         read(buffer, offset, length, position).then(() => ({ bytesRead: 0, buffer }))
     }
     return handle
-  }
-  t.after(() => {
-    fsp.open = original
   })
   const roots = [{ path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }]
   const result = await previewFileRef(svg, [], roots)
@@ -959,17 +912,12 @@ test('a file behind a folder without search permission is unreadable, not missin
 
 test('a user root that overlaps the artifacts root cannot bring back folder listing there', async (t) => {
   const { base, artifacts, folder } = artifactsRoot(t)
-  const fsp = require('node:fs/promises')
   const anchor = { path: artifacts.trustedRoot(), name: 'task-artifacts', resolved: true }
   const sub = join(folder, 'option a')
   let listed = 0
-  const original = fsp.readdir
-  fsp.readdir = (...args) => {
+  patchFs(t, 'readdir', (original) => (...args) => {
     listed++
     return original(...args)
-  }
-  t.after(() => {
-    fsp.readdir = original
   })
   // Roots in the host's order: the user's own roots first, the artifacts anchor last.
   for (const own of [artifacts.trustedRoot(), folder, base]) {
@@ -984,8 +932,7 @@ test('a user root that overlaps the artifacts root cannot bring back folder list
 test('a denied relative candidate does not hide a readable one later in the list', {
   skip: permissionsIgnored
 }, async (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-bases-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const base = tempDir(t, 'owlto-task-previews-bases-')
   const first = join(base, 'first')
   const second = join(base, 'second')
   mkdirSync(join(first, 'docs'), { recursive: true })
@@ -1010,24 +957,20 @@ test('a denied relative candidate does not hide a readable one later in the list
 })
 
 test('a folder renamed or replaced right after it is listed returns no stale listing', async (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-rename-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
-  const fsp = require('node:fs/promises')
+  const base = tempDir(t, 'owlto-task-previews-rename-')
   const folder = join(base, 'docs')
   mkdirSync(folder)
   writeFileSync(join(folder, 'old.md'), '')
   const roots = [{ path: base, name: 'own' }]
-  const original = fsp.readdir
+  let restore
   const after = (change) => {
-    fsp.readdir = async (...args) => {
+    restore?.()
+    restore = patchFs(t, 'readdir', (original) => async (...args) => {
       const entries = await original(...args)
       change()
       return entries
-    }
+    })
   }
-  t.after(() => {
-    fsp.readdir = original
-  })
   after(() => renameSync(folder, join(base, 'renamed')))
   assert.equal((await previewFileRef(folder, [], roots)).status, 'outside', 'renamed away')
   // Replaced by another folder at the same path: same path, different directory.
@@ -1038,7 +981,7 @@ test('a folder renamed or replaced right after it is listed returns no stale lis
   })
   assert.equal((await previewFileRef(folder, [], roots)).status, 'outside', 'replaced')
   // Untouched, the folder lists.
-  fsp.readdir = original
+  restore()
   const stable = await previewFileRef(join(base, 'old-docs'), [], roots)
   assert.deepEqual(
     stable.preview.body.entries.map((e) => e.name),
@@ -1081,8 +1024,7 @@ function previewHost(artifacts, projects, workspace, sessions = [], miniapps = n
 }
 
 test('the bundled mini app skill opens in the viewer only while mini apps are on', async (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-skill-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const base = tempDir(t, 'owlto-task-previews-skill-')
   const data = join(base, 'data')
   const workspace = join(base, 'workspace')
   const skillDir = join(base, 'resources', 'miniapp-skill')
@@ -1109,8 +1051,7 @@ test('the bundled mini app skill opens in the viewer only while mini apps are on
 })
 
 test('the host keeps the artifacts location out of user roots even after the root is redirected', async (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-host-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const base = tempDir(t, 'owlto-task-previews-host-')
   const data = join(base, 'data')
   const workspace = join(base, 'workspace')
   mkdirSync(data)
@@ -1196,8 +1137,7 @@ test('the host keeps the artifacts location out of user roots even after the roo
 })
 
 test('a workspace, project, or worker folder that is a symlink into the artifacts location stays out', async (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-task-previews-alias-')))
-  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const base = tempDir(t, 'owlto-task-previews-alias-')
   const data = join(base, 'data')
   mkdirSync(data)
   const artifacts = new TaskArtifacts(data, join(data, 'task-artifacts'))

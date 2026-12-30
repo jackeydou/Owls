@@ -77,38 +77,16 @@ export const ArchiveIcon = createIcon(
     <line x1="6.5" y1="9" x2="9.5" y2="9" />
   </g>
 )
-export const ArrowDownIcon = createIcon(
-  'ArrowDown',
-  'outline',
-  <g transform="rotate(90 8 8)">
+const arrowGlyph = (angle?: number) => (
+  <g transform={angle ? `rotate(${angle} 8 8)` : undefined}>
     <line x1="2.75" y1="8" x2="13.25" y2="8" />
     <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
   </g>
 )
-export const ArrowLeftIcon = createIcon(
-  'ArrowLeft',
-  'outline',
-  <g transform="rotate(180 8 8)">
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
-export const ArrowRightIcon = createIcon(
-  'ArrowRight',
-  'outline',
-  <g>
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
-export const ArrowUpIcon = createIcon(
-  'ArrowUp',
-  'outline',
-  <g transform="rotate(-90 8 8)">
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
+export const ArrowDownIcon = createIcon('ArrowDown', 'outline', arrowGlyph(90))
+export const ArrowLeftIcon = createIcon('ArrowLeft', 'outline', arrowGlyph(180))
+export const ArrowRightIcon = createIcon('ArrowRight', 'outline', arrowGlyph())
+export const ArrowUpIcon = createIcon('ArrowUp', 'outline', arrowGlyph(-90))
 export const BoardIcon = createIcon(
   'Board',
   'outline',
@@ -183,20 +161,13 @@ export const CheckIcon = createIcon(
     <path d="M2.75 8.5 L6.25 12 L13.25 4.5" />
   </g>
 )
-export const ChevronDownIcon = createIcon(
-  'ChevronDown',
-  'outline',
-  <g transform="rotate(90 8 8)">
+const chevronGlyph = (angle?: number) => (
+  <g transform={angle ? `rotate(${angle} 8 8)` : undefined}>
     <path d="M5.875 3.75 L10.125 8 L5.875 12.25" />
   </g>
 )
-export const ChevronRightIcon = createIcon(
-  'ChevronRight',
-  'outline',
-  <g>
-    <path d="M5.875 3.75 L10.125 8 L5.875 12.25" />
-  </g>
-)
+export const ChevronDownIcon = createIcon('ChevronDown', 'outline', chevronGlyph(90))
+export const ChevronRightIcon = createIcon('ChevronRight', 'outline', chevronGlyph())
 export const CircleCheckIcon = createIcon(
   'CircleCheck',
   'outline',
@@ -348,15 +319,6 @@ export const FileCodeIcon = createIcon(
     <path d="M9.25 7.75 L10.75 9.5 L9.25 11.25" />
   </g>
 )
-export const FlaskIcon = createIcon(
-  'Flask',
-  'outline',
-  <g>
-    <path d="M6.25 2 L6.25 6.264 C6.25 6.419 6.214 6.572 6.144 6.711 L3.474 12.053 C3.141 12.718 3.625 13.5 4.368 13.5 L11.632 13.5 C12.375 13.5 12.859 12.718 12.526 12.053 L9.856 6.711 C9.786 6.572 9.75 6.419 9.75 6.264 L9.75 2" />
-    <line x1="5" y1="2" x2="11" y2="2" />
-    <line x1="4.375" y1="10.25" x2="11.625" y2="10.25" />
-  </g>
-)
 export const ToggleIcon = createIcon(
   'Toggle',
   'outline',
@@ -377,14 +339,6 @@ export const FolderOpenIcon = createIcon(
   'outline',
   <g>
     <path d="M2.25 12.75 L2.25 5.25 C2.25 4.145 3.145 3.25 4.25 3.25 L5.33 3.25 C5.914 3.25 6.469 3.505 6.849 3.948 L7.151 4.302 C7.531 4.745 8.086 5 8.67 5 L11.25 5 C11.802 5 12.25 5.448 12.25 6 L12.25 7" />
-    <path d="M5.183 7 L12.785 7 C13.489 7 13.973 7.709 13.716 8.364 L12.249 12.114 C12.099 12.498 11.729 12.75 11.317 12.75 L3.715 12.75 C3.011 12.75 2.527 12.041 2.784 11.386 L4.251 7.636 C4.401 7.252 4.771 7 5.183 7 Z" />
-  </g>
-)
-export const FolderOpenTiltIcon = createIcon(
-  'FolderOpenTilt',
-  'outline',
-  <g>
-    <path d="M1.609 13.188 L2.129 5.121 C2.197 4.069 3.071 3.25 4.125 3.25 L5.33 3.25 C5.914 3.25 6.469 3.505 6.849 3.948 L7.151 4.302 C7.531 4.745 8.086 5 8.67 5 L11.25 5 C11.802 5 12.25 5.448 12.25 6 L12.25 7" />
     <path d="M5.183 7 L12.785 7 C13.489 7 13.973 7.709 13.716 8.364 L12.249 12.114 C12.099 12.498 11.729 12.75 11.317 12.75 L3.715 12.75 C3.011 12.75 2.527 12.041 2.784 11.386 L4.251 7.636 C4.401 7.252 4.771 7 5.183 7 Z" />
   </g>
 )
@@ -648,15 +602,6 @@ export const RotateCcwIcon = createIcon(
   <g>
     <path d="M2.25 8 A5.75 5.75 0 1 0 8 2.25 C6.4 2.25 4.9 2.9 3.75 4 L2.25 5.5" />
     <path d="M2.25 2.25 L2.25 5.5 L5.5 5.5" />
-  </g>
-)
-export const RouteIcon = createIcon(
-  'Route',
-  'outline',
-  <g>
-    <circle cx="3.75" cy="12" r="1.75" />
-    <path d="M5.5 12 H11.5 A2 2 0 0 0 11.5 8 H4.5 A2 2 0 0 1 4.5 4 H10.5" />
-    <circle cx="12.25" cy="4" r="1.75" />
   </g>
 )
 export const ScrollTextIcon = createIcon(

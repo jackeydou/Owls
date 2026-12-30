@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
 const agents = await import(
   `${new URL('../../../../packages/owlto-sdk/src/shared/agents.ts', import.meta.url).href}?ts=${Date.now()}`
 )
-const choice = createRequire(import.meta.url)('../../out/main/app/runtime.js')
+const choice = loadRuntime()
 
-test('without saved tiers every agent gets one row on its defaults', () => {
+test('effective and project tiers fall back to defaults and reject legacy schemas', () => {
   assert.deepEqual(
     agents.effectiveTiers([]).map((t) => t.provider),
     agents.providerSchema.options
@@ -15,16 +15,15 @@ test('without saved tiers every agent gets one row on its defaults', () => {
   const own = [{ provider: 'codex', model: 'gpt-6', effort: 'high' }]
   assert.deepEqual(agents.effectiveTiers(own), own)
   assert.deepEqual(agents.tierAgents([...own, { ...own[0], model: 'gpt-5' }]), ['codex'])
-})
-
-test('a project follows the app tiers until it sets its own', () => {
   const defaults = [{ provider: 'cursor', model: null, effort: null }]
-  const own = { custom: true, tiers: [{ provider: 'codex', model: 'gpt-6', effort: 'high' }] }
+  const custom = { custom: true, tiers: own }
   assert.deepEqual(agents.projectTiers(null, defaults), defaults)
-  assert.deepEqual(agents.projectTiers({ ...own, custom: false }, defaults), defaults)
-  assert.deepEqual(agents.projectTiers(own, defaults), own.tiers)
-  const old = { custom: true, order: [], picks: {} }
-  assert.equal(agents.projectAgentsSchema.safeParse(old).success, false)
+  assert.deepEqual(agents.projectTiers({ ...custom, custom: false }, defaults), defaults)
+  assert.deepEqual(agents.projectTiers(custom, defaults), custom.tiers)
+  assert.equal(
+    agents.projectAgentsSchema.safeParse({ custom: true, order: [], picks: {} }).success,
+    false
+  )
 })
 
 const tier = (provider, model = null, effort = null) => ({ provider, model, effort })

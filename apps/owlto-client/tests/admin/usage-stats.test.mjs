@@ -1,45 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { loadRuntime, openTestStore, readJsonl } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  OwltoStore,
-  UsageLedger,
-  claudeResultUsage,
-  codexCallUsage
-} = require('../../out/main/app/runtime.js')
-
-const here = dirname(fileURLToPath(import.meta.url))
-const MIGRATIONS = resolve(here, '../../../../packages/owlto-sdk/migrations')
-const PROVIDERS = resolve(here, '../fixtures/providers')
-
-/** The recorded provider messages of one fixture, in order. */
-function recorded(name) {
-  return readFileSync(join(PROVIDERS, name), 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const value = JSON.parse(line)
-      return value.message ?? value.frame
-    })
-}
-
-function openLedger(t, now) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-usage-stats-')))
-  const client = openSqlite(join(root, 'owlto.db'))
-  const store = new OwltoStore(client, MIGRATIONS)
-  t.after(() => {
-    client.close()
-    rmSync(root, { recursive: true, force: true })
-  })
-  return new UsageLedger(store, () => now.value)
-}
+const { UsageLedger, claudeResultUsage, codexCallUsage } = loadRuntime()
+const PROVIDERS = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures/providers')
+const recorded = (name) => readJsonl(join(PROVIDERS, name)).map((v) => v.message ?? v.frame)
+const openLedger = (t, now) =>
+  new UsageLedger(openTestStore(t, 'owlto-usage-stats-').store, () => now.value)
 
 const entry = (fields) => ({
   agent: 'claude-code',
@@ -56,7 +25,7 @@ const entry = (fields) => ({
   ...fields
 })
 
-test('a Claude Code result is split per model with the cost of that result only', () => {
+test('provider usage splits Claude results per model, falls back cleanly, and separates Codex cache', () => {
   const result = recorded('claude-code/worker-steer.jsonl').find((m) => m?.type === 'result')
   assert.deepEqual(claudeResultUsage(result), [
     {
@@ -78,26 +47,19 @@ test('a Claude Code result is split per model with the cost of that result only'
       costUsd: 0.0831368
     }
   ])
-})
-
-test('a Claude Code result without the per-result breakdown falls back to the main loop', () => {
-  const usage = claudeResultUsage({
-    type: 'result',
-    usage: { input_tokens: 3, output_tokens: 2, cache_read_input_tokens: 5 },
-    // A running total that a resumed session starts from its transcript: never summed.
-    modelUsage: { 'claude-opus-5-5': { inputTokens: 9000, outputTokens: 9000 } }
-  })
-  assert.deepEqual(usage, [
-    { model: null, input: 3, output: 2, cacheRead: 5, cacheWrite: 0, reasoning: 0, costUsd: null }
-  ])
-})
-
-test('Codex per-call usage separates cached input from new input', () => {
+  assert.deepEqual(
+    claudeResultUsage({
+      type: 'result',
+      usage: { input_tokens: 3, output_tokens: 2, cache_read_input_tokens: 5 },
+      // A running total that a resumed session starts from its transcript: never summed.
+      modelUsage: { 'claude-opus-5-5': { inputTokens: 9000, outputTokens: 9000 } }
+    }),
+    [{ model: null, input: 3, output: 2, cacheRead: 5, cacheWrite: 0, reasoning: 0, costUsd: null }]
+  )
   const update = recorded('codex/worker-steer.jsonl').find(
     (m) => m?.method === 'thread/tokenUsage/updated'
   )
-  const usage = codexCallUsage(update.params.tokenUsage.last, 'gpt-5.6-sol')
-  assert.deepEqual(usage, {
+  assert.deepEqual(codexCallUsage(update.params.tokenUsage.last, 'gpt-5.6-sol'), {
     model: 'gpt-5.6-sol',
     input: 16550 - 7040,
     output: 134,
@@ -108,9 +70,13 @@ test('Codex per-call usage separates cached input from new input', () => {
   })
 })
 
-test('the ledger sums a range by day, agent, role, model, and project', (t) => {
+test('the ledger handles empty ranges and sums by day, agent, role, model, and project', (t) => {
   const now = { value: new Date(2026, 10, 14, 15, 0) }
   const ledger = openLedger(t, now)
+  assert.equal(ledger.stats('all').since, null)
+  assert.deepEqual(ledger.stats('all').days, [])
+  assert.deepEqual(ledger.stats('all').byAgent, [])
+  assert.equal(ledger.stats('30d').days.length, 30)
   now.value = new Date(2026, 10, 1, 9, 0)
   ledger.record(entry({ input: 1000, output: 100 }))
   now.value = new Date(2026, 10, 12, 23, 30)
@@ -185,15 +151,6 @@ test('the ledger sums a range by day, agent, role, model, and project', (t) => {
     all.byModel.map((g) => g.key),
     [null, 'claude-opus-5-5', 'gpt-5.6-sol']
   )
-})
-
-test('an empty ledger answers with an empty range', (t) => {
-  const ledger = openLedger(t, { value: new Date(2026, 10, 14) })
-  const all = ledger.stats('all')
-  assert.equal(all.since, null)
-  assert.deepEqual(all.days, [])
-  assert.deepEqual(all.byAgent, [])
-  assert.equal(ledger.stats('30d').days.length, 30)
 })
 
 test('worker tokens follow the project the worker counts under now', (t) => {

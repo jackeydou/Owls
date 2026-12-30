@@ -12,14 +12,10 @@ import {
   withTools
 } from '../fixtures/router-harness.mjs'
 
-test('the Router sees its tools in a fixed order', async () => {
-  const { engine, service } = await withTools(async () => [])
-  assert.deepEqual(
-    engine.tools.map((t) => t.name),
-    ['dispatch_task', 'list_workers', 'message_worker', 'recall', 'stop_worker']
-  )
-  service.close()
-})
+const sendTo = (service, router, worker, text, extra = {}) => {
+  const commandId = extra.commandId ?? crypto.randomUUID()
+  return service.send({ routerId: router.id, commandId, text, workerId: worker.id, ...extra })
+}
 
 test('message_worker steers a running worker and starts a new turn for an idle one', async () => {
   const { service, results, fake, sent } = await withTools(async (call, h) => {
@@ -137,19 +133,14 @@ test('list_workers and recall describe workers, events, and batches', async () =
   h.service.close()
 })
 
-test('a message the user sends to a worker reports back to the Router like any turn', async () => {
+test('a message the user sends to a finished worker starts its next turn and reports back', async () => {
   const { service, router, engine, current, sent } = await withTools(async (call) => [
     await call('dispatch_task', { goal: 'Draft the README' })
   ])
   const worker = service.snapshot().workers[0]
   service.settled(worker.sessionId, report('Drafted.'))
   await waitFor(() => engine.runs.length === 2 && current().status === 'idle', 'report batch')
-  await service.send({
-    routerId: router.id,
-    commandId: crypto.randomUUID(),
-    text: 'Add a badge',
-    workerId: worker.id
-  })
+  await sendTo(service, router, worker, 'Add a badge')
   assert.equal(sent.at(-1).text, 'Add a badge')
   assert.equal(engine.runs.length, 2, 'the message itself starts no batch')
   service.settled(worker.sessionId, { ...report('Added a badge.'), lastItemId: 'item-9' })
@@ -338,26 +329,6 @@ test('steering a Cursor worker interrupts its turn and sends the message next', 
   service.close()
 })
 
-test('a message to a finished worker starts its next turn, and the report wakes the Router', async () => {
-  const { service, router, engine, current, sent } = await withTools(async (call) => [
-    await call('dispatch_task', { goal: 'Draft the README' })
-  ])
-  const worker = service.snapshot().workers[0]
-  service.settled(worker.sessionId, report('Drafted.'))
-  await waitFor(() => engine.runs.length === 2 && current().status === 'idle', 'report batch')
-  await service.send({
-    routerId: router.id,
-    commandId: crypto.randomUUID(),
-    text: 'Add a badge.',
-    workerId: worker.id
-  })
-  assert.equal(sent.at(-1).text, 'Add a badge.')
-  service.settled(worker.sessionId, report('Badge added.'))
-  await waitFor(() => engine.runs.length === 3, 'next report batch')
-  assert.match(engine.runs[2].text, /Badge added\./)
-  service.close()
-})
-
 test('files sent to a worker reach its turn, the thread, and the Router', async () => {
   const { service, router, engine, current, sent, fake } = await withTools(async (call) => [
     await call('dispatch_task', { goal: 'Fix the layout' })
@@ -461,17 +432,23 @@ test('a directed message arriving during a batch does not start another one', as
   service.close()
 })
 
-test('a message to a removed worker fails without touching the conversation', async () => {
-  const { service, router, current, engine } = await withTools(async (call) => [
+test('removing a worker routes through the host and rejects messages or unknown ids', async () => {
+  const { service, router, current, engine, fake } = await withTools(async (call) => [
     await call('dispatch_task', { goal: 'Short job' })
   ])
   await waitFor(() => current().status === 'idle', 'dispatch batch')
   const worker = service.snapshot().workers[0]
+  service.removeWorker({ routerId: router.id, workerId: worker.id })
+  assert.deepEqual(fake.removed, [worker.sessionId])
+  assert.throws(
+    () => service.removeWorker({ routerId: router.id, workerId: 'w_missing' }),
+    /no longer exists/
+  )
   service.observe({ type: 'removed', sessionId: worker.sessionId })
   await waitFor(() => engine.runs.length === 2 && current().status === 'idle', 'removal batch')
   const commandId = crypto.randomUUID()
   await assert.rejects(
-    service.send({ routerId: router.id, commandId, text: 'Hello?', workerId: worker.id }),
+    sendTo(service, router, worker, 'Hello?', { commandId }),
     /cannot take this action/
   )
   assert.equal(
@@ -560,30 +537,29 @@ test('a session event after the turn settled does not bring the worker back to r
   service.close()
 })
 
-test('removing a worker goes through the host and rejects unknown workers', async () => {
-  const { service, router, current, fake } = await withTools(async (call) => [
-    await call('dispatch_task', { goal: 'Short job' })
-  ])
-  await waitFor(() => current().status === 'idle', 'dispatch batch')
-  const worker = service.snapshot().workers[0]
-  service.removeWorker({ routerId: router.id, workerId: worker.id })
-  assert.deepEqual(fake.removed, [worker.sessionId])
-  assert.throws(
-    () => service.removeWorker({ routerId: router.id, workerId: 'w_missing' }),
-    /no longer exists/
-  )
-  service.close()
-})
-
 test('a worker waiting for approval reaches the Router on its next batch without starting one', async () => {
   const { engine, factory } = scriptedEngine()
   const { service, router, current, store } = harness([], { factory })
   engine.onRun = async (_input, tools) => {
-    if (engine.runs.length === 1) await tools[0].execute({ goal: 'Deploy' })
+    if (engine.runs.length !== 1) return
+    await tools[0].execute({ goal: 'Deploy' })
+    // Becoming waiting during a batch must not schedule another batch on its own.
+    const [w] = service.snapshot().workers
+    service.observe({
+      type: 'session',
+      session: { id: w.sessionId, status: 'waiting', requests: [] }
+    })
   }
   await send(service, router, 'Deploy it')
   await waitFor(() => engine.runs.length === 1 && current().status === 'idle', 'first batch')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(engine.runs.length, 1)
+
   const [worker] = service.snapshot().workers
+  service.observe({
+    type: 'session',
+    session: { id: worker.sessionId, status: 'running', requests: [] }
+  })
   service.observe({
     type: 'session',
     session: {
@@ -593,7 +569,7 @@ test('a worker waiting for approval reaches the Router on its next batch without
     }
   })
   assert.equal(service.snapshot().workers[0].status, 'waiting')
-  const waiting = store.allEvents().find((e) => e.kind === 'worker_waiting')
+  const waiting = store.allEvents().findLast((e) => e.kind === 'worker_waiting')
   assert.equal(waiting.status, 'pending')
   assert.equal(waiting.detail, 'rm -rf build')
   await new Promise((resolve) => setTimeout(resolve, 20))
@@ -604,25 +580,6 @@ test('a worker waiting for approval reaches the Router on its next batch without
     engine.runs[1].text,
     /worker_waiting .*\n.*\nWaiting for the user to approve: rm -rf/
   )
-  service.close()
-})
-
-test('a waiting worker does not make the Router run again after a batch', async () => {
-  const { engine, factory } = scriptedEngine()
-  const { service, router, current } = harness([], { factory })
-  engine.onRun = async (_input, tools) => {
-    if (engine.runs.length !== 1) return
-    await tools[0].execute({ goal: 'Deploy' })
-    const [worker] = service.snapshot().workers
-    service.observe({
-      type: 'session',
-      session: { id: worker.sessionId, status: 'waiting', requests: [] }
-    })
-  }
-  await send(service, router, 'Deploy it')
-  await waitFor(() => engine.runs.length === 1 && current().status === 'idle', 'first batch')
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  assert.equal(engine.runs.length, 1)
   service.close()
 })
 

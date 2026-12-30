@@ -1,21 +1,13 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 import { cipher, memoryRouterStore } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  joinCommandLine,
-  OWNED_MARKER,
-  parseMcpJson,
-  splitCommandLine,
-  Toolkit
-} = require('../../out/main/app/runtime.js')
+const { joinCommandLine, OWNED_MARKER, parseMcpJson, splitCommandLine, Toolkit } = loadRuntime()
 
-test('command lines split and join back to the same words', () => {
+test('command line quoting round-trips and MCP JSON parses sorted servers with secrets split out', () => {
   assert.deepEqual(splitCommandLine(`npx -y "@scope/server" --dir 'My Files' a\\ b ""`), [
     'npx',
     '-y',
@@ -27,9 +19,6 @@ test('command lines split and join back to the same words', () => {
   ])
   for (const words of [['node', 'server.js'], ['run', "it's", 'a b', ''], ['--flag=x,y']])
     assert.deepEqual(splitCommandLine(joinCommandLine(words)), words)
-})
-
-test('MCP JSON reads mcpServers maps from other apps, sorted, with secrets split out', () => {
   const servers = parseMcpJson(
     JSON.stringify({
       mcpServers: {
@@ -58,8 +47,7 @@ test('MCP JSON reads mcpServers maps from other apps, sorted, with secrets split
 
 /** A Toolkit over temp folders, with Claude Code and Grok Build connected. */
 function setup(t) {
-  const root = mkdtempSync(join(tmpdir(), 'owlto-toolkit-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir(t, 'owlto-toolkit-')
   let settings = {
     connectedAgents: ['claude-code', 'cursor'],
     toolkit: { skills: [], mcp: [] }

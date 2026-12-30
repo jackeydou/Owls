@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { FeedbackSender, feedback } = require('../../out/main/app/runtime.js')
+const { FeedbackSender, feedback } = loadRuntime()
 
 const diagnostics = {
   appVersion: '2026.11.1400',
@@ -42,7 +41,7 @@ function sender({ token = 'tok', reply } = {}) {
   return { instance, opened, calls, invalidated: () => invalidated }
 }
 
-test('feedback posts an issue as the connected user', async () => {
+test('feedback posts an issue with or without diagnostics as the connected user', async () => {
   const { instance, opened, calls } = sender({
     reply: {
       status: 201,
@@ -63,45 +62,32 @@ test('feedback posts an issue as the connected user', async () => {
   assert.deepEqual(body.labels, ['feedback'])
   assert.match(body.body, /when I resize it\./)
   assert.match(body.body, /Owlto 2026\.11\.1400 · macOS 15\.1 · arm64 · Electron 39\.0\.0/)
-})
 
-test('feedback leaves the environment out when the user opts out', async () => {
-  const { instance, calls } = sender({
-    reply: {
-      status: 201,
-      body: { number: 1, html_url: 'https://github.com/jackeydou/Owls/issues/1' }
-    }
-  })
   await instance.send({ ...input, title: 'Flicker', includeDiagnostics: false })
-  const body = JSON.parse(calls[0].init.body)
-  assert.equal(body.title, 'Flicker')
-  assert.doesNotMatch(body.body, /Environment/)
+  const optedOut = JSON.parse(calls[1].init.body)
+  assert.equal(optedOut.title, 'Flicker')
+  assert.doesNotMatch(optedOut.body, /Environment/)
 })
 
-test('feedback without a GitHub connection opens a prefilled issue page', async () => {
-  const { instance, opened, calls } = sender({ token: null })
-  assert.deepEqual(await instance.send(input), { kind: 'browser', reason: 'signed-out' })
-  assert.equal(calls.length, 0)
-  const url = new URL(opened[0])
+test('feedback falls back to the browser when signed out, unauthorized, or without access', async () => {
+  const signedOut = sender({ token: null })
+  assert.deepEqual(await signedOut.instance.send(input), { kind: 'browser', reason: 'signed-out' })
+  assert.equal(signedOut.calls.length, 0)
+  const url = new URL(signedOut.opened[0])
   assert.equal(url.origin + url.pathname, 'https://github.com/jackeydou/Owls/issues/new')
   assert.equal(url.searchParams.get('title'), 'The sidebar flickers')
   assert.equal(url.searchParams.get('labels'), 'feedback')
   assert.match(url.searchParams.get('body'), /when I resize it\./)
-})
 
-test('feedback falls back to the browser when the connection cannot file issues', async () => {
   for (const status of [403, 404, 422]) {
     const { instance, opened } = sender({ reply: { status, body: { message: 'no' } } })
     assert.deepEqual(await instance.send(input), { kind: 'browser', reason: 'no-access' })
     assert.equal(opened.length, 1)
   }
-})
-
-test('a rejected token signs the user out and opens the browser', async () => {
-  const { instance, opened, invalidated } = sender({ reply: { status: 401 } })
-  assert.deepEqual(await instance.send(input), { kind: 'browser', reason: 'signed-out' })
-  assert.equal(invalidated(), 1)
-  assert.equal(opened.length, 1)
+  const rejected = sender({ reply: { status: 401 } })
+  assert.deepEqual(await rejected.instance.send(input), { kind: 'browser', reason: 'signed-out' })
+  assert.equal(rejected.invalidated(), 1)
+  assert.equal(rejected.opened.length, 1)
 })
 
 test('feedback reports a failure when GitHub cannot be reached', async () => {

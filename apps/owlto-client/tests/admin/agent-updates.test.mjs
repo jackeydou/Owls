@@ -1,34 +1,37 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 
 const updates = await import(
   `${new URL('../../../../packages/owlto-sdk/src/shared/agent-updates.ts', import.meta.url).href}?ts=${Date.now()}`
 )
-const { AgentVersionChecker, latestVersionSources, runAgentUpdate } = createRequire(
-  import.meta.url
-)('../../out/main/app/runtime.js')
+const { AgentVersionChecker, latestVersionSources, runAgentUpdate } = loadRuntime()
 
-test('reads the version out of each CLI and release format', () => {
-  assert.equal(updates.parseAgentVersion('2.1.316 (Claude Code)'), '2.1.316')
-  assert.equal(updates.parseAgentVersion('codex-cli 0.98.0'), '0.98.0')
-  assert.equal(updates.parseAgentVersion('2026.12.14-471293b'), '2026.12.14-471293b')
-  assert.equal(updates.parseAgentVersion('1.1.10\n'), '1.1.10')
-  assert.equal(updates.parseAgentVersion('no version'), null)
-  assert.equal(updates.parseAgentVersion(null), null)
-})
-
-test('compares only the dotted numbers, so a build commit never counts as newer', () => {
-  assert.equal(updates.isNewerVersion('2.1.316', '2.1.354'), true)
-  assert.equal(updates.isNewerVersion('2.1.354', '2.1.354'), false)
-  assert.equal(updates.isNewerVersion('2.2.0', '2.1.999'), false)
-  assert.equal(updates.isNewerVersion('0.98.0', '0.179.0'), true)
-  assert.equal(updates.isNewerVersion('2026.12.14-aaaaaaa', '2026.12.14-bbbbbbb'), false)
-  assert.equal(updates.isNewerVersion('2026.12.14-aaaaaaa', '2026.12.20-bbbbbbb'), true)
-  assert.equal(updates.isNewerVersion('1.1', '1.1.1'), true)
+test('parses CLI release versions and compares dotted numbers without build commits', () => {
+  for (const [input, expected] of [
+    ['2.1.316 (Claude Code)', '2.1.316'],
+    ['codex-cli 0.98.0', '0.98.0'],
+    ['2026.12.14-471293b', '2026.12.14-471293b'],
+    ['grok 2.0.7 (1a2b3c4)', '2.0.7'],
+    ['1.1.10\n', '1.1.10'],
+    ['no version', null],
+    [null, null]
+  ])
+    assert.equal(updates.parseAgentVersion(input), expected)
+  for (const [current, latest, expected] of [
+    ['2.1.316', '2.1.354', true],
+    ['2.1.354', '2.1.354', false],
+    ['2.2.0', '2.1.999', false],
+    ['0.98.0', '0.179.0', true],
+    ['2026.12.14-aaaaaaa', '2026.12.14-bbbbbbb', false],
+    ['2026.12.14-aaaaaaa', '2026.12.20-bbbbbbb', true],
+    ['1.1', '1.1.1', true],
+    ['2.0.7', '2.0.25', true],
+    ['2026.12.14-471293b', '2.0.25', false]
+  ])
+    assert.equal(updates.isNewerVersion(current, latest), expected, `${current} -> ${latest}`)
 })
 
 test('lists only connected agents behind their latest release, skipping app-bundled CLIs', () => {
@@ -60,22 +63,7 @@ test('lists only connected agents behind their latest release, skipping app-bund
 
 const reply = (body) => ({ ok: true, status: 200, text: async () => body })
 
-test('Grok Build falls back to the bucket when x.ai fails', async () => {
-  const fetcher = async (url) =>
-    url.startsWith('https://x.ai/')
-      ? { ok: false, status: 503, text: async () => '' }
-      : reply('2.0.25')
-  assert.equal(await latestVersionSources.cursor(fetcher), '2.0.25')
-})
-
-test('Grok Build versions compare against the CLI version text', () => {
-  assert.equal(updates.parseAgentVersion('grok 2.0.7 (1a2b3c4)'), '2.0.7')
-  assert.equal(updates.isNewerVersion('2.0.7', '2.0.25'), true)
-  // A CLI still on the old Cursor channel reports a date and gets no reminder.
-  assert.equal(updates.isNewerVersion('2026.12.14-471293b', '2.0.25'), false)
-})
-
-test('each source reads its publisher', async () => {
+test('each source reads its publisher and Grok Build falls back to the bucket on failure', async () => {
   const seen = []
   const fetcher = async (url) => {
     seen.push(url)
@@ -89,6 +77,11 @@ test('each source reads its publisher', async () => {
   assert.equal(await latestVersionSources.codex(fetcher), '0.179.0')
   assert.equal(await latestVersionSources.cursor(fetcher), '2.0.25')
   assert.ok(seen.includes('https://x.ai/cli/unified/latest'))
+  const fallback = async (url) =>
+    url.startsWith('https://x.ai/')
+      ? { ok: false, status: 503, text: async () => '' }
+      : reply('2.0.25')
+  assert.equal(await latestVersionSources.cursor(fallback), '2.0.25')
   const agy = await latestVersionSources.antigravity(fetcher)
   if (process.platform === 'darwin' || process.platform === 'linux') {
     assert.equal(agy, '1.6.1')
@@ -124,26 +117,22 @@ test('the checker keeps its answer for hours and a failed source keeps its last 
   assert.equal(refreshed.versions.codex, '0.179.0')
 })
 
-test('runs the CLI update command and reports its last output when it fails', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-agent-update-'))
-  try {
-    const ok = join(dir, 'ok')
-    writeFileSync(ok, '#!/bin/sh\n[ "$1" = update ] || exit 3\necho updated\n')
-    chmodSync(ok, 0o755)
-    await runAgentUpdate(ok)
-    const bad = join(dir, 'bad')
-    writeFileSync(
-      bad,
-      '#!/bin/sh\necho "Checking for updates"\necho "permission denied" >&2\nexit 1\n'
-    )
-    chmodSync(bad, 0o755)
-    await assert.rejects(runAgentUpdate(bad), (error) => {
-      assert.equal(error.code, 'agent_update_failed')
-      assert.match(error.message, /permission denied/)
-      return true
-    })
-    await assert.rejects(runAgentUpdate(join(dir, 'missing')), { code: 'agent_update_failed' })
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+test('runs the CLI update command and reports its last output when it fails', async (t) => {
+  const dir = tempDir(t, 'owlto-agent-update-')
+  const ok = join(dir, 'ok')
+  writeFileSync(ok, '#!/bin/sh\n[ "$1" = update ] || exit 3\necho updated\n')
+  chmodSync(ok, 0o755)
+  await runAgentUpdate(ok)
+  const bad = join(dir, 'bad')
+  writeFileSync(
+    bad,
+    '#!/bin/sh\necho "Checking for updates"\necho "permission denied" >&2\nexit 1\n'
+  )
+  chmodSync(bad, 0o755)
+  await assert.rejects(runAgentUpdate(bad), (error) => {
+    assert.equal(error.code, 'agent_update_failed')
+    assert.match(error.message, /permission denied/)
+    return true
+  })
+  await assert.rejects(runAgentUpdate(join(dir, 'missing')), { code: 'agent_update_failed' })
 })

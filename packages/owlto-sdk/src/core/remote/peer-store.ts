@@ -80,12 +80,6 @@ export class PeerStore {
       .onConflictDoUpdate({ target: peerLinksTable.deviceId, set: rest })
       .run()
   }
-  /** Forgets a link with its outbox and thread pairs; asks stay so their threads still read. */
-  removeLink(deviceId: string): void {
-    this.db.delete(peerLinksTable).where(eq(peerLinksTable.deviceId, deviceId)).run()
-    this.db.delete(peerOutboxTable).where(eq(peerOutboxTable.deviceId, deviceId)).run()
-    this.db.delete(peerThreadsTable).where(eq(peerThreadsTable.deviceId, deviceId)).run()
-  }
 
   /** The pair of a thread here with one Mac. */
   pair(deviceId: string, threadId: string): StoredPair | null {

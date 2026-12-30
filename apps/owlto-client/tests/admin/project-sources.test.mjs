@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   parseGitHubRepo,
   saveProjectSchema,
@@ -15,15 +13,11 @@ const {
   createQuickProject,
   TOKEN_VARIABLE,
   tokenCredentialConfig
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-function tempRoot(t) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-project-sources-')))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  return root
-}
+const tempRoot = (t) => tempDir(t, 'owlto-project-sources-')
 
-test('reads the ways people paste a GitHub repository', () => {
+test('parseGitHubRepo reads valid GitHub URLs and shorthands and rejects everything else', () => {
   const https = (owner, repo) => ({
     owner,
     repo,
@@ -41,9 +35,6 @@ test('reads the ways people paste a GitHub repository', () => {
     repo: 'r',
     cloneUrl: 'git@github.com:o/r.git'
   })
-})
-
-test('rejects what is not a github.com repository', () => {
   for (const input of [
     '',
     'https://gitlab.com/o/r',

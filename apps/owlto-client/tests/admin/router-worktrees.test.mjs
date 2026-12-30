@@ -154,19 +154,8 @@ test('releasing a worktree removes clean work, keeps branches with commits and d
 })
 
 test('a default-branch worktree starts from the fetched remote branch', async (t) => {
-  const { dir, repo, workspaces } = tempRepo(t)
-  const remote = join(dir, 'remote.git')
-  gitIn(dir, 'clone', '--quiet', '--bare', repo, remote)
-  gitIn(repo, 'remote', 'add', 'origin', remote)
-  gitIn(repo, 'fetch', '--quiet', 'origin')
+  const { repo, remote, workspaces } = repoWithRemote(t)
   gitIn(repo, 'remote', 'set-head', 'origin', 'main')
-  // The remote moves on, and the user is on a feature branch with local work.
-  const upstream = join(dir, 'upstream')
-  gitIn(dir, 'clone', '--quiet', remote, upstream)
-  gitIn(upstream, 'config', 'user.email', 'test@example.com')
-  gitIn(upstream, 'config', 'user.name', 'Test')
-  commitIn(upstream, 'remote.txt', 'from remote\n')
-  gitIn(upstream, 'push', '--quiet', 'origin', 'main')
   gitIn(repo, 'switch', '--quiet', '-c', 'feature')
   commitIn(repo, 'local.txt', 'local only\n')
 
@@ -269,7 +258,9 @@ test('a project repository lists its branches and remotes, sorted', async (t) =>
   assert.equal(await workspaces.refs(plain), null)
 })
 
-test('the Router runs with the instructions saved in Settings, or the defaults', () => {
+const tier = (provider, model = null, effort = null) => ({ provider, model, effort })
+
+test('router and project instructions resolve custom overrides and fixed ordering', () => {
   const base = { engine: 'owlto', model: null, owlto: null }
   assert.deepEqual(routerInstructions({ ...base, instructions: null }), {
     text: ROUTER_INSTRUCTIONS,
@@ -280,9 +271,7 @@ test('the Router runs with the instructions saved in Settings, or the defaults',
   assert.match(mine.custom, /^[0-9a-f]{16}$/)
   assert.equal(routerInstructions({ ...base, instructions: 'Route my way.' }).custom, mine.custom)
   assert.notEqual(routerInstructions({ ...base, instructions: 'Route.' }).custom, mine.custom)
-})
 
-test('project instructions follow the worker instructions in a fixed order', () => {
   assert.equal(projectInstructions({ general: ' ', codeReview: '', pullRequest: '' }), null)
   const text = projectInstructions({
     general: 'Use pnpm.',
@@ -294,7 +283,7 @@ test('project instructions follow the worker instructions in a fixed order', () 
   assert.match(text, /report to the Router/)
 })
 
-test('the Router reads each project description in its project list', () => {
+test('renderProjects formats descriptions, default markers, and app/project model tiers', () => {
   const text = renderProjects(
     [
       { id: 'p2', name: 'web', path: '/w', settings: { description: 'Marketing\n site' } },
@@ -308,35 +297,34 @@ test('the Router reads each project description in its project list', () => {
     `Coding agents connected: codex, cursor\n${DEFAULT_TIERS}\nProjects:\n- api · p1 · default\n- web · p2 — Marketing site`
   )
   assert.equal(renderProjects([], null, []), `Coding agents connected: none\n${DEFAULT_TIERS}`)
-})
 
-const tier = (provider, model = null, effort = null) => ({ provider, model, effort })
-
-test('the Router reads the tiers of projects that set their own', () => {
   const settings = (agents) => ({ description: '', agents })
-  const text = renderProjects(
-    [
-      {
-        id: 'p1',
-        name: 'api',
-        path: '/a',
-        settings: settings({
-          custom: true,
-          tiers: [tier('claude-code', 'opus', 'high'), tier('codex'), tier('claude-code', 'sonnet')]
-        })
-      },
-      {
-        id: 'p2',
-        name: 'web',
-        path: '/w',
-        settings: settings({ custom: false, tiers: [tier('codex', 'gpt-6')] })
-      }
-    ],
-    null,
-    ['codex', 'claude-code']
-  )
   assert.equal(
-    text,
+    renderProjects(
+      [
+        {
+          id: 'p1',
+          name: 'api',
+          path: '/a',
+          settings: settings({
+            custom: true,
+            tiers: [
+              tier('claude-code', 'opus', 'high'),
+              tier('codex'),
+              tier('claude-code', 'sonnet')
+            ]
+          })
+        },
+        {
+          id: 'p2',
+          name: 'web',
+          path: '/w',
+          settings: settings({ custom: false, tiers: [tier('codex', 'gpt-6')] })
+        }
+      ],
+      null,
+      ['codex', 'claude-code']
+    ),
     [
       'Coding agents connected: codex, claude-code',
       DEFAULT_TIERS,
@@ -346,9 +334,6 @@ test('the Router reads the tiers of projects that set their own', () => {
       '- web · p2'
     ].join('\n')
   )
-})
-
-test('the Router reads the app model tiers', () => {
   assert.equal(
     renderProjects([], null, ['codex'], [tier('claude-code', 'opus', 'max'), tier('codex')]),
     'Coding agents connected: codex\nModel tiers, hardest tasks first (pass the number as tier), for the Workspace and projects without their own: 1. claude-code opus · effort max; 2. codex (its default model)'

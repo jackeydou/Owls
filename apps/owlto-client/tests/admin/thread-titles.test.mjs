@@ -1,34 +1,25 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 import { harness, send, waitFor } from '../fixtures/router-harness.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  ThreadTitler,
-  cleanThreadTitle,
-  parseTitleReply,
-  threadTitleSettingsSchema,
-  titleAgents
-} = require('../../out/main/app/runtime.js')
+const { ThreadTitler, cleanThreadTitle, parseTitleReply, threadTitleSettingsSchema, titleAgents } =
+  loadRuntime()
 
 const on = { summarize: true, provider: null, claudeModel: null, codexModel: null }
 
-/** A titler whose answers the test releases one by one. */
-function pendingTitles() {
+function openTitled(t, replies = ['ok'], options = {}) {
   const calls = []
-  return {
-    calls,
-    titles: {
-      summarize: (text, engine) => new Promise((resolve) => calls.push({ text, engine, resolve }))
-    }
-  }
+  const h = harness(replies, { manual: true, ...options })
+  h.service.attachTitles({
+    summarize: (text, engine) => new Promise((resolve) => calls.push({ text, engine, resolve }))
+  })
+  t.after(() => h.service.close())
+  return { ...h, calls }
 }
 
-test('a new thread shows its first line, then the summary, and never summarizes again', async () => {
-  const { service, router, current } = harness(['ok', 'ok'], { manual: true })
-  const { calls, titles } = pendingTitles()
-  service.attachTitles(titles)
+test('a new thread shows its first line, then the summary, and never summarizes again', async (t) => {
+  const { service, router, current, calls } = openTitled(t, ['ok', 'ok'])
   await send(service, router, 'Please look at why the export button\ndoes nothing on Safari')
   assert.equal(current().title, 'Please look at why the export button')
   assert.equal(calls.length, 1)
@@ -38,30 +29,21 @@ test('a new thread shows its first line, then the summary, and never summarizes 
   await send(service, router, 'And the PDF one too')
   assert.equal(calls.length, 1, 'later messages keep the title')
   assert.equal(current().title, 'Fix Safari export button')
-  service.close()
 })
 
-test("a summary that arrives after the user's rename is dropped", async () => {
-  const { service, router, current } = harness(['ok'], { manual: true })
-  const { calls, titles } = pendingTitles()
-  service.attachTitles(titles)
-  await send(service, router, 'first message')
-  service.rename({ routerId: router.id, title: 'My name' })
-  calls[0].resolve('Summarized')
+test('a manual rename wins over a late summary, and a failed summary keeps the first line', async (t) => {
+  const renamed = openTitled(t)
+  await send(renamed.service, renamed.router, 'first message')
+  renamed.service.rename({ routerId: renamed.router.id, title: 'My name' })
+  renamed.calls[0].resolve('Summarized')
   await new Promise((resolve) => setTimeout(resolve, 20))
-  assert.equal(current().title, 'My name')
-  service.close()
-})
+  assert.equal(renamed.current().title, 'My name')
 
-test('a failed summary keeps the first line', async () => {
-  const { service, router, current } = harness(['ok'], { manual: true })
-  const { calls, titles } = pendingTitles()
-  service.attachTitles(titles)
-  await send(service, router, 'keep me')
-  calls[0].resolve(null)
+  const failed = openTitled(t)
+  await send(failed.service, failed.router, 'keep me')
+  failed.calls[0].resolve(null)
   await new Promise((resolve) => setTimeout(resolve, 20))
-  assert.equal(current().title, 'keep me')
-  service.close()
+  assert.equal(failed.current().title, 'keep me')
 })
 
 test('the titler runs one turn on the chosen agent and cleans its reply', async () => {
@@ -128,7 +110,7 @@ test('the titler stays quiet when off, disconnected, or the agent fails', async 
   assert.equal(await broken.summarize('hi', 'claude-code'), null)
 })
 
-test('titles follow the thread agent unless the user picked one, then try the other', () => {
+test('title agent selection follows the thread agent, skips ACP, and falls back when disconnected', async () => {
   const first = (settings, engine) => titleAgents(settings, engine)[0]
   assert.deepEqual(first({ ...on, claudeModel: 'haiku' }, 'claude-code'), {
     provider: 'claude-code',
@@ -141,9 +123,7 @@ test('titles follow the thread agent unless the user picked one, then try the ot
   // Cursor and Antigravity never write titles: ACP keeps every session and their prompt.
   assert.equal(first(on, 'cursor').provider, 'claude-code')
   assert.equal(first({ ...on, provider: 'codex' }, 'claude-code').provider, 'codex')
-})
 
-test('the titler moves on to the other agent when the first is not connected', async () => {
   const tried = []
   const titler = new ThreadTitler({
     engine: (request) => {
@@ -184,58 +164,44 @@ function namingEngine(name) {
   })
 }
 
-test("with no summary, an ACP thread takes the title its agent named, after the turn's start", async () => {
-  const { service, router, current } = harness([], {
-    factory: namingEngine('Cursor named it'),
-    manual: true
-  })
-  router.engine = 'cursor'
-  const { calls, titles } = pendingTitles()
-  service.attachTitles(titles)
-  await send(service, router, 'first message')
-  await waitFor(() => current().status === 'idle', 'turn')
-  assert.equal(current().title, 'first message', 'the summary goes first')
-  calls[0].resolve(null)
-  await waitFor(() => current().title === 'Cursor named it', 'agent title')
-  service.close()
-})
+test('ACP agent titles apply only when summary fails and are ignored on other engines', async (t) => {
+  const fallback = openTitled(t, [], { factory: namingEngine('Cursor named it') })
+  fallback.router.engine = 'cursor'
+  await send(fallback.service, fallback.router, 'first message')
+  await waitFor(() => fallback.current().status === 'idle', 'turn')
+  assert.equal(fallback.current().title, 'first message', 'the summary goes first')
+  fallback.calls[0].resolve(null)
+  await waitFor(() => fallback.current().title === 'Cursor named it', 'agent title')
 
-test("a summary wins over the agent's own title, and other threads ignore agent titles", async () => {
-  const acp = harness([], { factory: namingEngine('Cursor named it'), manual: true })
+  const acp = openTitled(t, [], { factory: namingEngine('Cursor named it') })
   acp.router.engine = 'cursor'
-  const first = pendingTitles()
-  acp.service.attachTitles(first.titles)
   await send(acp.service, acp.router, 'first message')
   await waitFor(() => acp.current().status === 'idle', 'turn')
-  first.calls[0].resolve('Summarized')
+  acp.calls[0].resolve('Summarized')
   await waitFor(() => acp.current().title === 'Summarized', 'summary')
-  acp.service.close()
 
-  const claude = harness([], { factory: namingEngine('Not used'), manual: true })
-  const second = pendingTitles()
-  claude.service.attachTitles(second.titles)
+  const claude = openTitled(t, [], { factory: namingEngine('Not used') })
   await send(claude.service, claude.router, 'first message')
   await waitFor(() => claude.current().status === 'idle', 'turn')
-  second.calls[0].resolve(null)
+  claude.calls[0].resolve(null)
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(claude.current().title, 'first message')
-  claude.service.close()
 })
 
-test('cleanThreadTitle keeps one short line without decoration', () => {
+test('cleanThreadTitle and parseTitleReply sanitize and validate JSON title replies', () => {
   assert.equal(cleanThreadTitle('**修复 Safari 导出按钮**'), '修复 Safari 导出按钮')
   assert.equal(cleanThreadTitle('标题：「总结线程标题」'), '总结线程标题')
   assert.equal(cleanThreadTitle('\n\n# Plan the launch.\nmore'), 'Plan the launch')
   assert.equal(cleanThreadTitle('   '), null)
   assert.equal(Array.from(cleanThreadTitle('长'.repeat(100))).length, 60)
   assert.deepEqual(threadTitleSettingsSchema.parse({}), on)
-})
-
-test('only a JSON reply with a title becomes a title', () => {
   assert.equal(parseTitleReply('{"title":"修复 Safari 导出按钮"}'), '修复 Safari 导出按钮')
   assert.equal(parseTitleReply(' ```\n{"title": "Plan the launch"}\n``` '), 'Plan the launch')
-  assert.equal(parseTitleReply('Sure! Here is a title: Plan the launch'), null)
-  assert.equal(parseTitleReply('{"title":"Plan"} and some more text'), null)
-  assert.equal(parseTitleReply('{"name":"Plan"}'), null)
-  assert.equal(parseTitleReply('{"title":"   "}'), null)
+  for (const invalid of [
+    'Sure! Here is a title: Plan the launch',
+    '{"title":"Plan"} and some more text',
+    '{"name":"Plan"}',
+    '{"title":"   "}'
+  ])
+    assert.equal(parseTitleReply(invalid), null, invalid)
 })

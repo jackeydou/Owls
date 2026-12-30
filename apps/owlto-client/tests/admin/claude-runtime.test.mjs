@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import {
+  executableFixture,
+  loadRuntime,
+  tempDir,
+  until as waitUntil
+} from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { ClaudeService, claudeNormalize } = require('../../out/main/app/runtime.js')
-const fixture = fileURLToPath(new URL('../fixtures/claude/mock-claude.cjs', import.meta.url))
-chmodSync(fixture, 0o755)
+const { ClaudeService, claudeNormalize } = loadRuntime()
+const fixture = executableFixture('claude/mock-claude.cjs')
 
-function memoryStore(project, { chrome = true } = {}) {
+function memoryStore(project, { chrome = true, executablePath = fixture } = {}) {
   const sessions = new Map()
   const commands = new Map()
   return {
@@ -19,7 +20,7 @@ function memoryStore(project, { chrome = true } = {}) {
       executablePath: null,
       theme: 'system',
       language: 'en',
-      claudeExecutablePath: fixture,
+      claudeExecutablePath: executablePath,
       agents: {
         'claude-code': { model: null, effort: null, permission: 'workspace-write', chrome }
       }
@@ -38,6 +39,24 @@ function memoryStore(project, { chrome = true } = {}) {
       return true
     }
   }
+}
+
+function openClaude(t, { chrome = true, executablePath = fixture, onEvent = () => {} } = {}) {
+  const project = tempDir(t, 'owlto-claude-test-')
+  const sdk = fakeSdk()
+  const store = memoryStore(project, {
+    chrome,
+    executablePath: executablePath === 'missing' ? join(project, 'missing') : executablePath
+  })
+  const service = new ClaudeService(store, onEvent, sdk)
+  t.after(() => service.close())
+  const create = (permission = 'workspace-write', cwd = project, place) =>
+    service.createSession(
+      { provider: 'claude-code', cwd, model: null, effort: null, permission },
+      place
+    )
+  const state = (id) => service.sessionList().find((s) => s.id === id)
+  return { project, sdk, store, service, create, state }
 }
 
 const init = { type: 'system', subtype: 'init', session_id: 'claude-session-1' }
@@ -214,13 +233,7 @@ function fakeSdk() {
   }
 }
 
-async function until(predicate) {
-  const deadline = Date.now() + 3000
-  while (!predicate()) {
-    assert.ok(Date.now() < deadline, 'Timed out waiting for task state')
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-}
+const until = (predicate) => waitUntil(predicate, 'task state', 3000)
 
 test('Claude normalization maps native tools, permissions, accounts, and answers', () => {
   const {
@@ -296,273 +309,191 @@ test('Claude normalization maps native tools, permissions, accounts, and answers
   assert.deepEqual(questionAnswers(input, request, { q0: [' A ', 'B'] }), { 'Pick one?': 'A, B' })
 })
 
-test('Claude service runs local turns through the SDK contract', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-test-')))
-  const sdk = fakeSdk()
-  const service = new ClaudeService(memoryStore(project), () => {}, sdk)
+test('Claude service runs local turns through the SDK contract', async (t) => {
+  const { sdk, service, create, state: getState } = openClaude(t)
   service.setWorkspaceFolder(() => '/fixture/workspace')
-  try {
-    const connection = await service.connect()
-    assert.equal(connection.status, 'ready')
-    assert.equal(connection.version, '2.1.316 (Claude Code)')
-    assert.deepEqual(connection.account, {
-      kind: 'claude',
-      email: 'fixture@example.com',
-      plan: 'max'
-    })
-    assert.deepEqual(connection.models.find((m) => m.id === 'opus').efforts, ['low', 'high', 'max'])
-    assert.equal(sdk.calls[0].pathToClaudeCodeExecutable, fixture)
-    assert.equal(sdk.calls[0].persistSession, false)
-
-    const session = service.createSession({
-      provider: 'claude-code',
-      cwd: project,
-      model: null,
-      effort: null,
-      permission: 'full-access'
-    })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
-    const commandId = crypto.randomUUID()
-    await service.send({ sessionId: session.id, commandId, text: 'hello' })
-    await until(() => state().status === 'idle')
-    assert.deepEqual(
-      state()
-        .items.filter((i) => i.kind === 'assistant')
-        .map((i) => i.text),
-      ['hello world']
-    )
-    assert.equal(state().threadId, 'claude-session-1')
-    assert.equal(state().tokens, 15)
-    const first = sdk.calls[1]
-    assert.equal(first.permissionMode, 'bypassPermissions')
-    assert.equal(first.allowDangerouslySkipPermissions, true)
-    assert.deepEqual(first.additionalDirectories, ['/fixture/workspace'])
-    assert.equal(first.disallowedTools, undefined)
-    assert.deepEqual(first.settingSources, ['user', 'project', 'local'])
-    assert.deepEqual(first.systemPrompt, { type: 'preset', preset: 'claude_code' })
-    assert.deepEqual(first.extraArgs, { chrome: null }, 'Claude in Chrome turned on adds --chrome')
-    assert.equal(first.resume, undefined)
-
-    await service.send({ sessionId: session.id, commandId, text: 'hello' })
-    assert.equal(state().items.filter((i) => i.kind === 'user').length, 1)
-
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'approval' })
-    assert.equal(sdk.calls[2].resume, 'claude-session-1')
-    await until(() => state().status === 'waiting')
-    const request = state().requests.find((r) => r.status === 'pending')
-    assert.equal(request.kind, 'command')
-    assert.equal(request.title, 'rm -rf build')
-    service.respond({ sessionId: session.id, requestId: request.id, decision: 'decline' })
-    await until(() => state().status === 'idle')
-    assert.equal(state().items.find((i) => i.id === 't1').status, 'failed')
-    assert.throws(
-      () => service.respond({ sessionId: session.id, requestId: request.id, decision: 'accept' }),
-      (error) => error.code === 'request_unavailable'
-    )
-
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'question' })
-    await until(() => state().status === 'waiting')
-    const question = state().requests.find((r) => r.status === 'pending')
-    assert.throws(
-      () =>
-        service.respond({
-          sessionId: session.id,
-          requestId: question.id,
-          decision: 'accept',
-          answers: {}
-        }),
-      (error) => error.code === 'answer_required'
-    )
-    service.respond({
-      sessionId: session.id,
-      requestId: question.id,
-      decision: 'accept',
-      answers: { q0: ['SQLite'] }
-    })
-    await until(() => state().status === 'idle')
-    assert.deepEqual(sdk.answers[0].updatedInput.answers, { 'Which database?': 'SQLite' })
-
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'long' })
-    await until(() => state().items.some((i) => i.text === 'working'))
-    await service.interrupt(session.id)
-    await until(() => state().status === 'interrupted')
-    assert.equal(state().error, null)
-
-    // A follow-up sent right after a result must not be failed by the previous turn's cleanup.
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'linger' })
-    await until(() => state().status === 'idle')
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'hello' })
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    await until(() => state().status === 'idle')
-    assert.equal(state().error, null)
-    assert.equal(state().items.filter((i) => i.text === 'hello world').length, 2)
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
-})
-
-test('Claude service reports a missing executable without falling back', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-test-')))
-  const store = memoryStore(project)
-  store.settings = () => ({
-    ...memoryStore(project).settings(),
-    claudeExecutablePath: join(project, 'missing')
+  const connection = await service.connect()
+  assert.equal(connection.status, 'ready')
+  assert.equal(connection.version, '2.1.316 (Claude Code)')
+  assert.deepEqual(connection.account, {
+    kind: 'claude',
+    email: 'fixture@example.com',
+    plan: 'max'
   })
-  const sdk = fakeSdk()
-  const service = new ClaudeService(store, () => {}, sdk)
-  try {
-    const connection = await service.connect()
-    assert.equal(connection.status, 'error')
-    assert.equal(connection.error.code, 'claude_not_installed')
-    assert.equal(sdk.calls.length, 0)
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
+  assert.deepEqual(connection.models.find((m) => m.id === 'opus').efforts, ['low', 'high', 'max'])
+  assert.equal(sdk.calls[0].pathToClaudeCodeExecutable, fixture)
+  assert.equal(sdk.calls[0].persistSession, false)
+
+  const session = create('full-access')
+  const state = () => getState(session.id)
+  const commandId = crypto.randomUUID()
+  await service.send({ sessionId: session.id, commandId, text: 'hello' })
+  await until(() => state().status === 'idle')
+  assert.deepEqual(
+    state()
+      .items.filter((i) => i.kind === 'assistant')
+      .map((i) => i.text),
+    ['hello world']
+  )
+  assert.equal(state().threadId, 'claude-session-1')
+  assert.equal(state().tokens, 15)
+  const first = sdk.calls[1]
+  assert.equal(first.permissionMode, 'bypassPermissions')
+  assert.equal(first.allowDangerouslySkipPermissions, true)
+  assert.deepEqual(first.additionalDirectories, ['/fixture/workspace'])
+  assert.equal(first.disallowedTools, undefined)
+  assert.deepEqual(first.settingSources, ['user', 'project', 'local'])
+  assert.deepEqual(first.systemPrompt, { type: 'preset', preset: 'claude_code' })
+  assert.deepEqual(first.extraArgs, { chrome: null }, 'Claude in Chrome turned on adds --chrome')
+  assert.equal(first.resume, undefined)
+
+  await service.send({ sessionId: session.id, commandId, text: 'hello' })
+  assert.equal(state().items.filter((i) => i.kind === 'user').length, 1)
+
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'approval' })
+  assert.equal(sdk.calls[2].resume, 'claude-session-1')
+  await until(() => state().status === 'waiting')
+  const request = state().requests.find((r) => r.status === 'pending')
+  assert.equal(request.kind, 'command')
+  assert.equal(request.title, 'rm -rf build')
+  service.respond({ sessionId: session.id, requestId: request.id, decision: 'decline' })
+  await until(() => state().status === 'idle')
+  assert.equal(state().items.find((i) => i.id === 't1').status, 'failed')
+  assert.throws(
+    () => service.respond({ sessionId: session.id, requestId: request.id, decision: 'accept' }),
+    (error) => error.code === 'request_unavailable'
+  )
+
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'question' })
+  await until(() => state().status === 'waiting')
+  const question = state().requests.find((r) => r.status === 'pending')
+  assert.throws(
+    () =>
+      service.respond({
+        sessionId: session.id,
+        requestId: question.id,
+        decision: 'accept',
+        answers: {}
+      }),
+    (error) => error.code === 'answer_required'
+  )
+  service.respond({
+    sessionId: session.id,
+    requestId: question.id,
+    decision: 'accept',
+    answers: { q0: ['SQLite'] }
+  })
+  await until(() => state().status === 'idle')
+  assert.deepEqual(sdk.answers[0].updatedInput.answers, { 'Which database?': 'SQLite' })
+
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'long' })
+  await until(() => state().items.some((i) => i.text === 'working'))
+  await service.interrupt(session.id)
+  await until(() => state().status === 'interrupted')
+  assert.equal(state().error, null)
+
+  // A follow-up sent right after a result must not be failed by the previous turn's cleanup.
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'linger' })
+  await until(() => state().status === 'idle')
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'hello' })
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  await until(() => state().status === 'idle')
+  assert.equal(state().error, null)
+  assert.equal(state().items.filter((i) => i.text === 'hello world').length, 2)
 })
 
-test('Claude service turns Claude in Chrome off when the setting is off', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-test-')))
-  const sdk = fakeSdk()
-  const service = new ClaudeService(memoryStore(project, { chrome: false }), () => {}, sdk)
-  try {
-    await service.connect()
-    const session = service.createSession({
-      provider: 'claude-code',
-      cwd: project,
-      model: null,
-      effort: null,
-      permission: 'full-access'
-    })
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'hello' })
-    await until(() => service.sessionList().find((s) => s.id === session.id).status === 'idle')
-    assert.deepEqual(sdk.calls[1].extraArgs, { 'no-chrome': null })
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
+test('Claude service reports missing executable, respects chrome off, and disconnects cleanly', async (t) => {
+  const missing = openClaude(t, { executablePath: 'missing' })
+  const err = await missing.service.connect()
+  assert.equal(err.status, 'error')
+  assert.equal(err.error.code, 'claude_not_installed')
+  assert.equal(missing.sdk.calls.length, 0)
+
+  const events = []
+  const { sdk, service, create, state } = openClaude(t, {
+    chrome: false,
+    onEvent: (event) => events.push(event)
+  })
+  assert.equal((await service.connect()).status, 'ready')
+  const session = create('full-access')
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'hello' })
+  await until(() => state(session.id).status === 'idle')
+  assert.deepEqual(sdk.calls[1].extraArgs, { 'no-chrome': null })
+
+  const disconnected = service.disconnect()
+  assert.equal(disconnected.status, 'disconnected')
+  assert.deepEqual(disconnected.account, { kind: 'unknown' })
+  assert.deepEqual(disconnected.models, [])
+  assert.equal(disconnected.error, null)
+  assert.equal(events.at(-1).connection.status, 'disconnected')
+  assert.equal((await service.connect()).status, 'ready')
 })
 
-test('Claude service starts sessions only in a project, its worktree, or the workspace', () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-test-')))
-  const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-workspace-')))
-  const service = new ClaudeService(memoryStore(project), () => {}, fakeSdk())
-  const create = (cwd, place) =>
-    service.createSession(
-      { provider: 'claude-code', cwd, model: null, effort: null, permission: 'read-only' },
-      place
-    )
-  try {
-    assert.equal(create(project).cwd, project)
-    assert.equal(
-      create(join(project, 'not-yet'), { kind: 'worktree', projectPath: project }).cwd,
-      join(project, 'not-yet'),
-      'a worktree may not exist yet'
-    )
-    assert.equal(create(workspace, { kind: 'workspace' }).cwd, workspace)
-    assert.throws(() => create(workspace), { code: 'project_required' })
-    assert.throws(() => create(workspace, { kind: 'worktree', projectPath: workspace }), {
+test('Claude service starts sessions only in a project, its worktree, or the workspace', (t) => {
+  const { project, create } = openClaude(t)
+  const workspace = tempDir(t, 'owlto-claude-workspace-')
+  assert.equal(create('read-only', project).cwd, project)
+  assert.equal(
+    create('read-only', join(project, 'not-yet'), { kind: 'worktree', projectPath: project }).cwd,
+    join(project, 'not-yet'),
+    'a worktree may not exist yet'
+  )
+  assert.equal(create('read-only', workspace, { kind: 'workspace' }).cwd, workspace)
+  assert.throws(() => create('read-only', workspace), { code: 'project_required' })
+  assert.throws(
+    () => create('read-only', workspace, { kind: 'worktree', projectPath: workspace }),
+    {
       code: 'project_required'
-    })
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-    rmSync(workspace, { recursive: true, force: true })
-  }
+    }
+  )
 })
 
-test('Claude service steers a message into the running turn', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-steer-')))
-  const service = new ClaudeService(memoryStore(project), () => {}, fakeSdk())
-  try {
-    await service.connect()
-    const session = service.createSession({
-      provider: 'claude-code',
-      cwd: project,
-      model: null,
-      effort: null,
-      permission: 'workspace-write'
-    })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'steered' })
-    assert.equal(await service.steer(session.id, { text: 'also this' }), 'steered')
-    await until(() => state().status === 'idle')
-    assert.deepEqual(
-      state().items.map((i) => [i.kind, i.text]),
-      [
-        ['user', 'steered'],
-        ['user', 'also this'],
-        ['assistant', 'heard: also this']
-      ]
-    )
-    assert.equal(await service.steer(session.id, { text: 'too late' }), 'not_running')
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
+test('Claude service steers a message into the running turn', async (t) => {
+  const { service, create, state: getState } = openClaude(t)
+  await service.connect()
+  const session = create()
+  const state = () => getState(session.id)
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'steered' })
+  assert.equal(await service.steer(session.id, { text: 'also this' }), 'steered')
+  await until(() => state().status === 'idle')
+  assert.deepEqual(
+    state().items.map((i) => [i.kind, i.text]),
+    [
+      ['user', 'steered'],
+      ['user', 'also this'],
+      ['assistant', 'heard: also this']
+    ]
+  )
+  assert.equal(await service.steer(session.id, { text: 'too late' }), 'not_running')
 })
 
-test('Claude service ends a turn at its own result, not one the CLI emits for a task notice', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-resumed-')))
-  const service = new ClaudeService(memoryStore(project), () => {}, fakeSdk())
+test('Claude service ends a turn at its own result, not one the CLI emits for a task notice', async (t) => {
+  const { service, create, state: getState } = openClaude(t)
   const settled = []
   service.setTurnProfiles({
     prepare: async () => {},
     profile: () => null,
     settled: (_sessionId, outcome) => settled.push(outcome)
   })
-  try {
-    await service.connect()
-    const session = service.createSession({
-      provider: 'claude-code',
-      cwd: project,
-      model: null,
-      effort: null,
-      permission: 'workspace-write'
-    })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
-    await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'resumed' })
-    await until(() => settled.length > 0)
-    assert.deepEqual(settled, [
-      { status: 'completed', structured: null, text: 'pong', lastItemId: 'm6:final:0' }
-    ])
-    assert.equal(state().status, 'idle')
-    assert.deepEqual(
-      state()
-        .items.filter((i) => i.kind === 'assistant')
-        .map((i) => i.text),
-      ['pong']
-    )
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
+  await service.connect()
+  const session = create()
+  const state = () => getState(session.id)
+  await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'resumed' })
+  await until(() => settled.length > 0)
+  assert.deepEqual(settled, [
+    { status: 'completed', structured: null, text: 'pong', lastItemId: 'm6:final:0' }
+  ])
+  assert.equal(state().status, 'idle')
+  assert.deepEqual(
+    state()
+      .items.filter((i) => i.kind === 'assistant')
+      .map((i) => i.text),
+    ['pong']
+  )
 })
 
-test('Claude service disconnects until connected again', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-disconnect-')))
-  const events = []
-  const service = new ClaudeService(memoryStore(project), (event) => events.push(event), fakeSdk())
-  try {
-    assert.equal((await service.connect()).status, 'ready')
-    const connection = service.disconnect()
-    assert.equal(connection.status, 'disconnected')
-    assert.deepEqual(connection.account, { kind: 'unknown' })
-    assert.deepEqual(connection.models, [])
-    assert.equal(connection.error, null)
-    assert.equal(events.at(-1).connection.status, 'disconnected')
-    assert.equal((await service.connect()).status, 'ready')
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
-})
-
-test('Claude service lets a worker task stop, not be removed, while its worktree is prepared', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-prepare-')))
-  const sdk = fakeSdk()
-  const service = new ClaudeService(memoryStore(project), () => {}, sdk)
+test('Claude service lets a worker task stop, not be removed, while its worktree is prepared', async (t) => {
+  const { sdk, service, create, state: getState } = openClaude(t)
   const settled = []
   let release
   let prepareError = null
@@ -574,112 +505,88 @@ test('Claude service lets a worker task stop, not be removed, while its worktree
     profile: () => null,
     settled: (sessionId, outcome) => settled.push([sessionId, outcome.status])
   })
-  try {
-    await service.connect()
-    const session = service.createSession({
-      provider: 'claude-code',
-      cwd: project,
-      model: null,
-      effort: null,
-      permission: 'workspace-write'
-    })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
-    const queries = sdk.calls.length
-    const stopped = service.send({
-      sessionId: session.id,
-      commandId: crypto.randomUUID(),
-      text: 'hello'
-    })
-    assert.equal(state().status, 'starting')
-    assert.throws(
-      () => service.archive(session.id),
-      (error) => error.code === 'busy'
-    )
-    await service.interrupt(session.id)
-    release()
-    await stopped
-    assert.equal(state().status, 'interrupted')
-    assert.deepEqual(state().items, [])
-    assert.equal(sdk.calls.length, queries)
-    assert.deepEqual(settled, [[session.id, 'interrupted']])
+  await service.connect()
+  const session = create()
+  const state = () => getState(session.id)
+  const queries = sdk.calls.length
+  const stopped = service.send({
+    sessionId: session.id,
+    commandId: crypto.randomUUID(),
+    text: 'hello'
+  })
+  assert.equal(state().status, 'starting')
+  assert.throws(
+    () => service.archive(session.id),
+    (error) => error.code === 'busy'
+  )
+  await service.interrupt(session.id)
+  release()
+  await stopped
+  assert.equal(state().status, 'interrupted')
+  assert.deepEqual(state().items, [])
+  assert.equal(sdk.calls.length, queries)
+  assert.deepEqual(settled, [[session.id, 'interrupted']])
 
-    prepareError = Object.assign(new Error('no worktree'), { code: 'worktree_failed' })
-    const failed = service.send({
-      sessionId: session.id,
-      commandId: crypto.randomUUID(),
-      text: 'hello'
-    })
-    release()
-    await assert.rejects(failed, (error) => error.code === 'worktree_failed')
-    assert.equal(state().status, 'interrupted')
-    assert.equal(sdk.calls.length, queries)
+  prepareError = Object.assign(new Error('no worktree'), { code: 'worktree_failed' })
+  const failed = service.send({
+    sessionId: session.id,
+    commandId: crypto.randomUUID(),
+    text: 'hello'
+  })
+  release()
+  await assert.rejects(failed, (error) => error.code === 'worktree_failed')
+  assert.equal(state().status, 'interrupted')
+  assert.equal(sdk.calls.length, queries)
 
-    prepareError = null
-    const started = service.send({
-      sessionId: session.id,
-      commandId: crypto.randomUUID(),
-      text: 'hello'
-    })
-    release()
-    await started
-    await until(() => state().status === 'idle')
-    assert.equal(state().items.at(-1).text, 'hello world')
-    service.archive(session.id)
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
+  prepareError = null
+  const started = service.send({
+    sessionId: session.id,
+    commandId: crypto.randomUUID(),
+    text: 'hello'
+  })
+  release()
+  await started
+  await until(() => state().status === 'idle')
+  assert.equal(state().items.at(-1).text, 'hello world')
+  service.archive(session.id)
 })
 
-test('Claude service sends images inline and other files as paths', async () => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-claude-files-')))
-  const sdk = fakeSdk()
-  const service = new ClaudeService(memoryStore(project), () => {}, sdk)
-  try {
-    await service.connect()
-    const session = service.createSession({
-      provider: 'claude-code',
-      cwd: project,
-      model: null,
-      effort: null,
-      permission: 'workspace-write'
-    })
-    const image = Buffer.from([0x89, 0x50, 0x4e, 0x47])
-    const shot = join(project, 'shot.png')
-    const notes = join(project, 'notes.txt')
-    writeFileSync(shot, image)
-    writeFileSync(notes, 'hello')
-    const attachments = [
-      { id: crypto.randomUUID(), name: 'shot.png', mimeType: 'image/png', size: 4, path: shot },
-      { id: crypto.randomUUID(), name: 'notes.txt', mimeType: 'text/plain', size: 5, path: notes }
-    ]
-    const state = () => service.sessionList().find((s) => s.id === session.id)
-    await service.send({
-      sessionId: session.id,
-      commandId: crypto.randomUUID(),
-      text: 'Look at these',
-      author: 'user',
-      attachments
-    })
-    await until(() => state().status === 'idle')
-    const [message] = sdk.received
-    assert.deepEqual(message.content[0], {
-      type: 'image',
-      source: { type: 'base64', media_type: 'image/png', data: image.toString('base64') }
-    })
-    assert.equal(
-      message.content[1].text,
-      `Look at these\n\nAttached files (open them from these paths):\n- ${notes}`
-    )
-    const item = state().items[0]
-    assert.equal(item.author, 'user')
-    assert.equal(item.text, 'Look at these')
-    assert.deepEqual(
-      item.attachments,
-      attachments.map(({ path: _path, ...rest }) => rest)
-    )
-  } finally {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  }
+test('Claude service sends images inline and other files as paths', async (t) => {
+  const { project, sdk, service, create, state: getState } = openClaude(t)
+  await service.connect()
+  const session = create()
+  const image = Buffer.from([0x89, 0x50, 0x4e, 0x47])
+  const shot = join(project, 'shot.png')
+  const notes = join(project, 'notes.txt')
+  writeFileSync(shot, image)
+  writeFileSync(notes, 'hello')
+  const attachments = [
+    { id: crypto.randomUUID(), name: 'shot.png', mimeType: 'image/png', size: 4, path: shot },
+    { id: crypto.randomUUID(), name: 'notes.txt', mimeType: 'text/plain', size: 5, path: notes }
+  ]
+  const state = () => getState(session.id)
+  await service.send({
+    sessionId: session.id,
+    commandId: crypto.randomUUID(),
+    text: 'Look at these',
+    author: 'user',
+    attachments
+  })
+  await until(() => state().status === 'idle')
+  const [message] = sdk.received
+  assert.deepEqual(message.content[0], {
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/png', data: image.toString('base64') }
+  })
+  assert.equal(
+    message.content[1].text,
+    `Look at these\n\nAttached files (open them from these paths):\n- ${notes}`
+  )
+  const item = state().items[0]
+  assert.equal(item.author, 'user')
+  assert.equal(item.text, 'Look at these')
+  assert.deepEqual(
+    item.attachments,
+    attachments.map(({ path: _path, ...rest }) => rest)
+  )
 })

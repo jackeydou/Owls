@@ -1,11 +1,5 @@
 import type { AppEvent, Session } from '@owlto/sdk/shared/app'
 
-/**
- * Another device's sessions, for a worker panel that shows one of its workers while the
- * window stays on a different device. Pure, so tests can run it without a window.
- */
-export type DeviceSessions = { device: string | null; sessions: Session[] }
-
 /** Applies one event; events that do not touch sessions leave the list as is. */
 export function applySessionEvent(sessions: Session[], event: AppEvent): Session[] {
   if (event.type === 'removed') {

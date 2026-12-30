@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { buildWorkerMap, mapAsks, peerAskSummaries } = require('../../out/main/app/runtime.js')
+const { buildWorkerMap, mapAsks, peerAskSummaries } = loadRuntime()
 
 const NOW = new Date('2026-12-06T12:00:00.000Z')
 const ago = (minutes) => new Date(NOW.getTime() - minutes * 60_000).toISOString()

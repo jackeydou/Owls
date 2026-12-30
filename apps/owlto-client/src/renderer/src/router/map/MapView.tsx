@@ -12,6 +12,7 @@ import { ArrowLeftIcon } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMinuteClock } from '../../app/relative-time'
 import { useAppStore } from '../../app/store'
 import { DeviceFilter } from '../../remote/DeviceFilter'
 import { deviceColorVar } from '../../remote/device-icon'
@@ -31,19 +32,10 @@ import { useCamera } from './useCamera'
 import { useMapMotion } from './useMapMotion'
 import './map.css'
 
-const MINUTE = 60_000
 /** Outlives the view so reopening the map never swaps a project's side. */
 const rememberedSides = new Map<string, MapSide>()
 
 const boxOf = (n: MapNode) => ({ x0: n.x, y0: n.y, x1: n.x + n.width, y1: n.y + n.height })
-function useMinuteClock(): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), MINUTE)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
 /** Moves focus to the nearest node in a direction, weighing straight lines over diagonals. */
 function nearestNode(from: MapNode, nodes: MapNode[], dx: number, dy: number): MapNode | null {
   const cx = (n: MapNode) => n.x + n.width / 2

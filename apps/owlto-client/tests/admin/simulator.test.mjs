@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   describeScreen,
   keystrokesFor,
@@ -15,7 +11,7 @@ const {
   SimulatorService,
   simulatorTools,
   unwrapAvcc
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
 const PHONE = '11111111-1111-1111-1111-111111111111'
 const PAD = '22222222-2222-2222-2222-222222222222'
@@ -100,7 +96,7 @@ test('describeScreen lists elements with refs at their centers', () => {
   assert.deepEqual(screen.refs.get('@e1'), { x: 0.5, y: 0.9 })
 })
 
-test('unwrapAvcc strips serve-sim stream envelopes', () => {
+test('unwrapAvcc strips stream envelopes and keystrokesFor handles US keyboard only', () => {
   const wrap = (tag, payload) => {
     const out = new Uint8Array(5 + payload.length)
     new DataView(out.buffer).setUint32(0, payload.length + 1)
@@ -117,9 +113,6 @@ test('unwrapAvcc strips serve-sim stream envelopes', () => {
   assert.equal(unwrapAvcc(wrap(4, [0xff, 0xd8])), null)
   assert.equal(unwrapAvcc(new Uint8Array([0, 0, 0, 9, 1, 2])), null)
   assert.equal(unwrapAvcc(new Uint8Array([0, 0, 0])), null)
-})
-
-test('keystrokesFor types US-keyboard text and refuses the rest', () => {
   assert.deepEqual(keystrokesFor('aZ1!'), [
     { usage: 4, shift: false },
     { usage: 29, shift: true },
@@ -130,9 +123,9 @@ test('keystrokesFor types US-keyboard text and refuses the rest', () => {
 })
 
 /** The service over fake simctl and host calls, recording what reached each. */
-function harness({ permission = 'workspace-write', allowed = [], shadowed = false } = {}) {
+function harness(t, { permission = 'workspace-write', allowed = [], shadowed = false } = {}) {
   const hub = { shadowed }
-  const shots = mkdtempSync(join(tmpdir(), 'owlto-sim-'))
+  const shots = tempDir(t, 'owlto-sim-')
   const calls = []
   const needs = []
   const snapshots = []
@@ -200,22 +193,12 @@ function harness({ permission = 'workspace-write', allowed = [], shadowed = fals
     shotsDir: () => shots,
     wait: async () => {}
   })
-  return {
-    service,
-    calls,
-    needs,
-    snapshots,
-    settings,
-    cleanup: () => {
-      service.close()
-      rmSync(shots, { recursive: true, force: true })
-    }
-  }
+  t.after(() => service.close())
+  return { service, calls, needs, snapshots, settings }
 }
 
 test('a worker asks before its first device, then drives it through refs', async (t) => {
-  const h = harness()
-  t.after(h.cleanup)
+  const h = harness(t)
   const attaching = h.service.attachForWorker('w1', 'iPad Air')
   await new Promise((resolve) => setImmediate(resolve))
   const ask = h.service.snapshot().ask
@@ -252,8 +235,7 @@ test('a worker asks before its first device, then drives it through refs', async
 })
 
 test('Device Hub taking over input is reported, and repair reconnects the host', async (t) => {
-  const h = harness({ allowed: [PHONE], shadowed: true })
-  t.after(h.cleanup)
+  const h = harness(t, { allowed: [PHONE], shadowed: true })
   const text = await h.service.attachForWorker('w1', 'iPhone 17 Pro')
   assert.match(text, /Device Hub/)
   assert.deepEqual(h.service.snapshot().inputBlocked, [PHONE])
@@ -268,8 +250,7 @@ test('Device Hub taking over input is reported, and repair reconnects the host',
 })
 
 test('install waits for approval below full access; full access goes straight through', async (t) => {
-  const h = harness({ allowed: [PHONE] })
-  t.after(h.cleanup)
+  const h = harness(t, { allowed: [PHONE] })
   await h.service.attachForWorker('w1', undefined)
   assert.equal(h.service.snapshot().activeUdid, PHONE, 'picks the booted device')
   assert.equal(
@@ -298,16 +279,14 @@ test('install waits for approval below full access; full access goes straight th
   )
   assert.deepEqual(h.calls.at(-1), ['logs', PHONE, 30, 'Demo'])
 
-  const full = harness({ permission: 'full-access', allowed: [PHONE] })
-  t.after(full.cleanup)
+  const full = harness(t, { permission: 'full-access', allowed: [PHONE] })
   await full.service.attachForWorker('w1', undefined)
   assert.match(await full.service.openUrl('w1', 'demo://y'), /Opened demo:\/\/y/)
   assert.equal(full.service.snapshot().ask, null)
 })
 
 test('typing pastes text a US keyboard cannot type', async (t) => {
-  const h = harness({ allowed: [PHONE] })
-  t.after(h.cleanup)
+  const h = harness(t, { allowed: [PHONE] })
   await h.service.attachForWorker('w1', undefined)
   await h.service.type('w1', 'Hi', true)
   assert.deepEqual(

@@ -1,31 +1,18 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { executableFixture, loadRuntime, readJsonl, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  AcpRouterEngine,
-  RouterToolServer,
-  cursorAgent,
-  routerToolName,
-  routerTools
-} = require('../../out/main/app/runtime.js')
-const fixture = fileURLToPath(new URL('../fixtures/cursor/mock-cursor-agent.cjs', import.meta.url))
-chmodSync(fixture, 0o755)
-
-function frames(project) {
-  return readFileSync(join(project, '.mock-acp-log.jsonl'), 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
-}
+const { AcpRouterEngine, RouterToolServer, cursorAgent, routerToolName, routerTools } =
+  loadRuntime()
+const fixture = executableFixture('../fixtures/cursor/mock-cursor-agent.cjs')
+const frames = (project) => readJsonl(join(project, '.mock-acp-log.jsonl'))
 
 function setup(t, { http = true } = {}) {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-acp-router-')))
+  const server = new RouterToolServer()
+  t.after(() => server.close())
+  const project = tempDir(t, 'owlto-acp-router-')
   if (http) writeFileSync(join(project, '.mock-acp-http'), '')
   const listed = []
   const tools = routerTools({
@@ -38,7 +25,6 @@ function setup(t, { http = true } = {}) {
     },
     recall: () => ({})
   })
-  const server = new RouterToolServer()
   const engine = new AcpRouterEngine({
     agent: cursorAgent,
     executable: fixture,
@@ -50,10 +36,6 @@ function setup(t, { http = true } = {}) {
     toolsEndpoint: server.serve('router-1', tools),
     toolNames: tools.map((tool) => tool.name),
     state: () => 'No workers.'
-  })
-  t.after(() => {
-    server.close()
-    rmSync(project, { recursive: true, force: true })
   })
   return { project, engine, listed }
 }

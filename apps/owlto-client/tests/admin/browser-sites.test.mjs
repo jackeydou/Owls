@@ -1,39 +1,30 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  SitePolicy,
-  browserSettingsSchema,
-  siteHost,
-  siteRuleFor
-} = require('../../out/main/app/runtime.js')
+const { SitePolicy, browserSettingsSchema, siteHost, siteRuleFor } = loadRuntime()
 
-test('a site rule covers its subdomains, and the most specific rule wins', () => {
+test('site rules match subdomains by specificity, normalize hosts, and default malformed settings', () => {
   const sites = [
     { host: 'example.com', rule: 'ask' },
     { host: 'pay.example.com', rule: 'block' },
     { host: 'localhost:3000', rule: 'allow' }
   ]
-  assert.equal(siteRuleFor(sites, 'example.com'), 'ask')
-  assert.equal(siteRuleFor(sites, 'www.example.com'), 'ask')
-  assert.equal(siteRuleFor(sites, 'PAY.example.com'), 'block')
-  assert.equal(siteRuleFor(sites, 'a.pay.example.com'), 'block')
-  assert.equal(siteRuleFor(sites, 'badexample.com'), null, 'a suffix is not a subdomain')
-  assert.equal(siteRuleFor(sites, 'localhost:3000'), 'allow')
-  assert.equal(siteRuleFor(sites, 'other.org'), null)
-})
-
-test('what the user types for a site becomes a host, or nothing', () => {
+  for (const [host, expected] of [
+    ['example.com', 'ask'],
+    ['www.example.com', 'ask'],
+    ['PAY.example.com', 'block'],
+    ['a.pay.example.com', 'block'],
+    ['badexample.com', null],
+    ['localhost:3000', 'allow'],
+    ['other.org', null]
+  ])
+    assert.equal(siteRuleFor(sites, host), expected, host)
   assert.equal(siteHost(' https://GitHub.com/login '), 'github.com')
   assert.equal(siteHost('docs.example.com/path'), 'docs.example.com')
   assert.equal(siteHost('localhost:5173'), 'localhost:5173')
   assert.equal(siteHost(''), null)
   assert.equal(siteHost('not a host'), null)
-})
-
-test('older settings without browser rules get the defaults', () => {
   assert.deepEqual(browserSettingsSchema.parse({}), { sites: [], askBeforeSubmit: true })
   assert.deepEqual(
     browserSettingsSchema.parse({ sites: [{ host: 'Bad Host', rule: 'allow' }] }),

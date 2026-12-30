@@ -78,6 +78,92 @@ export function routerInstructions(settings: RouterSettings): {
   return { text: settings.instructions, custom }
 }
 
+type CliEngineSpec = {
+  provider: AgentProvider
+  cwd: string
+  model: string | null
+  instructions: string
+  customInstructions: string | null
+  promptVersion: number
+  version: string
+  tools: RouterTool[]
+  state: () => string
+  acpEndpointId: string
+  releaseAcpOnFinish?: boolean
+  ephemeral?: boolean
+  replaceBase?: boolean
+}
+
+function buildCliEngine(deps: EngineDeps, spec: CliEngineSpec): RouterEngine | Failure {
+  if (spec.provider === 'claude-code') {
+    const connection = deps.claude.connection()
+    if (connection.status !== 'ready' || !connection.executablePath)
+      return { code: 'claude_not_connected', message: '' }
+    return new ClaudeEngine({
+      sdk: deps.claude.sdk,
+      executable: connection.executablePath,
+      cwd: spec.cwd,
+      model: spec.model,
+      instructions: spec.instructions,
+      tools: spec.tools,
+      version: spec.version,
+      ...(spec.ephemeral ? { ephemeral: true } : {})
+    })
+  }
+  if (isAcpRouterEngine(spec.provider)) {
+    const acp = deps.acp
+    const notConnected =
+      spec.provider === 'cursor' ? 'cursor_not_connected' : 'antigravity_not_connected'
+    if (!acp) return { code: notConnected, message: '' }
+    const { agent, connection: current } = acp.agents[spec.provider]
+    const connection = current()
+    if (
+      connection.status !== 'ready' ||
+      !connection.executablePath ||
+      connection.account.kind === 'signed-out'
+    )
+      return { code: notConnected, message: '' }
+    const engine = new AcpRouterEngine({
+      agent,
+      executable: connection.executablePath,
+      cwd: spec.cwd,
+      model: spec.model,
+      instructions: spec.instructions,
+      promptVersion: spec.promptVersion,
+      customInstructions: spec.customInstructions,
+      toolsEndpoint: acp.tools.serve(spec.acpEndpointId, spec.tools),
+      toolNames: spec.tools.map((tool) => tool.name),
+      state: spec.state
+    })
+    if (!spec.releaseAcpOnFinish) return engine
+    return {
+      run: (input, sink) =>
+        engine.run(input, sink).finally(() => acp.tools.release(spec.acpEndpointId)),
+      steer: () => engine.steer(),
+      abort: () => engine.abort()
+    }
+  }
+  const connection = deps.codex.connection()
+  if (
+    connection.status !== 'ready' ||
+    !connection.executablePath ||
+    connection.account.kind === 'signed-out'
+  )
+    return { code: 'not_connected', message: '' }
+  return new CodexEngine({
+    server: deps.codex.server,
+    executable: connection.executablePath,
+    cwd: spec.cwd,
+    model: spec.model,
+    instructions: spec.instructions,
+    promptVersion: spec.promptVersion,
+    customInstructions: spec.customInstructions,
+    tools: spec.tools,
+    state: spec.state,
+    ...(spec.ephemeral ? { ephemeral: true, replaceBase: spec.replaceBase ?? false } : {})
+  })
+}
+
 /**
  * Builds the configured Router engine, or the failure that explains why it cannot
  * run. Owlto engine requests are never sent without a key Owlto stored, so pi-ai's
@@ -89,66 +175,19 @@ export function defaultEngineFactory(deps: EngineDeps): EngineFactory {
     // Each thread runs on the agent and model it was created with.
     const { engine, model } = request.router
     const instructions = routerInstructions(settings)
-    if (engine === 'claude-code') {
-      const connection = deps.claude.connection()
-      if (connection.status !== 'ready' || !connection.executablePath)
-        return { code: 'claude_not_connected', message: '' } satisfies Failure
-      return new ClaudeEngine({
-        sdk: deps.claude.sdk,
-        executable: connection.executablePath,
+    if (engine !== 'owlto')
+      return buildCliEngine(deps, {
+        provider: engine,
         cwd: request.router.cwd,
         model,
         instructions: instructions.text,
-        tools: request.tools,
-        version
-      })
-    }
-    if (engine === 'codex') {
-      const connection = deps.codex.connection()
-      if (
-        connection.status !== 'ready' ||
-        !connection.executablePath ||
-        connection.account.kind === 'signed-out'
-      )
-        return { code: 'not_connected', message: '' }
-      return new CodexEngine({
-        server: deps.codex.server,
-        executable: connection.executablePath,
-        cwd: request.router.cwd,
-        model,
-        instructions: instructions.text,
-        promptVersion: ROUTER_PROMPT_VERSION,
         customInstructions: instructions.custom,
-        tools: request.tools,
-        state: request.restart
-      })
-    }
-    if (isAcpRouterEngine(engine)) {
-      const acp = deps.acp
-      const notConnected =
-        engine === 'cursor' ? 'cursor_not_connected' : 'antigravity_not_connected'
-      if (!acp) return { code: notConnected, message: '' }
-      const { agent, connection: current } = acp.agents[engine]
-      const connection = current()
-      if (
-        connection.status !== 'ready' ||
-        !connection.executablePath ||
-        connection.account.kind === 'signed-out'
-      )
-        return { code: notConnected, message: '' }
-      return new AcpRouterEngine({
-        agent,
-        executable: connection.executablePath,
-        cwd: request.router.cwd,
-        model,
-        instructions: instructions.text,
         promptVersion: ROUTER_PROMPT_VERSION,
-        customInstructions: instructions.custom,
-        toolsEndpoint: acp.tools.serve(request.router.id, request.tools),
-        toolNames: request.tools.map((tool) => tool.name),
-        state: request.restart
+        version,
+        tools: request.tools,
+        state: request.restart,
+        acpEndpointId: request.router.id
       })
-    }
     const owlto = settings.owlto
     if (!owlto) return { code: 'router_model_unconfigured', message: '' }
     const keyed = deps.credentials.has(owlto.provider)
@@ -202,76 +241,24 @@ export function ephemeralEngineFactory(
     replaceBase?: boolean
   }
 ): EphemeralEngineFactory {
-  const version = `${appPackage.version}+${prompt.tag}.${prompt.promptVersion}`
-  return (request) => {
-    if (request.provider === 'claude-code') {
-      const connection = deps.claude.connection()
-      if (connection.status !== 'ready' || !connection.executablePath)
-        return { code: 'claude_not_connected', message: '' } satisfies Failure
-      return new ClaudeEngine({
-        sdk: deps.claude.sdk,
-        executable: connection.executablePath,
-        cwd: deps.cwd(),
-        model: request.model,
-        instructions: prompt.instructions,
-        tools: request.tools,
-        version,
-        ephemeral: true
-      })
-    }
-    if (isAcpRouterEngine(request.provider)) {
-      const acp = deps.acp
-      const notConnected =
-        request.provider === 'cursor' ? 'cursor_not_connected' : 'antigravity_not_connected'
-      if (!acp) return { code: notConnected, message: '' }
-      const { agent, connection: current } = acp.agents[request.provider]
-      const connection = current()
-      if (
-        connection.status !== 'ready' ||
-        !connection.executablePath ||
-        connection.account.kind === 'signed-out'
-      )
-        return { code: notConnected, message: '' }
-      // Each engine gets its own endpoint, dropped when its one run ends.
-      const id = `${prompt.tag}:${randomUUID()}`
-      const engine = new AcpRouterEngine({
-        agent,
-        executable: connection.executablePath,
-        cwd: deps.cwd(),
-        model: request.model,
-        instructions: prompt.instructions,
-        promptVersion: prompt.promptVersion,
-        customInstructions: null,
-        toolsEndpoint: acp.tools.serve(id, request.tools),
-        toolNames: request.tools.map((tool) => tool.name),
-        state: () => ''
-      })
-      return {
-        run: (input, sink) => engine.run(input, sink).finally(() => acp.tools.release(id)),
-        steer: () => engine.steer(),
-        abort: () => engine.abort()
-      }
-    }
-    const connection = deps.codex.connection()
-    if (
-      connection.status !== 'ready' ||
-      !connection.executablePath ||
-      connection.account.kind === 'signed-out'
-    )
-      return { code: 'not_connected', message: '' }
-    return new CodexEngine({
-      server: deps.codex.server,
-      executable: connection.executablePath,
+  const tagVersion = `${appPackage.version}+${prompt.tag}.${prompt.promptVersion}`
+  return (request) =>
+    buildCliEngine(deps, {
+      provider: request.provider,
       cwd: deps.cwd(),
       model: request.model,
       instructions: prompt.instructions,
+      customInstructions: null,
       promptVersion: prompt.promptVersion,
+      version: tagVersion,
       tools: request.tools,
       state: () => '',
+      // Each engine gets its own endpoint, dropped when its one run ends.
+      acpEndpointId: `${prompt.tag}:${randomUUID()}`,
+      releaseAcpOnFinish: true,
       ephemeral: true,
-      replaceBase: prompt.replaceBase ?? false
+      replaceBase: prompt.replaceBase
     })
-  }
 }
 
 /** The engine a Dreaming run uses: the Dreaming instructions and memory tools only. */

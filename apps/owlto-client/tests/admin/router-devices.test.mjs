@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 import { harness, scriptedEngine, send, waitFor } from '../fixtures/router-harness.mjs'
 
-const require = createRequire(import.meta.url)
-const { DeviceDirectoryCache } = require('../../out/main/app/runtime.js')
+const { DeviceDirectoryCache } = loadRuntime()
 
 const MAC_B = {
   deviceId: 'device-b',
@@ -16,15 +15,22 @@ const MAC_B = {
   }
 }
 
-function devices(list, handoff) {
-  return { devices: () => list, refresh: async () => {}, handoff: () => handoff }
+function openWithDevices(t, list, handoff, options = {}) {
+  const { engine, factory } = scriptedEngine()
+  const h = harness([], { factory, ...options })
+  if (list)
+    h.service.attachDevices({
+      devices: () => list,
+      refresh: async () => {},
+      handoff: () => handoff
+    })
+  t.after(() => h.service.close())
+  return { ...h, engine }
 }
 
-test('the Router reads which projects and mini apps live on the other Macs', async () => {
-  const { engine, factory } = scriptedEngine()
-  const h = harness([], { factory })
-  h.service.attachDevices(devices([MAC_B], false))
-  send(h.service, h.router, 'Fix the Owlto website footer')
+test('the Router reads which projects and mini apps live on the other Macs', async (t) => {
+  const { service, router, engine } = openWithDevices(t, [MAC_B], false)
+  send(service, router, 'Fix the Owlto website footer')
   await waitFor(() => engine.runs.length === 1, 'first batch')
   const text = engine.runs[0].text
   assert.match(text, /The user's other Macs/)
@@ -34,34 +40,28 @@ test('the Router reads which projects and mini apps live on the other Macs', asy
   )
   assert.match(text, /do not dispatch a worker for it/)
   assert.doesNotMatch(text, /suggest_device/, 'no hand-off while collaboration is off')
-  assert.ok(!engine.tools.some((t) => t.name === 'suggest_device'))
-  h.service.close()
+  assert.ok(!engine.tools.some((tool) => tool.name === 'suggest_device'))
 })
 
-test('with collaboration on, suggest_device puts a send-it-there card in the thread', async () => {
-  const { engine, factory } = scriptedEngine()
-  const h = harness([], { factory })
-  h.service.attachDevices(devices([MAC_B], true))
+test('with collaboration on, suggest_device puts a send-it-there card in the thread', async (t) => {
+  const { service, router, current, engine } = openWithDevices(t, [MAC_B], true)
   let result = null
   engine.onRun = async (_input, tools) => {
-    const tool = tools.find((t) => t.name === 'suggest_device')
+    const tool = tools.find((tool) => tool.name === 'suggest_device')
     result = JSON.parse(await tool.execute({ device: 'imac', reason: 'Owlto website is on iMac.' }))
   }
-  send(h.service, h.router, 'Fix the Owlto website footer')
+  send(service, router, 'Fix the Owlto website footer')
   await waitFor(() => engine.runs.length === 1 && result, 'first batch')
   assert.match(engine.runs[0].text, /call suggest_device/i)
   assert.deepEqual(result, { shown: true, device: 'iMac' })
-  const items = h.current().items
+  const items = current().items
   const user = items.find((item) => item.kind === 'user')
   const handoff = items.find((item) => item.kind === 'handoff')
   assert.equal(handoff.text, 'Owlto website is on iMac.')
   assert.deepEqual(handoff.handoff, { deviceId: 'device-b', name: 'iMac', itemId: user.id })
-  h.service.close()
 })
 
-test('a Mac from an older Owlto with a named assistant is listed and handed off by that name', async () => {
-  const { engine, factory } = scriptedEngine()
-  const h = harness([], { factory })
+test('a Mac from an older Owlto with a named assistant is listed and handed off by that name', async (t) => {
   const named = {
     ...MAC_B,
     contents: {
@@ -69,58 +69,43 @@ test('a Mac from an older Owlto with a named assistant is listed and handed off 
       assistant: { name: 'Miso', owl: 'scops', color: 'navy', deviceName: 'iMac' }
     }
   }
-  h.service.attachDevices(devices([named], true))
+  const { service, router, current, engine } = openWithDevices(t, [named], true)
   let result = null
   engine.onRun = async (_input, tools) => {
-    const tool = tools.find((t) => t.name === 'suggest_device')
+    const tool = tools.find((tool) => tool.name === 'suggest_device')
     result = JSON.parse(await tool.execute({ device: 'miso', reason: 'Owlto website is there.' }))
   }
-  send(h.service, h.router, 'Fix the Owlto website footer')
+  send(service, router, 'Fix the Owlto website footer')
   await waitFor(() => engine.runs.length === 1 && result, 'first batch')
   assert.match(engine.runs[0].text, /- Miso \(on iMac\) · device-b · online/)
   assert.deepEqual(result, { shown: true, device: 'Miso' })
-  const handoff = h.current().items.find((item) => item.kind === 'handoff')
-  assert.equal(handoff.handoff.name, 'Miso')
-  h.service.close()
+  assert.equal(current().items.find((item) => item.kind === 'handoff').handoff.name, 'Miso')
 })
 
-test('the Router knows which device it runs on', async () => {
-  const { engine, factory } = scriptedEngine()
-  const h = harness([], {
-    factory,
+test('the Router knows its own device, refuses unknown handoffs, and omits handoff with no other Macs', async (t) => {
+  const own = openWithDevices(t, null, false, {
     host: { assistant: { name: 'Studio', owl: 'router', color: 'coral', deviceName: 'Studio' } }
   })
-  send(h.service, h.router, 'hello')
-  await waitFor(() => engine.runs.length === 1, 'first batch')
-  assert.match(engine.runs[0].text, /You run on the device Studio\./)
-  h.service.close()
-})
+  send(own.service, own.router, 'hello')
+  await waitFor(() => own.engine.runs.length === 1, 'own batch')
+  assert.match(own.engine.runs[0].text, /You run on the device Studio\./)
 
-test('suggest_device refuses a Mac that is not in the list', async () => {
-  const { engine, factory } = scriptedEngine()
-  const h = harness([], { factory })
-  h.service.attachDevices(devices([MAC_B], true))
+  const unknown = openWithDevices(t, [MAC_B], true)
   let result = null
-  engine.onRun = async (_input, tools) => {
-    const tool = tools.find((t) => t.name === 'suggest_device')
+  unknown.engine.onRun = async (_input, tools) => {
+    const tool = tools.find((tool) => tool.name === 'suggest_device')
     result = JSON.parse(await tool.execute({ device: 'Mac mini', reason: 'It is there.' }))
   }
-  send(h.service, h.router, 'Hello')
-  await waitFor(() => result, 'first batch')
+  send(unknown.service, unknown.router, 'Hello')
+  await waitFor(() => result, 'unknown batch')
   assert.equal(result.shown, false)
-  assert.ok(!h.current().items.some((item) => item.kind === 'handoff'))
-  h.service.close()
-})
+  assert.ok(!unknown.current().items.some((item) => item.kind === 'handoff'))
 
-test('no other Macs: no list and no suggest_device', async () => {
-  const { engine, factory } = scriptedEngine()
-  const h = harness([], { factory })
-  h.service.attachDevices(devices([], true))
-  send(h.service, h.router, 'Hello')
-  await waitFor(() => engine.runs.length === 1, 'first batch')
-  assert.doesNotMatch(engine.runs[0].text, /other Macs/)
-  assert.ok(!engine.tools.some((t) => t.name === 'suggest_device'))
-  h.service.close()
+  const empty = openWithDevices(t, [], true)
+  send(empty.service, empty.router, 'Hello')
+  await waitFor(() => empty.engine.runs.length === 1, 'empty batch')
+  assert.doesNotMatch(empty.engine.runs[0].text, /other Macs/)
+  assert.ok(!empty.engine.tools.some((tool) => tool.name === 'suggest_device'))
 })
 
 test('the directory reads online Macs, keeps what it knew, and reads again once stale', async () => {
@@ -164,10 +149,8 @@ test('the directory reads online Macs, keeps what it knew, and reads again once 
   fail = false
   await cache.refresh()
   assert.equal(cache.devices()[0].contents.projects[0].name, 'Project 60000')
-})
 
-test('the directory lists nothing while Remote Router is off', async () => {
-  const cache = new DeviceDirectoryCache({
+  const disabled = new DeviceDirectoryCache({
     enabled: () => false,
     transport: {
       hosts: () => [{ deviceId: 'b', name: 'iMac' }],
@@ -175,6 +158,6 @@ test('the directory lists nothing while Remote Router is off', async () => {
       directory: async () => ({ projects: [], miniapps: [] })
     }
   })
-  await cache.refresh()
-  assert.deepEqual(cache.devices(), [])
+  await disabled.refresh()
+  assert.deepEqual(disabled.devices(), [])
 })

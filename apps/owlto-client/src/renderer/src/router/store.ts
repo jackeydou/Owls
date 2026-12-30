@@ -13,7 +13,7 @@ import type {
 } from '@owlto/sdk/shared/router'
 import { dayKey } from '@owlto/sdk/shared/worker-map'
 import { create } from 'zustand'
-import { UIError, uiFailure } from '../app/failures'
+import { uiFailure, unwrapReply } from '../app/failures'
 import { backend, backendFor } from '../remote/backend'
 import { viewingDevice } from '../remote/viewing'
 
@@ -21,10 +21,6 @@ import { viewingDevice } from '../remote/viewing'
 const on = (device: string | null | undefined) =>
   device === undefined ? backend() : backendFor(device)
 
-function unwrap<T>(reply: Reply<T>): T {
-  if (!reply.ok) throw new UIError(reply.error)
-  return reply.value
-}
 /** What the right-hand panel shows. Never persisted; a restart opens the conversation. */
 export type RouterPanel =
   /**
@@ -194,7 +190,7 @@ export const useRouterStore = create<State>((set, get) => {
   async function action<T>(fn: () => Promise<Reply<T>>): Promise<T | undefined> {
     try {
       set({ error: null })
-      return unwrap(await fn())
+      return unwrapReply(await fn())
     } catch (error) {
       set({ error: uiFailure(error) })
       return undefined
@@ -302,7 +298,7 @@ export const useRouterStore = create<State>((set, get) => {
     updateChannel: async (routerId, change) => {
       try {
         set({ error: null })
-        get().router(unwrap(await backend().updateChannel({ routerId, ...change })))
+        get().router(unwrapReply(await backend().updateChannel({ routerId, ...change })))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
@@ -331,7 +327,7 @@ export const useRouterStore = create<State>((set, get) => {
       if (get().sending) return false
       set({ sending: true, error: null, queued: false })
       try {
-        const result = unwrap(
+        const result = unwrapReply(
           await on(device).sendRouter({
             routerId,
             commandId: crypto.randomUUID(),
@@ -354,7 +350,7 @@ export const useRouterStore = create<State>((set, get) => {
     archive: async (routerId, archived) => {
       try {
         set({ error: null })
-        unwrap(await backend().archiveThread({ routerId, archived }))
+        unwrapReply(await backend().archiveThread({ routerId, archived }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
@@ -364,7 +360,7 @@ export const useRouterStore = create<State>((set, get) => {
     rename: async (routerId, title) => {
       try {
         set({ error: null })
-        unwrap(await backend().renameThread({ routerId, title }))
+        unwrapReply(await backend().renameThread({ routerId, title }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
@@ -374,7 +370,7 @@ export const useRouterStore = create<State>((set, get) => {
     pin: async (routerId, pinned) => {
       try {
         set({ error: null })
-        unwrap(await backend().pinThread({ routerId, pinned }))
+        unwrapReply(await backend().pinThread({ routerId, pinned }))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
@@ -384,7 +380,7 @@ export const useRouterStore = create<State>((set, get) => {
     deleteThread: async (routerId) => {
       try {
         set({ error: null })
-        return unwrap(await window.owlto.deleteThread(routerId))
+        return unwrapReply(await window.owlto.deleteThread(routerId))
       } catch (error) {
         set({ error: uiFailure(error) })
         return false
@@ -395,8 +391,8 @@ export const useRouterStore = create<State>((set, get) => {
       try {
         set({ error: null })
         const name = get().routers.find((r) => r.id === routerId)?.channel?.name ?? ''
-        if (!unwrap(await window.owlto.confirmDeleteChannel(name))) return false
-        unwrap(await backend().deleteChannel(routerId))
+        if (!unwrapReply(await window.owlto.confirmDeleteChannel(name))) return false
+        unwrapReply(await backend().deleteChannel(routerId))
         return true
       } catch (error) {
         set({ error: uiFailure(error) })
@@ -461,7 +457,7 @@ export const useRouterStore = create<State>((set, get) => {
     setKey: async (providerId, key) => {
       try {
         set({ error: null })
-        unwrap(await window.owlto.setRouterKey({ providerId, key }))
+        unwrapReply(await window.owlto.setRouterKey({ providerId, key }))
       } catch (error) {
         set({ error: uiFailure(error) })
         return false

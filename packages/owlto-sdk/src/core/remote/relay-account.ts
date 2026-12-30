@@ -8,7 +8,17 @@ import {
 } from '../../shared/remote.js'
 import { OwltoError } from '../app/errors.js'
 import type { GitHubCredentialStore } from '../github/auth.js'
-import type { DecryptedSecret, SecretCipher } from '../router/credentials.js'
+import {
+  type BaseDeviceFlow,
+  DeviceFlowController,
+  EncryptedCredential,
+  GITHUB_DEVICE_CODE_URL,
+  GITHUB_REQUEST_TIMEOUT_MS,
+  githubDeviceCodeSchema,
+  pollGitHubDeviceFlow,
+  postGitHubForm,
+  type SecretCipher
+} from '../router/credentials.js'
 
 /**
  * Identity providers a Mac signs in to the relay with. Each runs a device flow that ends in a
@@ -19,9 +29,6 @@ import type { DecryptedSecret, SecretCipher } from '../router/credentials.js'
  * design: the device flow needs no client secret.
  */
 export const RELAY_CLIENT_ID = 'Ov23liMVwICtVSHS13Jr'
-const DEVICE_CODE_URL = 'https://github.com/login/device/code'
-const TOKEN_URL = 'https://github.com/login/oauth/access_token'
-const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code'
 const CREDENTIAL_ID = 'relay'
 /** A relay with `ALLOWED_LOGINS` turned the account away (403). */
 class NotAllowed extends OwltoError {
@@ -30,27 +37,13 @@ class NotAllowed extends OwltoError {
   }
 }
 const CREDENTIAL_TYPE = 'relay_session'
-const REQUEST_TIMEOUT_MS = 15_000
 
-const deviceCodeSchema = z.object({
-  device_code: z.string(),
-  user_code: z.string(),
-  verification_uri: z.string().url(),
-  expires_in: z.number(),
-  interval: z.number()
-})
-const tokenReplySchema = z.object({
-  access_token: z.string().optional(),
-  error: z.string().optional(),
-  interval: z.number().optional()
-})
 const storedSchema = z.object({
   session: z.string(),
   provider: z.enum(REMOTE_RELAY_PROVIDERS),
   login: z.string()
 })
 type Stored = z.infer<typeof storedSchema>
-const loginReplySchema = storedSchema
 const macsReplySchema = z.object({
   mailboxes: z.array(
     z.object({
@@ -63,15 +56,7 @@ const macsReplySchema = z.object({
     })
   )
 })
-type Flow = {
-  provider: RemoteRelayProvider
-  attempt: number
-  deviceCode: string
-  intervalMs: number
-  deadline: number
-  userCode: string
-  verificationUri: string
-}
+type Flow = BaseDeviceFlow & { provider: RemoteRelayProvider }
 
 export type RelayAccountOptions = {
   store: GitHubCredentialStore
@@ -94,61 +79,68 @@ export type RelayAccountOptions = {
 export class RelayAccount {
   private readonly options: RelayAccountOptions
   private readonly http: typeof fetch
-  private current: Stored | null = null
+  private readonly credential: EncryptedCredential<Stored>
+  private readonly flows = new DeviceFlowController<Flow>()
   private failure: RemoteRelaySignInFailure | null = null
-  private flow: Flow | null = null
-  private attempt = 0
-  private timer: ReturnType<typeof setTimeout> | null = null
-  private loading: Promise<void> | null = null
 
   constructor(options: RelayAccountOptions) {
     this.options = options
     this.http = options.http ?? fetch
+    this.credential = new EncryptedCredential(options.store, options.cipher, CREDENTIAL_ID, {
+      parse: (type, plain) => {
+        if (type !== CREDENTIAL_TYPE) return null
+        try {
+          const parsed = storedSchema.safeParse(JSON.parse(plain))
+          return parsed.success ? parsed.data : null
+        } catch {
+          return null
+        }
+      },
+      serialize: (value) => ({ type: CREDENTIAL_TYPE, plain: JSON.stringify(value) })
+    })
   }
 
   state(): RemoteRelayAccount {
-    if (this.flow)
+    if (this.flows.flow)
       return {
         status: 'pending',
-        provider: this.flow.provider,
-        userCode: this.flow.userCode,
-        verificationUri: this.flow.verificationUri,
-        expiresAt: new Date(this.flow.deadline).toISOString()
+        provider: this.flows.flow.provider,
+        userCode: this.flows.flow.userCode,
+        verificationUri: this.flows.flow.verificationUri,
+        expiresAt: new Date(this.flows.flow.deadline).toISOString()
       }
-    return this.current
-      ? { status: 'signed-in', provider: this.current.provider, login: this.current.login }
+    const current = this.credential.current
+    return current
+      ? { status: 'signed-in', provider: current.provider, login: current.login }
       : { status: 'signed-out', failure: this.failure }
   }
 
   /** The relay session for the host hello; null when this Mac is not signed in. */
   async session(): Promise<string | null> {
     await this.load()
-    return this.current?.session ?? null
+    return this.credential.current?.session ?? null
   }
 
   /** The loaded session, without waiting for `load()`; null when there is none yet. */
   loadedSession(): string | null {
-    return this.current?.session ?? null
+    return this.credential.current?.session ?? null
   }
 
   load(): Promise<void> {
-    this.loading ??= this.restore()
-    return this.loading
+    return this.credential.load(() => this.options.changed())
   }
 
   /** Starts `provider`'s device flow; its code shows in `state()` until it ends. */
   async signIn(provider: RemoteRelayProvider): Promise<void> {
-    const unavailable = await this.options.cipher.unavailable()
-    if (unavailable) throw new OwltoError('secure_storage_unavailable', unavailable)
-    this.stopFlow()
-    const attempt = this.attempt
+    await this.credential.requireStorage()
+    const attempt = this.flows.stop()
     this.failure = null
     try {
-      const code = deviceCodeSchema.parse(
-        await this.postGitHub(DEVICE_CODE_URL, { client_id: RELAY_CLIENT_ID })
+      const code = githubDeviceCodeSchema.parse(
+        await postGitHubForm(this.http, GITHUB_DEVICE_CODE_URL, { client_id: RELAY_CLIENT_ID })
       )
-      if (attempt !== this.attempt) return
-      this.flow = {
+      if (attempt !== this.flows.attempt) return
+      this.flows.flow = {
         provider,
         attempt,
         deviceCode: code.device_code,
@@ -157,22 +149,31 @@ export class RelayAccount {
         userCode: code.user_code,
         verificationUri: code.verification_uri
       }
-      this.schedule(this.flow)
+      this.flows.schedule(this.flows.flow, (flow) =>
+        pollGitHubDeviceFlow(
+          this.flows,
+          flow,
+          this.http,
+          RELAY_CLIENT_ID,
+          (f, token) => this.complete(f, token),
+          (failure) => this.finishFlow(failure)
+        )
+      )
     } catch {
-      if (attempt === this.attempt) this.failure = 'network'
+      if (attempt === this.flows.attempt) this.failure = 'network'
     }
     this.options.changed()
   }
 
   cancelSignIn(): void {
-    this.stopFlow()
+    this.flows.stop()
     this.failure = null
     this.options.changed()
   }
 
   /** Ends the session on the relay (best effort) and forgets it here. */
   async signOut(): Promise<void> {
-    this.stopFlow()
+    this.flows.stop()
     const session = await this.session()
     this.forget(null)
     if (session) await this.relay('DELETE', '/session', session).catch(() => null)
@@ -180,13 +181,12 @@ export class RelayAccount {
 
   /** The relay turned the stored session down: this Mac has to sign in again. */
   invalidate(): void {
-    if (!this.current) return
+    if (!this.credential.current) return
     this.forget('expired')
   }
 
   async macs(): Promise<RemoteRelayMac[]> {
-    const session = await this.session()
-    if (!session) throw new OwltoError('remote_relay_login', 'Sign in to the relay first.')
+    const session = await this.requireSession()
     const reply = await this.relay('GET', '', session)
     return [...macsReplySchema.parse(reply).mailboxes].sort(
       (a, b) => Number(b.thisMac) - Number(a.thisMac) || a.claimedAt - b.claimedAt
@@ -195,8 +195,7 @@ export class RelayAccount {
 
   /** Leaves a note for another of this account's Macs; the relay queues it for that Mac. */
   async introduce(mailbox: string, item: string): Promise<void> {
-    const session = await this.session()
-    if (!session) throw new OwltoError('remote_relay_login', 'Sign in to the relay first.')
+    const session = await this.requireSession()
     try {
       await this.relay('POST', '/introduce', session, { to: mailbox, item })
     } catch (error) {
@@ -208,16 +207,21 @@ export class RelayAccount {
   }
 
   async removeMac(mailbox: string): Promise<RemoteRelayMac[]> {
-    const session = await this.session()
-    if (!session) throw new OwltoError('remote_relay_login', 'Sign in to the relay first.')
+    const session = await this.requireSession()
     await this.relay('DELETE', `/mailbox/${mailbox}`, session)
     // Removing this Mac's own mailbox ends its own session too.
-    const own = this.current?.session === session ? await this.check(session) : true
+    const own = this.credential.current?.session === session ? await this.check(session) : true
     return own ? this.macs() : []
   }
 
   close(): void {
-    this.stopFlow()
+    this.flows.stop()
+  }
+
+  private async requireSession(): Promise<string> {
+    const session = await this.session()
+    if (!session) throw new OwltoError('remote_relay_login', 'Sign in to the relay first.')
+    return session
   }
 
   private async check(session: string): Promise<boolean> {
@@ -230,94 +234,32 @@ export class RelayAccount {
     }
   }
 
-  private async restore(): Promise<void> {
-    const row = this.options.store.credential(CREDENTIAL_ID)
-    if (!row || row.type !== CREDENTIAL_TYPE) return
-    let opened: DecryptedSecret
-    try {
-      opened = await this.options.cipher.decrypt(row.secret)
-    } catch {
-      return
-    }
-    const parsed = storedSchema.safeParse(safeJson(opened.plain))
-    // A sign-in that finished while this ran is newer than the row it read.
-    if (!parsed.success || this.current) return
-    this.current = parsed.data
-    if (opened.stale)
-      this.options.store.saveCredential(
-        CREDENTIAL_ID,
-        CREDENTIAL_TYPE,
-        await this.options.cipher.encrypt(opened.plain)
-      )
-    this.options.changed()
-  }
-
   private forget(failure: RemoteRelaySignInFailure | null): void {
-    this.options.store.removeCredential(CREDENTIAL_ID)
-    this.current = null
+    this.credential.forget()
     this.failure = failure
     this.options.changed()
   }
 
-  private stopFlow(): void {
-    this.attempt++
-    this.flow = null
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = null
-  }
-  private schedule(flow: Flow): void {
-    this.timer = setTimeout(() => void this.poll(flow), flow.intervalMs)
-  }
   private finishFlow(failure: RemoteRelaySignInFailure | null): void {
-    this.stopFlow()
+    this.flows.stop()
     this.failure = failure
     this.options.changed()
-  }
-
-  private async poll(flow: Flow): Promise<void> {
-    if (flow.attempt !== this.attempt) return
-    if (Date.now() >= flow.deadline) return this.finishFlow('expired')
-    let reply: z.infer<typeof tokenReplySchema>
-    try {
-      reply = tokenReplySchema.parse(
-        await this.postGitHub(TOKEN_URL, {
-          client_id: RELAY_CLIENT_ID,
-          device_code: flow.deviceCode,
-          grant_type: DEVICE_GRANT
-        })
-      )
-    } catch {
-      if (flow.attempt === this.attempt) this.schedule(flow)
-      return
-    }
-    if (flow.attempt !== this.attempt) return
-    if (reply.access_token) return this.complete(flow, reply.access_token)
-    if (reply.error === 'authorization_pending') return this.schedule(flow)
-    if (reply.error === 'slow_down') {
-      flow.intervalMs =
-        reply.interval === undefined ? flow.intervalMs + 5000 : reply.interval * 1000
-      return this.schedule(flow)
-    }
-    this.finishFlow(reply.error === 'access_denied' ? 'denied' : 'expired')
   }
 
   /** Trades the provider's token for a relay session; the token is not kept. */
   private async complete(flow: Flow, token: string): Promise<void> {
     try {
-      const stored = loginReplySchema.parse(
+      const stored = storedSchema.parse(
         await this.relay('POST', '/login', null, {
           provider: flow.provider,
           token,
           name: this.options.deviceName()
         })
       )
-      const encoded = await this.options.cipher.encrypt(JSON.stringify(stored))
-      if (flow.attempt !== this.attempt) return
-      this.options.store.saveCredential(CREDENTIAL_ID, CREDENTIAL_TYPE, encoded)
-      this.current = stored
-      this.finishFlow(null)
+      await this.credential.save(stored, () => flow.attempt === this.flows.attempt)
+      if (flow.attempt === this.flows.attempt) this.finishFlow(null)
     } catch (error) {
-      if (flow.attempt === this.attempt)
+      if (flow.attempt === this.flows.attempt)
         this.finishFlow(error instanceof NotAllowed ? 'not_allowed' : 'relay')
     }
   }
@@ -338,10 +280,10 @@ export class RelayAccount {
         ...(session ? { Authorization: `Bearer ${session}` } : {})
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS)
     })
     if (response.status === 401) {
-      if (session && this.current?.session === session) this.invalidate()
+      if (session && this.credential.current?.session === session) this.invalidate()
       throw new OwltoError('remote_relay_login', 'The relay sign-in has ended. Sign in again.')
     }
     if (response.status === 403) throw new NotAllowed()
@@ -350,24 +292,5 @@ export class RelayAccount {
     if (!response.ok)
       throw new OwltoError('remote_unreachable', `The relay returned ${response.status}.`)
     return response.json()
-  }
-
-  private async postGitHub(url: string, fields: Record<string, string>): Promise<unknown> {
-    const response = await this.http(url, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(fields).toString(),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    })
-    if (!response.ok) throw new Error(`GitHub returned ${response.status}.`)
-    return response.json()
-  }
-}
-
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
   }
 }

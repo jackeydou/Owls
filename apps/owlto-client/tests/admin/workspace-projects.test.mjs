@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   WORKSPACE_ID,
   artifactFilePath,
@@ -16,7 +15,7 @@ const {
   promotableFolders,
   workerHome,
   workspaceChild
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
 const project = (id, path) => ({ id, name: id, path, settings: {} })
 const worker = (fields = {}) => ({
@@ -32,15 +31,12 @@ const files = (...refs) => ({
   artifacts: refs.map((ref) => ({ kind: 'file', ref }))
 })
 
-test('paths compare by whole segments after normalizing', () => {
+test('paths normalize by segment and artifact refs resolve against the worker folder', () => {
   assert.equal(normalizePath('/a/b/../c/./d/'), '/a/c/d')
   assert.equal(normalizePath('C:\\Users\\me\\ws\\'), 'C:/Users/me/ws')
   assert.equal(isWithin('/ws/app/src', '/ws/app'), true)
   assert.equal(isWithin('/ws/app', '/ws/app'), true)
   assert.equal(isWithin('/ws/apple', '/ws/app'), false)
-})
-
-test('a reported file resolves against the worker folder unless it is already absolute', () => {
   assert.equal(artifactFilePath('docs/plan.md', '/ws/app'), '/ws/app/docs/plan.md')
   assert.equal(artifactFilePath(' file:///tmp/out/report.md ', '/ws/app'), '/tmp/out/report.md')
   assert.equal(artifactFilePath('../notes.md', '/ws/app'), '/ws/notes.md')
@@ -86,8 +82,7 @@ test('a worker counts under its project, the nearest workspace project, or the W
 })
 
 test('workspace folders list git repositories and projects, and only direct children promote', async (t) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-workspace-')))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir(t, 'owlto-workspace-')
   for (const dir of ['repo/.git', 'notes', 'tracked/.git', '.hidden', 'repo/inner'])
     mkdirSync(join(root, dir), { recursive: true })
   const projects = [project('p1', join(root, 'tracked'))]

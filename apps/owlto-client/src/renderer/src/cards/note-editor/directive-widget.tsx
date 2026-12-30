@@ -6,11 +6,12 @@ import {
   RangeSetBuilder,
   StateField
 } from '@codemirror/state'
-import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
+import { Decoration, type DecorationSet, EditorView } from '@codemirror/view'
 import { type NoteDirective, parseNoteDirective } from '@owlto/sdk/shared/note-directives'
-import { createRoot, type Root } from 'react-dom/client'
+import type { ReactNode } from 'react'
 import { NoteDirectiveBlock } from '../note-directives/NoteDirectiveBlock'
 import { activeRanges, setFocused, touches } from './live-preview'
+import { ReactBlockWidget } from './mermaid-widget'
 
 /** The note the editor shows, for directives that load its files; null before it is saved. */
 export const noteDirectiveNote = Facet.define<string | null, string | null>({
@@ -21,49 +22,30 @@ export const noteDirectiveNote = Facet.define<string | null, string | null>({
  * A directive line drawn as its block. Like a table, it shows its Markdown while the caret is
  * on the line; the pencil button puts the caret there.
  */
-class DirectiveWidget extends WidgetType {
-  private root: Root | null = null
+class DirectiveWidget extends ReactBlockWidget {
   constructor(
     readonly source: string,
     readonly directive: NoteDirective,
     readonly noteId: string | null
   ) {
-    super()
+    super('cm-md-directive')
   }
   eq(other: DirectiveWidget): boolean {
     return other.source === this.source && other.noteId === this.noteId
   }
-  toDOM(view: EditorView): HTMLElement {
-    const dom = document.createElement('div')
-    dom.className = 'cm-md-directive'
-    this.root = createRoot(dom)
-    this.root.render(
+  protected renderBlock(onEditSource: () => void): ReactNode {
+    return (
       <NoteDirectiveBlock
         directive={this.directive}
         noteId={this.noteId}
         live
-        onEditSource={() => {
-          const at = view.posAtDOM(dom)
-          view.focus()
-          view.dispatch({ selection: { anchor: at }, scrollIntoView: true })
-        }}
+        onEditSource={onEditSource}
       />
     )
-    return dom
   }
   get estimatedHeight(): number {
     // An app is a one-row card; a page starts at its frame height.
     return this.directive.name === 'app' ? 64 : 360
-  }
-  // The block handles its own clicks; a click must not move the caret into the line.
-  ignoreEvent(): boolean {
-    return true
-  }
-  destroy(): void {
-    const root = this.root
-    this.root = null
-    // React must not unmount during CodeMirror's own DOM update.
-    queueMicrotask(() => root?.unmount())
   }
 }
 

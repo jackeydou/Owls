@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { PullRequestWatcher, pullRequestChanges } = require('../../out/main/app/runtime.js')
+const { PullRequestWatcher, pullRequestChanges } = loadRuntime()
 
 function pr(overrides = {}) {
   return {
@@ -46,14 +45,11 @@ const seen = (value) => ({
 })
 const kinds = (events) => events.map((e) => e.kind)
 
-test('the first sighting only sets the baseline', () => {
+test('first sighting sets baseline, and state changes turn into events once', () => {
   assert.deepEqual(
     pullRequestChanges(undefined, pr({ checksState: 'failure' }), () => false),
     []
   )
-})
-
-test('state changes turn into events once', () => {
   const before = pr()
   const failing = pr({
     checksState: 'failure',

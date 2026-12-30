@@ -1,7 +1,7 @@
 import type { Reply } from '@owlto/sdk/shared/app'
 import type { SimulatorAnswer, SimulatorSnapshot } from '@owlto/sdk/shared/simulator'
 import { create } from 'zustand'
-import { UIError, uiFailure } from '../app/failures'
+import { uiFailure, unwrapReply } from '../app/failures'
 import { useAppStore } from '../app/store'
 import { revealRight } from '../router/right-reveal'
 import { useRouterStore } from '../router/store'
@@ -38,9 +38,7 @@ export function watchSimulator(): () => void {
 
 async function call<T>(run: () => Promise<Reply<T>>): Promise<T | undefined> {
   try {
-    const reply = await run()
-    if (!reply.ok) throw new UIError(reply.error)
-    return reply.value
+    return unwrapReply(await run())
   } catch (error) {
     useRouterStore.setState({ error: uiFailure(error) })
     return undefined
