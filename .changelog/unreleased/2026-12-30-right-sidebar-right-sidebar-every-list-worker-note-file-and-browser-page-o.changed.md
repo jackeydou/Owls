@@ -1,0 +1,1 @@
+- Right sidebar: every list, worker, note, file, and browser page opens as its own tab like a browser, an empty sidebar offers every kind of tab, and open tabs come back after restart. (#431)
