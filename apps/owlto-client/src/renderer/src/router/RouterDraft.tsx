@@ -19,7 +19,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { OwlAvatar } from '../app/OwlAvatar'
 import { agentConnection, isAgentReady, useAppStore } from '../app/store'
 import { useCardsStore } from '../cards/store'
-import { useViewingRemote } from '../remote/viewing'
+import { useViewingRemote, useViewingStore } from '../remote/viewing'
 import { byRelevance, projectHue, workerTitle } from './activity'
 import type { DraftAttachments } from './DraftAttachments'
 import { DraftMarkdown } from './draft-markdown'
@@ -207,7 +207,8 @@ export function useRouterDraft({
   attachments,
   quotes,
   draftKey,
-  manual = false
+  manual = false,
+  device
 }: {
   projectId: string | null
   router: Router | undefined
@@ -227,6 +228,11 @@ export function useRouterDraft({
   draftKey?: string
   /** A new thread is one of the user's own in Threads, not one the message router places. */
   manual?: boolean
+  /**
+   * The device a worker panel's worker runs on (null is this Mac), when the panel shows it
+   * without moving the window there; left out, the message goes to the device the window shows.
+   */
+  device?: string | null
 }) {
   const { t } = useTranslation()
   const { createThread, send, sending } = useRouterStore()
@@ -271,7 +277,11 @@ export function useRouterDraft({
   const cardCount = new Set([...cards.map((c) => c.id), ...namedCards]).size
   const query = dismissed || !trigger ? null : trigger.query
   // Notes stay on this Mac, so another device's Router is not offered them.
-  const remote = useViewingRemote()
+  const viewingRemote = useViewingRemote()
+  const viewed = useViewingStore((s) => s.deviceId)
+  const remote = device === undefined ? viewingRemote : device !== null
+  // The projects `@` offers are the window's device's, not those of a worker shown from another.
+  const foreign = device !== undefined && device !== viewed
   // Another device's Router dispatches on the agents connected there, which this Mac cannot see.
   const agents = useAgentChoices(router?.projectId ?? projectId)
   const options = useMentions(router, query, cards, remote ? [] : agents).filter(
@@ -279,6 +289,7 @@ export function useRouterDraft({
       // A worker panel already addresses its worker.
       !(target && (option.kind === 'worker' || option.kind === 'agent')) &&
       !(remote && option.kind === 'card') &&
+      !(foreign && option.kind === 'project') &&
       !(option.kind === 'card' && cardCount >= ATTACHED_CARD_LIMIT) &&
       !mentioned.some((m) => `${m.kind}:${m.id}` === optionKey(option))
   )
@@ -351,6 +362,8 @@ export function useRouterDraft({
     const typed = editor.getText({ blockSeparator: '\n' }).trim()
     const message = withQuotes(quoted, typed)
     if ((!message && !files.length) || sending || waiting) return
+    // A thread starts only on the device the window shows.
+    if (!router && device !== undefined) return
     const chosen = router ? null : (mentioned.find((m) => m.kind === 'project')?.id ?? projectId)
     const current = router ?? created.current ?? (await createThread(chosen, manual))
     if (!current) return
@@ -366,7 +379,7 @@ export function useRouterDraft({
         ? { agents: namedAgents, mentions: namedWorkers.map((w) => w.id) }
         : undefined
     const chips = chipsIn(editor).slice(0, MENTION_CHIP_LIMIT)
-    if (await send(current.id, message, to, cardIds, files, chips)) {
+    if (await send(current.id, message, to, cardIds, files, chips, device)) {
       // The page may have closed while the message went out; the kept draft goes either way.
       attachments?.clear()
       if (draftKey) useDraftStore.getState().clear(draftKey)

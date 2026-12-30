@@ -27,11 +27,12 @@ import { plainExcerpt } from '../cards/list-groups'
 import { useCardsStore } from '../cards/store'
 import { FileViewerPane } from '../files/FileViewer'
 import { MiniappsPane } from '../miniapps/MiniappsPane'
+import { DeviceScope } from '../remote/device-scope'
 import { SimulatorPane } from '../simulator/SimulatorPane'
 import { WorkflowsPane } from '../workflows/WorkflowsPane'
 import { ProjectsPane } from './ProjectsSidebar'
 import { usePaneWidth } from './pane-width'
-import { useRouterStore } from './store'
+import { usePanelWorker } from './panel-worker'
 import { WorkerDetail } from './WorkerDetail'
 
 /**
@@ -137,10 +138,8 @@ function PanelTab({
 export function RightSidebar() {
   const { t } = useTranslation()
   const tab = useAppStore((s) => s.settings.layout.rightPanel)
-  const worker = useRouterStore((s) => {
-    const panel = s.panel
-    return panel?.kind === 'worker' ? s.workers.find((w) => w.id === panel.workerId) : undefined
-  })
+  const open = usePanelWorker()
+  const worker = open?.worker
   const openCardId = useCardsStore((s) => s.openCardId)
   const editorSession = useCardsStore((s) => s.editorSession)
   // An open worker covers the lists until the user goes back or picks a tab; an open note
@@ -189,8 +188,10 @@ export function RightSidebar() {
           ) : null}
         </nav>
       </header>
-      {worker ? (
-        <WorkerDetail key={worker.id} worker={worker} />
+      {open ? (
+        <DeviceScope value={open.device}>
+          <WorkerDetail key={open.worker.id} {...open} />
+        </DeviceScope>
       ) : openCardId && notesOn ? (
         <CardEditor key={editorSession} cardId={openCardId} />
       ) : panel === 'appStore' ? (

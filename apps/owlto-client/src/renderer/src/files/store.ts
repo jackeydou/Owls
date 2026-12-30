@@ -2,7 +2,8 @@ import type { Failure } from '@owlto/sdk/shared/app'
 import type { FilePreviewResult, FileTarget } from '@owlto/sdk/shared/file-preview'
 import { create } from 'zustand'
 import { useAppStore } from '../app/store'
-import { backend } from '../remote/backend'
+import { backendFor } from '../remote/backend'
+import { viewingDevice } from '../remote/viewing'
 
 /** Past this many open files, opening another closes the oldest. */
 const TAB_LIMIT = 8
@@ -11,6 +12,8 @@ const TAB_LIMIT = 8
 export type FileTab = {
   id: number
   target: FileTarget
+  /** The device the file is read from: null is this Mac. */
+  device: string | null
   /** The file, or why it is not shown; null while the first read runs. */
   preview: FilePreviewResult | null
   /** Why the read itself failed; the preview is null then. */
@@ -21,16 +24,21 @@ export type FileTab = {
 type FileViewer = {
   tabs: FileTab[]
   activeId: number | null
-  /** Shows a file in the right sidebar's viewer, in its tab if it is open, else a new one. */
-  openFile(target: FileTarget): void
+  /**
+   * Shows a file in the right sidebar's viewer, in its tab if it is open, else a new one. It
+   * is read from `device` (null is this Mac), or from the device the window shows.
+   */
+  openFile(target: FileTarget, device?: string | null): void
   activate(id: number): void
   close(id: number): void
   /** Reads the active file again, e.g. after an agent changed it. Resolves true on success. */
   reload(): Promise<boolean>
 }
 
-const sameTarget = (a: FileTarget, b: FileTarget) =>
-  a.ref === b.ref && JSON.stringify(a.base) === JSON.stringify(b.base)
+const sameTab = (tab: FileTab, target: FileTarget, device: string | null) =>
+  tab.device === device &&
+  tab.target.ref === target.ref &&
+  JSON.stringify(tab.target.base) === JSON.stringify(target.base)
 
 let nextId = 1
 
@@ -41,11 +49,11 @@ export const useFilesStore = create<FileViewer>((set, get) => {
     set((state) => ({
       tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab))
     }))
-  const load = async (id: number, target: FileTarget): Promise<boolean> => {
+  const load = async (id: number, target: FileTarget, device: string | null): Promise<boolean> => {
     const request = (requests.get(id) ?? 0) + 1
     requests.set(id, request)
     patch(id, { loading: true })
-    const reply = await backend()
+    const reply = await backendFor(device)
       .previewFile(target)
       .catch(
         (error: unknown) =>
@@ -69,20 +77,28 @@ export const useFilesStore = create<FileViewer>((set, get) => {
   return {
     tabs: [],
     activeId: null,
-    openFile: (target) => {
+    openFile: (target, named) => {
+      const device = named === undefined ? viewingDevice() : named
       useAppStore.getState().showRightPanel('files')
-      const open = get().tabs.find((tab) => sameTarget(tab.target, target))
+      const open = get().tabs.find((tab) => sameTab(tab, target, device))
       if (open) {
         set({ activeId: open.id })
-        void load(open.id, target)
+        void load(open.id, target, device)
         return
       }
-      const tab: FileTab = { id: nextId++, target, preview: null, error: null, loading: true }
+      const tab: FileTab = {
+        id: nextId++,
+        target,
+        device,
+        preview: null,
+        error: null,
+        loading: true
+      }
       const tabs = [...get().tabs, tab]
       for (const dropped of tabs.splice(0, Math.max(0, tabs.length - TAB_LIMIT)))
         requests.delete(dropped.id)
       set({ tabs, activeId: tab.id })
-      void load(tab.id, target)
+      void load(tab.id, target, device)
     },
     activate: (id) => set({ activeId: id }),
     close: (id) => {
@@ -99,7 +115,7 @@ export const useFilesStore = create<FileViewer>((set, get) => {
     reload: async () => {
       const { tabs, activeId } = get()
       const tab = tabs.find((t) => t.id === activeId)
-      return tab ? load(tab.id, tab.target) : false
+      return tab ? load(tab.id, tab.target, tab.device) : false
     }
   }
 })

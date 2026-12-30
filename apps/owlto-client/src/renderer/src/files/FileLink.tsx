@@ -1,6 +1,7 @@
 import { type FileBase, looksLikeFilePath } from '@owlto/sdk/shared/file-preview'
 import { type ComponentProps, createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useScopeDevice } from '../remote/device-scope'
 import { useFileRefOpens } from './ref-check'
 import { useFilesStore } from './store'
 
@@ -23,12 +24,13 @@ export function FileLink({
   const { t } = useTranslation()
   const base = useContext(FileBaseContext)
   const openFile = useFilesStore((s) => s.openFile)
+  const device = useScopeDevice()
   return (
     <button
       type="button"
       className={className ?? 'owlto-file-link'}
       aria-label={t('files.openLabel', { path })}
-      onClick={() => openFile({ ref: path, base })}
+      onClick={() => openFile({ ref: path, base }, device)}
     >
       {children}
     </button>

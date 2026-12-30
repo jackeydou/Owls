@@ -3,6 +3,7 @@ import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-b
 import { PaperclipIcon, XIcon } from '@renderer/components/ui/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useTranslation } from 'react-i18next'
+import { useScopeDevice } from '../remote/device-scope'
 import { useRouterStore } from './store'
 
 /** Statuses with a turn in progress; a message written then waits in the queue. */
@@ -18,6 +19,7 @@ export const isBusy = (worker: RouterWorker): boolean => BUSY.includes(worker.st
 export function WorkerPendingQueue({ worker }: { worker: RouterWorker }) {
   const { t } = useTranslation()
   const { steerPending, dropPending } = useRouterStore()
+  const device = useScopeDevice()
   const pending = worker.pending ?? []
   if (!pending.length) return null
   const busy = isBusy(worker)
@@ -48,7 +50,7 @@ export function WorkerPendingQueue({ worker }: { worker: RouterWorker }) {
               size="custom"
               variant="ghost"
               className="worker-queue-steer"
-              onAction={() => steerPending({ ...action, messageId: message.id })}
+              onAction={() => steerPending({ ...action, messageId: message.id }, device)}
             >
               {t(`workerQueue.steer.${mode}`)}
             </ActionButton>
@@ -58,7 +60,7 @@ export function WorkerPendingQueue({ worker }: { worker: RouterWorker }) {
               label={t('workerQueue.remove')}
               tooltip={t('workerQueue.remove')}
               icon={<XIcon size={13} />}
-              onAction={() => dropPending({ ...action, messageId: message.id })}
+              onAction={() => dropPending({ ...action, messageId: message.id }, device)}
             />
           </li>
         )

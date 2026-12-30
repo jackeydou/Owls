@@ -25,6 +25,7 @@ import {
 } from '../cards/note-directives/remark-note-directives'
 import { FileLink } from '../files/FileLink'
 import { markdownRemarkPlugins } from '../files/remark-file-links'
+import { useScopeDevice } from '../remote/device-scope'
 import { markdownLinkComponents } from './MarkdownLink'
 import { mermaidRenderer } from './MermaidDiagram'
 import { math } from './markdown-math'
@@ -186,6 +187,7 @@ export function RequestCard({
 }) {
   const { t } = useTranslation()
   const respond = useAppStore((s) => s.respond)
+  const device = useScopeDevice()
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [pending, setPending] = useState<RequestDecision | null>(null)
   const isQuestion = request.kind === 'question'
@@ -196,18 +198,21 @@ export function RequestCard({
   async function submit(decision: RequestDecision) {
     setPending(decision)
     try {
-      await respond({
-        sessionId,
-        requestId: request.id,
-        decision,
-        ...(isQuestion
-          ? {
-              answers: Object.fromEntries(
-                Object.entries(answers).map(([id, answer]) => [id, [answer]])
-              )
-            }
-          : {})
-      })
+      await respond(
+        {
+          sessionId,
+          requestId: request.id,
+          decision,
+          ...(isQuestion
+            ? {
+                answers: Object.fromEntries(
+                  Object.entries(answers).map(([id, answer]) => [id, [answer]])
+                )
+              }
+            : {})
+        },
+        device
+      )
     } finally {
       setPending(null)
     }
