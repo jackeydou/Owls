@@ -176,7 +176,7 @@ function CardMenu({ card }: { card: Card }) {
 }
 
 /**
- * The open note, in the right sidebar under its tabs: a second bar to go back, then a title
+ * The open note, in its right sidebar tab: a bar (Back after a followed link), then a title
  * and a body, edited in place as live Markdown and saved as you type. Project and tags sit on one quiet line
  * under the title.
  */
@@ -186,7 +186,9 @@ export function CardEditor({ cardId }: { cardId: string }) {
   const filter = useCardsStore((s) => s.filter)
   const boardId = useCardsStore((s) => s.boardId)
   const { back, adoptCard, place } = useCardsStore()
-  // Back from a followed link names the note it returns to; otherwise it goes to the list.
+  // Back returns from a followed link, naming the note it returns to; a note opened in its
+  // own tab has nothing to go back to.
+  const hasTrail = useCardsStore((s) => s.trail.length > 0)
   const backTitle = useCardsStore((s) => {
     const previous = s.trail.at(-1)
     return previous ? (s.cards.find((c) => c.id === previous)?.title ?? null) : null
@@ -216,16 +218,18 @@ export function CardEditor({ cardId }: { cardId: string }) {
   if (!creating && !card) return null
   return (
     <section className="router-right-pane card-editor" aria-label={t('cards.editor')}>
-      {/* The sidebar's second bar: back to the list, when the note changed, and its menu. */}
+      {/* The tab's bar: Back after a followed link, when the note changed, and its menu. */}
       <header>
-        <IconButton
-          size="sm"
-          className="card-editor-back"
-          label={backLabel}
-          tooltip={backLabel}
-          icon={<ArrowLeftIcon size={16} />}
-          onClick={back}
-        />
+        {hasTrail ? (
+          <IconButton
+            size="sm"
+            className="card-editor-back"
+            label={backLabel}
+            tooltip={backLabel}
+            icon={<ArrowLeftIcon size={16} />}
+            onClick={back}
+          />
+        ) : null}
         <span className="card-editor-meta">
           {card ? t('cards.edited', { time: relative(card.updatedAt, now) }) : t('cards.newNote')}
         </span>

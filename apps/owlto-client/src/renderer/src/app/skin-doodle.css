@@ -519,21 +519,18 @@ html[data-skin="doodle"] .router-working-stop {
   font-weight: 700;
 }
 
-/* Browser tabs and handoff. The ring around a driven page keeps its agent color. */
+/* Right sidebar tabs and browser handoff. The ring around a driven page keeps its agent color. */
 html[data-skin="doodle"] {
   --owl-browser-handoff: var(--doodle-amber);
   --owl-browser-handoff-bg: var(--doodle-tint);
 }
-html[data-skin="doodle"] .browser-tabs {
-  border-bottom: var(--doodle-border-thin);
-}
-html[data-skin="doodle"] .browser-tab[data-active] {
+html[data-skin="doodle"] .right-tab[data-active] {
   background: var(--doodle-card);
   box-shadow:
     inset 0 0 0 1.5px var(--doodle-line),
     var(--doodle-shadow-sm);
 }
-html[data-skin="doodle"] .browser-tab-alert {
+html[data-skin="doodle"] .right-tab-alert {
   box-shadow: 0 0 0 1.5px var(--doodle-line);
 }
 html[data-skin="doodle"] .browser-address {

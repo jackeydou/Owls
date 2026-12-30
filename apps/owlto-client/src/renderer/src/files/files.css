@@ -72,52 +72,6 @@
   min-height: 0;
   margin: 0 -8px -12px;
 }
-/* Open files, editor style: the active tab is a filled chip, the rest plain text. */
-.file-viewer-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  min-height: 40px;
-  padding: 0 8px 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--color-border);
-}
-.file-viewer-tab {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  max-width: 200px;
-  height: 30px;
-  padding: 0 2px 0 10px;
-  border-radius: var(--owl-radius-sm);
-  color: var(--color-muted-foreground);
-  transition: background 120ms ease;
-}
-.file-viewer-tab:hover {
-  background: var(--color-sidebar-hover);
-}
-.file-viewer-tab[data-active] {
-  background: var(--color-sidebar-active);
-  color: var(--color-foreground);
-}
-.file-viewer-tab > button:first-child {
-  overflow: hidden;
-  font-size: var(--owl-text-sm);
-  font-style: italic;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.file-viewer-tab > button:first-child:active {
-  opacity: 0.7;
-}
-.file-viewer-tab .file-viewer-tab-close {
-  width: 24px;
-  height: 24px;
-  margin-left: 4px;
-  color: inherit;
-}
 /* The active file's path, folder by folder, with its one menu at the end. */
 .file-viewer-path {
   display: flex;
@@ -327,13 +281,6 @@
   white-space: nowrap;
 }
 
-/* Doodle: the active tab is an amber chip with an ink outline. */
-html[data-skin="doodle"] .file-viewer-tab[data-active] {
-  background: var(--doodle-amber);
-  box-shadow: inset 0 0 0 1.5px var(--doodle-line);
-  color: var(--doodle-ink);
-}
-html[data-skin="doodle"] .file-viewer-tabs,
 html[data-skin="doodle"] .file-viewer-path {
   border-bottom: var(--doodle-border-thin);
 }

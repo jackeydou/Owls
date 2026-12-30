@@ -5,24 +5,42 @@ import test from 'node:test'
 const require = createRequire(import.meta.url)
 const { layoutSettingsSchema } = require('../../out/main/app/runtime.js')
 
-test('the right sidebar list is kept, and older or unknown values show projects', () => {
+test('the right sidebar tabs are kept, and older or broken values open with none', () => {
+  const rightTabs = {
+    tabs: [
+      { kind: 'list', panel: 'cards' },
+      { kind: 'worker', workerId: 'w-1', device: null },
+      { kind: 'worker', workerId: 'w-2', device: 'dv_0123abcd' },
+      {
+        kind: 'file',
+        target: { ref: 'src/a.ts', base: { kind: 'none' } },
+        device: null
+      }
+    ],
+    active: 1
+  }
   const saved = layoutSettingsSchema.parse({
     sidebarWidth: null,
     rightWidth: null,
     panelWidth: null,
     projectsOpen: true,
-    rightPanel: 'cards'
+    rightTabs
   })
-  assert.equal(saved.rightPanel, 'cards')
+  assert.deepEqual(saved.rightTabs, rightTabs)
   const older = layoutSettingsSchema.parse({
     sidebarWidth: null,
     rightWidth: null,
     panelWidth: null,
-    projectsOpen: false
+    projectsOpen: false,
+    rightPanel: 'cards'
   })
-  assert.equal(older.rightPanel, 'projects')
-  const unknown = layoutSettingsSchema.parse({ ...older, rightPanel: 'workers' })
-  assert.equal(unknown.rightPanel, 'projects')
+  assert.deepEqual(older.rightTabs, { tabs: [], active: null })
+  assert.equal('rightPanel' in older, false)
+  const broken = layoutSettingsSchema.parse({
+    ...older,
+    rightTabs: { tabs: [{ kind: 'list', panel: 'workers' }], active: 0 }
+  })
+  assert.deepEqual(broken.rightTabs, { tabs: [], active: null })
 })
 
 test('widths the user dragged to are kept', () => {

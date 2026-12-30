@@ -1,14 +1,14 @@
 import type { Failure } from '@owlto/sdk/shared/app'
 import type { FilePreviewResult, FileTarget } from '@owlto/sdk/shared/file-preview'
 import { create } from 'zustand'
-import { useAppStore } from '../app/store'
 import { backendFor } from '../remote/backend'
 import { viewingDevice } from '../remote/viewing'
+import { revealRight } from '../router/right-reveal'
 
 /** Past this many open files, opening another closes the oldest. */
 const TAB_LIMIT = 8
 
-/** One open file in the viewer's tab row. */
+/** One open file; each shows as its own tab of the right sidebar. */
 export type FileTab = {
   id: number
   target: FileTarget
@@ -28,7 +28,9 @@ type FileViewer = {
    * Shows a file in the right sidebar's viewer, in its tab if it is open, else a new one. It
    * is read from `device` (null is this Mac), or from the device the window shows.
    */
-  openFile(target: FileTarget, device?: string | null): void
+  openFile(target: FileTarget, device?: string | null): number
+  /** Opens a file saved from the last launch, without showing it. Returns its tab's id. */
+  restore(target: FileTarget, device: string | null): number
   activate(id: number): void
   close(id: number): void
   /** Reads the active file again, e.g. after an agent changed it. Resolves true on success. */
@@ -79,12 +81,12 @@ export const useFilesStore = create<FileViewer>((set, get) => {
     activeId: null,
     openFile: (target, named) => {
       const device = named === undefined ? viewingDevice() : named
-      useAppStore.getState().showRightPanel('files')
       const open = get().tabs.find((tab) => sameTab(tab, target, device))
       if (open) {
         set({ activeId: open.id })
+        revealRight({ kind: 'file' })
         void load(open.id, target, device)
-        return
+        return open.id
       }
       const tab: FileTab = {
         id: nextId++,
@@ -98,7 +100,22 @@ export const useFilesStore = create<FileViewer>((set, get) => {
       for (const dropped of tabs.splice(0, Math.max(0, tabs.length - TAB_LIMIT)))
         requests.delete(dropped.id)
       set({ tabs, activeId: tab.id })
+      revealRight({ kind: 'file' })
       void load(tab.id, target, device)
+      return tab.id
+    },
+    restore: (target, device) => {
+      const tab: FileTab = {
+        id: nextId++,
+        target,
+        device,
+        preview: null,
+        error: null,
+        loading: true
+      }
+      set((state) => ({ tabs: [...state.tabs, tab].slice(-TAB_LIMIT) }))
+      void load(tab.id, target, device)
+      return tab.id
     },
     activate: (id) => set({ activeId: id }),
     close: (id) => {

@@ -6,8 +6,7 @@ import {
   EllipsisIcon,
   FileIcon,
   FolderIcon,
-  LoaderIcon,
-  XIcon
+  LoaderIcon
 } from '@renderer/components/ui/icons'
 import {
   Menu,
@@ -32,7 +31,8 @@ import { DeviceScope, useScopeDevice } from '../remote/device-scope'
 
 const MARKDOWN = /\.(md|mdx|markdown)$/i
 
-const tabName = (tab: FileTab) =>
+/** The name a file's tab shows: a report's title, or the file's own name. */
+export const tabName = (tab: FileTab) =>
   tab.preview?.status === 'ok'
     ? (tab.preview.preview.taskPreview?.title ?? tab.preview.preview.name)
     : (tab.target.ref.split(/[\\/]/).filter(Boolean).at(-1) ?? tab.target.ref)
@@ -53,43 +53,6 @@ function previewSwitch(preview: FilePreview | null, remote: boolean): PreviewSwi
   if (task.format === 'image' && preview.body.kind === 'image' && preview.body.source)
     return { kind: 'svg' }
   return null
-}
-
-/** The open files, editor style: the active one is filled, each closes with its X. */
-function FileTabs({ tabs, activeId }: { tabs: FileTab[]; activeId: number | null }) {
-  const { t } = useTranslation()
-  const activate = useFilesStore((s) => s.activate)
-  const close = useFilesStore((s) => s.close)
-  return (
-    <div className="file-viewer-tabs" role="tablist" aria-label={t('router.panel.files')}>
-      {tabs.map((tab) => {
-        const name = tabName(tab)
-        return (
-          <div
-            key={tab.id}
-            className="file-viewer-tab"
-            data-active={tab.id === activeId || undefined}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab.id === activeId}
-              onClick={() => activate(tab.id)}
-            >
-              {name}
-            </button>
-            <IconButton
-              size="sm"
-              className="file-viewer-tab-close"
-              label={t('files.close', { name })}
-              icon={<XIcon size={13} />}
-              onClick={() => close(tab.id)}
-            />
-          </div>
-        )
-      })}
-    </div>
-  )
 }
 
 /** Editors first, then Finder; terminals are left out, a file is not something to run there. */
@@ -382,7 +345,20 @@ function TabBody({
   ) : null
 }
 
-/** The right sidebar's file viewer: open files as tabs, the active one under its path. */
+/** The File viewer's tab before any file opens in it. */
+export function FileViewerEmpty() {
+  const { t } = useTranslation()
+  return (
+    <section className="router-right-pane file-viewer" aria-label={t('router.panel.files')}>
+      <div className="file-viewer-state">
+        <FileIcon size={22} />
+        <p>{t('files.empty')}</p>
+      </div>
+    </section>
+  )
+}
+
+/** The file of the right sidebar's shown file tab, under its path. */
 export function FileViewerPane() {
   const { t } = useTranslation()
   const tabs = useFilesStore((s) => s.tabs)
@@ -392,15 +368,7 @@ export function FileViewerPane() {
   // A file read from another device than this Mac can only be shown, not run or opened here.
   const remote = tab !== null && tab.device !== null
 
-  if (!tab)
-    return (
-      <section className="router-right-pane file-viewer" aria-label={t('router.panel.files')}>
-        <div className="file-viewer-state">
-          <FileIcon size={22} />
-          <p>{t('files.empty')}</p>
-        </div>
-      </section>
-    )
+  if (!tab) return <FileViewerEmpty />
 
   const preview = tab.preview?.status === 'ok' ? tab.preview.preview : null
   const markdown = preview?.body.kind === 'text' && MARKDOWN.test(preview.name)
@@ -418,7 +386,6 @@ export function FileViewerPane() {
   return (
     <DeviceScope value={tab.device}>
       <section className="router-right-pane file-viewer" aria-label={t('router.panel.files')}>
-        <FileTabs tabs={tabs} activeId={activeId} />
         <div className="file-viewer-path">
           <Breadcrumb label={preview?.label ?? tab.target.ref} />
           {task ? (

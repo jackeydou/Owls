@@ -4,7 +4,6 @@ import { IconButton } from '@renderer/components/ui/icon-button'
 import {
   AlertCircleIcon,
   ArrowDownIcon,
-  ArrowLeftIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   CircleMinusIcon,
@@ -78,7 +77,7 @@ export function WorkerDetail({
   device
 }: PanelWorker) {
   const { t } = useTranslation()
-  const { stopWorker, removeWorker, showPanel, startForward } = useRouterStore()
+  const { stopWorker, removeWorker, startForward } = useRouterStore()
   // Folders, notes, forwarding, and removing stay with the device that runs the worker.
   const remote = device !== null
   // Pull request status follows the window's device; a worker of another one goes without.
@@ -224,16 +223,8 @@ export function WorkerDetail({
     }
   return (
     <section className="router-right-pane worker-panel" aria-label={title}>
-      {/* The sidebar's second bar: back to the list, the worker, and what can be done with it. */}
+      {/* The tab's bar: the worker, and what can be done with it. */}
       <header>
-        <IconButton
-          size="sm"
-          className="worker-back"
-          label={t('back')}
-          tooltip={t('back')}
-          icon={<ArrowLeftIcon size={16} />}
-          onClick={() => showPanel(null)}
-        />
         <div className="worker-title">
           <h2>
             <WorkerStateIcon worker={worker} />

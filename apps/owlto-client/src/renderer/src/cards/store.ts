@@ -49,6 +49,11 @@ type State = {
   trail: string[]
   /** Bumps each time a card is opened, so the editor starts fresh; adopting a new card's id keeps it. */
   editorSession: number
+  /**
+   * How the open note last changed: opened from elsewhere, reached by a link or Back inside
+   * the note, or a new note that got its id. The right sidebar's tabs follow it.
+   */
+  navigation: 'open' | 'follow' | 'adopt'
   /** Cards picked to send, in the order they were picked. */
   selected: string[]
   capturing: Capturing | null
@@ -121,6 +126,7 @@ export const useCardsStore = create<State>((set, get) => {
     openCardId: null,
     trail: [],
     editorSession: 0,
+    navigation: 'open',
     selected: [],
     capturing: null,
     deleting: null,
@@ -157,7 +163,12 @@ export const useCardsStore = create<State>((set, get) => {
     setFilter: (filter) => set((state) => ({ filter: { ...state.filter, ...filter } })),
     showBoard: (boardId) => set({ boardId }),
     openCard: (openCardId) =>
-      set((state) => ({ openCardId, trail: [], editorSession: state.editorSession + 1 })),
+      set((state) => ({
+        openCardId,
+        trail: [],
+        editorSession: state.editorSession + 1,
+        navigation: 'open'
+      })),
     followLink: (cardId) =>
       set((state) => {
         if (state.openCardId === cardId) return {}
@@ -165,16 +176,18 @@ export const useCardsStore = create<State>((set, get) => {
         return {
           openCardId: cardId,
           trail: from ? [...state.trail, from] : [],
-          editorSession: state.editorSession + 1
+          editorSession: state.editorSession + 1,
+          navigation: 'follow'
         }
       }),
     back: () =>
       set((state) => ({
         openCardId: state.trail.at(-1) ?? null,
         trail: state.trail.slice(0, -1),
-        editorSession: state.editorSession + 1
+        editorSession: state.editorSession + 1,
+        navigation: 'follow'
       })),
-    adoptCard: (openCardId) => set({ openCardId }),
+    adoptCard: (openCardId) => set({ openCardId, navigation: 'adopt' }),
     toggleSelected: (cardId) =>
       set((state) => ({
         selected: state.selected.includes(cardId)

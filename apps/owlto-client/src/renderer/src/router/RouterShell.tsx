@@ -24,6 +24,7 @@ import { usePaneWidth } from './pane-width'
 import { RightSidebar, RightSidebarToggle } from './RightSidebar'
 import { RouterChat } from './RouterChat'
 import { RouterDetail } from './RouterDetail'
+import { watchRightTabs } from './right-tabs'
 import { Sidebar } from './Sidebar'
 import { useHomeScreen } from './single-thread'
 import { useRouterStore } from './store'
@@ -121,7 +122,7 @@ function ActionError() {
 }
 /** Keys whose ⌘ shortcuts the macOS application menu owns there; see main/app/menu.ts. */
 const MENU_SHORTCUTS = new Set(window.owltoPlatform === 'darwin' ? [',', 'b', 'n', 'j', 'k'] : [])
-/** Backs out one level at a time: Settings, then an open note or details, then the map. */
+/** Backs out one level at a time: Settings, then a followed note link or details, then the map. */
 function stepBack() {
   const { panel, showPanel } = useRouterStore.getState()
   const { view, showChat, leaveSettings } = useAppStore.getState()
@@ -131,14 +132,16 @@ function stepBack() {
     // Escape in a note's fields leaves the field, so an unsaved edit is not closed away.
     const focused = document.activeElement
     if (focused instanceof HTMLElement && focused.closest('.card-editor')) return focused.blur()
-    return cards.back()
+    // Back from a followed link; a note's own tab stays open.
+    if (cards.trail.length) return cards.back()
   }
   if (view === 'cards') {
     if (cards.selected.length) cards.setSelected([])
     return
   }
   if (view === 'settings') leaveSettings()
-  else if (panel) showPanel(null)
+  // A worker shows in its own right sidebar tab, which stays open; only the details panel closes.
+  else if (panel?.kind === 'router') showPanel(null)
   else if (view === 'map') showChat()
 }
 export function RouterShell() {
@@ -153,26 +156,7 @@ export function RouterShell() {
   useEffect(() => watchBrowser(), [])
   useEffect(() => watchSimulator(), [])
   useEffect(() => watchAppStore(), [])
-  // A worker's conversation and an open note live in the right sidebar, one at a time, so
-  // opening either from anywhere opens the sidebar and closes the other.
-  useEffect(() => {
-    const offWorkers = useRouterStore.subscribe((state, prev) => {
-      if (state.panel?.kind !== 'worker' || state.panel === prev.panel) return
-      const cards = useCardsStore.getState()
-      if (cards.openCardId) cards.openCard(null)
-      useAppStore.getState().openRightSidebar()
-    })
-    const offCards = useCardsStore.subscribe((state, prev) => {
-      if (!state.openCardId || state.editorSession === prev.editorSession) return
-      const router = useRouterStore.getState()
-      if (router.panel?.kind === 'worker') router.showPanel(null)
-      useAppStore.getState().openRightSidebar()
-    })
-    return () => {
-      offWorkers()
-      offCards()
-    }
-  }, [])
+  useEffect(() => watchRightTabs(), [])
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) return stepBack()
