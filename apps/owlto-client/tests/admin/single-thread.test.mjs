@@ -1,19 +1,24 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { applyFleetEvent, fromSnapshot } from '../../src/renderer/src/remote/fleet-threads.ts'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 import { harness, scriptedEngine, waitFor } from '../fixtures/router-harness.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   InboxRouter,
+  channelsOf,
+  guideSchema,
+  isOwnThread,
+  legacyThreadMode,
+  mergedThreads,
+  migrateThreadMode,
   parseDecision,
   parseSummary,
-  renderCurrent
-} = require('../../out/main/app/runtime.js')
+  renderCurrent,
+  settingsSchema
+} = loadRuntime()
 
 const singleThread = {
   features: { memoryPage: false, notes: true, miniapps: true, hideThreads: false }
@@ -66,16 +71,19 @@ const userItems = (service, id) =>
     .map((entry) => entry.item)
     .filter((item) => item.kind === 'user')
 
-test('the inbox is made once per device and holds no Router', () => {
-  const { service, inbox } = single([])
+test('the inbox is made once, starts a thread on first message, hides the mirror, and writes no AI titles', async () => {
+  const { service, inbox, engine, write, inboxRouter } = single([])
   assert.equal(inbox.inbox, true)
   assert.equal(service.inbox().id, inbox.id)
-  service.close()
-})
-
-test('a first message starts a new thread; the inbox copy is hidden', async () => {
-  const { service, inbox, engine, write, inboxRouter } = single([])
+  let asked = 0
+  service.attachTitles({
+    summarize: async () => {
+      asked++
+      return 'x'
+    }
+  })
   const id = await write('Fix the Safari export button')
+  assert.equal(asked, 0)
   const threads = service.snapshot().routers.filter((r) => !r.inbox && r.itemCount)
   assert.equal(threads.length, 1, 'one new thread')
   const [thread] = threads
@@ -93,15 +101,17 @@ test('a first message starts a new thread; the inbox copy is hidden', async () =
   service.close()
 })
 
-test('a message the router forwards reaches that thread', async () => {
+test('forwarded messages and null decisions stay on the active thread', async () => {
   let first
-  const { service, write } = single([() => ({ action: 'forward', threadId: first })])
+  const { service, write } = single([() => ({ action: 'forward', threadId: first }), null])
   await write('Fix the Safari export button')
   first = service.snapshot().routers.find((r) => !r.inbox && r.itemCount).id
   await write('also the PDF one')
+  await write('and a quiet fallback')
+  assert.equal(service.snapshot().routers.filter((r) => !r.inbox && r.itemCount).length, 1)
   assert.deepEqual(
     userItems(service, first).map((i) => i.text),
-    ['Fix the Safari export button', 'also the PDF one']
+    ['Fix the Safari export button', 'also the PDF one', 'and a quiet fallback']
   )
   service.close()
 })
@@ -152,29 +162,6 @@ test('a message to a worker goes to its thread without asking', async () => {
   })
   await waitFor(() => userItems(service, thread.id).length === 2, 'delivered')
   assert.equal(inboxRouter.asked.length, 0, 'named workers need no model call')
-  service.close()
-})
-
-test('without a decision the message stays in a recent thread, else starts one', async () => {
-  const { service, write } = single([null])
-  await write('first')
-  await write('second')
-  const threads = service.snapshot().routers.filter((r) => !r.inbox && r.itemCount)
-  assert.equal(threads.length, 1, 'a quiet agent keeps the thread in use')
-  service.close()
-})
-
-test('General writes no AI titles', async () => {
-  const { service, write } = single([])
-  let asked = 0
-  service.attachTitles({
-    summarize: async () => {
-      asked++
-      return 'x'
-    }
-  })
-  await write('hello there')
-  assert.equal(asked, 0)
   service.close()
 })
 
@@ -229,8 +216,8 @@ test('the router is told which thread the user last wrote in', () => {
   assert.equal(renderCurrent([thread('c', null)], now), '(none)')
 })
 
-test('the router keeps its log, pending question, and daily notes in its folder', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'owlto-inbox-'))
+test('the router keeps its log, pending question, and daily notes in its folder', async (t) => {
+  const folder = tempDir(t, 'owlto-inbox-')
   const replies = []
   const prompts = []
   const engine = () => ({
@@ -253,37 +240,30 @@ test('the router keeps its log, pending question, and daily notes in its folder'
     folder,
     now: () => now
   })
-  try {
-    await router.record('"fix it" → t1 (new)')
-    assert.equal(
-      readFileSync(join(folder, 'log', '2026-12-15.md'), 'utf8'),
-      '- 09:30 "fix it" → t1 (new)\n'
-    )
-    replies.push('{"action":"new"}')
-    const decision = await router.decide({ message: 'hi', threads: [], pending: null })
-    assert.deepEqual(decision, { action: 'new' })
-    assert.match(prompts[0], /Today's routing log\n- 09:30/)
-    assert.match(prompts[0], /## Current thread\n\(none\)/)
-    await router.setPending({ commandId: 'c', text: 't', question: 'q', at: 'x', input: {} })
-    assert.equal((await router.pending()).question, 'q')
-    await router.setPending(null)
-    assert.equal(await router.pending(), null)
-    now = new Date(2026, 11, 16, 10, 0)
-    replies.push('{"summary":"Worked on t1.","memory":"t1 is the Safari bug."}')
-    await router.maintain()
-    assert.equal(
-      readFileSync(join(folder, 'summaries', '2026-12-15.md'), 'utf8'),
-      'Worked on t1.\n'
-    )
-    assert.equal(readFileSync(join(folder, 'MEMORY.md'), 'utf8'), 't1 is the Safari bug.\n')
-    replies.push('{"action":"new"}')
-    await router.decide({ message: 'next', threads: [], pending: null })
-    assert.match(prompts.at(-1), /### 2026-12-15\nWorked on t1\./)
-    assert.match(prompts.at(-1), /t1 is the Safari bug\./)
-  } finally {
-    router.close()
-    rmSync(folder, { recursive: true, force: true })
-  }
+  t.after(() => router.close())
+  await router.record('"fix it" → t1 (new)')
+  assert.equal(
+    readFileSync(join(folder, 'log', '2026-12-15.md'), 'utf8'),
+    '- 09:30 "fix it" → t1 (new)\n'
+  )
+  replies.push('{"action":"new"}')
+  const decision = await router.decide({ message: 'hi', threads: [], pending: null })
+  assert.deepEqual(decision, { action: 'new' })
+  assert.match(prompts[0], /Today's routing log\n- 09:30/)
+  assert.match(prompts[0], /## Current thread\n\(none\)/)
+  await router.setPending({ commandId: 'c', text: 't', question: 'q', at: 'x', input: {} })
+  assert.equal((await router.pending()).question, 'q')
+  await router.setPending(null)
+  assert.equal(await router.pending(), null)
+  now = new Date(2026, 11, 16, 10, 0)
+  replies.push('{"summary":"Worked on t1.","memory":"t1 is the Safari bug."}')
+  await router.maintain()
+  assert.equal(readFileSync(join(folder, 'summaries', '2026-12-15.md'), 'utf8'), 'Worked on t1.\n')
+  assert.equal(readFileSync(join(folder, 'MEMORY.md'), 'utf8'), 't1 is the Safari bug.\n')
+  replies.push('{"action":"new"}')
+  await router.decide({ message: 'next', threads: [], pending: null })
+  assert.match(prompts.at(-1), /### 2026-12-15\nWorked on t1\./)
+  assert.match(prompts.at(-1), /t1 is the Safari bug\./)
 })
 
 /** The main inbox's fake router, with one more fake router per channel. */
@@ -449,7 +429,6 @@ test('the main thread sees the channels and sends work to one', async () => {
 })
 
 test('the merged list keeps channels and the main conversation apart', () => {
-  const { mergedThreads, channelsOf } = require('../../out/main/app/runtime.js')
   const base = {
     deviceId: 'd',
     itemCount: 1,
@@ -482,10 +461,11 @@ test('the merged list keeps channels and the main conversation apart', () => {
   )
 })
 
-test('deleting a channel removes its threads too, and waits while one works', async () => {
+test('deleting a channel waits for active work, removes its threads, and rejects non-channels', async () => {
   const setup = single([])
-  const { service, engine } = setup
+  const { service, engine, inbox } = setup
   withChannels(setup)
+  assert.throws(() => service.deleteChannel(inbox.id), /not a channel/)
   engine.hold = true
   const channel = service.createChannel({ name: 'Scratch', greeting: 'Hi' })
   void writeTo(service, channel.id, 'try things here')
@@ -497,32 +477,13 @@ test('deleting a channel removes its threads too, and waits while one works', as
     () => service.snapshot().routers.find((r) => r.id === first.id).status === 'idle',
     'idle'
   )
-  service.deleteThread(channel.id)
+  service.deleteChannel(channel.id)
   const left = service.snapshot().routers
   assert.equal(
     left.some((r) => r.id === channel.id || r.channelId === channel.id),
     false
   )
   assert.ok(service.inbox(), 'the main inbox stays')
-  service.close()
-})
-
-test('deleteChannel, which paired devices use, refuses any thread that is not a channel', () => {
-  const setup = single([])
-  const { service } = setup
-  withChannels(setup)
-  const inbox = service.inbox()
-  assert.throws(() => service.deleteChannel(inbox.id), /not a channel/)
-  const channel = service.createChannel({ name: 'Scratch', greeting: 'Hi' })
-  service.deleteChannel(channel.id)
-  assert.equal(
-    service.snapshot().routers.some((r) => r.id === channel.id),
-    false
-  )
-  assert.ok(
-    service.snapshot().routers.some((r) => r.id === inbox.id),
-    'the main inbox stays'
-  )
   service.close()
 })
 
@@ -591,7 +552,6 @@ test("the user's own threads stay out of General and its message router", async 
   await write('more for General')
   for (const request of inboxRouter.asked)
     assert.ok(!request.threads.some((t) => t.id === own.id), 'the router never sees it')
-  const { mergedThreads, isOwnThread } = require('../../out/main/app/runtime.js')
   const listed = mergedThreads(service.snapshot().routers, inbox, 10).threads.map((r) => r.id)
   assert.ok(!listed.includes(own.id), 'the merged list leaves it out')
   const ownNow = service.snapshot().routers.find((r) => r.id === own.id)
@@ -603,11 +563,6 @@ test("the user's own threads stay out of General and its message router", async 
 })
 
 test('a Mac that listed threads keeps them in Threads when the modes merge', () => {
-  const {
-    legacyThreadMode,
-    migrateThreadMode,
-    settingsSchema
-  } = require('../../out/main/app/runtime.js')
   const plain = {
     features: { memoryPage: false, notes: true, miniapps: true, singleThread: false }
   }
@@ -623,6 +578,7 @@ test('a Mac that listed threads keeps them in Threads when the modes merge', () 
   assert.equal(migrateThreadMode(plain).features.hideThreads, false)
   const features = settingsSchema.shape.features.parse(migrateThreadMode(single).features)
   assert.equal('singleThread' in features, false, 'saving drops the old mode')
+  assert.equal(guideSchema.parse({ step: 'mode', hidden: false, reviewed: false }).step, 'projects')
 
   const { service } = harness([], { projectId: null, host: { settings: singleThread } })
   const listed = service.createThread({ projectId: null })
@@ -633,9 +589,4 @@ test('a Mac that listed threads keeps them in Threads when the modes merge', () 
   assert.equal(after(listed.id).manual, true, 'its threads go to Threads')
   assert.equal(after(inbox.id).manual, false, 'General stays General')
   service.close()
-})
-
-test('a guide left on the thread mode step goes on to projects', () => {
-  const { guideSchema } = require('../../out/main/app/runtime.js')
-  assert.equal(guideSchema.parse({ step: 'mode', hidden: false, reviewed: false }).step, 'projects')
 })

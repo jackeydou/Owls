@@ -76,40 +76,14 @@ test('message → dispatch → report → reply runs through the Owlto engine', 
   service.close()
 })
 
-test('archiving keeps a thread and a new message brings it back', async () => {
+test('archiving, renaming, and pinning persist and survive new messages', async () => {
   const { service, router, current, store } = harness([
     fauxAssistantMessage(fauxText('First reply.')),
     fauxAssistantMessage(fauxText('Second reply.'))
   ])
   assert.equal(router.archivedAt, null)
-  service.send({ routerId: router.id, commandId: crypto.randomUUID(), text: 'Hello' })
-  await waitFor(() => current().status === 'idle' && current().items.length >= 2, 'first reply')
-  service.archive({ routerId: router.id, archived: true })
-  const archivedAt = current().archivedAt
-  assert.ok(archivedAt)
-  assert.equal(current().items.length, 2, 'items stay')
-  service.archive({ routerId: router.id, archived: true })
-  assert.equal(current().archivedAt, archivedAt, 'archiving again keeps the first time')
-  await waitFor(
-    () => store.routers().find((r) => r.id === router.id)?.archivedAt === archivedAt,
-    'archive persisted'
-  )
-  service.archive({ routerId: router.id, archived: false })
-  assert.equal(current().archivedAt, null)
-  service.archive({ routerId: router.id, archived: true })
-  service.send({ routerId: router.id, commandId: crypto.randomUUID(), text: 'Again' })
-  assert.equal(current().archivedAt, null, 'a new message unarchives')
-  await waitFor(() => current().status === 'idle' && current().items.length >= 4, 'second reply')
-  service.close()
-})
-
-test('a renamed thread keeps its name, and pinning persists', async () => {
-  const { service, router, current, store } = harness([
-    fauxAssistantMessage(fauxText('First reply.')),
-    fauxAssistantMessage(fauxText('Second reply.'))
-  ])
   assert.equal(router.pinnedAt, null)
-  service.send({ routerId: router.id, commandId: crypto.randomUUID(), text: 'Hello there' })
+  send(service, router, 'Hello there')
   await waitFor(() => current().status === 'idle' && current().items.length >= 2, 'first reply')
   assert.equal(current().title, 'Hello there')
   service.rename({ routerId: router.id, title: 'Launch   plan' })
@@ -119,11 +93,25 @@ test('a renamed thread keeps its name, and pinning persists', async () => {
   assert.ok(pinnedAt)
   service.pin({ routerId: router.id, pinned: true })
   assert.equal(current().pinnedAt, pinnedAt, 'pinning again keeps the first time')
+  service.archive({ routerId: router.id, archived: true })
+  const archivedAt = current().archivedAt
+  assert.ok(archivedAt)
+  assert.equal(current().items.length, 2, 'items stay')
+  service.archive({ routerId: router.id, archived: true })
+  assert.equal(current().archivedAt, archivedAt, 'archiving again keeps the first time')
   await waitFor(() => {
     const saved = store.routers().find((r) => r.id === router.id)
-    return saved?.pinnedAt === pinnedAt && saved.title === 'Launch plan'
-  }, 'rename and pin persisted')
-  service.send({ routerId: router.id, commandId: crypto.randomUUID(), text: 'Next' })
+    return (
+      saved?.archivedAt === archivedAt &&
+      saved?.pinnedAt === pinnedAt &&
+      saved?.title === 'Launch plan'
+    )
+  }, 'archive, rename, and pin persisted')
+  service.archive({ routerId: router.id, archived: false })
+  assert.equal(current().archivedAt, null)
+  service.archive({ routerId: router.id, archived: true })
+  send(service, router, 'Again')
+  assert.equal(current().archivedAt, null, 'a new message unarchives')
   await waitFor(() => current().status === 'idle' && current().items.length >= 4, 'second reply')
   assert.equal(current().title, 'Launch plan', 'a new message keeps the user title')
   service.pin({ routerId: router.id, pinned: false })
@@ -260,24 +248,10 @@ test('a disconnected agent and the worker limit are tool errors', async () => {
     ],
     { host: { ready: ['codex'] } }
   )
-  service.send({ routerId: router.id, commandId: crypto.randomUUID(), text: 'Use Claude' })
+  send(service, router, 'Use Claude')
   await waitFor(() => current().status === 'idle' && codes.length === 1, 'provider error')
   assert.deepEqual(codes, ['provider_unavailable'])
   service.close()
-})
-
-test('a message stored with one picked agent still reads as picking it', () => {
-  const event = {
-    seq: 3,
-    kind: 'user_message',
-    at: '2026-11-30T10:00:01.000Z',
-    text: 'Fix it',
-    agent: 'cursor'
-  }
-  assert.match(
-    renderBatch('b_1', [event], null),
-    /\[3\] user_message · user · 10:00:01 · agents cursor\n/
-  )
 })
 
 test('agents the user picked with @ hold every dispatch of that batch', async () => {
@@ -391,7 +365,7 @@ test('the engine factory refuses to run without a stored key', async () => {
   assert.equal(typeof local.run, 'function', 'a keyless custom endpoint builds an engine')
 })
 
-test('credentials are encrypted at rest and refused without secure storage', async () => {
+test('credentials encrypt at rest, migrate stale keys, and require secure storage', async () => {
   const store = memoryRouterStore()
   const credentials = new RouterCredentials(store, cipher)
   await credentials.setKey('openai', 'sk-secret')
@@ -409,11 +383,6 @@ test('credentials are encrypted at rest and refused without secure storage', asy
     (error) => error.code === 'secure_storage_unavailable'
   )
   assert.equal(store.credential('openai'), null)
-})
-
-test('a key from an older encryption key still loads and is encrypted again', async () => {
-  const store = memoryRouterStore()
-  const credentials = new RouterCredentials(store, cipher)
   store.saveCredential('openai', 'api_key', staleSecret('sk-old'))
   assert.equal(await credentials.key('openai'), 'sk-old')
   assert.equal(store.credential('openai').secret, await cipher.encrypt('sk-old'))
@@ -523,9 +492,17 @@ test('batches render deterministically and escape their closing tag', () => {
     )
   assert.ok(report('z'.repeat(1500)).includes(`${'z'.repeat(1500)}\n</owlto-batch>`))
   assert.match(report('z'.repeat(2500)), /z{2000}… \(truncated, recall: ev_7\)\n<\/owlto-batch>$/)
+  assert.match(
+    renderBatch(
+      'b_1',
+      [{ seq: 3, kind: 'user_message', at, text: 'Fix it', agent: 'cursor' }],
+      null
+    ),
+    /\[3\] user_message · user · 10:00:05 · agents cursor\n/
+  )
 })
 
-test('trimContext drops whole old segments and notes the current state', () => {
+test('trimContext drops old segments with a state note and preserves prefix until budget overflows', () => {
   const big = 'x'.repeat(400)
   const messages = [
     { role: 'system', content: 'rules' },
@@ -549,29 +526,28 @@ test('trimContext drops whole old segments and notes the current state', () => {
   const untouched = trimContext(messages, 1_000_000, () => '')
   assert.equal(untouched.messages, messages)
   assert.equal(untouched.window, null)
-})
 
-test('trimContext keeps its cut and note until the context outgrows the budget again', () => {
-  const big = 'x'.repeat(500)
-  const messages = [
+  // Stable prefix until budget overflows, then re-cuts with current note.
+  const tall = 'x'.repeat(500)
+  const growing = [
     { role: 'system', content: 'rules' },
-    { role: 'user', content: `one ${big}` },
-    { role: 'user', content: `two ${big}` },
+    { role: 'user', content: `one ${tall}` },
+    { role: 'user', content: `two ${tall}` },
     { role: 'user', content: 'three' }
   ]
   let note = 'first'
-  const first = trimContext(messages, 1000, () => note)
+  const first = trimContext(growing, 1000, () => note)
   assert.equal(first.window.cut, 1)
-  // Later requests share the prefix: same cut, same note, though the workers changed.
   note = 'second'
-  messages.push({ role: 'assistant', content: [{ type: 'text', text: 'ok' }] })
-  messages.push({ role: 'user', content: 'four' })
-  const next = trimContext(messages, 1000, () => note, first.window)
+  growing.push(
+    { role: 'assistant', content: [{ type: 'text', text: 'ok' }] },
+    { role: 'user', content: 'four' }
+  )
+  const next = trimContext(growing, 1000, () => note, first.window)
   assert.equal(next.window, first.window)
   assert.deepEqual(next.messages.slice(0, 2), first.messages.slice(0, 2))
-  // Past the budget, a new cut trims to 60% of it and takes the current note.
-  messages.push({ role: 'user', content: `five ${big}` })
-  const recut = trimContext(messages, 1000, () => note, next.window)
+  growing.push({ role: 'user', content: `five ${tall}` })
+  const recut = trimContext(growing, 1000, () => note, next.window)
   assert.equal(recut.window.note, 'second')
   assert.ok(recut.window.cut > first.window.cut)
   assert.ok(Buffer.byteLength(JSON.stringify(recut.messages)) <= 1000)
@@ -847,67 +823,48 @@ const tiered = (ready) => ({
   }
 })
 
-test('a General thread moves to the next connected agent in the model tiers when its agent fails', async () => {
+test('General thread failover follows model tiers, stops when all fail, after tools, or in Threads', async () => {
   const { runs, factory } = agentEngines(['cursor'])
-  const { service, router, current } = harness([], {
-    factory,
-    host: tiered(['codex', 'claude-code', 'cursor'])
-  })
-  assert.equal(router.engine, 'cursor')
-  send(service, router, 'Look into this')
-  await waitFor(() => current().status === 'idle' && runs.length === 2, 'the retry')
+  const ok = harness([], { factory, host: tiered(['codex', 'claude-code', 'cursor']) })
+  assert.equal(ok.router.engine, 'cursor')
+  send(ok.service, ok.router, 'Look into this')
+  await waitFor(() => ok.current().status === 'idle' && runs.length === 2, 'the retry')
   assert.deepEqual(
     runs.map((r) => r.agent),
     ['cursor', 'claude-code']
   )
   assert.match(runs[1].text, /Look into this/, 'the same message goes to the next agent')
   assert.equal(runs[1].model, 'opus', "the agent's first row in the model tiers gives the model")
-  assert.equal(current().engine, 'claude-code')
-  assert.equal(current().error, null)
-  assert.equal(current().items.at(-1).text, 'from claude-code')
-  send(service, router, 'And this')
-  await waitFor(() => runs.length === 3 && current().status === 'idle', 'the next message')
+  assert.equal(ok.current().engine, 'claude-code')
+  assert.equal(ok.current().error, null)
+  assert.equal(ok.current().items.at(-1).text, 'from claude-code')
+  send(ok.service, ok.router, 'And this')
+  await waitFor(() => runs.length === 3 && ok.current().status === 'idle', 'the next message')
   assert.equal(runs[2].agent, 'claude-code', 'the thread stays on the agent that worked')
-  service.close()
-})
+  ok.service.close()
 
-test('a General thread fails once every connected agent failed', async () => {
-  const { runs, factory } = agentEngines(['cursor', 'codex', 'claude-code'])
-  const { service, router, current } = harness([], {
-    factory,
-    host: tiered(['codex', 'claude-code', 'cursor'])
-  })
-  send(service, router, 'Look into this')
-  await waitFor(() => current().status === 'failed', 'the failure')
-  assert.deepEqual(
-    runs.map((r) => r.agent),
-    ['cursor', 'claude-code', 'codex']
-  )
-  assert.equal(current().error.code, 'cursor_disconnected')
-  service.close()
-})
-
-test('a failed agent is not replaced after it called a tool, or in Threads', async () => {
-  const acted = agentEngines(['cursor'], { tool: true })
-  const first = harness([], {
-    factory: acted.factory,
-    host: tiered(['codex', 'cursor'])
-  })
-  send(first.service, first.router, 'Look into this')
-  await waitFor(() => first.current().status === 'failed', 'the failure after a tool call')
-  assert.equal(acted.runs.length, 1)
-  assert.equal(first.current().engine, 'cursor')
-  first.service.close()
-
-  const threads = agentEngines(['cursor'])
-  const second = harness([], {
-    factory: threads.factory,
-    manual: true,
-    host: tiered(['codex', 'cursor'])
-  })
-  send(second.service, second.router, 'Look into this')
-  await waitFor(() => second.current().status === 'failed', 'the failure in Threads')
-  assert.equal(threads.runs.length, 1)
-  assert.equal(second.current().engine, 'cursor')
-  second.service.close()
+  for (const [label, broken, ready, extra, expectedAgents] of [
+    [
+      'all fail',
+      ['cursor', 'codex', 'claude-code'],
+      ['codex', 'claude-code', 'cursor'],
+      {},
+      ['cursor', 'claude-code', 'codex']
+    ],
+    ['after tool call', ['cursor'], ['codex', 'cursor'], { tool: true }, ['cursor']],
+    ['in Threads', ['cursor'], ['codex', 'cursor'], { manual: true }, ['cursor']]
+  ]) {
+    const engines = agentEngines(broken, { tool: extra.tool })
+    const h = harness([], { factory: engines.factory, manual: extra.manual, host: tiered(ready) })
+    send(h.service, h.router, 'Look into this')
+    await waitFor(() => h.current().status === 'failed', label)
+    assert.deepEqual(
+      engines.runs.map((r) => r.agent),
+      expectedAgents,
+      label
+    )
+    assert.equal(h.current().error.code, 'cursor_disconnected', label)
+    if (expectedAgents.length === 1) assert.equal(h.current().engine, 'cursor', label)
+    h.service.close()
+  }
 })
