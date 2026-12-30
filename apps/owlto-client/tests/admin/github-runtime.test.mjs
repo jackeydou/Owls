@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 import { cipher, memoryRouterStore, staleSecret } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   AgentPullRequests,
   GitHubAuth,
@@ -17,7 +15,7 @@ const {
   parseGitHubRemote,
   reportedPullRequests,
   WorkerGitHub
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
 const json = (body, init) =>
   new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' }, ...init })
@@ -141,12 +139,29 @@ test('a rejected refresh token signs the user out, but a dropped request does no
   assert.deepEqual(rejected.auth.account(), { status: 'signed-out', failure: 'expired' })
 })
 
-test('the gh CLI connection reads its token per request and never stores it', async () => {
+test('the gh CLI connection reads its token per request, never stores it, and reports missing sign-in', async () => {
   const store = memoryRouterStore()
   const { http } = fakeHttp({ '/user': [[{ login: 'owl' }]] })
+  const missing = new GitHubAuth(
+    store,
+    cipher,
+    () => {},
+    fakeHttp({}).http,
+    async () => null
+  )
+  assert.deepEqual(await missing.connectGhCli(), {
+    status: 'signed-out',
+    failure: 'gh-unavailable'
+  })
+  assert.equal(store.credential('github'), null)
   let reads = 0
-  const ghToken = async () => `gho_${++reads}`
-  const auth = new GitHubAuth(store, cipher, () => {}, http, ghToken)
+  const auth = new GitHubAuth(
+    store,
+    cipher,
+    () => {},
+    http,
+    async () => `gho_${++reads}`
+  )
   assert.deepEqual(await auth.connectGhCli(), {
     status: 'signed-in',
     login: 'owl',
@@ -158,21 +173,12 @@ test('the gh CLI connection reads its token per request and never stores it', as
   assert.equal(await auth.token(), 'gho_3')
 })
 
-test('a missing gh sign-in is reported without storing a connection', async () => {
-  const store = memoryRouterStore()
-  const { http } = fakeHttp({})
-  const auth = new GitHubAuth(
-    store,
-    cipher,
-    () => {},
-    http,
-    async () => null
+test('a personal access token is checked, encrypted, requires secure storage, and clears on sign-out', async () => {
+  const locked = { ...cipher, unavailable: async () => 'No keychain.' }
+  await assert.rejects(
+    new GitHubAuth(memoryRouterStore(), locked, () => {}, fakeHttp({}).http).connectToken('pat'),
+    (e) => e.code === 'secure_storage_unavailable'
   )
-  assert.deepEqual(await auth.connectGhCli(), { status: 'signed-out', failure: 'gh-unavailable' })
-  assert.equal(store.credential('github'), null)
-})
-
-test('a personal access token is checked first, then stored encrypted', async () => {
   const store = memoryRouterStore()
   const { http } = fakeHttp({ '/user': [[{}, { status: 401 }], [{ login: 'owl' }]] })
   const auth = new GitHubAuth(store, cipher, () => {}, http)
@@ -239,12 +245,6 @@ test('a stored connection loads after a restart, and old encryption is replaced'
   await unreadable.load()
   assert.deepEqual(unreadable.account(), { status: 'signed-out', failure: null })
   assert.equal(await unreadable.token(), null)
-})
-
-test('a sign-in without secure storage is refused', async () => {
-  const locked = { ...cipher, unavailable: async () => 'No keychain.' }
-  const auth = new GitHubAuth(memoryRouterStore(), locked, () => {}, fakeHttp({}).http)
-  await assert.rejects(auth.connectToken('pat'), (e) => e.code === 'secure_storage_unavailable')
 })
 
 test('parseGitHubRemote reads github.com remotes and nothing else', () => {
@@ -358,8 +358,8 @@ test('lookupPullRequest tells missing access from auth and rate-limit failures',
   )
 })
 
-function gitRepository() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-github-')))
+function gitRepository(t) {
+  const root = tempDir(t, 'owlto-github-')
   const run = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
   const remote = join(root, 'remote.git')
   const repo = join(root, 'repo')
@@ -378,8 +378,7 @@ function gitRepository() {
 }
 
 test('remoteBranch follows the checked-out branch, not the planned one or its upstream', async (t) => {
-  const { root, repo, remote, run } = gitRepository()
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const { root, repo, remote, run } = gitRepository(t)
   const workspaces = new GitWorkspaces(join(root, 'worktrees'))
   const workspace = workspaces.plan({ repo, subdir: '' }, 'w_1', 'head')
   await workspaces.ensure(workspace)

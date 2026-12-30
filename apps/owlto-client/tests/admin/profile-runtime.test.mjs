@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { jsonResponse, loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { fetchGitHubAvatar, UserProfile } = require('../../out/main/app/runtime.js')
+const { fetchGitHubAvatar, UserProfile } = loadRuntime()
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo='
 const owlProfile = () => ({ name: null, avatar: { kind: 'owl' }, avatarChanged: false })
@@ -93,18 +92,15 @@ test('names are trimmed, blank goes back to the default, and bad input is refuse
   assert.throws(() => harness.profile.update({ avatar: { kind: 'github', login: 'a', src: PNG } }))
 })
 
-test('the GitHub avatar is read from the API and fetched without the token', async () => {
+test('the GitHub avatar fetches without leaking the token and rejects off-GitHub hosts', async () => {
   const calls = []
   const http = async (url, init = {}) => {
     calls.push({ url: String(url), auth: init.headers?.Authorization ?? null })
     if (String(url) === 'https://api.github.com/user')
-      return new Response(
-        JSON.stringify({
-          login: 'octo',
-          avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4'
-        }),
-        { headers: { 'content-type': 'application/json' } }
-      )
+      return jsonResponse({
+        login: 'octo',
+        avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4'
+      })
     return new Response(new Uint8Array([137, 80, 78, 71]), {
       headers: { 'content-type': 'image/png' }
     })
@@ -115,12 +111,10 @@ test('the GitHub avatar is read from the API and fetched without the token', asy
   assert.equal(calls[0].auth, 'Bearer secret')
   assert.equal(calls[1].url, 'https://avatars.githubusercontent.com/u/1?v=4&s=128')
   assert.equal(calls[1].auth, null)
-})
-
-test('an avatar URL off GitHub is refused', async () => {
-  const http = async () =>
-    new Response(JSON.stringify({ login: 'octo', avatar_url: 'https://example.com/a.png' }), {
-      headers: { 'content-type': 'application/json' }
-    })
-  await assert.rejects(fetchGitHubAvatar('secret', http), /Unexpected avatar host/)
+  await assert.rejects(
+    fetchGitHubAvatar('secret', async () =>
+      jsonResponse({ login: 'octo', avatar_url: 'https://example.com/a.png' })
+    ),
+    /Unexpected avatar host/
+  )
 })

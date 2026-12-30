@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { Analytics, posthogSink } = require('../../out/main/app/runtime.js')
+const { Analytics, posthogSink } = loadRuntime()
 
 const NOW = new Date('2026-11-17T08:00:00.000Z')
 const INSTALL_ID = '6a1c1f1e-1111-4222-8333-444455556666'
@@ -89,9 +88,10 @@ test('a saved identity is reused and no install is recorded', () => {
   )
 })
 
-test('usage data off sends nothing and reads no flags', async () => {
+test('usage data off sends nothing, reads no flags, and suppresses activity', async () => {
   const { analytics, sink, saved } = harness({ usageData: false, flags: { a: true } })
   analytics.start()
+  analytics.userActive()
   analytics.ipcSucceeded('router-send', undefined)
   assert.equal(await analytics.flag('a'), null)
   assert.equal(sink.captured.length, 0)
@@ -147,40 +147,27 @@ test('workers count once, and only when dispatched after launch', () => {
   assert.doesNotMatch(JSON.stringify(started), /private goal/)
 })
 
-test('the user counts as active once per local day while the app stays open', () => {
+test('the user counts as active once per local day while background workers do not', () => {
   const { analytics, events, clock } = harness()
   analytics.start()
   analytics.userActive()
   analytics.ipcSucceeded('router-send', {})
   assert.deepEqual(events().slice(2), ['app_active', 'message_sent'])
-  // A day later, with the app still open: the first focus counts the new day, once.
-  clock.now = new Date(NOW.getTime() + 24 * 60 * 60_000)
-  analytics.userActive()
-  analytics.userActive()
-  assert.deepEqual(events().slice(4), ['app_active'])
-  // Another day: a tracked action alone counts it, sent ahead of the action itself.
-  clock.now = new Date(NOW.getTime() + 2 * 24 * 60 * 60_000)
-  analytics.ipcSucceeded('router-send', {})
-  assert.deepEqual(events().slice(5), ['app_active', 'message_sent'])
-})
-
-test('background workers do not count the user as active', () => {
-  const { analytics, events, clock } = harness()
-  analytics.start()
+  // A day later: background workers alone do not count the user as active.
   clock.now = new Date(NOW.getTime() + 24 * 60 * 60_000)
   analytics.observe({
     type: 'worker',
     worker: { id: 'w', provider: 'codex', projectId: null, createdAt: clock.now.toISOString() }
   })
-  assert.deepEqual(events().slice(3), ['worker_started'])
-})
-
-test('activity sends nothing while usage data is off', () => {
-  const { analytics, sink, saved } = harness({ usageData: false })
-  analytics.start()
+  assert.deepEqual(events().slice(4), ['worker_started'])
+  // The first focus counts the new day, once.
   analytics.userActive()
-  assert.equal(sink.captured.length, 0)
-  assert.equal(saved.length, 0)
+  analytics.userActive()
+  assert.deepEqual(events().slice(5), ['app_active'])
+  // Another day: a tracked action alone counts it, sent ahead of the action itself.
+  clock.now = new Date(NOW.getTime() + 2 * 24 * 60 * 60_000)
+  analytics.ipcSucceeded('router-send', {})
+  assert.deepEqual(events().slice(6), ['app_active', 'message_sent'])
 })
 
 test('finishing onboarding is recorded with how it ended', () => {
@@ -198,23 +185,21 @@ test('finishing onboarding is recorded with how it ended', () => {
   )
 })
 
-test('flags are read once per launch and unknown flags are null', async () => {
+test('flags cache per launch, return null when unknown, and retry when unreachable', async () => {
   const { analytics, sink } = harness({ flags: { 'new-onboarding': 'test', dark: false } })
   analytics.start()
   assert.equal(await analytics.flag('new-onboarding'), 'test')
   assert.equal(await analytics.flag('dark'), false)
   assert.equal(await analytics.flag('missing'), null)
   assert.equal(sink.flagReads, 1)
-})
 
-test('an unreachable PostHog leaves flags null and tries again on the next read', async () => {
   let online = false
-  const { analytics, sink } = harness({ flags: () => (online ? { a: 'b' } : null) })
-  analytics.start()
-  assert.equal(await analytics.flag('a'), null)
+  const flaky = harness({ flags: () => (online ? { a: 'b' } : null) })
+  flaky.analytics.start()
+  assert.equal(await flaky.analytics.flag('a'), null)
   online = true
-  assert.equal(await analytics.flag('a'), 'b')
-  assert.equal(sink.flagReads, 2)
+  assert.equal(await flaky.analytics.flag('a'), 'b')
+  assert.equal(flaky.sink.flagReads, 2)
 })
 
 test('closing shuts the SDK down once and stops capturing', async () => {

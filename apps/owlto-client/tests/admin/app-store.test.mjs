@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { jsonResponse as json, loadRuntime } from '../fixtures/helpers.mjs'
 import { cipher } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   AppStoreWatcher,
   appStoreChanges,
@@ -15,7 +14,7 @@ const {
   ascToken,
   buildBeta,
   versionState
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
 const { privateKey: keyObject } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
 const privateKey = keyObject.export({ type: 'pkcs8', format: 'pem' }).toString()
@@ -26,8 +25,6 @@ const credentials = {
 }
 
 const decode = (part) => JSON.parse(Buffer.from(part, 'base64url').toString())
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** Answers each request by method and path, and records every call. */
 function fakeHttp(routes) {
@@ -65,7 +62,7 @@ const groups = {
 }
 const testers = { data: [], meta: { paging: { total: 3 } } }
 
-test('ascToken signs an ES256 token App Store Connect accepts', () => {
+test('ascToken signs ES256 tokens, rejects non-P-256 keys, and ascAccountId is deterministic', () => {
   const token = ascToken(credentials, 1_000)
   const [header, payload, signature] = token.split('.')
   assert.deepEqual(decode(header), { alg: 'ES256', kid: 'ABC123DEFG', typ: 'JWT' })
@@ -82,16 +79,10 @@ test('ascToken signs an ES256 token App Store Connect accepts', () => {
     Buffer.from(signature, 'base64url')
   )
   assert.equal(valid, true)
-})
-
-test('ascToken refuses a key that is not a P-256 key', () => {
   const rsa = generateKeyPairSync('rsa', { modulusLength: 1024 })
     .privateKey.export({ type: 'pkcs8', format: 'pem' })
     .toString()
   assert.throws(() => ascToken({ ...credentials, privateKey: rsa }, 0))
-})
-
-test('ascAccountId is the same for the same key on any Mac', () => {
   const id = ascAccountId(credentials.issuerId, credentials.keyId)
   assert.match(id, /^[a-f0-9]{16}$/)
   assert.equal(ascAccountId(credentials.issuerId.toUpperCase(), credentials.keyId), id)
@@ -171,7 +162,7 @@ function service(routes, link = { enabled: true }) {
   return { appStore, accounts, calls: fake.calls, accountId }
 }
 
-test('adding an account checks the key with Apple and stores it encrypted', async () => {
+test('adding an account verifies with Apple, encrypts the key, and skips rejected keys', async () => {
   const { appStore, accounts, accountId } = service({
     'GET /v1/apps': { data: [{ type: 'apps', id: 'app1', attributes: { name: 'Demo' } }] }
   })
@@ -191,20 +182,15 @@ test('adding an account checks the key with Apple and stores it encrypted', asyn
   assert.equal((await cipher.decrypt(row.privateKey)).plain, privateKey)
   await assert.rejects(
     appStore.addAccount({ name: '', ...credentials, privateKey: 'x'.repeat(200) }),
-    {
-      code: 'asc_invalid_key'
-    }
+    { code: 'asc_invalid_key' }
   )
-})
-
-test('a rejected key is not saved', async () => {
-  const { appStore, accounts } = service({
+  const rejected = service({
     'GET /v1/apps': () => json({ errors: [{ title: 'Unauthorized' }] }, 401)
   })
-  await assert.rejects(appStore.addAccount({ name: '', ...credentials }), {
+  await assert.rejects(rejected.appStore.addAccount({ name: '', ...credentials }), {
     code: 'asc_auth_failed'
   })
-  assert.deepEqual(accounts.all(), [])
+  assert.deepEqual(rejected.accounts.all(), [])
 })
 
 async function withAccount(routes, link) {
@@ -257,7 +243,7 @@ test('distributing to an external group sets What to Test, adds groups, and asks
   ])
 })
 
-test('distributing to internal groups only never asks for Beta App Review', async () => {
+test('distributing to internal groups skips review and refuses unknown groups', async () => {
   const { appStore, calls } = await withAccount({
     'GET /v1/apps/app1/betaGroups': groups,
     'GET /v1/betaGroups/g-ext/betaTesters': testers,
@@ -275,14 +261,7 @@ test('distributing to internal groups only never asks for Beta App Review', asyn
     calls.filter((call) => call.method !== 'GET').map((call) => new URL(call.url).pathname),
     ['/v1/builds/b1/relationships/betaGroups']
   )
-})
-
-test('distributing refuses a group the app does not have', async () => {
-  const { appStore, calls } = await withAccount({
-    'GET /v1/apps/app1/betaGroups': groups,
-    'GET /v1/betaGroups/g-ext/betaTesters': testers,
-    'GET /v1/betaGroups/g-int/betaTesters': testers
-  })
+  calls.length = 0
   await assert.rejects(
     appStore.distribute({ projectId: 'p1', buildId: 'b1', groupIds: ['g-gone'], whatToTest: '' }),
     { code: 'invalid_request' }
