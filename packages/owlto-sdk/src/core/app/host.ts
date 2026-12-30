@@ -808,7 +808,11 @@ export class OwltoHost {
   private requireGitHub = () =>
     this.requireService(this.github, 'github_unavailable', 'GitHub is not available.')
   private requireOpenArtifacts = () =>
-    this.requireService(this.openArtifacts, 'request_unavailable', 'OpenArtifacts is not available.')
+    this.requireService(
+      this.openArtifacts,
+      'request_unavailable',
+      'OpenArtifacts is not available.'
+    )
   private requireRouter = () =>
     this.requireService(this.router, 'router_unavailable', 'The Router is not available.')
   addProject(path: string): Project {

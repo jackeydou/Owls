@@ -127,10 +127,7 @@ export class CodexService extends BaseAgentService {
     return this.account.disconnect()
   }
   saveSettings(settings: AppSettings): AppSettings {
-    if (
-      settings.executablePath !== this.store.settings().executablePath &&
-      this.hasActiveTasks()
-    ) {
+    if (settings.executablePath !== this.store.settings().executablePath && this.hasActiveTasks()) {
       throw new OwltoError('busy', 'Stop active tasks before changing the Codex executable.')
     }
     return this.store.saveSettings(settings)

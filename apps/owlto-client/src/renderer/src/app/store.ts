@@ -451,7 +451,8 @@ export const useAppStore = create<State>((set, get) => {
           const live = state.sessions.find((existing) => existing.id === s.id)
           return live && live.updatedAt >= s.updatedAt ? live : s
         }),
-        connection: seen.connection === eventVersions.connection ? snapshot.connection : state.connection,
+        connection:
+          seen.connection === eventVersions.connection ? snapshot.connection : state.connection,
         claude: seen.claude === eventVersions.claude ? snapshot.claude : state.claude,
         cursor: seen.cursor === eventVersions.cursor ? snapshot.cursor : state.cursor,
         // A paired Mac on an older Owlto sends no Antigravity connection.
@@ -577,7 +578,9 @@ export const useAppStore = create<State>((set, get) => {
       // The Apps project's settings live under Features → Mini apps.
       const apps = get().projects.some((p) => p.id === projectId && p.fixed === 'apps')
       openSettings(
-        apps ? { settingsTab: 'features' } : { settingsTab: 'project', settingsProject: { projectId, page } }
+        apps
+          ? { settingsTab: 'features' }
+          : { settingsTab: 'project', settingsProject: { projectId, page } }
       )
     },
     leaveSettings: () => set((state) => ({ view: state.lastView, error: null })),

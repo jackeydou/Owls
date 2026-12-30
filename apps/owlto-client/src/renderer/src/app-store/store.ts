@@ -43,7 +43,7 @@ export const useAppStoreStore = create<AppStoreState>(() => ({
 const api = () => window.owlto.appStore
 
 /** Unwraps a reply; a failure throws, so action buttons show it and callers can catch it. */
-const call = async <T,>(run: () => Promise<Reply<T>>): Promise<T> => unwrapReply(await run())
+const call = async <T>(run: () => Promise<Reply<T>>): Promise<T> => unwrapReply(await run())
 
 export const appStoreActions = {
   async loadAccounts(): Promise<void> {

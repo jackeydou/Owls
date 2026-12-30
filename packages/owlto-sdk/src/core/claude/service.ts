@@ -407,7 +407,11 @@ export class ClaudeService extends PerTurnAgentService {
         this.apply(session, runtime, message)
       }
     } catch (error) {
-      if (this.runtimes.get(session.id) === runtime && !runtime.cancelled && isActiveSession(session))
+      if (
+        this.runtimes.get(session.id) === runtime &&
+        !runtime.cancelled &&
+        isActiveSession(session)
+      )
         session.error = this.fallbackFailure(error, 'claude_disconnected')
     } finally {
       if (runtime.stopTimer) clearTimeout(runtime.stopTimer)
