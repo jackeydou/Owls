@@ -11,6 +11,22 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.3000-beta.1
+
+### Highlights
+
+- Channel goals: the channel agent drafts goals with tasks from the channel instructions, you review and start them, and it follows up on its own.
+
+### Changes
+
+- Channels: the channel agent drafts goals with tasks, you review and start them, and it follows up on its own; goals show beside the channel or as a card that folds into the top bar. (#435)
+
+- iOS: pairing screen makes scanning the Mac's QR code the single primary action, with a full-bleed hero banner, clearer error recovery, and manual code entry tucked into a fallback sheet. (#434)
+
+### Fixes
+
+- Previews: HTML pages a worker saves in its artifacts folder render in the file viewer even when not reported as a preview. (#433)
+
 ## 2026.12.2900-beta.4
 
 ### Highlights
