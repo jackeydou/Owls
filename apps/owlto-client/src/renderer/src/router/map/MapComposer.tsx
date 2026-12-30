@@ -350,7 +350,7 @@ function DestinationPicker({
       <MenuTrigger asChild>
         <button
           type="button"
-          className="map-destination"
+          className="thread-agent-chip map-destination"
           aria-label={t('map.sendToChoose', { name })}
         >
           <span className="map-destination-to">{t('map.sendTo')}</span>
