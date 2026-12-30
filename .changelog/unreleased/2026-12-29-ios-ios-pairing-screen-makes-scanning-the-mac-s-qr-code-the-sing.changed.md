@@ -1,0 +1,1 @@
+- iOS: pairing screen makes scanning the Mac's QR code the single primary action, with a full-bleed hero banner, clearer error recovery, and manual code entry tucked into a fallback sheet.
