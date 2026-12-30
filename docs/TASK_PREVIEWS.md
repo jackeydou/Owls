@@ -136,8 +136,10 @@ project, so they never mix with the project's own HTML files.
   result carries `taskPreview` with an `owlto-preview://<workerId>/<path>` URL.
   A preview whose file has since grown past its limit carries
   `view.kind: 'too_large'`, and the viewer says so instead of rendering it.
-  Any other file, including other HTML in the artifacts folder or a project,
-  shows as source.
+  An `.html`/`.htm` file in a known worker's own artifacts folder that the
+  worker did not report as a preview (reported as a plain `file`, or only
+  linked) renders the same way, titled by its file name, under the same checks
+  and limits. Any other file, including HTML in a project, shows as source.
 - The worker's Artifacts list shows a preview's title and format with an
   **Open preview** button. A Router link to the same path opens the same view.
 - An HTML preview opens in Preview mode with a Preview / Source switch

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { basename, isAbsolute, relative, sep } from 'node:path'
 import { projectTiers } from '../../shared/agents.js'
 import type {
   AgentModel,
@@ -330,6 +331,28 @@ export class WorkerPool implements TurnProfiles {
         if (checked.ok && checked.path === realPath) return { ...found, tooLarge: false }
       }
     }
+    return this.unreportedPage(artifacts, realPath)
+  }
+
+  /**
+   * An HTML page a worker wrote in its own artifacts folder but did not report as a
+   * preview (reported as a plain file, or only linked): it renders like a reported one,
+   * titled by its file name. Files anywhere else still show as source.
+   */
+  private unreportedPage(
+    artifacts: TaskArtifacts,
+    realPath: string
+  ): { workerId: string; title: string; format: 'html'; tooLarge: boolean } | null {
+    const root = artifacts.trustedRoot()
+    if (!root) return null
+    const inside = relative(root, realPath)
+    if (!inside || inside.startsWith('..') || isAbsolute(inside)) return null
+    const workerId = inside.split(sep)[0]
+    if (!workerId || !this.workers.has(workerId)) return null
+    const checked = artifacts.check(workerId, realPath, 'html')
+    const found = { workerId, title: basename(realPath), format: 'html' as const }
+    if (!checked.ok && checked.reason === 'too_large') return { ...found, tooLarge: true }
+    if (checked.ok && checked.path === realPath) return { ...found, tooLarge: false }
     return null
   }
 
