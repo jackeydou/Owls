@@ -524,7 +524,9 @@ test('Claude service ends a turn at its own result, not one the CLI emits for a 
     const state = () => service.sessionList().find((s) => s.id === session.id)
     await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'resumed' })
     await until(() => settled.length > 0)
-    assert.deepEqual(settled, [{ status: 'completed', structured: null, text: 'pong' }])
+    assert.deepEqual(settled, [
+      { status: 'completed', structured: null, text: 'pong', lastItemId: 'm6:final:0' }
+    ])
     assert.equal(state().status, 'idle')
     assert.deepEqual(
       state()

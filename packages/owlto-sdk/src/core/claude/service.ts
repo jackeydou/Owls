@@ -523,7 +523,8 @@ export class ClaudeService {
               ? 'interrupted'
               : 'completed',
         structured: runtime.structured,
-        text: runtime.resultText
+        text: runtime.resultText,
+        lastItemId: session.items.at(-1)?.id ?? null
       })
   }
   private apply(session: Session, runtime: Runtime, message: SDKMessage): void {

@@ -98,6 +98,8 @@ export type TurnOutcome = {
   /** Claude Code `structured_output`; null when the agent ran without an output schema. */
   structured: unknown
   text: string
+  /** The session's last item when the turn ended; the worker panel folds through it once reported. */
+  lastItemId?: string | null
 }
 export interface TurnProfiles {
   /**
@@ -847,6 +849,7 @@ export class WorkerPool implements TurnProfiles {
       // list reads its old previews from the report this one replaces.
       this.rememberPreviews(worker, report.artifacts)
       worker.report = report
+      worker.reportedThrough = outcome.lastItemId ?? null
       worker.degraded = degraded
       worker.status = 'reported'
       this.inbox.add(worker.routerId, { ...this.event('worker_report', worker), report })
