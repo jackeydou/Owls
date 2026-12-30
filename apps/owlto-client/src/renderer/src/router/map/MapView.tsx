@@ -20,13 +20,15 @@ import { useRemoteStore } from '../../remote/store'
 import { useViewingStore, viewingDevice } from '../../remote/viewing'
 import { isWaitingOnUser, isWorking, openRequests, projectHue } from '../activity'
 import { threadHome } from '../homes'
-import { RouterComposer } from '../RouterComposer'
+import { useThreadsHidden } from '../single-thread'
 import { useRouterStore } from '../store'
 import { MapTerritories } from './DeviceHub'
 import { localDay } from './days'
 import { MapAskArcs, MapAskChips, useMapAsks } from './MapAsks'
+import { MapComposer, type MapDestination } from './MapComposer'
 import { MapEdges } from './MapEdges'
 import { MapNodeView } from './MapNode'
+import { canResolve, MapNodeMenu, useNodeMenu } from './MapNodeMenu'
 import { useMapProjects } from './projects'
 import { useCamera } from './useCamera'
 import { useMapMotion } from './useMapMotion'
@@ -79,6 +81,12 @@ export function MapView() {
   const { showPanel, toggleDone, toggleDay } = useRouterStore()
   const selectedWorker = panel?.kind === 'worker' ? panel.workerId : null
   const [hover, setHover] = useState<string | null>(null)
+  // Where the message box sends; null follows the conversation Back returns to.
+  const [destination, setDestination] = useState<MapDestination | null>(null)
+  const threadsHidden = useThreadsHidden()
+  // Another device has its own channels and projects.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: starts over when the shown device changes.
+  useEffect(() => setDestination(null), [viewing])
   // A joined string, so streaming never rebuilds the map; only a new or settled request does.
   const approvalSessions = useAppStore((s) =>
     s.sessions
@@ -175,6 +183,8 @@ export function MapView() {
       if (node.kind === 'project') {
         focusProject(node.projectId)
         showPanel(null)
+        // A project picked on the map is where the next thread starts.
+        if (!threadsHidden) setDestination({ kind: 'project', projectId: node.projectId })
       } else if (node.kind === 'kept') {
         focusProject(node.projectId)
         showPanel({ kind: 'router', routerId: node.worker.routerId })
@@ -185,7 +195,7 @@ export function MapView() {
         camera.reveal(boxOf(node), 0)
       }
     },
-    [camera, focusProject, localId, showPanel, toggleDay, toggleDone]
+    [camera, focusProject, localId, showPanel, threadsHidden, toggleDay, toggleDone]
   )
   const nextWaiting = useCallback(() => {
     const waiting = map.nodes.filter((n) => n.kind === 'worker' && isWaitingOnUser(n.worker))
@@ -237,16 +247,33 @@ export function MapView() {
     const id = (target as Element).closest<HTMLElement>('[data-node]')?.dataset.node
     return id ? byId.get(id) : undefined
   }
+  const ownerOf = useCallback(
+    (node: MapNode) =>
+      node.kind === 'worker' || node.kind === 'project'
+        ? node.device === null
+          ? undefined
+          : node.device === localId
+            ? null
+            : node.device
+        : undefined,
+    [localId]
+  )
+  const projectOf = (node: MapNode) =>
+    node.kind === 'project' ? byKey.get(projectKey(node.projectId, node.device)) : undefined
+  const workersOf = (node: MapNode) =>
+    (projectOf(node)?.workers ?? []).filter((w) => w.status !== 'removed')
+  const nodeMenu = useNodeMenu(
+    nodeAt,
+    (node) =>
+      node.kind === 'worker' ||
+      (node.kind === 'project' && (onViewed(node) || workersOf(node).some(canResolve)))
+  )
   const workers = projects.flatMap((p) => p.workers).filter((w) => w.status !== 'removed')
   const waiting = workers.filter(isWaitingOnUser).length
   const working = workers.filter(isWorking).length
-  const focusProjectData = projects.find(
-    (p) => p.id === projectId && (!viewedHub || p.device === viewedHub)
-  )
   const target = workers.find((w) => w.id === selectedWorker) ?? null
-  const targetProject = target ? projects.find((p) => p.workers.includes(target)) : focusProjectData
   const targetRouter = useRouterStore((s) =>
-    target ? s.routers.find((r) => r.id === target.routerId) : targetProject?.router
+    target ? s.routers.find((r) => r.id === target.routerId) : undefined
   )
   return (
     <main className="map-view">
@@ -270,6 +297,7 @@ export function MapView() {
               const node = nodeAt(event.target)
               if (node?.kind === 'project' && onViewed(node)) showChat(node.projectId)
             }}
+            onContextMenu={nodeMenu.onContextMenu}
             onPointerOver={(event) => setHover(nodeAt(event.target)?.id ?? null)}
             onPointerLeave={() => setHover(null)}
           >
@@ -341,14 +369,27 @@ export function MapView() {
         </button>
       </div>
       <div className="map-bar">
-        <RouterComposer
-          key={`${targetProject?.id ?? 'none'}:${target?.id ?? 'router'}`}
-          projectId={targetProject && targetProject.id !== WORKSPACE_ID ? targetProject.id : null}
-          router={targetRouter}
+        <MapComposer
+          picked={destination}
+          onPick={setDestination}
           target={target}
+          targetRouter={targetRouter}
           onClearTarget={() => showPanel(null)}
         />
       </div>
+      <MapNodeMenu
+        state={nodeMenu.state}
+        onClose={nodeMenu.close}
+        ownerOf={ownerOf}
+        workersOf={workersOf}
+        nameOf={(node) => projectOf(node)?.name ?? ''}
+        onOpenPanel={(node) => void select(node)}
+        onOpenChat={
+          nodeMenu.state && onViewed(nodeMenu.state.node)
+            ? (node) => node.kind === 'project' && showChat(node.projectId)
+            : null
+        }
+      />
       {workers.length ? null : <p className="map-empty">{t('map.empty')}</p>}
     </main>
   )

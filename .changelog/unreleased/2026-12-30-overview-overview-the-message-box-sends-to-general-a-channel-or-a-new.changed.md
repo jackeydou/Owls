@@ -1,0 +1,1 @@
+- Overview: the message box sends to General, a channel, or a new thread in a project (Send to menu), and right-clicking a blocked, undecided or failed worker marks it resolved.
