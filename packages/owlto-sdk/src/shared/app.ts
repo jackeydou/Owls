@@ -51,6 +51,7 @@ import {
   type OpenFileIn
 } from './file-preview.js'
 import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
+import type { Goal, GoalAction } from './goals.js'
 import {
   defaultMemorySettings,
   type MemoryCategoryAction,
@@ -353,7 +354,9 @@ export const paneWidthBounds = {
    * an open worker), so switching tabs never makes it jump; only the user's drag changes it.
    */
   right: { min: 260, max: 1280, initial: 360 },
-  panel: { min: 360, max: 960, initial: 480 }
+  panel: { min: 360, max: 960, initial: 480 },
+  /** A channel's goals, beside its conversation while the right sidebar is closed. */
+  goals: { min: 320, max: 800, initial: 440 }
 } as const
 export type ResizablePane = keyof typeof paneWidthBounds
 /** A width the user dragged to, or null to follow the pane's current default. */
@@ -408,6 +411,8 @@ export const layoutSettingsSchema = z.object({
   /** The right sidebar, shared by all its tabs; replaced per-tab widths, so older rows reset. */
   rightWidth: paneWidthSchema.catch(null),
   panelWidth: paneWidthSchema,
+  /** The channel goals split view; added later, so older rows use the default. */
+  goalsWidth: paneWidthSchema.catch(null).default(null),
   /** Whether the right-hand sidebar is open; named for its first and once only content. */
   projectsOpen: z.boolean(),
   /** The right sidebar's open tabs; added later, so older rows open with none. */
@@ -470,6 +475,7 @@ export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
   rightWidth: null,
   panelWidth: null,
+  goalsWidth: null,
   projectsOpen: false,
   rightTabs: { tabs: [], active: null },
   notesView: 'cards',
@@ -1044,6 +1050,7 @@ export interface OwltoAPI {
   memory: MemoryAPI
   cards: CardsAPI
   automations: AutomationsAPI
+  goals: GoalsAPI
   updates: UpdatesAPI
   remote: RemoteAPI
   browser: BrowserAPI
@@ -1076,6 +1083,15 @@ export interface AutomationsAPI {
   /** Runs it now, off its schedule; resolves once the run reached its thread. */
   runNow(id: string): Promise<Reply<Automation>>
   onChanged(listener: () => void): () => void
+}
+/** `window.owlto.goals`: a channel's goals and their tasks, which its agent follows up. */
+export interface GoalsAPI {
+  /** One channel's goals, needs-you first. */
+  list(channelId: string): Promise<Reply<Goal[]>>
+  /** What the user does in the goal panel; null once the goal is deleted. */
+  act(action: GoalAction): Promise<Reply<Goal | null>>
+  /** A channel's goals changed; the listener gets its id. */
+  onChanged(listener: (channelId: string) => void): () => void
 }
 /** `window.owlto.cards`: the user's notes, one Markdown file each, and boards. */
 export interface CardsAPI {

@@ -27,6 +27,7 @@ import {
 import { feedbackInputSchema } from '../../shared/feedback.js'
 import { fileRefsCheckSchema, fileTargetSchema } from '../../shared/file-preview.js'
 import { gitHubTokenSchema } from '../../shared/github.js'
+import { goalActionSchema, goalListSchema } from '../../shared/goals.js'
 import {
   memoryCategoryActionSchema,
   memoryExportSchema,
@@ -326,6 +327,8 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   )
   handle('automations-remove', (input) => host.automationRemove(automationIdSchema.parse(input)))
   handle('automations-run', (input) => host.automationRun(automationIdSchema.parse(input)))
+  handle('goals-list', (input) => host.goalList(goalListSchema.parse(input)))
+  handle('goals-act', (input) => host.goalAct(goalActionSchema.parse(input)))
   handle('updates-snapshot', () => updates.snapshot())
   handle('updates-check', () => updates.check())
   handle('updates-install', () => updates.install())

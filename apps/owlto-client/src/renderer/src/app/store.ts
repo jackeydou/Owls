@@ -273,7 +273,8 @@ type State = {
 export const paneWidthKey = {
   sidebar: 'sidebarWidth',
   right: 'rightWidth',
-  panel: 'panelWidth'
+  panel: 'panelWidth',
+  goals: 'goalsWidth'
 } as const satisfies Record<ResizablePane, keyof typeof defaultLayoutSettings>
 export function clampPaneWidth(pane: ResizablePane, width: number): number {
   const { min, max } = paneWidthBounds[pane]

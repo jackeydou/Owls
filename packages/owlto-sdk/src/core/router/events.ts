@@ -104,6 +104,18 @@ export const inboxEventBodySchema = z.discriminatedUnion('kind', [
     result: z.string(),
     workerId: z.string().optional()
   }),
+  /**
+   * A channel goal this thread follows up needs it: the user acted in the goal panel, or the
+   * daily check found tasks ready that nothing works on. `text` is Owlto's own sentence.
+   */
+  z.object({
+    kind: z.literal('goal'),
+    at: z.string(),
+    goalId: z.string(),
+    title: z.string(),
+    reason: z.enum(['user', 'check']),
+    text: z.string()
+  }),
   /** Content the user brought from another thread. Only `note` is the user's own words. */
   z.object({
     kind: z.literal('forwarded'),

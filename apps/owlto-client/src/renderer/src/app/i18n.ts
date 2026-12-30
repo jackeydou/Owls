@@ -9,6 +9,7 @@ import { browserEn, browserZh } from '../browser/i18n'
 import { cardsEn, cardsZh } from '../cards/i18n'
 import { feedbackEn, feedbackZh } from '../feedback/i18n'
 import { filesEn, filesZh } from '../files/i18n'
+import { goalsEn, goalsZh } from '../goals/i18n'
 import { memoryEn, memoryZh } from '../memory/i18n'
 import { miniappsEn, miniappsZh } from '../miniapps/i18n'
 import { onboardingEn, onboardingZh } from '../onboarding/i18n'
@@ -472,6 +473,7 @@ void i18next.use(initReactI18next).init({
         ...toolkitEn,
         ...cardsEn,
         ...automationsEn,
+        ...goalsEn,
         ...workflowsEn,
         ...memoryEn,
         ...projectSettingsEn,
@@ -507,6 +509,7 @@ void i18next.use(initReactI18next).init({
         ...toolkitZh,
         ...cardsZh,
         ...automationsZh,
+        ...goalsZh,
         ...workflowsZh,
         ...memoryZh,
         ...projectSettingsZh,

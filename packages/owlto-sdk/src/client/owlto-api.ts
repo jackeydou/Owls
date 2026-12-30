@@ -153,6 +153,11 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       runNow: (id) => t.invoke('owlto:automations-run', id),
       onChanged: (listener) => t.on('owlto:automations-changed', () => listener())
     },
+    goals: {
+      list: (channelId) => t.invoke('owlto:goals-list', { channelId }),
+      act: (action) => t.invoke('owlto:goals-act', action),
+      onChanged: (listener) => t.on<string>('owlto:goals-changed', listener)
+    },
     updates: {
       snapshot: () => t.invoke('owlto:updates-snapshot'),
       check: () => t.invoke('owlto:updates-check'),

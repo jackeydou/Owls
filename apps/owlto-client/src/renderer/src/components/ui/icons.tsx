@@ -255,6 +255,15 @@ export const CollapseAllIcon = createIcon(
     <path d="M6 12.25 L8 10.25 L10 12.25" />
   </g>
 )
+/** Yanlin's double chevron (2026-12-30): folds a floating panel away. */
+export const CollapseIcon = createIcon(
+  'Collapse',
+  'outline',
+  <g transform="rotate(-90 8 8)">
+    <path d="M3.75 4.5 L7.25 8 L3.75 11.5" />
+    <path d="M8.75 4.5 L12.25 8 L8.75 11.5" />
+  </g>
+)
 export const CopyIcon = createIcon(
   'Copy',
   'outline',
@@ -402,6 +411,16 @@ export const ForwardIcon = createIcon(
   <g>
     <path d="M2.5 12.5 V11 A4 4 0 0 1 6.5 7 H13.25" />
     <path d="M9.75 3.5 L13.25 7 L9.75 10.5" />
+  </g>
+)
+/** Yanlin's target with a sparkle (2026-12-30): a channel goal. */
+export const GoalIcon = createIcon(
+  'Goal',
+  'outline',
+  <g>
+    <circle cx="7" cy="9" r="5" />
+    <circle cx="7" cy="9" r="2" />
+    <path d="M12.75 1.5 Q12.75 3.25 14.5 3.25 Q12.75 3.25 12.75 5 Q12.75 3.25 11 3.25 Q12.75 3.25 12.75 1.5 Z" />
   </g>
 )
 export const GaugeIcon = createIcon(

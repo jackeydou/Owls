@@ -127,6 +127,13 @@
       "when": 1797065454358,
       "tag": "0017_miniapp_share_key",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798617900876,
+      "tag": "0018_goals",
+      "breakpoints": true
     }
   ]
 }

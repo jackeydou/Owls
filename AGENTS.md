@@ -274,6 +274,8 @@ Release MR flow:
 - Release notes: `docs/reference/RELEASING.md` and `release-notes/`.
 - Native mac helper (raises file limits while signing): `packages/mac-process-limits`.
 - Remote Router relay (Cloudflare Worker + Node): `packages/owlto-relay` and its `README.md`.
+- Channel goals (agent-drafted goals and tasks, split view, daily check):
+  `docs/CHANNEL_GOALS.md`, `packages/owlto-sdk/src/core/goals`.
 - iOS app (Remote Router client, SwiftUI): `apps/owlto-ios` and its
   `apps/owlto-ios/AGENTS.md`.
 - Worker preview artifacts (task artifacts folder, `owlto-preview://`, isolated

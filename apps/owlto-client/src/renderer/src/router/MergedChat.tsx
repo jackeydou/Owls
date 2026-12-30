@@ -12,7 +12,10 @@ import {
 import { LoaderIcon } from '@renderer/components/ui/icons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAppStore } from '../app/store'
 import { WorkingDots } from '../app/WorkingDots'
+import { GoalFloat, GoalSplit, GoalTopButton } from '../goals/Goals'
+import { useChannelGoals, useGoalsStore, watchGoals } from '../goals/store'
 import { useViewingRemote, useViewingStore } from '../remote/viewing'
 import { ChannelHeading, ConversationHeading } from './Channels'
 import { useDraftAttachments } from './DraftAttachments'
@@ -139,6 +142,17 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
   const attachments = useDraftAttachments(draftKey)
   const remote = useViewingRemote()
   const drop = useFileDrop(remote ? null : attachments.add)
+  // Goals live with the channel on its own Mac; another Mac's channel shows none.
+  const goalChannel = channel?.channel && !remote ? channel.id : null
+  useEffect(() => (goalChannel ? watchGoals(goalChannel) : undefined), [goalChannel])
+  const goals = useChannelGoals(goalChannel)
+  const sidebarOpen = useAppStore((s) => s.settings.layout.projectsOpen)
+  const folded = useGoalsStore((s) => (goalChannel ? (s.folded[goalChannel] ?? false) : false))
+  // Closing the right sidebar brings the split back, and the card with it next time.
+  useEffect(() => {
+    if (!sidebarOpen && goalChannel) useGoalsStore.getState().setFolded(goalChannel, false)
+  }, [sidebarOpen, goalChannel])
+  const hasGoals = goals.some((g) => g.status !== 'done')
   const working = threads.filter((r) => !r.inbox && r.status === 'running')
   const older = useCallback(() => {
     if (!more || !loaded) return false
@@ -146,78 +160,91 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
     return true
   }, [more, loaded])
   return (
-    <main className="owlto-chat router-chat router-merged" {...drop.handlers}>
-      {drop.over ? <FileDropOverlay /> : null}
-      <header className="owlto-topbar router-topbar">
-        {channel ? <ChannelHeading channel={channel} /> : <ConversationHeading />}
-      </header>
-      <div className="owlto-conversation-column">
-        <TimelineFrame
-          scope={scopeKey}
-          lastUser={lastUserEntry(flat)}
-          loaded={loaded && shown}
-          startAtEnd
-          jumpLabel={t('singleThread.toBottom')}
-          router={inbox}
-          itemOf={itemOf}
-          onNearTop={older}
-          editor={
-            <div className="router-editor-lock">
-              {starting ? (
-                <RouterStarting agent={starting} />
-              ) : setup ? (
-                <RouterSetupNotice need={setup} />
-              ) : null}
-              <RequestTray routerId={null} />
-            </div>
-          }
-        >
-          {!loaded ? (
-            <div className="owlto-working" role="status">
-              <LoaderIcon size={15} className="animate-spin" />
-              {t('thread.loading')}
-            </div>
+    <>
+      <main className="owlto-chat router-chat router-merged" {...drop.handlers}>
+        {drop.over ? <FileDropOverlay /> : null}
+        <header className="owlto-topbar router-topbar">
+          {channel ? <ChannelHeading channel={channel} /> : <ConversationHeading />}
+          {goalChannel && hasGoals && sidebarOpen && folded ? (
+            <GoalTopButton channelId={goalChannel} goals={goals} />
           ) : null}
-          {(shown ? entries : []).map(({ segment, entries: rows }, index) => (
-            <SegmentRows
-              key={segment.key}
-              segment={segment}
-              rows={rows}
-              divider={divided[index] ?? false}
-              question={
-                question && segment.router.id === inbox?.id
-                  ? { itemId: question.id, choose }
+        </header>
+        {goalChannel && hasGoals && sidebarOpen && !folded ? (
+          <GoalFloat channelId={goalChannel} goals={goals} />
+        ) : null}
+        <div className="owlto-conversation-column">
+          <TimelineFrame
+            scope={scopeKey}
+            lastUser={lastUserEntry(flat)}
+            loaded={loaded && shown}
+            startAtEnd
+            jumpLabel={t('singleThread.toBottom')}
+            router={inbox}
+            itemOf={itemOf}
+            onNearTop={older}
+            editor={
+              <div className="router-editor-lock">
+                {starting ? (
+                  <RouterStarting agent={starting} />
+                ) : setup ? (
+                  <RouterSetupNotice need={setup} />
+                ) : null}
+                <RequestTray routerId={null} />
+              </div>
+            }
+          >
+            {!loaded ? (
+              <div className="owlto-working" role="status">
+                <LoaderIcon size={15} className="animate-spin" />
+                {t('thread.loading')}
+              </div>
+            ) : null}
+            {(shown ? entries : []).map(({ segment, entries: rows }, index) => (
+              <SegmentRows
+                key={segment.key}
+                segment={segment}
+                rows={rows}
+                divider={divided[index] ?? false}
+                question={
+                  question && segment.router.id === inbox?.id
+                    ? { itemId: question.id, choose }
+                    : undefined
+                }
+              />
+            ))}
+            {(shown ? working : []).map((router) => (
+              <RouterWorking
+                key={router.id}
+                router={router}
+                quote={threadQuote(items[router.id])}
+              />
+            ))}
+            {/* The message router at work looks like any Router at work: dots in a bubble. */}
+            {shown && inbox?.status === 'running' && !working.length ? (
+              <ThreadRow speaker="router">
+                <div className="router-working" role="status" aria-label={t('router.working')}>
+                  <WorkingDots speaker="router" />
+                </div>
+              </ThreadRow>
+            ) : null}
+          </TimelineFrame>
+          {inbox ? (
+            <InboxComposer
+              key={draftKey}
+              inbox={inbox}
+              draftKey={draftKey}
+              attachments={attachments}
+              placeholder={
+                channel?.channel
+                  ? t('channels.placeholder', { name: channel.channel.name })
                   : undefined
               }
             />
-          ))}
-          {(shown ? working : []).map((router) => (
-            <RouterWorking key={router.id} router={router} quote={threadQuote(items[router.id])} />
-          ))}
-          {/* The message router at work looks like any Router at work: dots in a bubble. */}
-          {shown && inbox?.status === 'running' && !working.length ? (
-            <ThreadRow speaker="router">
-              <div className="router-working" role="status" aria-label={t('router.working')}>
-                <WorkingDots speaker="router" />
-              </div>
-            </ThreadRow>
           ) : null}
-        </TimelineFrame>
-        {inbox ? (
-          <InboxComposer
-            key={draftKey}
-            inbox={inbox}
-            draftKey={draftKey}
-            attachments={attachments}
-            placeholder={
-              channel?.channel
-                ? t('channels.placeholder', { name: channel.channel.name })
-                : undefined
-            }
-          />
-        ) : null}
-      </div>
-    </main>
+        </div>
+      </main>
+      {goalChannel && hasGoals && !sidebarOpen ? <GoalSplit goals={goals} /> : null}
+    </>
   )
 }
 
