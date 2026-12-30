@@ -40,12 +40,17 @@ export function tempDir(t, prefix = 'owlto-test-') {
 
 /** Opens a real SQLite-backed OwltoStore in a temp directory with automatic cleanup. */
 export function openTestStore(t, prefix = 'owlto-store-') {
-  const dir = tempDir(t, prefix)
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
   const client = openSqlite(join(dir, 'owlto.db'))
   const { OwltoStore } = loadRuntime()
   const store = new OwltoStore(client, MIGRATIONS)
-  t.after(() => client.close())
-  return { dir, client, store }
+  const beforeClose = []
+  t.after(() => {
+    for (const fn of beforeClose) fn()
+    client.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  return { dir, client, store, beforeClose: (fn) => beforeClose.push(fn) }
 }
 
 /** Polls `check` until it returns a truthy value or times out. */
