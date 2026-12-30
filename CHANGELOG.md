@@ -11,6 +11,30 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2900-beta.3
+
+### Highlights
+
+- Owlto Workflow: the Reusable flows tab becomes Owlto Workflow, with flow charts of each workflow's steps, forms to run them, and scripts that can ask your coding agents. Turn it on in Settings → Features.
+
+### Changes
+
+- Quotes: a message can quote any number of passages; extra quote tags fold behind +N. (#426)
+
+- Owlto Workflow: scripts declare their params (static params) and event payloads (waitForEvent schema) with zod; Owlto checks runs and events against them and the tab shows a form to run a workflow or answer a waiting step, in place of JSON input. (#425)
+
+- Owlto Workflow: the tab (renamed from Reusable flows) shows each workflow's steps as a flow chart read from its source, opens the code at a step, and runs a workflow by hand. (#425)
+
+- Owlto Workflow: a switch in Settings → Features turns workflows on or off (off by default). When on, every worker gets the workflow tools whatever its permission, and connected coding agents get a bundled owlto-workflows skill. (#425)
+
+- Workflows: scripts can ask Claude Code, Codex, Grok Build or Antigravity with claude(), codex(), grok() and antigravity(), passing a prompt and an optional output schema, and use the answer in their next steps. (#425)
+
+- Projects: clicking a worker opens it in the right sidebar without moving the main area, on this Mac or another device; workers started in a channel open that channel instead of General. (#429)
+
+### Fixes
+
+- Worker panel: sending a message no longer unfolds earlier messages or moves the report. (#428)
+
 ## 2026.12.2900-beta.2
 
 ### Highlights
