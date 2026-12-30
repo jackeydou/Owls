@@ -18,9 +18,17 @@ import SwiftUI
 ///                                                                       the thread with this title
 ///   -skin standard|doodle                                               override the Style setting
 ///   -notesTab YES|NO                                                    override the Notes tab switch
+///   -OwltoEphemeralDevices                                              start unpaired in an isolated store
 enum DevLaunch {
   static var pendingOpen: String? = UserDefaults.standard.string(forKey: "OwltoDevOpen")
   static let pendingThread: String? = UserDefaults.standard.string(forKey: "OwltoDevThread")
+
+  static func ephemeralDeviceStore() -> DeviceStore? {
+    guard ProcessInfo.processInfo.arguments.contains("-OwltoEphemeralDevices"),
+          let defaults = UserDefaults(suiteName: "app.owlto.mobile.ephemeral.\(UUID().uuidString)")
+    else { return nil }
+    return DeviceStore(defaults: defaults, keychainService: "app.owlto.mobile.ephemeral")
+  }
 
   @MainActor
   static func run(hub: RemoteHub, nav: AppNav) async {

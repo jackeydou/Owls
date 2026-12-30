@@ -186,6 +186,16 @@
     "+%lld": {
       "shouldTranslate": false
     },
+    "8-character code on your Mac": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 上的 8 位配对码"
+          }
+        }
+      }
+    },
     "A message can quote up to 4 passages.": {
       "localizations": {
         "zh-Hans": {
@@ -255,6 +265,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许"
+          }
+        }
+      }
+    },
+    "Allow camera access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要相机权限"
+          }
+        }
+      }
+    },
+    "Allow camera access to scan the QR code on your Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请允许使用相机，以扫描 Mac 上的二维码。"
           }
         }
       }
@@ -379,6 +409,26 @@
         }
       }
     },
+    "Camera unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法使用相机"
+          }
+        }
+      }
+    },
+    "Camera viewfinder. Point at the QR code on your Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机取景框。请对准 Mac 上的二维码。"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "zh-Hans": {
@@ -395,6 +445,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已取消"
+          }
+        }
+      }
+    },
+    "Can’t scan the QR code?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法扫描二维码？"
           }
         }
       }
@@ -429,12 +489,32 @@
         }
       }
     },
+    "Check that both your iPhone and Mac are connected to the internet, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请确认 iPhone 和 Mac 都已连接互联网，然后再试一次。"
+          }
+        }
+      }
+    },
     "Check that the Mac shows the same safety code:": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "请确认 Mac 上显示的安全码相同："
+          }
+        }
+      }
+    },
+    "Check the code, or click New code on your Mac and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查配对码，或在 Mac 上点「换一个码」后再试。"
           }
         }
       }
@@ -449,22 +529,32 @@
         }
       }
     },
-    "Choose iPhone, then “Already have it? Show the code”. The code works for 5 minutes.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选 iPhone，再点「已经装好了？直接显示二维码」。配对码 5 分钟内有效。"
-          }
-        }
-      }
-    },
     "Clear search": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "清除搜索"
+          }
+        }
+      }
+    },
+    "Click New code on your Mac to refresh the QR code, then scan again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Mac 上点「换一个码」刷新二维码，然后再扫一次。"
+          }
+        }
+      }
+    },
+    "Click Pair an iPhone (or Add device → iPhone) to show the QR code.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点「配对 iPhone」（或「添加设备 → iPhone」）显示二维码。"
           }
         }
       }
@@ -479,22 +569,22 @@
         }
       }
     },
-    "Code or address of the Mac": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac 的配对码或地址"
-          }
-        }
-      }
-    },
     "Collapsed": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "已收起"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接"
           }
         }
       }
@@ -519,6 +609,16 @@
         }
       }
     },
+    "Connect your iPhone and Mac to the same Wi-Fi, and allow Local Network for Owlto in Settings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请将 iPhone 和 Mac 连接到同一个 Wi-Fi，并在系统「设置」中允许 Owlto 使用本地网络。"
+          }
+        }
+      }
+    },
     "Connecting": {
       "localizations": {
         "zh-Hans": {
@@ -539,12 +639,42 @@
         }
       }
     },
+    "Connecting to your Mac…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接你的 Mac…"
+          }
+        }
+      }
+    },
     "Connecting · %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "连接中 · %@"
+          }
+        }
+      }
+    },
+    "Connecting…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接…"
+          }
+        }
+      }
+    },
+    "Connection timed out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接超时"
           }
         }
       }
@@ -589,6 +719,16 @@
         }
       }
     },
+    "Could not connect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接"
+          }
+        }
+      }
+    },
     "Could not draw this diagram. Showing its code.": {
       "localizations": {
         "zh-Hans": {
@@ -615,6 +755,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法通过 Owlto 中继连接到 Mac。请确认它已开机、未休眠，并在“设置 → 设备”中允许通过互联网连接。"
+          }
+        }
+      }
+    },
+    "Could not reach your Mac": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连不上你的 Mac"
+          }
+        }
+      }
+    },
+    "Could not reach your Mac on Wi-Fi": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在当前 Wi-Fi 连上 Mac"
           }
         }
       }
@@ -859,6 +1019,26 @@
         }
       }
     },
+    "Enter pairing code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入配对码"
+          }
+        }
+      }
+    },
+    "Enter pairing code instead": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改为输入配对码"
+          }
+        }
+      }
+    },
     "Expanded": {
       "localizations": {
         "zh-Hans": {
@@ -905,6 +1085,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件"
+          }
+        }
+      }
+    },
+    "Follow tasks, reply to messages, and approve requests from Owlto on your Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手机上查看任务进展、收发消息，并处理 Mac 上 Owlto 的确认请求。"
           }
         }
       }
@@ -1019,6 +1209,16 @@
         }
       }
     },
+    "If your Mac is on the same Wi-Fi without internet relay, enter its address first to reveal the short code field.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果 Mac 只在同一 Wi-Fi 下直连，请先输入它的地址，再填写短配对码。"
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "zh-Hans": {
@@ -1109,12 +1309,12 @@
         }
       }
     },
-    "K7Q2-ABCD-EFGH or 192.168.1.20": {
+    "Keep the QR code open on your Mac.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "K7Q2-ABCD-EFGH 或 192.168.1.20"
+            "value": "请保持 Mac 上的二维码界面处于打开状态。"
           }
         }
       }
@@ -1125,6 +1325,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "浅色"
+          }
+        }
+      }
+    },
+    "Make sure your Mac is awake, connected to the internet, and running Owlto.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请确认 Mac 已唤醒、已联网，并且正在运行 Owlto。"
           }
         }
       }
@@ -1205,16 +1415,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "发给 %@ 的消息"
-          }
-        }
-      }
-    },
-    "Messages go to the Router on your Mac; workers run there with its agents, and the results show up here. This phone keeps no threads of its own.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "消息发到 Mac 上的 Router，Worker 在那台 Mac 上用它的 Agent 运行，结果显示在这里。手机不保存对话。"
           }
         }
       }
@@ -1500,12 +1700,22 @@
         }
       }
     },
-    "On the Mac, open Owlto → Settings → Devices and click Add device.": {
+    "On your Mac": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Mac 上打开 Owlto → 设置 → 设备，点「添加设备」。"
+            "value": "在 Mac 上"
+          }
+        }
+      }
+    },
+    "On your Mac’s pairing window, find “Can’t scan?” and enter the code shown there.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 配对窗口底部找到「扫不了码？」，输入那里显示的配对码。"
           }
         }
       }
@@ -1556,6 +1766,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开"
+          }
+        }
+      }
+    },
+    "Open Owlto → Settings → Devices.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Owlto → 设置 → 设备。"
           }
         }
       }
@@ -1660,16 +1880,6 @@
         }
       }
     },
-    "Owlto may not use the camera. Allow it in Settings, or type the code instead.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Owlto 没有相机权限。请在“设置”中允许，或改为输入配对码。"
-          }
-        }
-      }
-    },
     "Owlto only reads files in your projects, workspace, and worker folders.": {
       "localizations": {
         "zh-Hans": {
@@ -1764,6 +1974,16 @@
         }
       }
     },
+    "Pairing code did not work": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对码无效"
+          }
+        }
+      }
+    },
     "Permissions": {
       "localizations": {
         "zh-Hans": {
@@ -1830,6 +2050,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PR #%lld"
+          }
+        }
+      }
+    },
+    "QR code expired or invalid": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "二维码已过期或无效"
           }
         }
       }
@@ -2124,12 +2354,12 @@
         }
       }
     },
-    "Scan the QR code, or type the long code. On the same network, the address and short code work too.": {
+    "Scan QR code again": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "扫描二维码，或输入长配对码。在同一网络下，也可以用地址加短配对码。"
+            "value": "重新扫描二维码"
           }
         }
       }
@@ -2484,6 +2714,16 @@
         }
       }
     },
+    "That QR code installs Owlto. On your Mac, click Continue to show the pairing QR code.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是安装 Owlto 的二维码。请在 Mac 上点「继续」显示配对二维码。"
+          }
+        }
+      }
+    },
     "That QR code is not an Owlto pairing code.": {
       "localizations": {
         "zh-Hans": {
@@ -2564,16 +2804,6 @@
         }
       }
     },
-    "The connection is encrypted end to end. On the same network it goes straight to the Mac; from elsewhere it passes through the Owlto relay, which only sees ciphertext.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接全程端到端加密。在同一网络下直接连到 Mac；在其他网络下经过 Owlto 中继，中继只能看到密文。"
-          }
-        }
-      }
-    },
     "The worker is busy; new messages queue…": {
       "localizations": {
         "zh-Hans": {
@@ -2610,6 +2840,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在思考"
+          }
+        }
+      }
+    },
+    "This device cannot scan a QR code right now. Enter the pairing code shown on your Mac instead.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前设备无法扫描二维码，请改为输入 Mac 上显示的配对码。"
           }
         }
       }
@@ -2814,6 +3054,16 @@
         }
       }
     },
+    "Turn on Camera for Owlto in Settings so you can scan the QR code on your Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在系统「设置」中允许 Owlto 使用相机，以扫描 Mac 上的二维码。"
+          }
+        }
+      }
+    },
     "Turn on iCloud sync in Owlto for Mac (Settings → Experiments), and your notes show up here.": {
       "localizations": {
         "zh-Hans": {
@@ -2830,6 +3080,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "进行中 · %lld"
+          }
+        }
+      }
+    },
+    "Update Owlto": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要更新 Owlto"
           }
         }
       }
@@ -2944,6 +3204,9 @@
         }
       }
     },
+    "XXXX-XXXX-XXXX": {
+      "shouldTranslate": false
+    },
     "Yesterday": {
       "localizations": {
         "zh-Hans": {
@@ -2980,6 +3243,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "你 → %@"
+          }
+        }
+      }
+    },
+    "Your Mac and iPhone run different versions of Owlto. Update both apps and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 和 iPhone 运行的 Owlto 版本不一致，请把两边都更新到最新版本后再试。"
+          }
+        }
+      }
+    },
+    "Your Mac did not answer in time. Check your connection and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 没有及时回应。请检查网络连接后再试一次。"
           }
         }
       }

@@ -3,7 +3,14 @@ import SwiftUI
 @main
 struct OwltoApp: App {
   @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-  @State private var hub = RemoteHub()
+  @State private var hub: RemoteHub = {
+    #if DEBUG
+    if let store = DevLaunch.ephemeralDeviceStore() {
+      return RemoteHub(deviceStore: store)
+    }
+    #endif
+    return RemoteHub()
+  }()
   @State private var notes = NotesStore()
   @Environment(\.scenePhase) private var scenePhase
 
