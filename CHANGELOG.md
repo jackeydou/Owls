@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.2900-beta.4
+
+### Highlights
+
+- Right sidebar: lists, workers, notes, files and browser pages open as tabs, like a browser, and stay open after restart.
+
+### Changes
+
+- Right sidebar: every list, worker, note, file, and browser page opens as its own tab like a browser, an empty sidebar offers every kind of tab, and open tabs come back after restart. (#431)
+
+### Fixes
+
+- Owlto Workflow: list rows and the detail header (back arrow, title) line up on one left edge, and a long description in a workflow's detail shows two lines until clicked. (#430)
+
 ## 2026.12.2900-beta.3
 
 ### Highlights
