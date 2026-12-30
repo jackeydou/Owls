@@ -827,6 +827,23 @@ export const LockIcon = createIcon(
     <path d="M5.25 7 L5.25 5 C5.25 3.481 6.481 2.25 8 2.25 C9.519 2.25 10.75 3.481 10.75 5 L10.75 7" />
   </g>
 )
+export const MouseIcon = createIcon(
+  'Mouse',
+  'outline',
+  <g>
+    <rect x="4.25" y="1.75" width="7.5" height="12.5" rx="3.75" />
+    <line x1="8" y1="4.5" x2="8" y2="6.5" />
+  </g>
+)
+export const TrackpadIcon = createIcon(
+  'Trackpad',
+  'outline',
+  <g>
+    <rect x="2.25" y="3.25" width="11.5" height="9.5" rx="1.75" />
+    <line x1="2.25" y1="10" x2="13.75" y2="10" />
+    <line x1="8" y1="10" x2="8" y2="12.75" />
+  </g>
+)
 export const HandIcon = createIcon(
   'Hand',
   'outline',

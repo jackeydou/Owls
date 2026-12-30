@@ -8,7 +8,8 @@ import {
 } from '@owlto/sdk/shared/worker-map'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { Button } from '@renderer/components/ui/button'
-import { ArrowLeftIcon } from '@renderer/components/ui/icons'
+import { ArrowLeftIcon, MouseIcon, TrackpadIcon } from '@renderer/components/ui/icons'
+import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -59,7 +60,9 @@ export function MapView() {
   const stage = useRef<HTMLDivElement>(null)
   const world = useRef<HTMLDivElement>(null)
   const zoomLabel = useRef<HTMLSpanElement>(null)
-  const camera = useCamera(stage, world, zoomLabel)
+  const mapInput = useAppStore((s) => s.settings.layout.mapInput)
+  const setMapInput = useAppStore((s) => s.setMapInput)
+  const camera = useCamera(stage, world, zoomLabel, mapInput)
   const { projects, devices } = useMapProjects()
   const localId = useRemoteStore((s) => s.overview?.deviceId ?? null)
   const viewing = useViewingStore((s) => s.deviceId)
@@ -355,6 +358,16 @@ export function MapView() {
           </Button>
         ) : null}
         <span className="map-hud-space" />
+        <SegmentedControl
+          className="map-input"
+          label={t('map.input')}
+          value={mapInput}
+          onValueChange={setMapInput}
+          options={[
+            { value: 'trackpad', label: t('map.inputTrackpad'), icon: <TrackpadIcon size={14} /> },
+            { value: 'mouse', label: t('map.inputMouse'), icon: <MouseIcon size={14} /> }
+          ]}
+        />
       </header>
       <div className="map-zoom">
         <button type="button" aria-label={t('map.zoomOut')} onClick={() => camera.zoomBy(0.8)}>

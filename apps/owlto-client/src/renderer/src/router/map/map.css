@@ -898,3 +898,8 @@
 .map-sent > button:hover {
   text-decoration: underline;
 }
+/* Over the canvas the gesture switch needs a ground of its own, like the device filter. */
+.map-hud .map-input {
+  background: var(--color-card);
+  box-shadow: 0 0 0 1px var(--color-border);
+}

@@ -368,6 +368,9 @@ export type ResizablePane = keyof typeof paneWidthBounds
 /** A width the user dragged to, or null to follow the pane's current default. */
 const paneWidthSchema = z.number().int().positive().nullable()
 /** How the Notes page lays out its notes: tiles in a grid, or one row each. */
+/** How the map reads the wheel: a trackpad scrolls to pan and pinches to zoom; a mouse wheel zooms. */
+export const mapInputSchema = z.enum(['trackpad', 'mouse'])
+export type MapInput = z.infer<typeof mapInputSchema>
 export const notesViewSchema = z.enum(['cards', 'list'])
 export type NotesView = z.infer<typeof notesViewSchema>
 export const rightPanelSchema = z.enum([
@@ -425,6 +428,8 @@ export const layoutSettingsSchema = z.object({
   rightTabs: rightTabsSchema.catch({ tabs: [], active: null }).default({ tabs: [], active: null }),
   /** The Notes page's layout; added later, so older rows show cards. */
   notesView: notesViewSchema.catch('cards').default('cards'),
+  /** The map's gesture mode; added later, so older rows use the trackpad. */
+  mapInput: mapInputSchema.catch('trackpad').default('trackpad'),
   /**
    * The devices the merged thread list and the map show, by device id with this Mac's own:
    * null for all. Added later, so older rows show all.
@@ -488,6 +493,7 @@ export const defaultLayoutSettings: LayoutSettings = {
   projectsOpen: false,
   rightTabs: { tabs: [], active: null },
   notesView: 'cards',
+  mapInput: 'trackpad',
   threadDevices: null,
   channelGroups: {}
 }
