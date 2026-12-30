@@ -1,5 +1,4 @@
 import { type SendKey, sendKeySchema, settingsSchema, skinSchema } from '@owlto/sdk/shared/app'
-import { GOAL_CHECK_MINUTES, goalCheckMinutesSchema } from '@owlto/sdk/shared/goals'
 import { Button } from '@renderer/components/ui/button'
 import { SegmentedControl } from '@renderer/components/ui/segmented-control'
 import { Select } from '@renderer/components/ui/select'
@@ -114,33 +113,6 @@ function RequestNotificationsRow() {
   )
 }
 
-/** How often Owlto looks at active channel goals and wakes the agent for ready tasks. */
-function GoalCheckRow() {
-  const { t } = useTranslation()
-  const settings = useAppStore((s) => s.settings)
-  const saveSettings = useAppStore((s) => s.saveSettings)
-  return (
-    <SettingRow label={t('goals.checkEvery')} htmlFor="goal-check-minutes">
-      <Select
-        id="goal-check-minutes"
-        value={String(settings.goalCheckMinutes)}
-        onChange={(event) =>
-          void saveSettings({
-            ...settings,
-            goalCheckMinutes: goalCheckMinutesSchema.parse(Number(event.target.value))
-          })
-        }
-      >
-        {GOAL_CHECK_MINUTES.map((minutes) => (
-          <option value={minutes} key={minutes}>
-            {t(`goals.every.${minutes}`)}
-          </option>
-        ))}
-      </Select>
-    </SettingRow>
-  )
-}
-
 /** The user's profile, this device's assistant, how the app looks, and its updates, one after another. */
 export function GeneralSettingsPane() {
   const skipped = useAppStore((s) => s.settings.onboarding === 'skipped')
@@ -174,8 +146,6 @@ export function GeneralSettingsPane() {
       ) : null}
       <h3 className="owlto-settings-heading">{t('messages.title')}</h3>
       <SendKeyRow />
-      <h3 className="owlto-settings-heading">{t('goals.title')}</h3>
-      <GoalCheckRow />
       <h3 className="owlto-settings-heading">{t('notifications.title')}</h3>
       <RequestNotificationsRow />
       <h3 className="owlto-settings-heading">{t('updates.title')}</h3>

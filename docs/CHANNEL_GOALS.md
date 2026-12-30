@@ -23,9 +23,15 @@ user reviews and starts a goal, and the agent then works the tasks on its own.
   rejects. Deleting an active goal also needs the user's OK. A proposed task never starts.
 - Wakes: the user's Start, Resume, Reopen, a finished user task, an accepted proposal, and
   the regular check. Owlto looks at active goals at the interval the user picks in
-  Settings → General → Goals (`goalCheckMinutes`, default every hour). A check wakes the
+  Settings → Features → Goals (`goalCheckMinutes`, default every hour). A check wakes the
   goal's thread only when a task is ready and none is running; looking costs no tokens.
 - If the goal's thread is gone, the next wake opens a new thread in the channel.
+
+## Switch
+
+Settings → Features → Goals → `features.goals` (default on). Off: channel threads lose the
+goal tools and the `<goals>` block, nothing wakes the agent for a goal, and the panel is hidden.
+Saved goals stay.
 
 ## UI
 
@@ -36,4 +42,4 @@ user reviews and starts a goal, and the agent then works the tasks on its own.
 
 ## Not yet
 
-Per-goal budget, a feature switch, goals on another Mac's channels, iOS, PR/CI signals.
+Per-goal budget, goals on another Mac's channels, iOS, PR/CI signals.

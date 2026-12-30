@@ -143,7 +143,8 @@ export function MergedChat({ channel = null }: { channel?: Router | null }) {
   const remote = useViewingRemote()
   const drop = useFileDrop(remote ? null : attachments.add)
   // Goals live with the channel on its own Mac; another Mac's channel shows none.
-  const goalChannel = channel?.channel && !remote ? channel.id : null
+  const goalsOn = useAppStore((s) => s.settings.features.goals)
+  const goalChannel = goalsOn && channel?.channel && !remote ? channel.id : null
   useEffect(() => (goalChannel ? watchGoals(goalChannel) : undefined), [goalChannel])
   const goals = useChannelGoals(goalChannel)
   const sidebarOpen = useAppStore((s) => s.settings.layout.projectsOpen)

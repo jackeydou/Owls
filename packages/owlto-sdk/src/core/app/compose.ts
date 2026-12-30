@@ -331,7 +331,10 @@ export function createOwltoCore(platform: CorePlatform) {
   router = threads
   const goals = new GoalService({
     records: new GoalStore(store),
-    wake: (goal, reason, text) => threads.wakeGoal(goal, reason, text),
+    // With the switch off, goals stay but nothing wakes the agent for them.
+    wake: (goal, reason, text) => {
+      if (store.settings().features.goals) threads.wakeGoal(goal, reason, text)
+    },
     changed: goalsChanged,
     checkMinutes: () => store.settings().goalCheckMinutes
   })

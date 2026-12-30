@@ -450,6 +450,8 @@ export const featureSettingsSchema = z.object({
    * the right sidebar's Owlto Workflow tab. Saved workflows and their runs stay either way.
    */
   workflows: z.boolean().catch(false),
+  /** Channel goals: the goal panel, the channel agent's goal tools, and the regular check. Goals stay either way. */
+  goals: z.boolean().catch(true),
   /**
    * Hides the sidebar's Threads section and its new-thread button, so the user writes only
    * to General and channels, where the message router places each message in a thread.
@@ -462,6 +464,7 @@ export const defaultFeatureSettings: FeatureSettings = {
   notes: false,
   miniapps: true,
   workflows: false,
+  goals: true,
   hideThreads: false
 }
 /** Features still being tried out; each is off until the user turns it on. */

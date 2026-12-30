@@ -641,8 +641,9 @@ export class RouterService implements TurnProfiles {
     const channel = router.channelId ? this.routers.get(router.channelId)?.channel : null
     if (!channel || !router.channelId) return null
     // Goals ride with the channel block, so a change to them reaches the Router the same way.
-    return this.goals
-      ? `${renderChannel(channel)}\n${renderGoals(this.goals.list(router.channelId))}`
+    const goals = this.activeGoals()
+    return goals
+      ? `${renderChannel(channel)}\n${renderGoals(goals.list(router.channelId))}`
       : renderChannel(channel)
   }
 
@@ -712,7 +713,7 @@ export class RouterService implements TurnProfiles {
 
   /** The goal tools of a channel thread, limited to its own channel. */
   private routerGoalTools(router: Router) {
-    const goals = this.goals
+    const goals = this.activeGoals()
     const channelId = router.channelId
     if (!goals || !channelId) return []
     const caller: GoalCaller = { channelId, threadId: router.id }
@@ -1516,6 +1517,10 @@ export class RouterService implements TurnProfiles {
     return this.host.settings().features.notes ? this.notes : null
   }
 
+  private activeGoals(): GoalService | null {
+    return this.host.settings().features.goals ? this.goals : null
+  }
+
   private activeWorkflows(): WorkflowToolHost | null {
     return this.host.settings().features.workflows ? this.workflows : null
   }
@@ -2286,7 +2291,7 @@ export class RouterService implements TurnProfiles {
       peers?.key ?? null,
       handoff,
       channels,
-      this.goals !== null
+      this.activeGoals() !== null
     ])
     const cached = this.engines.get(router.id)
     if (cached?.key === key) return cached.engine
