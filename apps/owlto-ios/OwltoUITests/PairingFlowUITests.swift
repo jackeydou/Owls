@@ -60,6 +60,13 @@ final class PairingFlowUITests: XCTestCase {
     attach(doodleLightApp, name: "after-zh-light-doodle-home")
     doodleLightApp.terminate()
 
+    let darkStandardApp = XCUIApplication()
+    darkStandardApp.launchArguments += ["-OwltoEphemeralDevices", "-colorMode", "dark", "-skin", "standard", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_Hans"]
+    darkStandardApp.launch()
+    XCTAssertTrue(darkStandardApp.staticTexts["连接你的 Mac"].waitForExistence(timeout: 10))
+    attach(darkStandardApp, name: "after-zh-dark-standard-home")
+    darkStandardApp.terminate()
+
     let app = XCUIApplication()
     app.launchArguments += ["-OwltoEphemeralDevices", "-colorMode", "dark", "-skin", "doodle", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_Hans"]
     app.launch()

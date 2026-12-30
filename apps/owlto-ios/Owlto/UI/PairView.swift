@@ -185,25 +185,40 @@ struct PairView: View {
 
   private var mainScreen: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
-        header
-        macStepsCard
-        statusCard
-        actions
-      }
-      .padding(.horizontal, 24)
-      .padding(.top, 16)
-      .padding(.bottom, 24)
-      .frame(maxWidth: 460, alignment: .leading)
-      .frame(maxWidth: .infinity)
-    }
-    .background(Theme.background)
-    .toolbar {
-      if cancellable {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
-            .disabled(isConnecting)
+      VStack(spacing: 0) {
+        heroBanner
+        VStack(alignment: .leading, spacing: 20) {
+          titleBlock
+          macStepsCard
+          statusCard
+          actions
         }
+        .padding(.horizontal, 24)
+        .padding(.top, 4)
+        .padding(.bottom, 28)
+        .frame(maxWidth: 460, alignment: .leading)
+        .frame(maxWidth: .infinity)
+      }
+    }
+    .ignoresSafeArea(edges: .top)
+    .background(Theme.background)
+    .toolbar(.hidden, for: .navigationBar)
+    .overlay(alignment: .topTrailing) {
+      if cancellable {
+        Button {
+          dismiss()
+        } label: {
+          Image(systemName: "xmark")
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(Theme.foreground)
+            .frame(width: 40, height: 40)
+            .owlCard(Theme.card.opacity(0.92), radius: 20, shadow: 2)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(isConnecting)
+        .accessibilityLabel(Text("Cancel"))
+        .padding(.top, 12)
+        .padding(.trailing, 16)
       }
     }
     .fullScreenCover(
@@ -237,40 +252,47 @@ struct PairView: View {
     }
   }
 
-  private var header: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      heroIllustration
-      VStack(alignment: .leading, spacing: 8) {
-        Text("Connect your Mac")
-          .displayFont(.title.bold(), size: 32, relativeTo: .title)
-          .accessibilityAddTraits(.isHeader)
-        Text("Follow tasks, reply to messages, and approve requests from Owlto on your Mac.")
-          .font(.body)
-          .foregroundStyle(Theme.secondary)
-      }
+  private static let heroSky = Theme.dynamic(light: 0xFDF8EF, dark: 0x1A2332)
+
+  /// Full-bleed edge-to-edge banner extending behind the top status bar and fading smoothly
+  /// into `Theme.background` along its bottom edge, with no card frame or side margins.
+  private var heroBanner: some View {
+    ZStack(alignment: .bottom) {
+      Self.heroSky
+      Image("PairHero")
+        .resizable()
+        .interpolation(.high)
+        .aspectRatio(1179.0 / 874.0, contentMode: .fit)
+        .frame(maxWidth: 520)
+      LinearGradient(
+        stops: [
+          .init(color: .clear, location: 0.0),
+          .init(color: Theme.background.opacity(0.55), location: 0.55),
+          .init(color: Theme.background, location: 1.0)
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(height: 52)
     }
+    .frame(maxWidth: .infinity)
+    .background(alignment: .top) {
+      // Extends the sky color upward during downward rubber-band overscroll.
+      Self.heroSky
+        .frame(height: 400)
+        .offset(y: -400)
+    }
+    .accessibilityHidden(true)
   }
 
-  @ViewBuilder
-  private var heroIllustration: some View {
-    let image = Image("PairHero")
-      .resizable()
-      .interpolation(.high)
-      .aspectRatio(1035.0 / 648.0, contentMode: .fit)
-      .frame(maxWidth: .infinity)
-    if skin == .doodle {
-      let shape = HandDrawnRect(radius: 24)
-      image
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
-        .shadow(color: Theme.doodleShade, radius: 6, y: 3)
-        .accessibilityHidden(true)
-    } else {
-      let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-      image
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
-        .accessibilityHidden(true)
+  private var titleBlock: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("Connect your Mac")
+        .displayFont(.title.bold(), size: 32, relativeTo: .title)
+        .accessibilityAddTraits(.isHeader)
+      Text("Follow tasks, reply to messages, and approve requests from Owlto on your Mac.")
+        .font(.body)
+        .foregroundStyle(Theme.secondary)
     }
   }
 
