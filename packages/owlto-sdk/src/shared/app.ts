@@ -128,7 +128,7 @@ import {
   toolkitSettingsSchema
 } from './toolkit.js'
 import { type UpdateSnapshot, updateChannelSchema } from './updates.js'
-import type { UsageOverview } from './usage.js'
+import type { AgentUsage, UsageOverview } from './usage.js'
 import type { UsageStats, UsageStatsRequest } from './usage-stats.js'
 import type { WorkflowsAPI } from './workflows.js'
 import type { WorkspaceListing } from './workspace.js'
@@ -1099,7 +1099,9 @@ export interface OwltoAPI {
   agentLatestVersions(refresh: boolean): Promise<Reply<AgentLatestVersions>>
   /** Runs a connected agent CLI's own update command, then reconnects it to read the new version. */
   updateAgent(provider: AgentProvider): Promise<Reply<void>>
-  /** Each worker agent's plan usage; `refresh` skips the answer kept from the last minute. */
+  /** Only requested from the open Usage panel. */
+  antigravityUsage(): Promise<Reply<AgentUsage>>
+  /** Background plan usage; `refresh` skips the answer kept from the last minute. */
   agentUsage(refresh: boolean): Promise<Reply<UsageOverview>>
   /** Token usage recorded on this device over a range, for one agent or all, summed for the usage page. */
   usageStats(request: UsageStatsRequest): Promise<Reply<UsageStats>>

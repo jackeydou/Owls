@@ -44,6 +44,7 @@ export type UsageUnavailable =
   | 'failed'
 
 export type AgentUsage =
+  | { provider: 'antigravity'; state: 'text'; text: string; plan: null }
   | {
       provider: AgentProvider
       state: 'ready'
@@ -61,7 +62,7 @@ export type AgentUsage =
       plan: string | null
     }
 
-/** Every worker agent's usage, in a fixed provider order. */
+/** Background usage, in a fixed provider order. */
 export type UsageOverview = { agents: AgentUsage[] }
 
 export function unavailableUsage(

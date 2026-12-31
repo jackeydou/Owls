@@ -146,7 +146,7 @@ function claudeSdk() {
   }
 }
 
-test('The host reads every agent through its own runtime and keeps the answer a minute', async (t) => {
+test('Background usage skips agy, even on refresh, and keeps the other answers a minute', async (t) => {
   const { dir: root, store } = openTestStore(t, 'owlto-usage-')
   store.saveSettings({
     ...store.settings(),
@@ -176,14 +176,14 @@ test('The host reads every agent through its own runtime and keeps the answer a 
     antigravity.close()
   })
 
+  const quota = t.mock.method(antigravity, 'usage')
   const before = await host.usage(false)
   assert.deepEqual(
     before.agents.map((a) => [a.provider, a.state, a.reason]),
     [
       ['claude-code', 'unavailable', 'not-connected'],
       ['codex', 'unavailable', 'not-connected'],
-      ['cursor', 'unavailable', 'not-connected'],
-      ['antigravity', 'unavailable', 'not-connected']
+      ['cursor', 'unavailable', 'not-connected']
     ]
   )
 
@@ -207,4 +207,9 @@ test('The host reads every agent through its own runtime and keeps the answer a 
   )
   assert.deepEqual(codexUsage.credits, { hasCredits: true, unlimited: false, balance: '12.50' })
   assert.equal(cursorUsage.reason, 'not-connected')
+  assert.equal(quota.mock.callCount(), 0)
+  assert.equal((await host.antigravityUsage()).reason, 'not-connected')
+  assert.equal(quota.mock.callCount(), 1)
+  await host.usage(false)
+  assert.equal(quota.mock.callCount(), 1)
 })

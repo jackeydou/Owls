@@ -1,7 +1,3 @@
-/*
- * Each agent's meters use its own color: Claude's clay, Codex's graphite, Cursor's periwinkle,
- * and the teal of the Antigravity owl.
- */
 .owlto-usage-agent[data-provider="claude-code"],
 .owlto-usage-summary-row[data-provider="claude-code"] {
   --owlto-usage-brand: #d97757;
@@ -14,9 +10,14 @@
 .owlto-usage-summary-row[data-provider="cursor"] {
   --owlto-usage-brand: #7c8cff;
 }
-.owlto-usage-agent[data-provider="antigravity"],
-.owlto-usage-summary-row[data-provider="antigravity"] {
-  --owlto-usage-brand: #2fae8f;
+.owlto-usage-output {
+  overflow-x: auto;
+  white-space: pre;
+  padding: 8px;
+  background: var(--color-background);
+  border-radius: var(--owl-radius-xs);
+  font: var(--owl-text-xs) / 1.6 var(--font-mono);
+  user-select: text;
 }
 html[data-theme="dark"] .owlto-usage-agent[data-provider="codex"],
 html[data-theme="dark"] .owlto-usage-summary-row[data-provider="codex"] {
@@ -26,7 +27,7 @@ html[data-theme="dark"] .owlto-usage-summary-row[data-provider="codex"] {
 .owlto-usage {
   display: flex;
   flex-direction: column;
-  width: 320px;
+  width: min(660px, calc(100vw - 32px));
   max-height: calc(100vh - 24px);
 }
 .owlto-usage-head {

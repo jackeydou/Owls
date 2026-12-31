@@ -1,7 +1,28 @@
+import { stripVTControlCharacters } from 'node:util'
 import type { AcpAccount } from '../../shared/app.js'
+import { unavailableUsage } from '../../shared/usage.js'
 import type { AcpAgent } from '../acp/agent.js'
 import { recordSchema } from '../app/values.js'
 import { antigravityMode, parseAntigravityModels, signedOut } from './normalize.js'
+
+// With piped stdout agy emits TSV. Preserve already formatted terminal output.
+function alignQuota(output: string): string {
+  if (!output.includes('\t')) return output
+  // Bound padding work even if a broken CLI prints a very wide row.
+  if (output.length > 16384 || output.split('\n').length > 128) return output
+  const widths: number[] = []
+  const rows = output.split('\n').map((line) => line.trimEnd().split('\t'))
+  for (const row of rows) {
+    row.forEach((cell, i) => {
+      widths[i] = Math.max(widths[i] ?? 0, cell.length)
+    })
+  }
+  return rows
+    .map((row) =>
+      row.map((cell, i) => (i === row.length - 1 ? cell : cell.padEnd(widths[i]))).join('  ')
+    )
+    .join('\n')
+}
 
 /** Why a failed CLI run failed, from its stderr and stdout when execFile kept them. */
 function failureText(error: unknown): string {
@@ -39,6 +60,21 @@ export const antigravityAgent: AcpAgent = {
     } catch (error) {
       const text = failureText(error)
       return { account: signedOut(text) ? { kind: 'signed-out' } : { kind: 'unknown' }, models: [] }
+    }
+  },
+  async usage(run) {
+    try {
+      const output = stripVTControlCharacters(await run(['usage'], 15_000))
+        .replace(/\r\n?/g, '\n')
+        .trimEnd()
+      if (!output) return unavailableUsage('antigravity', 'failed')
+      if (signedOut(output)) return unavailableUsage('antigravity', 'signed-out')
+      return { provider: 'antigravity', state: 'text', text: alignQuota(output), plan: null }
+    } catch (error) {
+      return unavailableUsage(
+        'antigravity',
+        signedOut(failureText(error)) ? 'signed-out' : 'failed'
+      )
     }
   },
   args: () => ['acp'],

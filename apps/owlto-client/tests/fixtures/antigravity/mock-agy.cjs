@@ -13,10 +13,14 @@ if (args.includes('--version')) {
   process.stdout.write('agy 1.5.3-fixture\n')
   process.exit(0)
 }
-if (args[0] === 'models') {
+if (args[0] === 'models' || args[0] === 'usage') {
   if (existsSync(join(__dirname, '.mock-agy-signed-out'))) {
     process.stderr.write('Error: Authentication required. Run agy to sign in.\n')
     process.exit(1)
+  }
+  if (args[0] === 'usage') {
+    process.stdout.write('\x1b[32mGemini\x1b[0m\tWeekly\t87%\ttomorrow\r\nGPT\tFive Hour\t100%\t\n')
+    process.exit(0)
   }
   process.stdout.write(
     'Available models\n\ngemini-3-pro - Gemini 3 Pro (default)\ngemini-3-flash - Gemini 3 Flash\ngemini-4-carbon-medium\tGemini Carbon (Medium)\n'

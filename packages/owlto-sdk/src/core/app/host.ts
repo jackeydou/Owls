@@ -129,7 +129,7 @@ import {
 } from './workspace-folders.js'
 
 const USAGE_TTL_MS = 60_000
-const USAGE_ORDER: AgentProvider[] = ['claude-code', 'codex', 'cursor', 'antigravity']
+const USAGE_ORDER: AgentProvider[] = ['claude-code', 'codex', 'cursor']
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
 type CardCaptureInput = z.infer<typeof cardCaptureSchema>
@@ -703,7 +703,7 @@ export class OwltoHost {
     else await this.connectAntigravity()
   }
   /**
-   * Every worker agent's plan usage. Answers are kept for a minute so opening
+   * Background usage for the sidebar. Answers are kept for a minute so opening
    * the panel again does not restart the Claude Code CLI; `refresh` reads again.
    */
   usage(refresh: boolean): Promise<UsageOverview> {
@@ -726,6 +726,9 @@ export class OwltoHost {
       entry.at = Date.now()
     })
     return value
+  }
+  antigravityUsage() {
+    return this.antigravity.usage()
   }
   feedbackDiagnostics(): FeedbackDiagnostics {
     return this.requireGitHub().feedback.diagnostics()

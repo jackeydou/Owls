@@ -95,9 +95,17 @@ function AgentUsageCard({ usage }: { usage: AgentUsage }) {
         <h3>{t(`agent.${usage.provider}`)}</h3>
         {plan ? <span className="owlto-usage-plan">{plan}</span> : null}
       </header>
-      {usage.state === 'unavailable' ? (
+      {usage.state === 'text' ? (
+        <pre className="owlto-usage-output">
+          <code>{usage.text}</code>
+        </pre>
+      ) : usage.state === 'unavailable' ? (
         <div className="owlto-usage-unavailable">
-          <p>{t(`usage.reason.${usage.reason}`, { agent: t(`agent.${usage.provider}`) })}</p>
+          <p>
+            {usage.provider === 'antigravity' && usage.reason === 'not-connected'
+              ? t('errors.antigravity_not_installed')
+              : t(`usage.reason.${usage.reason}`, { agent: t(`agent.${usage.provider}`) })}
+          </p>
           {usage.reason === 'not-connected' || usage.reason === 'signed-out' ? (
             <Button variant="outline" size="sm" onClick={() => showAgentSettings(usage.provider)}>
               {t('usage.connect')}
@@ -145,7 +153,8 @@ function AgentUsageCard({ usage }: { usage: AgentUsage }) {
 /** The Usage popover's body: each worker agent's plan limits, in its own terms. */
 export function UsagePanel() {
   const { t } = useTranslation()
-  const { overview, loading, failed, updatedAt, load } = useUsageStore()
+  const { overview, loading, failed, updatedAt, load, antigravity, loadAntigravity } =
+    useUsageStore()
   const language = useAppStore((s) => s.settings.language)
   useEffect(() => {
     load(false).catch(() => {
@@ -172,24 +181,33 @@ export function UsagePanel() {
           icon={<RefreshIcon size={15} />}
           label={t('usage.refresh')}
           tooltip={t('usage.refresh')}
-          pending={loading && overview === null}
-          onAction={() => load(true)}
+          pending={loading || !antigravity}
+          onAction={async () => {
+            const [, result] = await Promise.all([load(true), loadAntigravity()])
+            return result
+          }}
           data-autofocus
         />
       </header>
-      {overview ? (
-        <div className="owlto-usage-list" aria-busy={loading || undefined}>
-          {overview.agents.map((usage) => (
-            <AgentUsageCard key={usage.provider} usage={usage} />
-          ))}
-        </div>
-      ) : failed ? (
-        <p className="owlto-usage-status">{t('usage.failed')}</p>
-      ) : (
-        <p className="owlto-usage-status" role="status">
-          {t('usage.loading')}
-        </p>
-      )}
+      <div className="owlto-usage-list" aria-busy={loading || !antigravity}>
+        {overview?.agents.map((usage) => (
+          <AgentUsageCard key={usage.provider} usage={usage} />
+        ))}
+        {failed ? (
+          <p className="owlto-usage-status">{t('usage.failed')}</p>
+        ) : !overview ? (
+          <p className="owlto-usage-status" role="status">
+            {t('usage.loading')}
+          </p>
+        ) : null}
+        {antigravity ? (
+          <AgentUsageCard usage={antigravity} />
+        ) : (
+          <p className="owlto-usage-status" role="status">
+            {t('usage.loadingAntigravity')}
+          </p>
+        )}
+      </div>
     </div>
   )
 }
