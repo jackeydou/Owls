@@ -298,6 +298,7 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   handle('feedback-send', (input) => host.sendFeedback(feedbackInputSchema.parse(input)))
   handle('agent-latest-versions', (input) => host.agentLatestVersions(z.boolean().parse(input)))
   handle('agent-update', (input) => host.updateAgent(providerSchema.parse(input)))
+  handle('antigravity-usage', () => host.antigravityUsage())
   handle('agent-usage', (input) => host.usage(z.boolean().parse(input)))
   handle('usage-stats', (input) => host.usageStats(usageStatsRequestSchema.parse(input)))
   handle('memory-list', (input) => host.memoryList(memoryListSchema.parse(input)))

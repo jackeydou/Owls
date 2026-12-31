@@ -245,6 +245,36 @@ test('Antigravity read-only work uses plan mode, asks before commands, and stops
   assert.equal(methods(project).at(-1), 'session/cancel')
 })
 
+test('Antigravity reads quota before connecting and aligns piped CLI output', async (t) => {
+  const { service } = setup(t)
+  const result = await service.usage()
+  assert.equal(result.state, 'text')
+  assert.equal(result.text, 'Gemini  Weekly     87%   tomorrow\nGPT     Five Hour  100%')
+})
+
+test('Antigravity preserves formatted quota and keeps command errors private', async () => {
+  const formatted = 'Quota:\n  Gemini   87%'
+  const result = await antigravityAgent.usage(async (args, timeout) => {
+    assert.deepEqual(args, ['usage'])
+    assert.equal(timeout, 15_000)
+    return formatted
+  })
+  assert.equal(result.text, formatted)
+  for (const run of [
+    async () => '  ',
+    async () => {
+      throw new Error('private failure')
+    }
+  ]) {
+    assert.deepEqual(await antigravityAgent.usage(run), {
+      provider: 'antigravity',
+      state: 'unavailable',
+      reason: 'failed',
+      plan: null
+    })
+  }
+})
+
 test('Antigravity reports a signed-out CLI and a missing one', async (t) => {
   const folder = tempDir(t, 'owlto-agy-bin-')
   const copy = join(folder, 'agy')
@@ -255,7 +285,7 @@ test('Antigravity reports a signed-out CLI and a missing one', async (t) => {
   const connection = await signedOut.service.connect()
   assert.equal(connection.status, 'ready')
   assert.deepEqual(connection.account, { kind: 'signed-out' })
-  assert.deepEqual(signedOut.service.usage(), {
+  assert.deepEqual(await signedOut.service.usage(), {
     provider: 'antigravity',
     state: 'unavailable',
     reason: 'signed-out',

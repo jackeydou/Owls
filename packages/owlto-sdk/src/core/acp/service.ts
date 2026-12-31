@@ -151,12 +151,19 @@ export class AcpAgentService extends PerTurnAgentService {
     this.emitConnection()
     return this.connection
   }
-  /**
-   * Cursor and Antigravity show plan usage only in their interactive terminal
-   * screens; neither has a command, JSON output, or ACP method that reports it,
-   * so Owlto says so instead of scraping the terminal UI.
-   */
-  usage(): AgentUsage {
+  usage(): AgentUsage | Promise<AgentUsage> {
+    if (this.agent.usage) {
+      let executable: string
+      try {
+        executable = discoverExecutable(
+          this.agent.executablePath(this.store.settings()),
+          this.agent.search
+        )
+      } catch {
+        return unavailableUsage(this.agent.provider, 'not-connected')
+      }
+      return this.agent.usage((args, timeout) => this.run(executable, args, timeout))
+    }
     const { status, account } = this.connection
     const provider = this.agent.provider
     if (status !== 'ready') return unavailableUsage(provider, 'not-connected')

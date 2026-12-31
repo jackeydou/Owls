@@ -27,6 +27,13 @@ servers (`~/.gemini/config/mcp_config.json`), and conversation storage. Owlto
 owns project selection, worker sessions, normalized items, settings, and
 approval routing.
 
+## Plan quota
+
+Opening the Usage panel or clicking Refresh runs `agy usage` with the same
+executable discovery as connection checks and a 15-second timeout. Owlto
+aligns tab-separated output in a scrollable code block. Sidebar polling and
+hover previews skip Antigravity. ACP turn token counts remain separate.
+
 ## Local executable and connection
 
 Discovery checks a user-selected executable, then `~/.local/bin` (where the
