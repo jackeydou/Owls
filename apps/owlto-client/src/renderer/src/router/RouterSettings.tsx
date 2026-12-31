@@ -4,7 +4,10 @@ import {
   owltoModelSchema,
   owltoProviderSchema,
   owltoThinkingSchema,
-  type RouterSettings
+  type RouterSettings,
+  WORKTREE_CLEANUP_MAX_DAYS,
+  WORKTREE_CLEANUP_PRESETS,
+  worktreeCleanupDaysSchema
 } from '@owlto/sdk/shared/router'
 import { ActionButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
@@ -51,6 +54,78 @@ export function WorktreesRow() {
         checked={settings.router.worktrees}
         onCheckedChange={(worktrees) => void saveRouter({ ...settings.router, worktrees })}
       />
+    </SettingRow>
+  )
+}
+
+const isPreset = (days: number) => (WORKTREE_CLEANUP_PRESETS as readonly number[]).includes(days)
+
+/** How long a finished worker's worktree stays before its folder is removed: a preset or custom days. */
+export function WorktreeCleanupRow() {
+  const { t } = useTranslation()
+  const settings = useAppStore((s) => s.settings)
+  const saveRouter = useRouterSaver()
+  const days = settings.router.worktreeCleanupDays
+  const [custom, setCustom] = useState(() => !isPreset(days))
+  const [draft, setDraft] = useState(String(days))
+  useEffect(() => {
+    setDraft(String(days))
+    if (!isPreset(days)) setCustom(true)
+  }, [days])
+  const save = (next: number) => {
+    if (next !== days) void saveRouter({ ...settings.router, worktreeCleanupDays: next })
+  }
+  const commit = () => {
+    const parsed = worktreeCleanupDaysSchema.safeParse(Number(draft.trim()))
+    if (parsed.success) save(parsed.data)
+    else setDraft(String(days))
+  }
+  if (!settings.router.worktrees) return null
+  return (
+    <SettingRow label={t('routerSettings.worktreeCleanup')} htmlFor="router-worktree-cleanup">
+      <div className="owlto-worktree-cleanup">
+        {custom ? (
+          <span className="owlto-worktree-cleanup-days">
+            <input
+              className="router-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={WORKTREE_CLEANUP_MAX_DAYS}
+              step={1}
+              aria-label={t('routerSettings.worktreeCleanupCustomDays')}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={commit}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+                if (event.key === 'Escape') setDraft(String(days))
+              }}
+            />
+            <span aria-hidden="true">{t('routerSettings.worktreeCleanupUnit')}</span>
+          </span>
+        ) : null}
+        <Select
+          id="router-worktree-cleanup"
+          value={custom ? 'custom' : String(days)}
+          onChange={(event) => {
+            const value = event.target.value
+            if (value === 'custom') {
+              setCustom(true)
+              return
+            }
+            setCustom(false)
+            save(Number(value))
+          }}
+        >
+          {WORKTREE_CLEANUP_PRESETS.map((preset) => (
+            <option value={preset} key={preset}>
+              {t('routerSettings.worktreeCleanupDays', { count: preset })}
+            </option>
+          ))}
+          <option value="custom">{t('routerSettings.worktreeCleanupCustom')}</option>
+        </Select>
+      </div>
     </SettingRow>
   )
 }

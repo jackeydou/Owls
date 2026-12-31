@@ -368,6 +368,16 @@ export class RouterService implements TurnProfiles {
     return this.pool.recovered
   }
 
+  /** Parks finished workers' worktrees past the cleanup setting; the pool also runs it hourly. */
+  sweepWorktrees(now?: number): Promise<string[]> {
+    return this.pool.sweepWorktrees(now)
+  }
+
+  /** Checks a worker's worktree out again when it was parked, before the user opens its folder. */
+  async restoreWorktree(input: WorkerAction): Promise<void> {
+    await this.pool.prepare(this.workerSession(input))
+  }
+
   snapshot(): { routers: Router[]; workers: RouterWorker[] } {
     return {
       routers: [...this.routers.values()].sort(
@@ -1195,15 +1205,19 @@ export class RouterService implements TurnProfiles {
     // A channel takes its threads along; unarchiving brings back only those it took, so a
     // thread the user archived on its own stays archived.
     const previous = router.archivedAt
+    const moved = [router.id]
     if (router.channel)
       for (const thread of this.routers.values()) {
         if (thread.channelId !== router.id || !this.local(thread)) continue
         if (archivedAt ? thread.archivedAt !== null : thread.archivedAt !== previous) continue
         thread.archivedAt = archivedAt
         this.changed(thread)
+        moved.push(thread.id)
       }
     router.archivedAt = archivedAt
     this.changed(router)
+    // Archived work is done for now: its finished workers' folders go, their branches stay.
+    if (archivedAt) void this.pool.parkThreads(moved)
   }
 
   /** The user's own title. Later messages keep it: titles only fill in while empty. */

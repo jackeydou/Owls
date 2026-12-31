@@ -432,6 +432,10 @@ export function fakeWorkspaces(options = {}) {
       calls.push(['release', workspace.branch, force])
       return options.release?.(workspace, force) ?? { worktree: 'removed', branch: 'deleted' }
     },
+    park: async (workspace) => {
+      calls.push(['park', workspace.branch])
+      return options.park?.(workspace) ?? 'parked'
+    },
     prune: async (repo) => {
       calls.push(['prune', repo])
     },

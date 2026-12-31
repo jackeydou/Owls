@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join, relative } from 'node:path'
 import type { z } from 'zod'
@@ -522,9 +522,14 @@ export class OwltoHost {
   removeWorker(input: WorkerAction): void {
     this.requireRouter().removeWorker(input)
   }
-  /** The folder a worker works in: its worktree, or its project or the workspace folder. */
-  workerFolder(input: WorkerAction): string {
-    const sessionId = this.requireRouter().workerSession(input)
+  /**
+   * The folder a worker works in: its worktree, or its project or the workspace folder.
+   * A parked worktree is checked out again first, so the folder is there to open.
+   */
+  async workerFolder(input: WorkerAction): Promise<string> {
+    const router = this.requireRouter()
+    const sessionId = router.workerSession(input)
+    await router.restoreWorktree(input)
     const session = this.snapshot().sessions.find((s) => s.id === sessionId)
     if (!session) throw new OwltoError('request_unavailable', 'This worker no longer exists.')
     return session.cwd
@@ -548,10 +553,14 @@ export class OwltoHost {
     const workspace = this.workspaceFolder()
     const live = new Set(sessions.map((s) => s.id))
     // A removed worker's worktree stays while it has uncommitted changes; once it is gone,
-    // a path in it is looked up at the same place in the project's own checkout.
+    // or while a finished worker's worktree is parked, a path in it is looked up at the
+    // same place in the project's own checkout.
     const former = workers
-      .filter((w) => !live.has(w.sessionId))
-      .flatMap((w) => (w.workspace.kind === 'worktree' ? [w.workspace] : []))
+      .flatMap((w) =>
+        w.workspace.kind === 'worktree' ? [{ live: live.has(w.sessionId), tree: w.workspace }] : []
+      )
+      .filter(({ live, tree }) => !live || !existsSync(tree.path))
+      .map(({ tree }) => tree)
       .sort((a, b) => a.path.localeCompare(b.path))
     const own: PreviewRoot[] = [
       ...projects.map((p) => ({ path: p.path, name: p.name })),
