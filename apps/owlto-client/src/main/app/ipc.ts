@@ -81,9 +81,9 @@ export function electronIpcHandle(
 export function registerDesktopIpc(handle: IpcHandle, host: OwltoHost): void {
   const openIn = new OpenInApps(nodeOpenInPlatform(macAppIcon))
   handle('open-in-apps', () => openIn.list())
-  handle('open-worker-in', (input) => {
+  handle('open-worker-in', async (input) => {
     const { appId, ...worker } = openWorkerInSchema.parse(input)
-    return openIn.open(appId, host.workerFolder(worker))
+    return openIn.open(appId, await host.workerFolder(worker))
   })
   handle('open-file-in', async (input) => {
     const request = openFileInSchema.parse(input)

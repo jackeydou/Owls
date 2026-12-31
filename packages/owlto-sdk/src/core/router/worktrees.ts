@@ -14,6 +14,11 @@ export type WorktreeWorkspace = Extract<WorkerWorkspace, { kind: 'worktree' }>
 /** A project that can give writers their own worktrees: its repository and its place in it. */
 export type WorktreeRepo = { repo: string; subdir: string }
 export type ReleaseResult = { worktree: 'removed' | 'kept'; branch: 'deleted' | 'kept' }
+/**
+ * What parking a finished worker's worktree did: `parked` removed the directory and kept
+ * the branch; `missing` found no directory; `dirty` and `protected` left it in place.
+ */
+export type ParkResult = 'parked' | 'missing' | 'dirty' | 'protected'
 /** The branch a worktree has checked out and where it would be pushed. */
 export type WorkerRemoteBranch = { remoteUrl: string; branch: string; pushed: boolean }
 
@@ -37,6 +42,12 @@ export interface WorkerWorkspaces {
     force: boolean,
     git?: ProjectGitSettings
   ): Promise<ReleaseResult>
+  /**
+   * Removes the directory of a clean worktree and keeps its branch, so `ensure` checks it
+   * out again later. A tree with uncommitted changes, or ignored files that cannot be
+   * rebuilt (such as `.env`), stays.
+   */
+  park(workspace: WorktreeWorkspace): Promise<ParkResult>
   /** Clears registrations of worktrees whose directories are gone. */
   prune(repo: string): Promise<void>
   /**
@@ -65,6 +76,7 @@ export const checkoutOnly: WorkerWorkspaces = {
     throw new Error('Worktrees are not available.')
   },
   release: async () => ({ worktree: 'removed', branch: 'deleted' }),
+  park: async () => 'missing',
   prune: async () => {},
   commitPaths: async () => [],
   remoteBranch: async () => null,
@@ -103,6 +115,11 @@ const isDirectory = (path: string) => {
     return false
   }
 }
+/**
+ * Ignored files a parked worktree must not lose: hand-made env files hold secrets and
+ * settings that a fresh checkout and an install do not bring back.
+ */
+const PROTECTED_IGNORED = /(^|\/)\.env(\.[^/]*)?$/
 const succeeds = (cwd: string, args: string[]) =>
   git(cwd, args).then(
     () => true,
@@ -215,6 +232,26 @@ export class GitWorkspaces implements WorkerWorkspaces {
         return { worktree: 'removed', branch: 'kept' }
       await git(repo, ['branch', '-D', branch])
       return { worktree: 'removed', branch: 'deleted' }
+    })
+  }
+
+  park(workspace: WorktreeWorkspace): Promise<ParkResult> {
+    return this.serial(workspace.repo, async () => {
+      const { repo, path } = workspace
+      if (!existsSync(join(path, '.git'))) return 'missing'
+      if (await git(path, ['status', '--porcelain', '--untracked-files=all'])) return 'dirty'
+      // Ignored directories are listed once, without their contents, so this stays cheap.
+      const ignored = await git(path, [
+        'ls-files',
+        '--others',
+        '--ignored',
+        '--exclude-standard',
+        '--directory'
+      ])
+      if (ignored.split('\n').some((entry) => PROTECTED_IGNORED.test(entry))) return 'protected'
+      // Without --force git refuses a tree that changed since the check above.
+      await git(repo, ['worktree', 'remove', path])
+      return 'parked'
     })
   }
 

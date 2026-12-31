@@ -38,6 +38,11 @@ export const owltoModelSchema = z.object({
 })
 /** A Router model name; null runs the agent's own default. */
 export const routerModelSchema = z.string().trim().min(1).max(200).nullable()
+/** Ready-made choices for how long a finished worker keeps its worktree; any other day count is custom. */
+export const WORKTREE_CLEANUP_PRESETS = [3, 7, 15] as const
+export const DEFAULT_WORKTREE_CLEANUP_DAYS = 7
+export const WORKTREE_CLEANUP_MAX_DAYS = 365
+export const worktreeCleanupDaysSchema = z.number().int().min(1).max(WORKTREE_CLEANUP_MAX_DAYS)
 export const routerSettingsSchema = z.object({
   /**
    * The agent a new thread's Router starts on: the one picked for the last new thread.
@@ -49,6 +54,13 @@ export const routerSettingsSchema = z.object({
   owlto: owltoModelSchema.nullable(),
   /** Workers that can write run in their own git worktree when the project is a repository. */
   worktrees: z.boolean(),
+  /**
+   * Days a finished worker's clean worktree stays on disk before its folder is removed;
+   * the branch stays, so the worker can go on. Added later, so older rows get the default.
+   */
+  worktreeCleanupDays: worktreeCleanupDaysSchema
+    .catch(DEFAULT_WORKTREE_CLEANUP_DAYS)
+    .default(DEFAULT_WORKTREE_CLEANUP_DAYS),
   /**
    * The user's own Router instructions; null uses the defaults. Added later, so
    * older rows get the defaults.
@@ -70,6 +82,7 @@ export const defaultRouterSettings: RouterSettings = {
   model: null,
   owlto: null,
   worktrees: true,
+  worktreeCleanupDays: DEFAULT_WORKTREE_CLEANUP_DAYS,
   instructions: null
 }
 
