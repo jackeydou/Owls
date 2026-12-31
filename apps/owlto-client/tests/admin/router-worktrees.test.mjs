@@ -153,7 +153,7 @@ test('releasing a worktree removes clean work, keeps branches with commits and d
   assert.doesNotMatch(branches(), /w_clean|w_merged|w_dirty/)
 })
 
-test('parking removes a clean worktree folder, keeps its branch, and leaves dirty or .env trees', async (t) => {
+test('parking removes a clean worktree folder with its ignored files, keeps its branch, and leaves dirty trees', async (t) => {
   const { repo, workspaces } = tempRepo(t)
   const top = await workspaces.inspect(repo)
   const ready = async (id) => {
@@ -167,6 +167,7 @@ test('parking removes a clean worktree folder, keeps its branch, and leaves dirt
   commitIn(clean.path, 'work.txt', 'done\n')
   mkdirSync(join(clean.path, 'node_modules', 'dep'), { recursive: true })
   writeFileSync(join(clean.path, 'node_modules', 'dep', 'index.js'), 'rebuilt by install\n')
+  writeFileSync(join(clean.path, '.env'), 'TOKEN=x\n')
   assert.equal(await workspaces.park(clean), 'parked')
   assert.equal(existsSync(clean.path), false)
   assert.match(gitIn(repo, 'branch', '--list', 'owlto/*'), /owlto\/w_park/, 'branch kept')
@@ -178,11 +179,6 @@ test('parking removes a clean worktree folder, keeps its branch, and leaves dirt
   writeFileSync(join(dirty.path, 'draft.txt'), 'not committed\n')
   assert.equal(await workspaces.park(dirty), 'dirty')
   assert.ok(existsSync(join(dirty.path, 'draft.txt')))
-
-  const secrets = await ready('w_env')
-  writeFileSync(join(secrets.path, '.env'), 'TOKEN=x\n')
-  assert.equal(await workspaces.park(secrets), 'protected')
-  assert.ok(existsSync(join(secrets.path, '.env')))
 })
 
 test('a default-branch worktree starts from the fetched remote branch', async (t) => {

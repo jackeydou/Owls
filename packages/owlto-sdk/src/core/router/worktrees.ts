@@ -16,9 +16,9 @@ export type WorktreeRepo = { repo: string; subdir: string }
 export type ReleaseResult = { worktree: 'removed' | 'kept'; branch: 'deleted' | 'kept' }
 /**
  * What parking a finished worker's worktree did: `parked` removed the directory and kept
- * the branch; `missing` found no directory; `dirty` and `protected` left it in place.
+ * the branch; `missing` found no directory; `dirty` left it in place.
  */
-export type ParkResult = 'parked' | 'missing' | 'dirty' | 'protected'
+export type ParkResult = 'parked' | 'missing' | 'dirty'
 /** The branch a worktree has checked out and where it would be pushed. */
 export type WorkerRemoteBranch = { remoteUrl: string; branch: string; pushed: boolean }
 
@@ -44,8 +44,7 @@ export interface WorkerWorkspaces {
   ): Promise<ReleaseResult>
   /**
    * Removes the directory of a clean worktree and keeps its branch, so `ensure` checks it
-   * out again later. A tree with uncommitted changes, or ignored files that cannot be
-   * rebuilt (such as `.env`), stays.
+   * out again later. Ignored files go with it; a tree with uncommitted changes stays.
    */
   park(workspace: WorktreeWorkspace): Promise<ParkResult>
   /** Clears registrations of worktrees whose directories are gone. */
@@ -115,11 +114,6 @@ const isDirectory = (path: string) => {
     return false
   }
 }
-/**
- * Ignored files a parked worktree must not lose: hand-made env files hold secrets and
- * settings that a fresh checkout and an install do not bring back.
- */
-const PROTECTED_IGNORED = /(^|\/)\.env(\.[^/]*)?$/
 const succeeds = (cwd: string, args: string[]) =>
   git(cwd, args).then(
     () => true,
@@ -240,15 +234,6 @@ export class GitWorkspaces implements WorkerWorkspaces {
       const { repo, path } = workspace
       if (!existsSync(join(path, '.git'))) return 'missing'
       if (await git(path, ['status', '--porcelain', '--untracked-files=all'])) return 'dirty'
-      // Ignored directories are listed once, without their contents, so this stays cheap.
-      const ignored = await git(path, [
-        'ls-files',
-        '--others',
-        '--ignored',
-        '--exclude-standard',
-        '--directory'
-      ])
-      if (ignored.split('\n').some((entry) => PROTECTED_IGNORED.test(entry))) return 'protected'
       // Without --force git refuses a tree that changed since the check above.
       await git(repo, ['worktree', 'remove', path])
       return 'parked'
