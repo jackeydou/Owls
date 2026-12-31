@@ -1,0 +1,1 @@
+- Workers: finished workers' worktree folders are cleaned up after 7 days by default (3, 7, 15 days or custom in Settings → Agents → Workspace) or when their thread is archived; branches stay, so the worker can go on. (#444)
