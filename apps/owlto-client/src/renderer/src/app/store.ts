@@ -9,6 +9,7 @@ import type {
   CodexConnection,
   Failure,
   FolderTarget,
+  MapInput,
   NotesView,
   Project,
   Reply,
@@ -229,6 +230,8 @@ type State = {
   saveRightTabs(rightTabs: RightTabs): void
   /** Lays out the Notes page as tiles or as rows, and remembers it. */
   setNotesView(view: NotesView): void
+  /** Persists how the map reads the wheel. */
+  setMapInput(mode: MapInput): void
   /** Persists the devices the merged thread list and the map show: null for all. */
   setThreadDevices(deviceIds: string[] | null): void
   /** Folds or opens one device's group in the channel list. */
@@ -699,6 +702,9 @@ export const useAppStore = create<State>((set, get) => {
     },
     setNotesView: (notesView) => {
       if (get().settings.layout.notesView !== notesView) updateLayout({ notesView })
+    },
+    setMapInput: (mapInput) => {
+      if (get().settings.layout.mapInput !== mapInput) updateLayout({ mapInput })
     },
     setThreadDevices: (deviceIds) => {
       const threadDevices = deviceIds?.length ? [...new Set(deviceIds)].sort() : null

@@ -1,0 +1,1 @@
+- Worker artifacts: preview artifacts show in a card on hover and open large on click, replacing the Open preview button. (#442)
