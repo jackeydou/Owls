@@ -15,9 +15,13 @@ development history is intentionally not carried forward.
 
 ### Highlights
 
-- Right sidebar: with many tabs open, the last tab stays clear of the + button so it can still be closed.
+- Overview: send from the map's message box to General, a channel, or a new thread in a project, and right-click a stuck worker to mark it resolved.
 
 ### Changes
+
+- Overview: the message box sends to General, a channel, or a new thread in a project (Send to menu), and right-clicking a blocked, undecided or failed worker marks it resolved. A Trackpad / Mouse switch in the top bar picks how the wheel moves the map. (#441)
+
+- Worker artifacts: preview artifacts show in a card on hover and open large on click, replacing the Open preview button. (#442)
 
 ### Fixes
 
