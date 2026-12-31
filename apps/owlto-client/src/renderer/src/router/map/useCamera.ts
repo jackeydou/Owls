@@ -1,3 +1,4 @@
+import type { MapInput } from '@owlto/sdk/shared/app'
 import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
 
 export type Bounds = { x0: number; y0: number; x1: number; y1: number }
@@ -11,13 +12,19 @@ const INSET = { top: 64, bottom: 92 }
 
 /**
  * Pans and zooms by writing `transform` directly, so moving the canvas never
- * re-renders a node. Nothing here is persisted.
+ * re-renders a node. Nothing here is persisted. With a trackpad, scrolling pans and a
+ * pinch zooms; with a mouse, the wheel zooms at the pointer and Shift-wheel pans sideways.
+ * Dragging the background pans in both.
  */
 export function useCamera(
   stage: RefObject<HTMLDivElement | null>,
   world: RefObject<HTMLDivElement | null>,
-  zoomLabel: RefObject<HTMLElement | null>
+  zoomLabel: RefObject<HTMLElement | null>,
+  input: MapInput
 ) {
+  // The wheel handler reads the latest mode without rebinding its listeners.
+  const mode = useRef(input)
+  mode.current = input
   const view = useRef({ k: 1, x: 0, y: 0 })
   const touched = useRef(false)
   const bounds = useRef<Bounds | null>(null)
@@ -75,9 +82,18 @@ export function useCamera(
     const wheel = (event: WheelEvent) => {
       event.preventDefault()
       const box = el.getBoundingClientRect()
-      if (event.ctrlKey || event.metaKey)
-        zoomAt(event.clientX - box.left, event.clientY - box.top, Math.exp(-event.deltaY * 0.01))
-      else panBy(-event.deltaX, -event.deltaY)
+      const x = event.clientX - box.left
+      const y = event.clientY - box.top
+      // A pinch arrives as a wheel with Ctrl held, whatever the mode.
+      if (event.ctrlKey || event.metaKey) zoomAt(x, y, Math.exp(-event.deltaY * 0.01))
+      else if (mode.current === 'trackpad') panBy(-event.deltaX, -event.deltaY)
+      else if (event.shiftKey) panBy(-(event.deltaX || event.deltaY), 0)
+      else {
+        // A line-mode wheel counts notches; a pixel-mode one about 100 per notch.
+        const delta =
+          event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 33 : event.deltaY
+        zoomAt(x, y, Math.exp(-delta * 0.002))
+      }
     }
     let drag: { x: number; y: number } | null = null
     const down = (event: PointerEvent) => {
