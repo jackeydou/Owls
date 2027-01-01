@@ -50,7 +50,9 @@ const local: Backend = {
   deleteChannel: async (routerId) => {
     const reply = await window.owlto.deleteThread(routerId)
     return reply.ok ? { ok: true, value: undefined } : reply
-  }
+  },
+  goals: (input) => window.owlto.goals.list(input.channelId),
+  goalAct: (input) => window.owlto.goals.act(input)
 }
 
 function remote(deviceId: string): Backend {
@@ -80,7 +82,9 @@ function remote(deviceId: string): Backend {
     peerAsks: call('peerAsks'),
     createChannel: call('createChannel'),
     updateChannel: call('updateChannel'),
-    deleteChannel: call('deleteChannel')
+    deleteChannel: call('deleteChannel'),
+    goals: call('goals'),
+    goalAct: call('goalAct')
   }
 }
 

@@ -206,7 +206,10 @@ export function createOwltoCore(platform: CorePlatform) {
   }
   const memoryChanged = () => platform.send('owlto:memory-changed')
   const automationsChanged = () => platform.send('owlto:automations-changed')
-  const goalsChanged = (channelId: string) => platform.send('owlto:goals-changed', channelId)
+  const goalsChanged = (channelId: string) => {
+    platform.send('owlto:goals-changed', channelId)
+    remote?.observe({ type: 'goals', channelId })
+  }
   const cardsChanged = () => platform.send('owlto:cards-changed')
 
   mkdirSync(platform.dataRoot, { recursive: true })
@@ -522,13 +525,17 @@ export function createOwltoCore(platform: CorePlatform) {
     deviceId: store.deviceId,
     appVersion: platform.appVersion,
     relayUrl: platform.relayUrl,
-    api: remoteHostApi(host, {
-      resolveAsk: (input) => {
-        if (!peers) throw new OwltoError('request_unavailable')
-        peers.resolveAsk(input)
+    api: remoteHostApi(
+      host,
+      {
+        resolveAsk: (input) => {
+          if (!peers) throw new OwltoError('request_unavailable')
+          peers.resolveAsk(input)
+        },
+        recentAsks: () => peers?.recentAsks() ?? []
       },
-      recentAsks: () => peers?.recentAsks() ?? []
-    }),
+      () => store.settings().features.goals
+    ),
     accessEnabled: () => store.settings().remoteAccess,
     saveAccess: (enabled) =>
       host.saveSettings({ ...host.snapshot().settings, remoteAccess: enabled }),

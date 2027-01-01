@@ -286,6 +286,8 @@ enum HostEvent {
   case sessionRemoved(String)
   /// The Mac switched between one conversation and separate threads.
   case conversationMode(singleThread: Bool)
+  /// A channel's goals changed; the phone reads them again if it shows them.
+  case goals(channelId: String)
   case other
 
   static func decode(_ data: Data) -> HostEvent {
@@ -297,6 +299,7 @@ enum HostEvent {
     struct SessionEvent: Decodable { let session: Session }
     struct Removed: Decodable { let sessionId: String }
     struct Mode: Decodable { let singleThread: Bool }
+    struct Goals: Decodable { let channelId: String }
     let decoder = JSONDecoder()
     guard let type = try? decoder.decode(Envelope.self, from: data).type else { return .other }
     switch type {
@@ -307,6 +310,7 @@ enum HostEvent {
     case "session": return (try? decoder.decode(SessionEvent.self, from: data)).map { .session($0.session) } ?? .other
     case "removed": return (try? decoder.decode(Removed.self, from: data)).map { .sessionRemoved($0.sessionId) } ?? .other
     case "conversation-mode": return (try? decoder.decode(Mode.self, from: data)).map { .conversationMode(singleThread: $0.singleThread) } ?? .other
+    case "goals": return (try? decoder.decode(Goals.self, from: data)).map { .goals(channelId: $0.channelId) } ?? .other
     default: return .other
     }
   }

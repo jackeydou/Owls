@@ -102,6 +102,10 @@ default).
   opens its menu: rename and new names are typed in the pill (`updateChannel`,
   `createChannel` with the Mac's greeting), Instructions opens a sheet, Archive takes the
   threads along, Delete asks first (`deleteChannel`, refused for any other thread).
+  A channel with open goals (`Model/Goals.swift`, `docs/CHANNEL_GOALS.md`) shows the Goals
+  bar under the row (`UI/GoalsView.swift`); its sheet starts drafts, finishes the user's
+  tasks, and answers the agent's proposals through `goalAct`. `HostStore.goals` holds the
+  channels the user opened, read with `goals` and again on the Mac's `goals` event.
 
 ## Resizable layout (iPhone Duo, iPad)
 
@@ -175,7 +179,7 @@ per Mac, each with its own `--port` and `--data`, a `--name`, and a `--peer <dev
 other Mac (the device id is printed at start); each host seeds asks with its peers. Pair
 the phone with all of them at once with comma-separated `-OwltoDevPairAddress` and
 `-OwltoDevPairCode` values. `--single-thread` runs the host in single-thread mode: new
-messages go to an inbox, and a seeded `#design` channel holds one thread; the channel
+messages go to an inbox, and a seeded `#design` channel holds one thread and two goals; the channel
 methods answer only once the remote protocol carries them. Debug builds accept launch
 arguments for driving the app without taps (see `Owlto/App/DevLaunch.swift`), and
 the UI flow test runs against a freshly started dev host:

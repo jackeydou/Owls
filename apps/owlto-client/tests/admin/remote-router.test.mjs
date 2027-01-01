@@ -135,7 +135,9 @@ function hostApi(calls) {
     previewFile: record('previewFile', { kind: 'missing' }),
     createChannel: record('createChannel', { id: 'channel' }),
     updateChannel: record('updateChannel', { id: 'channel' }),
-    deleteChannel: record('deleteChannel', undefined)
+    deleteChannel: record('deleteChannel', undefined),
+    goals: record('goals', []),
+    goalAct: record('goalAct', null)
   }
 }
 
@@ -309,6 +311,26 @@ test('host events reach the client, with streaming session updates coalesced', a
     ]
   )
   assert.ok(laptop.events.every((e) => e.deviceId === remote.deviceId))
+})
+
+test('a paired device reads and acts on channel goals, and hears when they change', async (t) => {
+  const { host, laptop, remote } = await paired(t)
+  assert.deepEqual(await laptop.service.call(remote.deviceId, 'goals', { channelId: 'c1' }), [])
+  await laptop.service.call(remote.deviceId, 'goalAct', { kind: 'start', goalId: 'g1' })
+  // The host checks actions with the same schema its own window uses.
+  await assert.rejects(
+    laptop.service.call(remote.deviceId, 'goalAct', { kind: 'launch', goalId: 'g1' })
+  )
+  assert.deepEqual(
+    host.calls.map((c) => [c.name, c.input]),
+    [
+      ['goals', { channelId: 'c1' }],
+      ['goalAct', { kind: 'start', goalId: 'g1' }]
+    ]
+  )
+  host.service.observe({ type: 'goals', channelId: 'c1' })
+  await until(() => laptop.events.length >= 1)
+  assert.deepEqual(laptop.events[0].event, { type: 'goals', channelId: 'c1' })
 })
 
 test('pairing rejects disabled access, unknown hosts, and closes after five wrong codes', async (t) => {

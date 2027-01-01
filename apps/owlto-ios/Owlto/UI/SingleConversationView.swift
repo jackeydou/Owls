@@ -150,6 +150,11 @@ struct SingleConversationView: View {
     .onDisappear {
       for router in threads { hub.closeThread(hostId, router.id) }
     }
+    // A channel's goals, read again when the channel changes or the Mac's snapshot is in.
+    .task(id: [channelId ?? "", store?.loaded == true ? "loaded" : "waiting"]) {
+      guard let channelId, store?.loaded == true else { return }
+      await hub.loadGoals(hostId, channelId)
+    }
     // A channel archived or deleted, here or on the Mac, leaves for the main conversation.
     .onChange(of: channel?.id) { before, now in
       if before != nil && now == nil { pick(nil) }
@@ -170,6 +175,9 @@ struct SingleConversationView: View {
       }
       if let store {
         ChannelStrip(store: store, selected: channelId, pick: pick, onError: { error = describe($0) })
+      }
+      if let channelId {
+        GoalsBar(hostId: hostId, channelId: channelId)
       }
     }
     .padding(.horizontal, 16)
