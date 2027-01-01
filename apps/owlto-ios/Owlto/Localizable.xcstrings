@@ -133,6 +133,16 @@
         }
       }
     },
+    "%lld need you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项需要你"
+          }
+        }
+      }
+    },
     "%lld owls at work": {
       "localizations": {
         "zh-Hans": {
@@ -209,6 +219,16 @@
     "ABCD-EFGH": {
       "shouldTranslate": false
     },
+    "Add": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入"
+          }
+        }
+      }
+    },
     "Add a Mac": {
       "localizations": {
         "zh-Hans": {
@@ -225,6 +245,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "加上 src=\"page.html\"，指向这条笔记文件夹里的文件。"
+          }
+        }
+      }
+    },
+    "After %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 之后"
           }
         }
       }
@@ -579,6 +609,16 @@
         }
       }
     },
+    "Complete": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
     "Connect": {
       "localizations": {
         "zh-Hans": {
@@ -779,6 +819,16 @@
         }
       }
     },
+    "Criteria": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成标准"
+          }
+        }
+      }
+    },
     "Dark": {
       "localizations": {
         "zh-Hans": {
@@ -839,12 +889,52 @@
         }
       }
     },
+    "Delete %@?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除「%@」？"
+          }
+        }
+      }
+    },
     "Delete channel": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "删除频道"
+          }
+        }
+      }
+    },
+    "Delete goal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除目标"
+          }
+        }
+      }
+    },
+    "Delete task": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除任务"
+          }
+        }
+      }
+    },
+    "Delete this goal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除这个目标"
           }
         }
       }
@@ -935,6 +1025,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在从 iCloud 下载…"
+          }
+        }
+      }
+    },
+    "Draft": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿"
           }
         }
       }
@@ -1129,6 +1229,16 @@
         }
       }
     },
+    "Goals": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标"
+          }
+        }
+      }
+    },
     "HTML page": {
       "localizations": {
         "zh-Hans": {
@@ -1309,6 +1419,16 @@
         }
       }
     },
+    "Keep": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留"
+          }
+        }
+      }
+    },
     "Keep the QR code open on your Mac.": {
       "localizations": {
         "zh-Hans": {
@@ -1450,6 +1570,16 @@
         }
       }
     },
+    "More for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的更多操作"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "zh-Hans": {
@@ -1476,6 +1606,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "需要你处理"
+          }
+        }
+      }
+    },
+    "Needs your answer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要你回答"
           }
         }
       }
@@ -1510,6 +1650,16 @@
         }
       }
     },
+    "New task": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新任务"
+          }
+        }
+      }
+    },
     "New thread": {
       "localizations": {
         "zh-Hans": {
@@ -1536,6 +1686,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "接下来"
+          }
+        }
+      }
+    },
+    "No": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不要"
           }
         }
       }
@@ -1984,6 +2144,26 @@
         }
       }
     },
+    "Pause": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停"
+          }
+        }
+      }
+    },
     "Permissions": {
       "localizations": {
         "zh-Hans": {
@@ -2274,6 +2454,16 @@
         }
       }
     },
+    "Resume": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
     "Retry": {
       "localizations": {
         "zh-Hans": {
@@ -2494,6 +2684,16 @@
         }
       }
     },
+    "Show or hide %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开或收起 %@"
+          }
+        }
+      }
+    },
     "Show the Router on": {
       "localizations": {
         "zh-Hans": {
@@ -2544,12 +2744,32 @@
         }
       }
     },
+    "Skipped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过"
+          }
+        }
+      }
+    },
     "Standard": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "标准"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始"
           }
         }
       }
@@ -2660,6 +2880,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟随系统"
+          }
+        }
+      }
+    },
+    "Tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务"
           }
         }
       }

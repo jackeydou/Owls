@@ -40,6 +40,17 @@ Saved goals stay.
 - Right sidebar open: a floating card at the top right. Its collapse button folds it into a
   top-bar button showing the goal count and the number waiting on the user.
 
+## Paired devices
+
+The remote methods `goals` (a channel's goals; empty while the switch is off) and `goalAct`
+(the same actions as the panel) carry goals to paired devices, and a `goals` event with the
+channel id tells them to read again (`shared/remote.ts`, `core/remote/host-api.ts`).
+
+- iPhone: a channel with open goals shows a Goals bar under its channel row
+  (`apps/owlto-ios/Owlto/UI/GoalsView.swift`), with the open-goal count and the asks that
+  wait on the user. It opens a sheet with the goal list: Start on a draft, Done on the
+  user's own tasks, the agent's proposals, and Pause, Resume, Complete, and Delete.
+
 ## Not yet
 
-Per-goal budget, goals on another Mac's channels, iOS, PR/CI signals.
+Per-goal budget, goals on another Mac's channels in the Mac window, PR/CI signals.

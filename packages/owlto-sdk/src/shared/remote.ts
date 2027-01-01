@@ -4,6 +4,7 @@ import { deviceIdSchema, respondSchema } from './app.js'
 import { ATTACHMENT_MAX_BYTES, type Attachment, stageAttachmentSchema } from './attachments.js'
 import type { FilePreviewResult } from './file-preview.js'
 import { fileRefsCheckSchema, fileTargetSchema } from './file-preview.js'
+import { type Goal, goalActionSchema, goalListSchema } from './goals.js'
 import {
   type PeerAskSummary,
   type PeerLink,
@@ -409,7 +410,13 @@ export const remoteMethodSchemas = {
   createChannel: createChannelSchema,
   updateChannel: updateChannelSchema,
   /** Deletes a channel and its threads; any other thread is refused. */
-  deleteChannel: z.string().uuid()
+  deleteChannel: z.string().uuid(),
+  /**
+   * A channel's goals, added with the phone's goals: an older host answers them as unknown
+   * methods. Empty while the host has Settings → Features → Goals off.
+   */
+  goals: goalListSchema,
+  goalAct: goalActionSchema
 } as const
 export type RemoteMethod = keyof typeof remoteMethodSchemas
 export const remoteMethodSchema = z.enum(
@@ -440,6 +447,8 @@ export type RemoteResults = {
   createChannel: Router
   updateChannel: Router
   deleteChannel: void
+  goals: Goal[]
+  goalAct: Goal | null
 }
 export type RemoteSendResult = { queued: true } | undefined | void
 

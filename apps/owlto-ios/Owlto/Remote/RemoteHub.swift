@@ -500,6 +500,9 @@ final class RemoteHub {
         Task { @MainActor in
           guard let self, let store = self.stores[deviceId] else { return }
           if store.touchesAsks(event) { self.reloadAsksSoon(deviceId) }
+          if case .goals(let channelId) = event, store.goals[channelId] != nil {
+            Task { await self.loadGoals(deviceId, channelId) }
+          }
           store.apply(event)
         }
       },
@@ -544,6 +547,10 @@ final class RemoteHub {
       let snapshot = try JSONDecoder().decode(RpcValue<HostSnapshot>.self, from: raw).v
       stores[deviceId]?.load(snapshot)
       await loadAsks(deviceId)
+      // Goals may have moved while the phone was away.
+      for channelId in (stores[deviceId]?.goals.keys).map(Array.init) ?? [] {
+        await loadGoals(deviceId, channelId)
+      }
       for routerId in openThreads[deviceId] ?? [] {
         try? await openThread(deviceId, routerId)
       }
@@ -561,6 +568,20 @@ extension RemoteHub {
   func loadAsks(_ deviceId: String) async {
     guard let asks: [PeerAskSummary] = try? await request(deviceId, "peerAsks") else { return }
     stores[deviceId]?.setAsks(asks)
+  }
+
+  /// Loads one channel's goals. A Mac that predates goals answers `goals` as an unknown
+  /// method and shows none; a failed reload keeps what was last known.
+  func loadGoals(_ deviceId: String, _ channelId: String) async {
+    guard let goals: [Goal] = try? await request(deviceId, "goals", ["channelId": channelId]) else { return }
+    stores[deviceId]?.setGoals(channelId, goals)
+  }
+
+  /// Runs a goal action on its Mac and reads the channel's goals again, so the sheet shows
+  /// the outcome even before the Mac's change event arrives.
+  func actOnGoal(_ deviceId: String, _ goal: Goal, _ action: GoalAction) async throws {
+    try await perform(deviceId, "goalAct", action.params(goal.id))
+    await loadGoals(deviceId, goal.channelId)
   }
 
   /// Learns the names of Macs the phone is not paired with, which asks name only by id:

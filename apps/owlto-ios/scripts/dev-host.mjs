@@ -19,7 +19,7 @@
  * as a device it can pair.
  *
  * --single-thread runs the host in single-thread mode: an inbox that new messages go to, and
- * a #design channel with one thread.
+ * a #design channel with one thread and two goals (one running, one draft).
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -514,6 +514,108 @@ function seedSingleThread() {
     [item('user', 'Dock 间距再紧一点'), item('assistant', '好的，改成 8pt。')],
     false
   )
+  seedGoals(design, inside)
+}
+
+/** Channel goals by id, as `GoalService` keeps them; seeded in #design with --single-thread. */
+const goals = new Map()
+function goalTask(id, title, fields = {}) {
+  return {
+    id,
+    title,
+    assignee: 'agent',
+    state: 'todo',
+    dependsOn: [],
+    workerId: null,
+    proposal: null,
+    ...fields
+  }
+}
+function seedGoals(channel, thread) {
+  const base = { channelId: channel.id, threadId: thread.id, question: null, deleteProposed: false }
+  const at = minutesAgo(20)
+  goals.set('g1', {
+    ...base,
+    id: 'g1',
+    title: '把 Dock 改成更紧凑的布局',
+    criteria: [
+      { text: 'iPhone 和 iPad 上间距一致', met: true },
+      { text: '截图给你确认过', met: false }
+    ],
+    status: 'active',
+    question: '要不要把图标也缩小到 20pt？',
+    nextCheckAt: now(),
+    tasks: [
+      goalTask('t1', '量出现在的间距', { state: 'done' }),
+      goalTask('t2', '改成 8pt 并提交 PR', { state: 'running', dependsOn: ['t1'] }),
+      goalTask('t3', '在真机上看一眼', { assignee: 'user', dependsOn: ['t2'] }),
+      goalTask('t4', '补一张暗色截图', { proposal: 'add' })
+    ],
+    createdAt: at,
+    updatedAt: at,
+    doneAt: null
+  })
+  goals.set('g2', {
+    ...base,
+    id: 'g2',
+    title: '整理设计稿里的颜色',
+    criteria: [{ text: '所有颜色都来自 Theme', met: false }],
+    status: 'draft',
+    nextCheckAt: null,
+    tasks: [
+      goalTask('t1', '列出设计稿里的颜色'),
+      goalTask('t2', '对照 Theme.swift 找出不一致的', { dependsOn: ['t1'] })
+    ],
+    createdAt: minutesAgo(10),
+    updatedAt: minutesAgo(10),
+    doneAt: null
+  })
+}
+/** The user's goal actions, much simplified from `GoalService.act`. */
+function actOnGoal(action) {
+  const goal = goals.get(action.goalId)
+  if (!goal) throw new Error('That goal is gone.')
+  const task = action.taskId ? goal.tasks.find((t) => t.id === action.taskId) : null
+  switch (action.kind) {
+    case 'start':
+    case 'resume':
+    case 'reopen':
+      goal.status = 'active'
+      goal.doneAt = null
+      break
+    case 'pause':
+      goal.status = 'paused'
+      break
+    case 'complete':
+      goal.status = 'done'
+      goal.doneAt = now()
+      break
+    case 'remove':
+      goals.delete(goal.id)
+      emit({ type: 'goals', channelId: goal.channelId })
+      return null
+    case 'task-done':
+      if (task) task.state = 'done'
+      break
+    case 'proposal':
+      if (!task) {
+        goal.deleteProposed = false
+        if (action.accept) {
+          goals.delete(goal.id)
+          emit({ type: 'goals', channelId: goal.channelId })
+          return null
+        }
+      } else if (task.proposal === 'add') {
+        if (action.accept) task.proposal = null
+        else goal.tasks = goal.tasks.filter((t) => t.id !== task.id)
+      } else if (action.accept) {
+        goal.tasks = goal.tasks.filter((t) => t.id !== task.id)
+      } else task.proposal = null
+      break
+  }
+  goal.updatedAt = now()
+  emit({ type: 'goals', channelId: goal.channelId })
+  return goal
 }
 function removeThread(router) {
   const workerIds = [...workers.values()].filter((w) => w.routerId === router.id).map((w) => w.id)
@@ -674,6 +776,8 @@ const api = {
     for (const router of members) removeThread(router)
     removeThread(channel)
   },
+  goals: ({ channelId }) => [...goals.values()].filter((goal) => goal.channelId === channelId),
+  goalAct: (action) => actOnGoal(action),
   resolvePeerAsk: ({ askId, allow }) => {
     const ask = asks.get(askId)
     if (!ask || ask.direction !== 'in' || ask.status !== 'approval')

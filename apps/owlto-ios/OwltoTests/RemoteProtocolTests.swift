@@ -109,6 +109,34 @@ final class RemoteParsingTests: XCTestCase {
   }
 
   @MainActor
+  func testGoalsDecodeAndCountAsksForTheUser() throws {
+    guard case .goals(let channelId) = HostEvent.decode(Data(#"{"type":"goals","channelId":"c1"}"#.utf8)) else {
+      return XCTFail("goals event")
+    }
+    XCTAssertEqual(channelId, "c1")
+    // A goal as `goalSchema` on the Mac writes it, with a field and a state the phone does not know.
+    let json = #"[{"id":"g1","channelId":"c1","threadId":"r1","title":"Ship it","criteria":[{"text":"Tests pass","met":true}],"status":"active","question":"Which branch?","deleteProposed":false,"nextCheckAt":null,"tasks":[{"id":"t1","title":"Build","assignee":"agent","state":"done","dependsOn":[],"workerId":null,"proposal":null},{"id":"t2","title":"Try it","assignee":"user","state":"todo","dependsOn":["t1"],"workerId":null,"proposal":null},{"id":"t3","title":"Screenshot","assignee":"agent","state":"todo","dependsOn":[],"workerId":null,"proposal":"add"},{"id":"t4","title":"Later","assignee":"agent","state":"blocked","dependsOn":[],"workerId":null,"proposal":null}],"budget":3,"createdAt":"2026-12-30T00:00:00.000Z","updatedAt":"2026-12-30T00:00:00.000Z","doneAt":null},{"id":"g2","channelId":"c1","threadId":"r1","title":"Old","criteria":[],"status":"done","question":null,"deleteProposed":false,"nextCheckAt":null,"tasks":[],"createdAt":"2026-12-29T00:00:00.000Z","updatedAt":"2026-12-29T00:00:00.000Z","doneAt":"2026-12-29T01:00:00.000Z"}]"#
+    let goals = try JSONDecoder().decode([Goal].self, from: Data(json.utf8))
+    let goal = goals[0]
+    XCTAssertEqual(goal.tasks[3].state, .unknown)
+    XCTAssertEqual(goal.tasks[1].number, "2")
+    XCTAssertTrue(goal.tasks[1].isUserTodo)
+    XCTAssertEqual(goal.progress.done, 1)
+    XCTAssertEqual(goal.progress.total, 3)
+    // The user's task, the proposal, and the question.
+    XCTAssertEqual(goal.needsUser, 3)
+    XCTAssertTrue(goal.allCriteriaMet)
+    let store = HostStore(deviceId: "m1")
+    store.setGoals("c1", goals)
+    XCTAssertEqual(store.openGoals("c1").map(\.id), ["g1"])
+    store.apply(.threadRemoved(routerId: "c1", workerIds: []))
+    XCTAssertNil(store.goals["c1"])
+    let params = GoalAction.proposal(taskId: nil, accept: true).params("g1")
+    XCTAssertTrue(params["taskId"] is NSNull)
+    XCTAssertEqual(GoalAction.taskDone("t2").params("g1")["kind"] as? String, "task-done")
+  }
+
+  @MainActor
   func testConversationModeAndInboxDecode() throws {
     guard case .conversationMode(let single) = HostEvent.decode(Data(#"{"type":"conversation-mode","singleThread":true}"#.utf8)) else {
       return XCTFail("conversation-mode event")

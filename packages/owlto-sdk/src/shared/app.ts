@@ -934,6 +934,11 @@ export type AppEvent =
   | { type: 'conversation-mode'; singleThread: boolean; hideThreads?: boolean }
   /** The device's assistant got a new name or avatar, or the device a new name. */
   | { type: 'assistant'; assistant: AssistantIdentity }
+  /**
+   * A channel's goals changed. Sent to paired devices, which read them again with `goals`;
+   * this device's own window hears `owlto:goals-changed` instead.
+   */
+  | { type: 'goals'; channelId: string }
 /** A worker a notification points at; `routerId` is null for a session that is not a worker. */
 export type OpenWorkerTarget = {
   sessionId: string
