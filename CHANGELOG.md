@@ -11,6 +11,20 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.3100
+
+### Highlights
+
+- Stable release with everything since 2026.12.2800: Skills & MCP for every coding agent, Owlto Workflow (off by default), channel goals the agent drafts and follows up, browser-style right sidebar tabs, a Send to menu on the Overview map, artifact hover previews, and automatic cleanup of finished workers' worktrees.
+
+### Changes
+
+- Workers: finished workers' worktree folders are cleaned up after 7 days by default (3, 7, 15 days or custom in Settings → Agents → Workspace) or when their thread is archived; branches stay, so the worker can go on. (#444)
+
+### Fixes
+
+- Usage: opening or refreshing the panel shows Antigravity quota in aligned columns, and hovering never starts the CLI. (#443)
+
 ## 2026.12.3000-beta.2
 
 ### Highlights
