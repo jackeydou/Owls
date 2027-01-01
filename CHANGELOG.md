@@ -21,6 +21,8 @@ development history is intentionally not carried forward.
 
 - Workers: finished workers' worktree folders are cleaned up after 7 days by default (3, 7, 15 days or custom in Settings → Agents → Workspace) or when their thread is archived; branches stay, so the worker can go on. (#444)
 
+- iPhone: a channel's goals show in a Goals bar under the channel row; its sheet starts drafts, finishes your tasks, answers the agent's proposals, and pauses, resumes, completes, or deletes goals. (#446)
+
 ### Fixes
 
 - Usage: opening or refreshing the panel shows Antigravity quota in aligned columns, and hovering never starts the CLI. (#443)
