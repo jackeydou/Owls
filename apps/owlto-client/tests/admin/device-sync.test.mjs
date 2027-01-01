@@ -154,6 +154,50 @@ test('settings saved with a logo that no longer exists load with the default log
   assert.equal(openStore(t, path).store.settings().appLogo, 'circle')
 })
 
+test('worker completion backfill persists the latest done event once without touching update order', (t) => {
+  const { store, client } = openStore(t, join(tempDir(t), 'owlto.db'))
+  const routers = new RouterStore(store)
+  const log = new SyncLog(store)
+  const report = { status: 'done', summary: 'Ready' }
+  const done = { ...worker('one', 't1'), report }
+  const latest = '2026-11-07T09:00:00.000Z'
+  routers.saveWorker(done)
+  routers.saveWorker({ ...worker('two', 't1'), report })
+  routers.saveWorker({ ...worker('three', 't1'), status: 'failed', updatedAt: '' })
+  routers.saveWorker({ ...worker('four', 't1'), report, completedAt: latest })
+  routers.saveWorker({ ...worker('five', 't1'), status: 'running' })
+  routers.saveWorker({ ...worker('six', 't1'), report, status: 'stopped' })
+  const event = { kind: 'worker_report', goal: done.goal, workerId: done.id, report }
+  routers.appendEvent('t1', 'a', { ...event, at: latest })
+  routers.appendEvent('t1', 'b', { ...event, at: '2026-11-05T09:00:00.000Z' })
+  routers.appendEvent('t1', 'c', { ...event, at: NOW, report: { ...report, status: 'blocked' } })
+  routers.appendEvent('t1', 'e', { ...event, workerId: 'six', at: '2026-11-06T09:00:00.000Z' })
+  routers.appendEvent('t1', 'f', {
+    kind: 'worker_stopped',
+    workerId: 'six',
+    goal: done.goal,
+    at: latest
+  })
+  const before = entries(log)
+  const read = () => Object.fromEntries(routers.workers().map((w) => [w.id, w.completedAt]))
+  assert.deepEqual(read(), {
+    one: latest,
+    two: NOW,
+    three: NOW,
+    four: latest,
+    five: undefined,
+    six: latest
+  })
+  const row = client.prepare("SELECT value, updated_at FROM workers WHERE id = 'one'").get()
+  assert.equal(JSON.parse(row.value).completedAt, latest)
+  assert.equal(row.updated_at, NOW)
+  const after = entries(log)
+  assert.notDeepEqual(after, before)
+  routers.appendEvent('t1', 'd', { ...event, at: NOW })
+  assert.equal(read().one, latest)
+  assert.deepEqual(entries(log), after)
+})
+
 test('saves log each record under the next device sequence, apart from the change version', (t) => {
   const { store, client } = openStore(t, join(tempDir(t), 'owlto.db'))
   const routers = new RouterStore(store)

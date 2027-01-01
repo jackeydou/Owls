@@ -250,6 +250,8 @@ export const workerSchema = z.object({
   resolved: z.boolean().optional(),
   /** True when the last report did not match the schema and was rebuilt from raw text. */
   degraded: z.boolean(),
+  /** Latest done report, failure, or stop in UTC. Retained while another turn runs. */
+  completedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string()
 })

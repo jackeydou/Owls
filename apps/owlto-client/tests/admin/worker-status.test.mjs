@@ -65,6 +65,7 @@ test('events that overtook a device snapshot are replayed over it', () => {
   const finished = worker('w', {
     status: 'reported',
     report: reported('done'),
+    completedAt: '2026-12-12T10:00:01.500Z',
     updatedAt: '2026-12-12T10:00:02.000Z'
   })
   const stale = worker('w', { status: 'starting', updatedAt: '2026-12-12T10:00:00.000Z' })
@@ -74,6 +75,11 @@ test('events that overtook a device snapshot are replayed over it', () => {
   ])
   assert.equal(threads.workers.length, 1)
   assert.equal(threads.workers[0].status, 'reported')
+  assert.equal(threads.workers[0].completedAt, finished.completedAt)
+  assert.equal(
+    fromSnapshot({ ...snapshot, workers: [finished] }).workers[0].completedAt,
+    finished.completedAt
+  )
   // An event older than the snapshot never wins.
   const kept = applyFleetEvent(fromSnapshot(snapshot), { type: 'worker', worker: stale })
   assert.equal(kept.workers[0].status, 'running')

@@ -284,9 +284,9 @@ export class WorkerPool implements TurnProfiles {
       this.workers.set(worker.id, worker)
       // The task services interrupt their turns on restart; tell the Router on its next batch.
       if (activeWorker(worker)) {
-        worker.status = 'stopped'
+        const event = this.endRun(worker, 'stopped')
         this.save(worker)
-        this.inbox.add(worker.routerId, this.event('worker_stopped', worker), false)
+        this.inbox.add(worker.routerId, event, false)
       }
     }
     this.recovered = this.recover()
@@ -606,10 +606,14 @@ export class WorkerPool implements TurnProfiles {
     // The user's own stop drops what they lined up; after the Router's they can still send it.
     if (by === 'user') delete worker.pending
     if (worker.status === 'queued') {
-      worker.status = worker.report ? 'idle' : 'stopped'
+      // Canceling an unstarted follow-up keeps the previous report's time.
+      const event = worker.report
+        ? this.event('worker_stopped', worker)
+        : this.endRun(worker, 'stopped')
+      if (worker.report) worker.status = 'idle'
       clearQueue(worker)
       this.save(worker)
-      if (by === 'user') this.inbox.add(routerId, this.event('worker_stopped', worker), false)
+      if (by === 'user') this.inbox.add(routerId, event, false)
       return { status: 'cancelled' }
     }
     clearQueue(worker)
@@ -875,14 +879,12 @@ export class WorkerPool implements TurnProfiles {
       worker.reportedThrough = outcome.lastItemId ?? null
       worker.degraded = degraded
       worker.status = 'reported'
-      this.inbox.add(worker.routerId, { ...this.event('worker_report', worker), report })
+      const event = this.event('worker_report', worker)
+      if (report.status === 'done') worker.completedAt = event.at
+      this.inbox.add(worker.routerId, { ...event, report })
     } else if (!(restarted && outcome.status === 'interrupted')) {
-      worker.status = outcome.status === 'interrupted' ? 'stopped' : 'failed'
-      this.inbox.add(
-        worker.routerId,
-        this.event(outcome.status === 'interrupted' ? 'worker_stopped' : 'worker_failed', worker),
-        !stopped
-      )
+      const event = this.endRun(worker, outcome.status === 'interrupted' ? 'stopped' : 'failed')
+      this.inbox.add(worker.routerId, event, !stopped)
     }
     // What the user wrote during the turn, and any Router follow-up, runs next.
     if (!stopped || restarted) flushPending(worker)
@@ -1106,9 +1108,9 @@ export class WorkerPool implements TurnProfiles {
     } catch {
       // The task service settles turns that got far enough to start.
       if (worker.status === 'starting') {
-        worker.status = 'failed'
+        const event = this.endRun(worker, 'failed')
         this.save(worker)
-        if (notify) this.inbox.add(worker.routerId, this.event('worker_failed', worker))
+        if (notify) this.inbox.add(worker.routerId, event)
       }
       return false
     }
@@ -1169,6 +1171,12 @@ export class WorkerPool implements TurnProfiles {
     return tree.branch
   }
 
+  private endRun(worker: RouterWorker, status: 'failed' | 'stopped') {
+    worker.status = status
+    const event = this.event(status === 'failed' ? 'worker_failed' : 'worker_stopped', worker)
+    worker.completedAt = event.at
+    return event
+  }
   private event<K extends Exclude<InboxEventBody['kind'], 'user_message' | 'forwarded'>>(
     kind: K,
     worker: RouterWorker

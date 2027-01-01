@@ -3,7 +3,6 @@ import test from 'node:test'
 import {
   firstBatch,
   harness,
-  message,
   renderBatch,
   report,
   scriptedEngine,
@@ -42,6 +41,52 @@ test('message_worker steers a running worker and starts a new turn for an idle o
   assert.equal(results[2].error.code, 'worker_not_found')
   assert.equal(service.snapshot().workers[0].status, 'running')
   service.close()
+})
+
+test('only a new completion moves the timestamp across report delivery and message_worker', async (t) => {
+  const { service, store, results, fake } = await withTools(async (call, h) => {
+    const { workerId } = await call('dispatch_task', { goal: 'Write a draft' })
+    const current = () => h.service.snapshot().workers[0]
+    const { sessionId } = current()
+    h.fake.turns.running.delete(sessionId)
+    h.service.settled(sessionId, report('Drafted.'))
+    const first = current().completedAt
+    await call('message_worker', { workerId, text: 'Revise it.' })
+    return [first, current().completedAt]
+  })
+  t.after(() => service.close())
+  const reports = () => store.allEvents().filter((e) => e.kind === 'worker_report')
+  const latest = () => service.snapshot().workers[0]
+  const first = reports()[0].at
+  assert.deepEqual(results, [first, first])
+  assert.equal(latest().status, 'running')
+  await waitFor(() => new Date().toISOString() > first, 'next millisecond')
+  fake.turns.running.delete(latest().sessionId)
+  service.settled(latest().sessionId, report('Revised.'))
+  const second = reports()[1].at
+  assert.ok(second > first)
+  assert.equal(latest().completedAt, second)
+  await waitFor(() => latest().status === 'idle', 'report consumed')
+  assert.equal(latest().completedAt, second)
+  assert.equal(store.workers()[0].completedAt, second)
+})
+
+test('failures and interruptions use the timestamp of their terminal event', async (t) => {
+  for (const [status, kind] of [
+    ['failed', 'worker_failed'],
+    ['interrupted', 'worker_stopped']
+  ]) {
+    const { service, store } = await withTools(async (call) => [
+      await call('dispatch_task', { goal: 'Check' })
+    ])
+    t.after(() => service.close())
+    const { sessionId } = service.snapshot().workers[0]
+    service.settled(sessionId, { status, structured: null, text: '' })
+    assert.equal(
+      service.snapshot().workers[0].completedAt,
+      store.allEvents().find((e) => e.kind === kind).at
+    )
+  }
 })
 
 test('a follow-up for a busy writer waits in the queue and a removed worker is closed', async () => {
@@ -518,10 +563,12 @@ test('resolving a blocked worker holds until it runs again', async () => {
     text: 'Open it again.',
     workerId: worker.id
   })
+  const completedAt = latest().completedAt
   service.settled(worker.sessionId, blocked('The fetch was denied.'))
   await waitFor(() => engine.runs.length === 3 && current().status === 'idle', 'blocked batch')
   service.resolveWorker({ routerId: router.id, workerId: worker.id })
   assert.equal(latest().resolved, true)
+  assert.equal(latest().completedAt, completedAt)
   // Running again clears it, so a new blocked report waits on the user once more.
   await service.send({
     routerId: router.id,
