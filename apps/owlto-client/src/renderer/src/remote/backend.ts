@@ -1,4 +1,4 @@
-import type { Reply } from '@owlto/sdk/shared/app'
+import { isFullSession, type Reply } from '@owlto/sdk/shared/app'
 import type { RemoteMethod, RemoteParams, RemoteResults } from '@owlto/sdk/shared/remote'
 import { viewingDevice } from './viewing'
 
@@ -7,13 +7,14 @@ import { viewingDevice } from './viewing'
  * are the usual IPC calls; on a paired device each one goes through `window.owlto.remote`.
  */
 export type Backend = {
-  [M in RemoteMethod]: undefined extends RemoteParams[M]
+  [M in Exclude<RemoteMethod, 'lightSnapshot'>]: undefined extends RemoteParams[M]
     ? (params?: RemoteParams[M]) => Promise<Reply<RemoteResults[M]>>
     : (params: RemoteParams[M]) => Promise<Reply<RemoteResults[M]>>
 }
 
 const local: Backend = {
   snapshot: () => window.owlto.snapshot(),
+  session: (sessionId) => window.owlto.session(sessionId),
   threadItems: (input) => window.owlto.threadItems(input),
   createThread: (input) => window.owlto.createThread(input),
   sendRouter: (input) =>
@@ -53,13 +54,29 @@ const local: Backend = {
   }
 }
 
+const isUnsupported = (reply: Reply<unknown>) =>
+  !reply.ok && reply.error.code === 'remote_unsupported'
+
 function remote(deviceId: string): Backend {
   const call =
     <M extends RemoteMethod>(method: M) =>
     (params?: RemoteParams[M]) =>
       window.owlto.remote.call({ deviceId, method, params: params as RemoteParams[M] })
+  // A Mac on an older Owlto sends every session whole and cannot send just one.
+  const snapshot = async () => {
+    const reply = await call('lightSnapshot')()
+    return isUnsupported(reply) ? call('snapshot')() : reply
+  }
   return {
-    snapshot: call('snapshot'),
+    snapshot,
+    session: async (sessionId) => {
+      const reply = await call('session')(sessionId)
+      if (!isUnsupported(reply)) return reply
+      const all = await call('snapshot')()
+      if (!all.ok) return all
+      const session = all.value.sessions.find((s) => s.id === sessionId)
+      return { ok: true, value: session && isFullSession(session) ? session : null }
+    },
     threadItems: call('threadItems'),
     createThread: call('createThread'),
     sendRouter: call('sendRouter'),

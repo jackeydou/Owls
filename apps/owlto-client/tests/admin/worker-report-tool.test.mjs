@@ -257,11 +257,11 @@ test('a Codex worker reports through its dynamic tool instead of its final messa
   assert.match(batch, /worker_report · w_[0-9a-f]+ · .* · done\nGoal: report .*\nCounted 3 files\./)
   const worker = router.snapshot().workers[0]
   assert.equal(worker.degraded, false)
-  const items = codex.snapshot().sessions.find((s) => s.id === worker.sessionId).items
+  const items = codex.session(worker.sessionId).items
   const answer = items.find((i) => i.kind === 'assistant').text
   assert.match(answer, /tool result: \{"success":true/, 'Codex got the tool result back')
   assert.match(answer, /Report received/)
-  const session = codex.snapshot().sessions.find((s) => s.id === worker.sessionId)
+  const session = codex.session(worker.sessionId)
   const started = readFileSync(join(session.cwd, '.mock-codex-log.jsonl'), 'utf8')
     .trim()
     .split('\n')
@@ -333,7 +333,7 @@ test('a Cursor worker without HTTP MCP support gets cleanup instructions on both
     workerId: worker.id
   })
   await until(() => {
-    const session = cursor.sessionList().find((s) => s.id === worker.sessionId)
+    const session = cursor.session(worker.sessionId)
     return (
       session?.status === 'idle' &&
       session.items.some((i) => i.kind === 'user' && i.text.includes(followUp))

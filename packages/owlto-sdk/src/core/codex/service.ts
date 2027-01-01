@@ -14,7 +14,7 @@ import type {
   Session,
   SessionItem
 } from '../../shared/app.js'
-import { questionSchema } from '../../shared/app.js'
+import { isActiveSession, questionSchema } from '../../shared/app.js'
 import {
   APPS_PROJECT_DESCRIPTION,
   defaultProjectSettings,
@@ -31,6 +31,7 @@ import {
 } from '../app/agent-runtime.js'
 import { userItemFields } from '../app/attachments.js'
 import { OwltoError, toFailure } from '../app/errors.js'
+import { SessionShelf } from '../app/session-shelf.js'
 import type { OwltoStore } from '../app/store.js'
 import { record, recordSchema, safeText, string } from '../app/values.js'
 import {
@@ -49,7 +50,6 @@ import { approvalOptions, normalizeItem, type RpcFrame } from './protocol.js'
 
 type Echo = { sent: string; text: string; fields: ReturnType<typeof userItemFields> }
 
-const active = (s: Session): boolean => ['starting', 'running', 'waiting'].includes(s.status)
 const CODEX_REPORT_TOOL = {
   type: 'function',
   name: CODEX_REPORT_TOOL_NAME,
@@ -75,7 +75,7 @@ type PendingRequest = {
   params: Record<string, unknown>
 }
 export class CodexService {
-  private readonly sessions = new Map<string, Session>()
+  private readonly sessions: SessionShelf
   private readonly loaded = new Set<string>()
   private readonly requests = new Map<string, PendingRequest>()
   private readonly cancelled = new Set<string>()
@@ -86,8 +86,6 @@ export class CodexService {
    */
   private readonly echoes = new Map<string, Echo[]>()
   private readonly interruptions = new Map<string, Promise<void>>()
-  private readonly dirty = new Set<string>()
-  private flushTimer: ReturnType<typeof setTimeout> | null = null
   private readonly account: CodexAccountConnection
   private loginId: string | null = null
   private profiles: TurnProfiles | null = null
@@ -105,23 +103,7 @@ export class CodexService {
       (connection) => this.emit({ type: 'connection', connection }),
       (reason) => this.disconnected(reason)
     )
-    for (const session of store.sessions()) {
-      if (session.provider !== 'codex') continue
-      if (active(session)) {
-        session.status = 'interrupted'
-        session.error = { code: 'interrupted', message: '' }
-        session.turnId = null
-      }
-      for (const request of session.requests) {
-        if (request.status === 'pending' || request.status === 'answering')
-          request.status = 'unavailable'
-      }
-      for (const item of session.items) {
-        if (item.status === 'running') item.status = 'interrupted'
-      }
-      this.sessions.set(session.id, session)
-      this.store.saveSession(session)
-    }
+    this.sessions = new SessionShelf(store, 'codex', emit)
   }
   /** Lets the Router give each worker turn its instructions and report format. */
   setTurnProfiles(profiles: TurnProfiles): void {
@@ -133,13 +115,15 @@ export class CodexService {
   owns(sessionId: string): boolean {
     return this.sessions.has(sessionId)
   }
+  session(sessionId: string): Session | undefined {
+    return this.sessions.get(sessionId)
+  }
   snapshot(): Omit<
     AppSnapshot,
     'claude' | 'cursor' | 'antigravity' | 'github' | 'routers' | 'workers'
   > {
-    this.flush()
     return {
-      sessions: [...this.sessions.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      sessions: this.sessions.list().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       projects: this.store.projects(),
       settings: this.store.settings(),
       connection: this.account.state
@@ -164,10 +148,7 @@ export class CodexService {
     return this.account.disconnect()
   }
   saveSettings(settings: AppSettings): AppSettings {
-    if (
-      settings.executablePath !== this.store.settings().executablePath &&
-      [...this.sessions.values()].some(active)
-    ) {
+    if (settings.executablePath !== this.store.settings().executablePath && this.hasActiveTasks()) {
       throw new OwltoError('busy', 'Stop active tasks before changing the Codex executable.')
     }
     return this.store.saveSettings(settings)
@@ -259,14 +240,13 @@ export class CodexService {
       createdAt: now,
       updatedAt: now
     }
-    this.sessions.set(session.id, session)
-    this.changed(session, true)
+    this.sessions.add(session)
     return session
   }
   async send(input: RuntimeSend): Promise<void> {
     const session = this.getSession(input.sessionId)
     const client = this.account.readyClient()
-    if (active(session))
+    if (isActiveSession(session))
       throw new OwltoError('busy', 'Wait for the current task or stop it before sending.')
     this.validateSelection(session.model, session.effort)
     if (!this.store.acceptCommand(input.commandId, session.id, input.text)) return
@@ -351,7 +331,7 @@ export class CodexService {
         })
       )
       const turn = record(response.turn)
-      if (active(session)) {
+      if (isActiveSession(session)) {
         session.turnId = z.string().parse(turn.id)
         if (session.status === 'starting') session.status = 'running'
       }
@@ -372,7 +352,12 @@ export class CodexService {
   /** Adds a message to the running turn with `turn/steer`; not_running when there is none. */
   async steer(sessionId: string, turn: RuntimeTurn): Promise<'steered' | 'not_running'> {
     const session = this.getSession(sessionId)
-    if (!active(session) || !session.threadId || !session.turnId || this.cancelled.has(sessionId))
+    if (
+      !isActiveSession(session) ||
+      !session.threadId ||
+      !session.turnId ||
+      this.cancelled.has(sessionId)
+    )
       return 'not_running'
     const echo = this.expectEcho(session.id, turn)
     try {
@@ -427,7 +412,7 @@ export class CodexService {
   }
   async interrupt(id: string): Promise<void> {
     const session = this.getSession(id)
-    if (!active(session)) return
+    if (!isActiveSession(session)) return
     this.cancelled.add(id)
     if (session.threadId && session.turnId) {
       const existing = this.interruptions.get(id)
@@ -481,12 +466,11 @@ export class CodexService {
     if (input.decision === 'cancel') void this.interrupt(session.id).catch(() => {})
   }
   archive(id: string): void {
-    const session = this.getSession(id)
-    if (active(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
-    this.store.removeSession(id)
-    this.sessions.delete(id)
+    const session = this.sessions.entry(id)
+    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
+    if (isActiveSession(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
+    this.sessions.remove(id)
     this.loaded.delete(id)
-    this.emit({ type: 'removed', sessionId: id })
   }
   async signIn(): Promise<string> {
     const response = record(
@@ -514,7 +498,7 @@ export class CodexService {
       void this.account.refreshAccount()
       return
     }
-    const session = [...this.sessions.values()].find((s) => s.threadId === params.threadId)
+    const session = this.sessions.byThread(params.threadId)
     if (!session) {
       if (frame.id !== undefined) this.account.client?.reject(frame.id)
       return
@@ -739,8 +723,7 @@ export class CodexService {
     this.echoes.clear()
     this.loaded.clear()
     this.requests.clear()
-    for (const session of this.sessions.values()) {
-      if (!active(session)) continue
+    for (const session of this.sessions.active()) {
       session.status = 'interrupted'
       session.error = { code: 'disconnected', message: reason }
       session.turnId = null
@@ -816,34 +799,19 @@ export class CodexService {
     return session
   }
   private changed(session: Session, immediate = false): void {
-    if (this.closed) return
-    session.updatedAt = new Date().toISOString()
-    this.dirty.add(session.id)
-    if (immediate) this.flush()
-    else if (!this.flushTimer) this.flushTimer = setTimeout(() => this.flush(), 70)
-  }
-  private flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-    this.flushTimer = null
-    for (const id of this.dirty) {
-      const session = this.sessions.get(id)
-      if (!session) continue
-      this.store.saveSession(session)
-      this.emit({ type: 'session', session })
-    }
-    this.dirty.clear()
+    this.sessions.changed(session, immediate)
   }
   private errorText(error: unknown): Failure {
     return toFailure(error)
   }
   hasActiveTasks(): boolean {
-    return [...this.sessions.values()].some(active)
+    return this.sessions.active().length > 0
   }
   close(): void {
     if (this.closed) return
     this.account.disconnect()
     this.disconnected('Codex connection closed.')
-    this.flush()
+    this.sessions.close()
     this.closed = true
     this.store.close()
   }

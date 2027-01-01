@@ -146,6 +146,7 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
     const snapshot = host.snapshot()
     return { ...snapshot, openGuide: offerGuide(snapshot.settings) }
   })
+  handle('session', (input) => host.session(z.string().uuid().parse(input)))
   handle('connect', () => host.connect())
   handle('connect-claude', () => host.connectClaude())
   handle('connect-cursor', () => host.connectCursor())

@@ -1,4 +1,10 @@
-import type { AppEvent, Router, Session } from '@owlto/sdk/shared/app'
+import {
+  type AppEvent,
+  isFullSession,
+  type Router,
+  type Session,
+  type SessionHead
+} from '@owlto/sdk/shared/app'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { useEffect } from 'react'
 import { create } from 'zustand'
@@ -9,35 +15,31 @@ import { useViewingStore } from '../remote/viewing'
 import { applySessionEvent, panelDevice } from './device-sessions'
 import { useRouterStore } from './store'
 
-type SessionsState = {
-  /** The sessions of the device whose worker the panel shows, while it is not the window's. */
-  loaded:
-    | { device: string | null; status: 'loading' }
-    | { device: string | null; status: 'ready'; sessions: Session[] }
-    | { device: string | null; status: 'failed' }
-    | null
-}
-const useSessionsStore = create<SessionsState>(() => ({ loaded: null }))
+/** The worker panel's session while another device than the window's runs it. */
+type ForeignSession = { device: string | null; sessionId: string } & (
+  | { status: 'loading' | 'failed' }
+  | { status: 'ready'; session: Session | null }
+)
+const useForeignSession = create<{ loaded: ForeignSession | null }>(() => ({ loaded: null }))
 
 /**
- * Loads a device's sessions and keeps them current from its events until the returned
- * function is called. The app store keeps only the shown device's sessions.
+ * Loads one session of a device and keeps it current from the device's events until the
+ * returned function is called. The app store keeps only the shown device's sessions.
  */
-function watchSessions(device: string | null): () => void {
+function watchSession(device: string | null, sessionId: string): () => void {
   let closed = false
-  /** Events that arrive while the snapshot loads, replayed over it. */
+  /** Events that arrive while the session loads, replayed over it. */
   let early: AppEvent[] | null = []
-  useSessionsStore.setState({ loaded: { device, status: 'loading' } })
+  useForeignSession.setState({ loaded: { device, sessionId, status: 'loading' } })
   const apply = (event: AppEvent) => {
     if (early) {
       early.push(event)
       return
     }
-    const { loaded } = useSessionsStore.getState()
-    if (loaded?.device !== device || loaded.status !== 'ready') return
-    const sessions = applySessionEvent(loaded.sessions, event)
-    if (sessions !== loaded.sessions)
-      useSessionsStore.setState({ loaded: { device, status: 'ready', sessions } })
+    const { loaded } = useForeignSession.getState()
+    if (loaded?.status !== 'ready') return
+    const session = applySessionEvent(loaded.session, sessionId, event)
+    if (session !== loaded.session) useForeignSession.setState({ loaded: { ...loaded, session } })
   }
   const off =
     device === null
@@ -46,26 +48,30 @@ function watchSessions(device: string | null): () => void {
           if (envelope.deviceId === device) apply(envelope.event)
         })
   void backendFor(device)
-    .snapshot()
+    .session(sessionId)
     .catch(() => null)
     .then((reply) => {
       if (closed) return
       const events = early ?? []
       early = null
-      useSessionsStore.setState({
+      useForeignSession.setState({
         loaded: reply?.ok
           ? {
               device,
+              sessionId,
               status: 'ready',
-              sessions: events.reduce(applySessionEvent, reply.value.sessions)
+              session: events.reduce<Session | null>(
+                (session, event) => applySessionEvent(session, sessionId, event),
+                reply.value
+              )
             }
-          : { device, status: 'failed' }
+          : { device, sessionId, status: 'failed' }
       })
     })
   return () => {
     closed = true
     off()
-    useSessionsStore.setState({ loaded: null })
+    useForeignSession.setState({ loaded: null })
   }
 }
 
@@ -79,6 +85,8 @@ export type PanelWorker = {
   worker: RouterWorker
   /** The thread that started it, for messages written in its panel. */
   router: Router | undefined
+  /** What the session runs on and where, known before its conversation is. */
+  head: SessionHead | undefined
   session: Session | undefined
   /** The session is still on its way from the worker's device, or could not be read. */
   sessionState: 'ready' | 'loading' | 'failed'
@@ -89,8 +97,8 @@ export type PanelWorker = {
 
 /**
  * A worker tab's worker. One on the device the window shows comes from the window's
- * stores; one on another device from the fleet's threads, with its sessions loaded apart, so
- * opening it never moves the window.
+ * stores, which load its conversation when it opens; one on another device from the fleet's
+ * threads, with its session loaded apart, so opening it never moves the window.
  */
 export function usePanelWorker(
   target: { workerId: string; device?: string | null } | null
@@ -98,8 +106,6 @@ export function usePanelWorker(
   const viewed = useViewingStore((s) => s.deviceId)
   const { device, foreign } = panelDevice(target?.device, viewed)
   const workerId = target?.workerId ?? null
-  const watching = foreign && workerId !== null
-  useEffect(() => (watching ? watchSessions(device) : undefined), [watching, device])
   const own = useRouterStore((s) =>
     !foreign && workerId ? s.workers.find((w) => w.id === workerId) : undefined
   )
@@ -115,10 +121,26 @@ export function usePanelWorker(
     foreign && routerId ? threadsOf(s, device)?.routers.find((r) => r.id === routerId) : undefined
   )
   const sessionId = worker?.sessionId
-  const ownSession = useAppStore((s) =>
+  useEffect(
+    () => (foreign && sessionId ? watchSession(device, sessionId) : undefined),
+    [foreign, device, sessionId]
+  )
+  const entry = useAppStore((s) =>
     !foreign && sessionId ? s.sessions.find((x) => x.id === sessionId) : undefined
   )
-  const loaded = useSessionsStore((s) => (foreign && s.loaded?.device === device ? s.loaded : null))
+  const ownSession = entry && isFullSession(entry) ? entry : undefined
+  const openSession = useAppStore((s) => s.openSession)
+  const ownId = foreign ? undefined : sessionId
+  const unread = entry !== undefined && ownSession === undefined
+  // Runs again when the conversation is missing, such as after the window changed devices.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `unread` is what it reacts to.
+  useEffect(() => {
+    if (ownId) void openSession(ownId)
+  }, [ownId, unread, openSession])
+  const failed = useAppStore((s) => unread && s.failedSession === sessionId)
+  const loaded = useForeignSession((s) =>
+    foreign && s.loaded?.device === device && s.loaded.sessionId === sessionId ? s.loaded : null
+  )
   const projectId = worker?.projectId
   const ownPath = useAppStore((s) =>
     !foreign ? s.projects.find((p) => p.id === projectId)?.path : undefined
@@ -128,17 +150,18 @@ export function usePanelWorker(
   )
   if (!worker) return null
   const session = foreign
-    ? loaded?.status === 'ready'
-      ? loaded.sessions.find((x) => x.id === sessionId)
-      : undefined
+    ? ((loaded?.status === 'ready' ? loaded.session : null) ?? undefined)
     : ownSession
+  const head = foreign ? session : entry
+  const ownState = !unread ? 'ready' : failed ? 'failed' : 'loading'
   return {
     worker,
     router: foreign ? fleetRouter : ownRouter,
+    head,
     session,
-    sessionState: !foreign || loaded?.status === 'ready' ? 'ready' : (loaded?.status ?? 'loading'),
+    sessionState: foreign ? (loaded?.status ?? 'loading') : ownState,
     // A workspace worker has no project; its session's folder shortens paths instead.
-    projectPath: (foreign ? fleetPath : ownPath) ?? session?.cwd ?? '',
+    projectPath: (foreign ? fleetPath : ownPath) ?? head?.cwd ?? '',
     device
   }
 }

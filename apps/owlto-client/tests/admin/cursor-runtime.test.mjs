@@ -22,7 +22,11 @@ function memoryStore(project, executable = fixture) {
   const commands = new Set()
   return {
     settings: () => ({ cursorExecutablePath: executable }),
-    sessions: () => [...sessions.values()].map((s) => structuredClone(s)),
+    sessionHeads: (provider) =>
+      [...sessions.values()]
+        .filter((s) => s.provider === provider)
+        .map(({ items: _items, diff: _diff, ...head }) => structuredClone(head)),
+    session: (id) => structuredClone(sessions.get(id) ?? null),
     saveSession: (session) => sessions.set(session.id, structuredClone(session)),
     removeSession: (id) => sessions.delete(id),
     projects: () => [{ id: 'p', name: 'project', path: project }],
@@ -82,7 +86,7 @@ function setup(t, profile = null) {
   return { project, service, profiles, events }
 }
 
-const session = (service, id) => service.sessionList().find((s) => s.id === id)
+const session = (service, id) => service.session(id)
 
 test('Cursor normalization reads accounts, models, tools, and approvals', () => {
   const n = { ...acpNormalize, ...cursorNormalize }

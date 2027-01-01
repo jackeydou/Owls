@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import { useAppStore } from '../app/store'
 import { isWaitingOnUser, isWorking } from '../router/activity'
+import { backendFor } from './backend'
 import { useRemoteRouterEnabled } from './enabled'
 import { applyFleetEvent, type DeviceThreads, fromSnapshot, replayEvents } from './fleet-threads'
 import { useRemoteStore, watchRemote } from './store'
@@ -136,11 +137,7 @@ function start(): () => void {
   }
   const loadDevice = async (deviceId: string) => {
     loading.set(deviceId, [])
-    const reply = await window.owlto.remote.call({
-      deviceId,
-      method: 'snapshot',
-      params: undefined
-    })
+    const reply = await backendFor(deviceId).snapshot()
     const events = loading.get(deviceId) ?? []
     loading.delete(deviceId)
     if (closed || !reply.ok) return

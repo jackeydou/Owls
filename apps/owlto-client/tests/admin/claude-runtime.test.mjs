@@ -24,7 +24,11 @@ function memoryStore(project, { chrome = true } = {}) {
         'claude-code': { model: null, effort: null, permission: 'workspace-write', chrome }
       }
     }),
-    sessions: () => [...sessions.values()].map((s) => structuredClone(s)),
+    sessionHeads: (provider) =>
+      [...sessions.values()]
+        .filter((s) => s.provider === provider)
+        .map(({ items: _items, diff: _diff, ...head }) => structuredClone(head)),
+    session: (id) => structuredClone(sessions.get(id) ?? null),
     saveSession: (session) => sessions.set(session.id, structuredClone(session)),
     removeSession: (id) => sessions.delete(id),
     projects: () => [{ id: 'p', name: 'project', path: project }],
@@ -321,7 +325,7 @@ test('Claude service runs local turns through the SDK contract', async () => {
       effort: null,
       permission: 'full-access'
     })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
+    const state = () => service.session(session.id)
     const commandId = crypto.randomUUID()
     await service.send({ sessionId: session.id, commandId, text: 'hello' })
     await until(() => state().status === 'idle')
@@ -436,7 +440,7 @@ test('Claude service turns Claude in Chrome off when the setting is off', async 
       permission: 'full-access'
     })
     await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'hello' })
-    await until(() => service.sessionList().find((s) => s.id === session.id).status === 'idle')
+    await until(() => service.session(session.id).status === 'idle')
     assert.deepEqual(sdk.calls[1].extraArgs, { 'no-chrome': null })
   } finally {
     service.close()
@@ -484,7 +488,7 @@ test('Claude service steers a message into the running turn', async () => {
       effort: null,
       permission: 'workspace-write'
     })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
+    const state = () => service.session(session.id)
     await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'steered' })
     assert.equal(await service.steer(session.id, { text: 'also this' }), 'steered')
     await until(() => state().status === 'idle')
@@ -521,7 +525,7 @@ test('Claude service ends a turn at its own result, not one the CLI emits for a 
       effort: null,
       permission: 'workspace-write'
     })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
+    const state = () => service.session(session.id)
     await service.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'resumed' })
     await until(() => settled.length > 0)
     assert.deepEqual(settled, [
@@ -583,7 +587,7 @@ test('Claude service lets a worker task stop, not be removed, while its worktree
       effort: null,
       permission: 'workspace-write'
     })
-    const state = () => service.sessionList().find((s) => s.id === session.id)
+    const state = () => service.session(session.id)
     const queries = sdk.calls.length
     const stopped = service.send({
       sessionId: session.id,
@@ -653,7 +657,7 @@ test('Claude service sends images inline and other files as paths', async () => 
       { id: crypto.randomUUID(), name: 'shot.png', mimeType: 'image/png', size: 4, path: shot },
       { id: crypto.randomUUID(), name: 'notes.txt', mimeType: 'text/plain', size: 5, path: notes }
     ]
-    const state = () => service.sessionList().find((s) => s.id === session.id)
+    const state = () => service.session(session.id)
     await service.send({
       sessionId: session.id,
       commandId: crypto.randomUUID(),

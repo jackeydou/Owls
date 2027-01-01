@@ -7,8 +7,10 @@ import type {
   CreateSession,
   Failure,
   RespondRequest,
-  Session
+  Session,
+  SessionEntry
 } from '../../shared/app.js'
+import { isActiveSession } from '../../shared/app.js'
 import { type AgentUsage, unavailableUsage } from '../../shared/usage.js'
 import {
   type RuntimeSend,
@@ -20,6 +22,7 @@ import {
 } from '../app/agent-runtime.js'
 import { splitAttachments, turnText, userItemFields } from '../app/attachments.js'
 import { OwltoError, toFailure } from '../app/errors.js'
+import { SessionShelf } from '../app/session-shelf.js'
 import type { OwltoStore } from '../app/store.js'
 import { recordSchema, safeText, string } from '../app/values.js'
 import { turnDiff } from '../claude/normalize.js'
@@ -50,7 +53,6 @@ import {
 } from './protocol.js'
 
 const execFileAsync = promisify(execFile)
-const active = (s: Session): boolean => ['starting', 'running', 'waiting'].includes(s.status)
 type Runtime = {
   turnId: string
   connection: AcpConnection | null
@@ -79,13 +81,11 @@ type PendingRequest = {
  * when it ends.
  */
 export class AcpAgentService {
-  private readonly sessions = new Map<string, Session>()
+  private readonly sessions: SessionShelf
   private readonly runtimes = new Map<string, Runtime>()
   private readonly requests = new Map<string, PendingRequest>()
-  private readonly dirty = new Set<string>()
   /** Sessions whose worktree is being prepared, and whether the user stopped them meanwhile. */
   private readonly preparing = new Map<string, { stopped: boolean }>()
-  private flushTimer: ReturnType<typeof setTimeout> | null = null
   private connecting: Promise<AcpAgentConnection> | null = null
   private profiles: TurnProfiles | null = null
   private recordUsage: WorkerUsageRecorder = () => {}
@@ -104,23 +104,7 @@ export class AcpAgentService {
     private readonly emit: (event: AppEvent) => void,
     private readonly agent: AcpAgent
   ) {
-    for (const session of store.sessions()) {
-      if (session.provider !== agent.provider) continue
-      if (active(session)) {
-        session.status = 'interrupted'
-        session.error = { code: 'interrupted', message: '' }
-        session.turnId = null
-      }
-      for (const request of session.requests) {
-        if (request.status === 'pending' || request.status === 'answering')
-          request.status = 'unavailable'
-      }
-      for (const item of session.items) {
-        if (item.status === 'running') item.status = 'interrupted'
-      }
-      this.sessions.set(session.id, session)
-      this.store.saveSession(session)
-    }
+    this.sessions = new SessionShelf(store, agent.provider, emit)
   }
   /** Lets the Router give each worker turn its instructions and report format. */
   setTurnProfiles(profiles: TurnProfiles): void {
@@ -136,15 +120,17 @@ export class AcpAgentService {
   owns(sessionId: string): boolean {
     return this.sessions.has(sessionId)
   }
-  sessionList(): Session[] {
-    this.flush()
-    return [...this.sessions.values()]
+  session(sessionId: string): Session | undefined {
+    return this.sessions.get(sessionId)
+  }
+  sessionList(): SessionEntry[] {
+    return this.sessions.list()
   }
   connectionState(): AcpAgentConnection {
     return this.connection
   }
   hasActiveTasks(): boolean {
-    return [...this.sessions.values()].some(active)
+    return this.sessions.active().length > 0
   }
   connect(): Promise<AcpAgentConnection> {
     if (this.connecting) return this.connecting
@@ -250,14 +236,13 @@ export class AcpAgentService {
       createdAt: now,
       updatedAt: now
     }
-    this.sessions.set(session.id, session)
-    this.changed(session, true)
+    this.sessions.add(session)
     return session
   }
   async send(input: RuntimeSend): Promise<void> {
     const session = this.getSession(input.sessionId)
     const executable = this.readyExecutable()
-    if (active(session))
+    if (isActiveSession(session))
       throw new OwltoError('busy', 'Wait for the current task or stop it before sending.')
     this.validateModel(session.model)
     if (!this.store.acceptCommand(input.commandId, session.id, input.text)) return
@@ -295,7 +280,7 @@ export class AcpAgentService {
   }
   /** ACP has no way to add a message to a running turn, so the caller queues it for the next. */
   steer(sessionId: string, _turn: RuntimeTurn): 'steered' | 'not_running' {
-    this.getSession(sessionId)
+    if (!this.owns(sessionId)) throw new OwltoError('task_not_found', 'Task not found.')
     return 'not_running'
   }
   private async runTurn(
@@ -566,7 +551,7 @@ export class AcpAgentService {
       return
     }
     const runtime = this.runtimes.get(id)
-    if (!active(session) || !runtime || runtime.cancelled) return
+    if (!isActiveSession(session) || !runtime || runtime.cancelled) return
     runtime.cancelled = true
     this.expireRequests(session)
     this.changed(session, true)
@@ -581,11 +566,10 @@ export class AcpAgentService {
     runtime.stopTimer = setTimeout(() => connection.close(), 15_000)
   }
   archive(id: string): void {
-    const session = this.getSession(id)
-    if (active(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
-    this.store.removeSession(id)
-    this.sessions.delete(id)
-    this.emit({ type: 'removed', sessionId: id })
+    const session = this.sessions.entry(id)
+    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
+    if (isActiveSession(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
+    this.sessions.remove(id)
   }
   /**
    * Creates a Router worker's worktree before the agent starts in it. False when
@@ -657,22 +641,7 @@ export class AcpAgentService {
       : failure
   }
   private changed(session: Session, immediate = false): void {
-    if (this.closed) return
-    session.updatedAt = new Date().toISOString()
-    this.dirty.add(session.id)
-    if (immediate) this.flush()
-    else if (!this.flushTimer) this.flushTimer = setTimeout(() => this.flush(), 70)
-  }
-  private flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-    this.flushTimer = null
-    for (const id of this.dirty) {
-      const session = this.sessions.get(id)
-      if (!session) continue
-      this.store.saveSession(session)
-      this.emit({ type: 'session', session })
-    }
-    this.dirty.clear()
+    this.sessions.changed(session, immediate)
   }
   private emitConnection(): void {
     this.emit(this.agent.connectionEvent(this.connection))
@@ -684,7 +653,7 @@ export class AcpAgentService {
       runtime.cancelled = true
       runtime.connection?.close()
     }
-    this.flush()
+    this.sessions.close()
     this.closed = true
   }
 }

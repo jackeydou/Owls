@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import Database from 'better-sqlite3'
-import { desc, eq } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { defaultAgentConfigs } from '../../shared/agents.js'
-import type { AppSettings, Project, Session } from '../../shared/app.js'
+import { defaultAgentConfigs, providerSchema } from '../../shared/agents.js'
+import type { AgentProvider, AppSettings, Project, Session, SessionHead } from '../../shared/app.js'
 import {
   defaultAppLogo,
   defaultExperimentsSettings,
@@ -15,6 +15,8 @@ import {
   migrateConnectedAgents,
   migrateThreadMode,
   projectSchema,
+  sessionHead,
+  sessionHeadSchema,
   sessionSchema,
   settingsSchema
 } from '../../shared/app.js'
@@ -37,6 +39,8 @@ export type SqliteClient = Database.Database
 
 export class OwltoStore {
   private readonly sqlite: Database.Database
+  /** Heads read for the runtimes that have not asked yet; a write drops its provider's. */
+  private unreadHeads = new Map<AgentProvider, SessionHead[]>()
   /** Shared with the Router store so both write through one connection. */
   readonly db
   /** This device, the owner of every record written through this store. */
@@ -116,16 +120,38 @@ export class OwltoStore {
       .run()
     return settings
   }
-  sessions(): Session[] {
-    return this.db
-      .select()
-      .from(sessionsTable)
-      .orderBy(desc(sessionsTable.updatedAt))
-      .all()
-      .map((row) => sessionSchema.parse(row.value))
+  /**
+   * A provider's sessions without their conversations, newest first. SQLite drops the
+   * conversation, so it never reaches this process's memory. That still reads the whole
+   * table, so the runtimes, which start one after another, share one pass over it.
+   */
+  sessionHeads(provider: AgentProvider): SessionHead[] {
+    if (!this.unreadHeads.has(provider)) {
+      this.unreadHeads = new Map(providerSchema.options.map((p) => [p, []]))
+      const rows = this.db
+        .select({
+          head: sql<string>`json_remove(${sessionsTable.value}, '$.items', '$.diff')`
+        })
+        .from(sessionsTable)
+        .orderBy(desc(sessionsTable.updatedAt))
+        .all()
+      for (const row of rows) {
+        const head = sessionHead(sessionHeadSchema.parse(JSON.parse(row.head)))
+        this.unreadHeads.get(head.provider)?.push(head)
+      }
+    }
+    const heads = this.unreadHeads.get(provider) ?? []
+    this.unreadHeads.delete(provider)
+    return heads
+  }
+  /** One session with its conversation. */
+  session(id: string): Session | null {
+    const row = this.db.select().from(sessionsTable).where(eq(sessionsTable.id, id)).get()
+    return row ? sessionSchema.parse(row.value) : null
   }
   saveSession(value: Session): void {
     const session = sessionSchema.parse(value)
+    this.unreadHeads.delete(session.provider)
     this.db.transaction((tx) => {
       tx.insert(sessionsTable)
         .values({
@@ -143,6 +169,7 @@ export class OwltoStore {
     })
   }
   removeSession(id: string): void {
+    this.unreadHeads.clear()
     this.db.transaction((tx) => {
       tx.delete(commandsTable).where(eq(commandsTable.sessionId, id)).run()
       tx.delete(sessionsTable).where(eq(sessionsTable.id, id)).run()

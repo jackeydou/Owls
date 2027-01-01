@@ -17,7 +17,7 @@ import type {
   RespondRequest,
   RightTabs,
   Router,
-  Session
+  SessionEntry
 } from '@owlto/sdk/shared/app'
 import {
   defaultAppLogo,
@@ -25,6 +25,7 @@ import {
   defaultFeatureSettings,
   defaultGuide,
   defaultLayoutSettings,
+  isFullSession,
   paneWidthBounds
 } from '@owlto/sdk/shared/app'
 import { defaultDeviceSettings } from '@owlto/sdk/shared/assistant'
@@ -52,6 +53,13 @@ import { byRecent } from '../router/activity'
 import { zoomBetweenViews } from '../router/motion'
 import { useRouterStore } from '../router/store'
 import { UIError, uiFailure } from './failures'
+import {
+  applySession,
+  keepSession,
+  mergeSnapshot,
+  placeSession,
+  releaseSessions
+} from './session-entries'
 
 export function agentConnection(
   state: {
@@ -159,7 +167,12 @@ type State = {
   composerFocus: number
   /** The project in focus: a new thread's default, and what the map composer sends to. */
   routerProjectId: string | null
-  sessions: Session[]
+  /** Active sessions and the ones opened last whole, the others without their conversation. */
+  sessions: SessionEntry[]
+  /** The sessions whose conversations stay, last opened first. */
+  keptSessions: string[]
+  /** The session whose conversation could not be read when it was last opened. */
+  failedSession: string | null
   projects: Project[]
   settings: AppSettings
   connection: CodexConnection
@@ -168,6 +181,8 @@ type State = {
   antigravity: AcpAgentConnection
   /** Loads the shown device's state; `fresh` also opens its latest thread, as on a switch. */
   initialize(options?: { fresh: boolean }): Promise<void>
+  /** Keeps a session's conversation for the panel that shows it, loading it when needed. */
+  openSession(sessionId: string): Promise<void>
   event(event: AppEvent): void
   /** Shows a paired device's Router (Remote Router), or this Mac's with null. */
   viewDevice(deviceId: string | null): Promise<void>
@@ -342,6 +357,38 @@ export const useAppStore = create<State>((set, get) => {
       return uiFailure(error)
     }
   }
+  /** Conversations on their way, by device and session, so none is read twice at once. */
+  const loading = new Set<string>()
+  const loadSession = async (sessionId: string): Promise<void> => {
+    const device = viewingDevice()
+    const key = `${device ?? ''}:${sessionId}`
+    if (loading.has(key)) return
+    loading.add(key)
+    try {
+      // A second read only when the session changed during the first.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const reply = await backend()
+          .session(sessionId)
+          .catch(() => null)
+        if (viewingDevice() !== device) return
+        if (!reply?.ok) break
+        const session = reply.value
+        // Gone from the device: its `removed` event says so too.
+        if (!session) {
+          set((state) => ({ sessions: state.sessions.filter((s) => s.id !== sessionId) }))
+          return
+        }
+        const sessions = placeSession(get().sessions, session)
+        if (sessions) {
+          if (sessions !== get().sessions) set({ sessions })
+          return
+        }
+      }
+      set({ failedSession: sessionId })
+    } finally {
+      loading.delete(key)
+    }
+  }
   return {
     loaded: false,
     error: null,
@@ -359,6 +406,8 @@ export const useAppStore = create<State>((set, get) => {
     openArtifacts: { status: 'signed-out', failure: null },
     routerProjectId: null,
     sessions: [],
+    keptSessions: [],
+    failedSession: null,
     projects: [],
     settings: {
       executablePath: null,
@@ -460,6 +509,11 @@ export const useAppStore = create<State>((set, get) => {
       const latest = latestThread(snapshot.routers)
       // Settings and the GitHub account always stay this Mac's own.
       const own = 'settings' in snapshot ? (snapshot as AppSnapshot) : null
+      const { sessions, stale } = mergeSnapshot(
+        get().sessions,
+        snapshot.sessions,
+        get().keptSessions
+      )
       set((state) => ({
         loaded: true,
         ...(own?.openGuide && !state.loaded && state.view === 'chat' && !latest
@@ -481,10 +535,7 @@ export const useAppStore = create<State>((set, get) => {
           latest?.projectId ??
           snapshot.projects[0]?.id ??
           null,
-        sessions: snapshot.sessions.map((s) => {
-          const live = state.sessions.find((existing) => existing.id === s.id)
-          return live && live.updatedAt >= s.updatedAt ? live : s
-        }),
+        sessions,
         connection: version === connectionEvents ? snapshot.connection : state.connection,
         claude: claudeVersion === claudeEvents ? snapshot.claude : state.claude,
         cursor: cursorVersion === cursorEvents ? snapshot.cursor : state.cursor,
@@ -499,6 +550,25 @@ export const useAppStore = create<State>((set, get) => {
             ? own.openArtifacts
             : state.openArtifacts
       }))
+      // A panel whose conversation could not be read tries again with each snapshot.
+      const { failedSession } = get()
+      if (failedSession) set({ failedSession: null })
+      for (const sessionId of failedSession ? [...stale, failedSession] : stale)
+        void loadSession(sessionId)
+    },
+    openSession: async (sessionId) => {
+      const before = get().keptSessions
+      const kept = keepSession(before, sessionId)
+      set((state) => ({
+        keptSessions: kept,
+        sessions: releaseSessions(
+          state.sessions,
+          before.filter((id) => !kept.includes(id))
+        ),
+        failedSession: null
+      }))
+      const entry = get().sessions.find((s) => s.id === sessionId)
+      if (entry && !isFullSession(entry)) await loadSession(sessionId)
     },
     viewDevice: async (deviceId) => {
       if (viewingDevice() === deviceId) return
@@ -508,7 +578,9 @@ export const useAppStore = create<State>((set, get) => {
         view: state.view === 'map' ? 'map' : 'chat',
         threadId: null,
         drafting: false,
-        error: null
+        error: null,
+        keptSessions: [],
+        failedSession: null
       }))
       await get().initialize({ fresh: true })
     },
@@ -585,9 +657,7 @@ export const useAppStore = create<State>((set, get) => {
       // This Mac reads its own mode from settings; the fleet keeps each paired device's.
       if (event.type === 'conversation-mode' || event.type === 'assistant') return
       set((state) => ({
-        sessions: [event.session, ...state.sessions.filter((s) => s.id !== event.session.id)].sort(
-          (a, b) => b.updatedAt.localeCompare(a.updatedAt)
-        )
+        sessions: applySession(state.sessions, event.session, state.keptSessions)
       }))
     },
     gitHubSignIn: async () => {

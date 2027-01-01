@@ -31,6 +31,7 @@ export type OwltoApiOptions = {
 export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): OwltoAPI {
   return {
     snapshot: () => t.invoke('owlto:snapshot'),
+    session: (sessionId) => t.invoke('owlto:session', sessionId),
     connect: () => t.invoke('owlto:connect'),
     selectExecutable: () => t.invoke('owlto:select-executable'),
     connectClaude: () => t.invoke('owlto:connect-claude'),

@@ -60,6 +60,8 @@ export type WorkerUsageRecorder = (sessionId: string, usage: TurnUsage) => void
  */
 export interface AgentRuntime {
   owns(sessionId: string): boolean
+  /** The session with its conversation, read from the store unless it is in use. */
+  session(sessionId: string): Session | undefined
   connectionState(): AgentConnection
   /** Ends the connection until the user connects again; throws `busy` while work runs. */
   disconnect(): AgentConnection

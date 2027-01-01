@@ -31,6 +31,7 @@ export {
   sandboxedCsp,
   sandboxedNavigationAllowed
 } from '@owlto/sdk/core/app/sandboxed-files.js'
+export { SessionShelf } from '@owlto/sdk/core/app/session-shelf.js'
 export { mergePaths, parseShellPath, readLoginShellPath } from '@owlto/sdk/core/app/shell-path.js'
 export { startupGuide, withInitialRouter } from '@owlto/sdk/core/app/startup-guide.js'
 export { OwltoStore } from '@owlto/sdk/core/app/store.js'

@@ -29,7 +29,11 @@ function memoryStore(project, executable = fixture) {
   const commands = new Set()
   return {
     settings: () => ({ antigravityExecutablePath: executable }),
-    sessions: () => [...sessions.values()].map((s) => structuredClone(s)),
+    sessionHeads: (provider) =>
+      [...sessions.values()]
+        .filter((s) => s.provider === provider)
+        .map(({ items: _items, diff: _diff, ...head }) => structuredClone(head)),
+    session: (id) => structuredClone(sessions.get(id) ?? null),
     saveSession: (session) => sessions.set(session.id, structuredClone(session)),
     removeSession: (id) => sessions.delete(id),
     projects: () => [{ id: 'p', name: 'project', path: project }],
@@ -78,7 +82,7 @@ function setup(t, { executable = fixture, profile = null } = {}) {
   return { project, service, settled, usage }
 }
 
-const session = (service, id) => service.sessionList().find((s) => s.id === id)
+const session = (service, id) => service.session(id)
 
 test('Antigravity normalization reads models, sign-in failures, and modes', () => {
   const n = antigravityNormalize

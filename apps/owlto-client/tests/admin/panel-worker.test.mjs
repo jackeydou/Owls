@@ -13,36 +13,22 @@ test('a worker panel names its device or follows the window', () => {
   assert.deepEqual(panelDevice('mac-b', 'mac-b'), { device: 'mac-b', foreign: false })
 })
 
-test('session events keep another device’s sessions current', () => {
-  const start = [session('s1', '2026-12-30T00:00:01.000Z')]
-  const updated = applySessionEvent(start, {
-    type: 'session',
-    session: session('s1', '2026-12-30T00:00:02.000Z', { title: 'new' })
-  })
-  assert.equal(updated.length, 1)
-  assert.equal(updated[0].title, 'new')
-  const added = applySessionEvent(updated, {
-    type: 'session',
-    session: session('s2', '2026-12-30T00:00:03.000Z')
-  })
-  assert.deepEqual(
-    added.map((s) => s.id),
-    ['s2', 's1']
-  )
-  assert.deepEqual(
-    applySessionEvent(added, { type: 'removed', sessionId: 's1' }).map((s) => s.id),
-    ['s2']
-  )
+test('events keep the session of a worker on another device current', () => {
+  const event = (s) => ({ type: 'session', session: s })
+  const start = session('s1', '2026-12-30T00:00:01.000Z')
+  const next = session('s1', '2026-12-30T00:00:02.000Z', { title: 'new' })
+  assert.equal(applySessionEvent(start, 's1', event(next)), next)
+  // A worker that had no session yet gets it from its first event.
+  assert.equal(applySessionEvent(null, 's1', event(next)), next)
+  assert.equal(applySessionEvent(start, 's1', { type: 'removed', sessionId: 's1' }), null)
+  // Other sessions and other events leave it alone.
+  assert.equal(applySessionEvent(start, 's1', event(session('s2', '2027'))), start)
+  assert.equal(applySessionEvent(start, 's1', { type: 'removed', sessionId: 's2' }), start)
+  assert.equal(applySessionEvent(start, 's1', { type: 'router', router: { id: 'r1' } }), start)
 })
 
-test('an older session event never replaces a newer snapshot', () => {
-  const start = [session('s1', '2026-12-30T00:00:05.000Z', { title: 'snapshot' })]
-  const after = applySessionEvent(start, {
-    type: 'session',
-    session: session('s1', '2026-12-30T00:00:04.000Z', { title: 'stale' })
-  })
-  assert.equal(after, start)
-  // Events about other things leave the list untouched.
-  assert.equal(applySessionEvent(start, { type: 'router', router: { id: 'r1' } }), start)
-  assert.equal(applySessionEvent(start, { type: 'removed', sessionId: 'nope' }), start)
+test('an older session event never replaces a newer reply', () => {
+  const start = session('s1', '2026-12-30T00:00:05.000Z', { title: 'reply' })
+  const stale = session('s1', '2026-12-30T00:00:04.000Z', { title: 'stale' })
+  assert.equal(applySessionEvent(start, 's1', { type: 'session', session: stale }), start)
 })

@@ -20,8 +20,10 @@ import type {
   CreateSession,
   RespondRequest,
   Session,
+  SessionEntry,
   SessionItem
 } from '../../shared/app.js'
+import { isActiveSession } from '../../shared/app.js'
 import { type AgentUsage, unavailableUsage } from '../../shared/usage.js'
 import { totalTokens } from '../../shared/usage-stats.js'
 import {
@@ -34,6 +36,7 @@ import {
 } from '../app/agent-runtime.js'
 import { userItemFields } from '../app/attachments.js'
 import { OwltoError, toFailure } from '../app/errors.js'
+import { SessionShelf } from '../app/session-shelf.js'
 import type { OwltoStore } from '../app/store.js'
 import { record, recordSchema, safeText, string } from '../app/values.js'
 import {
@@ -69,7 +72,6 @@ const owltoTool = (name: string) => `mcp__${REPORT_SERVER_NAME}__${name}`
 const isOwltoTool = (profile: TurnProfile, toolName: string) =>
   toolName === owltoTool(REPORT_TOOL_NAME) ||
   profile.tools.some((tool) => toolName === owltoTool(tool.name))
-const active = (s: Session): boolean => ['starting', 'running', 'waiting'].includes(s.status)
 
 /** The subset of the Agent SDK this service uses; injected so tests can replace it. */
 export type ClaudeSdk = {
@@ -131,13 +133,11 @@ type PendingPermission = {
 }
 
 export class ClaudeService {
-  private readonly sessions = new Map<string, Session>()
+  private readonly sessions: SessionShelf
   private readonly runtimes = new Map<string, Runtime>()
   private readonly permissions = new Map<string, PendingPermission>()
-  private readonly dirty = new Set<string>()
   /** Sessions whose worktree is being prepared, and whether the user stopped them meanwhile. */
   private readonly preparing = new Map<string, { stopped: boolean }>()
-  private flushTimer: ReturnType<typeof setTimeout> | null = null
   private connecting: Promise<ClaudeConnection> | null = null
   private profiles: TurnProfiles | null = null
   private recordUsage: WorkerUsageRecorder = () => {}
@@ -157,23 +157,7 @@ export class ClaudeService {
     private readonly emit: (event: AppEvent) => void,
     private readonly sdk: ClaudeSdk
   ) {
-    for (const session of store.sessions()) {
-      if (session.provider !== 'claude-code') continue
-      if (active(session)) {
-        session.status = 'interrupted'
-        session.error = { code: 'interrupted', message: '' }
-        session.turnId = null
-      }
-      for (const request of session.requests) {
-        if (request.status === 'pending' || request.status === 'answering')
-          request.status = 'unavailable'
-      }
-      for (const item of session.items) {
-        if (item.status === 'running') item.status = 'interrupted'
-      }
-      this.sessions.set(session.id, session)
-      this.store.saveSession(session)
-    }
+    this.sessions = new SessionShelf(store, 'claude-code', emit)
   }
   /** Lets the Router give each worker turn its instructions and report format. */
   setTurnProfiles(profiles: TurnProfiles): void {
@@ -193,15 +177,17 @@ export class ClaudeService {
   owns(sessionId: string): boolean {
     return this.sessions.has(sessionId)
   }
-  sessionList(): Session[] {
-    this.flush()
-    return [...this.sessions.values()]
+  session(sessionId: string): Session | undefined {
+    return this.sessions.get(sessionId)
+  }
+  sessionList(): SessionEntry[] {
+    return this.sessions.list()
   }
   connectionState(): ClaudeConnection {
     return this.connection
   }
   hasActiveTasks(): boolean {
-    return [...this.sessions.values()].some(active)
+    return this.sessions.active().length > 0
   }
   connect(): Promise<ClaudeConnection> {
     if (this.connecting) return this.connecting
@@ -344,14 +330,13 @@ export class ClaudeService {
       createdAt: now,
       updatedAt: now
     }
-    this.sessions.set(session.id, session)
-    this.changed(session, true)
+    this.sessions.add(session)
     return session
   }
   async send(input: RuntimeSend): Promise<void> {
     const session = this.getSession(input.sessionId)
     const executable = this.readyExecutable()
-    if (active(session))
+    if (isActiveSession(session))
       throw new OwltoError('busy', 'Wait for the current task or stop it before sending.')
     this.validateSelection(session.model, session.effort)
     if (!this.store.acceptCommand(input.commandId, session.id, input.text)) return
@@ -461,7 +446,7 @@ export class ClaudeService {
     const session = this.getSession(sessionId)
     const live = () => {
       const runtime = this.runtimes.get(sessionId)
-      return runtime && !runtime.cancelled && active(session) ? runtime : null
+      return runtime && !runtime.cancelled && isActiveSession(session) ? runtime : null
     }
     if (!live()) return 'not_running'
     const message = await claudeContent(turn)
@@ -490,7 +475,11 @@ export class ClaudeService {
         this.apply(session, runtime, message)
       }
     } catch (error) {
-      if (this.runtimes.get(session.id) === runtime && !runtime.cancelled && active(session))
+      if (
+        this.runtimes.get(session.id) === runtime &&
+        !runtime.cancelled &&
+        isActiveSession(session)
+      )
         session.error = this.failure(error, 'claude_disconnected')
     } finally {
       if (runtime.stopTimer) clearTimeout(runtime.stopTimer)
@@ -503,7 +492,7 @@ export class ClaudeService {
   private release(session: Session, runtime: Runtime): void {
     this.runtimes.delete(session.id)
     this.expirePermissions(session)
-    if (active(session)) {
+    if (isActiveSession(session)) {
       session.status = runtime.cancelled ? 'interrupted' : 'failed'
       if (session.status === 'failed' && !session.error)
         session.error = {
@@ -746,7 +735,7 @@ export class ClaudeService {
       return
     }
     const runtime = this.runtimes.get(id)
-    if (!active(session) || !runtime || runtime.cancelled) return
+    if (!isActiveSession(session) || !runtime || runtime.cancelled) return
     runtime.cancelled = true
     this.expirePermissions(session)
     this.changed(session, true)
@@ -762,11 +751,10 @@ export class ClaudeService {
     }
   }
   archive(id: string): void {
-    const session = this.getSession(id)
-    if (active(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
-    this.store.removeSession(id)
-    this.sessions.delete(id)
-    this.emit({ type: 'removed', sessionId: id })
+    const session = this.sessions.entry(id)
+    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
+    if (isActiveSession(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
+    this.sessions.remove(id)
   }
   /**
    * Creates a Router worker's worktree before the agent starts in it. The session
@@ -926,22 +914,7 @@ export class ClaudeService {
       : failure
   }
   private changed(session: Session, immediate = false): void {
-    if (this.closed) return
-    session.updatedAt = new Date().toISOString()
-    this.dirty.add(session.id)
-    if (immediate) this.flush()
-    else if (!this.flushTimer) this.flushTimer = setTimeout(() => this.flush(), 70)
-  }
-  private flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-    this.flushTimer = null
-    for (const id of this.dirty) {
-      const session = this.sessions.get(id)
-      if (!session) continue
-      this.store.saveSession(session)
-      this.emit({ type: 'session', session })
-    }
-    this.dirty.clear()
+    this.sessions.changed(session, immediate)
   }
   private emitConnection(): void {
     this.emit({ type: 'claude-connection', connection: this.connection })
@@ -949,14 +922,12 @@ export class ClaudeService {
   /** Stops owned CLI processes. The shared store is closed by the host. */
   close(): void {
     if (this.closed) return
-    for (const session of this.sessions.values()) {
-      const runtime = this.runtimes.get(session.id)
-      if (!runtime) continue
+    for (const runtime of this.runtimes.values()) {
       runtime.cancelled = true
       runtime.input.close()
       runtime.abort.abort()
     }
-    this.flush()
+    this.sessions.close()
     this.closed = true
   }
 }

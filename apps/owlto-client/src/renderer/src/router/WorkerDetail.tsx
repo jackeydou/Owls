@@ -71,6 +71,7 @@ function WorkerStateIcon({ worker }: { worker: RouterWorker }) {
 export function WorkerDetail({
   worker,
   router,
+  head,
   session,
   sessionState,
   projectPath,
@@ -269,7 +270,7 @@ export function WorkerDetail({
               <DiffView files={files} projectPath={projectPath} />
             ) : sessionState !== 'ready' ? (
               <p
-                className="router-panel-empty"
+                className="router-panel-empty worker-load-state"
                 role={sessionState === 'failed' ? 'alert' : 'status'}
               >
                 {sessionState === 'failed' ? (
@@ -303,10 +304,10 @@ export function WorkerDetail({
         ) : null}
       </div>
       {/* What the worker runs on, pinned above the input. */}
-      {session || worktree ? (
+      {head || worktree ? (
         <div className="worker-context">
-          {session ? (
-            <WorkerModel provider={worker.provider} model={session.model} effort={session.effort} />
+          {head ? (
+            <WorkerModel provider={worker.provider} model={head.model} effort={head.effort} />
           ) : null}
           {worktree ? (
             <span className="worker-branch">

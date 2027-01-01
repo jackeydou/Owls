@@ -1,4 +1,11 @@
-import type { AgentRequest, Router, Session, SessionItem } from '@owlto/sdk/shared/app'
+import {
+  type AgentRequest,
+  isFullSession,
+  isOpenRequest,
+  type Router,
+  type SessionEntry,
+  type SessionItem
+} from '@owlto/sdk/shared/app'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { isInPlay, workerState, workerTone } from '@owlto/sdk/shared/worker-map'
 import { useTranslation } from 'react-i18next'
@@ -12,8 +19,8 @@ export const isWorking = (worker: RouterWorker): boolean => workerState(worker) 
 export const isWaitingOnUser = (worker: RouterWorker): boolean => workerTone(worker) === 'wait'
 export const canStop = (worker: RouterWorker): boolean =>
   ['queued', 'starting', 'running', 'waiting'].includes(worker.status)
-export const openRequests = (session?: Session): AgentRequest[] =>
-  session?.requests.filter((r) => r.status === 'pending' || r.status === 'answering') ?? []
+export const openRequests = (session?: SessionEntry): AgentRequest[] =>
+  session?.requests.filter(isOpenRequest) ?? []
 export const byAge = (a: RouterWorker, b: RouterWorker): number =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
 /** Open-ended work first, then newest first: what a picker should reach for. */
@@ -30,11 +37,11 @@ function itemLine(item: SessionItem): LiveLine | null {
   return null
 }
 /** What a worker is doing right now, in one line: its open request or its latest activity. */
-export function liveLine(session?: Session): LiveLine | null {
+export function liveLine(session?: SessionEntry): LiveLine | null {
   const [request] = openRequests(session)
   if (request?.title) return { text: firstLine(request.title), mono: request.kind === 'command' }
   // Runs for every node on each streamed delta, so it walks back without copying the list.
-  const items = session?.items ?? []
+  const items = session && isFullSession(session) ? session.items : []
   for (let i = items.length - 1; i >= 0; i--) {
     const line = itemLine(items[i])
     if (line) return line

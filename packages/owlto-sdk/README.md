@@ -20,6 +20,22 @@ register the same method table (`registerRpc`).
 | `src/client/` | `createOwltoApi(transport)`, the renderer's `window.owlto` over any transport, and the Web UI's wire format |
 | `migrations/` | Drizzle migrations for `owlto.db` (`pnpm --filter @owlto/sdk db:generate`) |
 
+## Sessions load on demand
+
+A worker's conversation (`items` and `diff`) is nearly all of its session's size, so
+only what is in use is in memory:
+
+- At startup `OwltoStore.sessionHeads` reads every session without its conversation
+  (`SessionHead`). `SessionShelf` holds those heads for a runtime, and a whole
+  `Session` only while its turn runs or has unsaved changes.
+- `snapshot()` carries active sessions whole and the others as heads; narrow with
+  `isFullSession`. Use `OwltoHost.session(id)` (`window.owlto.session`) for one whole
+  session, and never read `items` from a snapshot.
+- `session` events always carry the whole session. The window keeps it for active
+  sessions and the few opened last (`renderer/src/app/session-entries.ts`).
+- Paired devices ask for `lightSnapshot` and `session`. The older `snapshot` method
+  still sends everything, for the phone app and older Macs.
+
 ## Rules
 
 - Never import `electron` (or `@electron-toolkit/*`) here, not even as a type.

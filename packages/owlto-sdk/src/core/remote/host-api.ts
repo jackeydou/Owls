@@ -10,11 +10,18 @@ export function remoteHostApi(
   host: OwltoHost,
   peers: { resolveAsk(input: ResolvePeerAsk): void; recentAsks(): PeerAskSummary[] }
 ): RemoteHostApi {
+  const lightSnapshot = () => {
+    const { settings, github: _github, ...rest } = host.snapshot()
+    return { ...rest, singleThread: true, hideThreads: settings.features.hideThreads }
+  }
   return {
+    // Clients that only know this method read every conversation from it.
     snapshot: () => {
-      const { settings, github: _github, ...rest } = host.snapshot()
-      return { ...rest, singleThread: true, hideThreads: settings.features.hideThreads }
+      const snapshot = lightSnapshot()
+      return { ...snapshot, sessions: snapshot.sessions.flatMap((s) => host.session(s.id) ?? []) }
     },
+    lightSnapshot,
+    session: (sessionId) => host.session(sessionId),
     threadItems: (input) => host.threadItems(input),
     createThread: (input) => host.createThread(input),
     sendRouter: async (input) => {
