@@ -1,6 +1,6 @@
 import type { AgentRequest, Project, Router } from '@owlto/sdk/shared/app'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
-import { isInPlay, workerState } from '@owlto/sdk/shared/worker-state'
+import { isInPlay, isResolvable, workerState } from '@owlto/sdk/shared/worker-state'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 
 /**
@@ -31,7 +31,19 @@ export type OverviewTask = {
   owner: string | null
   online: boolean
   project: OverviewProject
+  home: string
 }
+export const canResolve = ({ worker, online }: OverviewTask) =>
+  online && isResolvable(worker) && !worker.resolved
+
+/** The history filter can group projects by name. A bulk action must stay in one project on one device. */
+export function unresolvedAt(tasks: readonly OverviewTask[], target: OverviewTask): OverviewTask[] {
+  if (!target.online) return []
+  return tasks.filter(
+    (item) => item.owner === target.owner && item.home === target.home && canResolve(item)
+  )
+}
+
 /** A thread whose Router is at work while none of its workers is. */
 export type BusyThread = { router: Router; owner: string | null; online: boolean }
 
@@ -87,8 +99,9 @@ export function collectTasks(sources: readonly DeviceSource[], workspaceName: st
     for (const worker of source.workers) {
       if (seen.has(worker.id)) continue
       seen.add(worker.id)
-      const project = projects.get(source.homes.get(worker.id) ?? WORKSPACE_ID) ?? fallback
-      const task = { worker, owner, online, project }
+      const home = source.homes.get(worker.id) ?? WORKSPACE_ID
+      const project = projects.get(home) ?? fallback
+      const task = { worker, owner, online, project, home }
       if (worker.status === 'removed') {
         if (worker.workspace.kind === 'worktree' && worker.workspace.state === 'kept')
           result.kept.push(task)

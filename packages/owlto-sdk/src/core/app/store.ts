@@ -3,14 +3,10 @@ import Database from 'better-sqlite3'
 import { desc, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { defaultAgentConfigs, providerSchema } from '../../shared/agents.js'
+import { providerSchema } from '../../shared/agents.js'
 import type { AgentProvider, AppSettings, Project, Session, SessionHead } from '../../shared/app.js'
 import {
-  defaultAppLogo,
-  defaultExperimentsSettings,
-  defaultFeatureSettings,
-  defaultGuide,
-  defaultLayoutSettings,
+  defaultAppSettings,
   legacyThreadMode,
   migrateConnectedAgents,
   migrateThreadMode,
@@ -20,15 +16,6 @@ import {
   sessionSchema,
   settingsSchema
 } from '../../shared/app.js'
-import { defaultDeviceSettings } from '../../shared/assistant.js'
-import { defaultBrowserSettings } from '../../shared/browser-panel.js'
-import { defaultMemorySettings } from '../../shared/memory.js'
-import { defaultMiniappSettings } from '../../shared/miniapps.js'
-import { defaultProfile } from '../../shared/profile.js'
-import { defaultRouterSettings } from '../../shared/router.js'
-import { defaultSimulatorSettings } from '../../shared/simulator.js'
-import { defaultThreadTitleSettings } from '../../shared/thread-titles.js'
-import { defaultToolkitSettings } from '../../shared/toolkit.js'
 import { loadDeviceIdentity } from '../sync/device-identity.js'
 import { logChange } from '../sync/sync-log.js'
 import { OwltoError } from './errors.js'
@@ -57,51 +44,7 @@ export class OwltoStore {
     const row = this.db.select().from(settingsTable).get()
     return row
       ? settingsSchema.parse(migrateThreadMode(migrateConnectedAgents(row.value)))
-      : {
-          executablePath: null,
-          agents: defaultAgentConfigs,
-          theme: 'system',
-          skin: 'standard',
-          language: 'en',
-          sendKey: 'enter',
-          appLogo: defaultAppLogo,
-          sidebarCollapsed: false,
-          claudeExecutablePath: null,
-          cursorExecutablePath: null,
-          antigravityExecutablePath: null,
-          router: defaultRouterSettings,
-          memory: defaultMemorySettings,
-          miniapps: defaultMiniappSettings,
-          toolkit: defaultToolkitSettings,
-          titles: defaultThreadTitleSettings,
-          layout: defaultLayoutSettings,
-          experiments: defaultExperimentsSettings,
-          features: defaultFeatureSettings,
-          updateChannel: null,
-          pullRequestFollowUps: true,
-          requestNotifications: true,
-          usageData: true,
-          workspacePath: null,
-          appsPath: null,
-          workspaceDismissed: [],
-          agentTiers: [],
-          connectedAgents: [],
-          openInApp: null,
-          profile: defaultProfile,
-          initialRouterPending: false,
-          guide: defaultGuide,
-          onboarding: 'pending',
-          remoteAccess: false,
-          remoteRelay: false,
-          remoteRelayServer: null,
-          remoteKeepAwake: false,
-          browser: defaultBrowserSettings,
-          browserDownloadsPath: null,
-          notesLocation: 'local',
-          simulator: defaultSimulatorSettings,
-          deviceIcons: {},
-          device: defaultDeviceSettings
-        }
+      : { ...defaultAppSettings }
   }
   /**
    * The thread mode the saved settings still carry from before the two modes merged: true for

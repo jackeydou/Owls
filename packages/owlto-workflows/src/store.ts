@@ -15,8 +15,6 @@ import type {
 } from './types.js'
 
 /** A JSON column: SQL NULL means undefined, so a stored `null` stays null. */
-export const toJson = (value: unknown): string | null =>
-  value === undefined ? null : JSON.stringify(value)
 export const fromJson = (text: string | null): unknown =>
   text === null ? undefined : JSON.parse(text)
 const errorOf = (text: string | null): WorkflowErrorInfo | null =>

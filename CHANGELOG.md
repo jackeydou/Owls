@@ -11,6 +11,56 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2026.12.3100
+
+### Highlights
+
+- Stable release with everything since 2026.12.2800: Skills & MCP for every coding agent, Owlto Workflow (off by default), channel goals the agent drafts and follows up, browser-style right sidebar tabs, a Send to menu on the Overview map, artifact hover previews, and automatic cleanup of finished workers' worktrees.
+
+### Changes
+
+- Workers: finished workers' worktree folders are cleaned up after 7 days by default (3, 7, 15 days or custom in Settings → Agents → Workspace) or when their thread is archived; branches stay, so the worker can go on. (#444)
+
+- iPhone: a channel's goals show in a Goals bar under the channel row; its sheet starts drafts, finishes your tasks, answers the agent's proposals, and pauses, resumes, completes, or deletes goals. (#446)
+
+### Fixes
+
+- Usage: opening or refreshing the panel shows Antigravity quota in aligned columns, and hovering never starts the CLI. (#443)
+
+## 2026.12.3000-beta.2
+
+### Highlights
+
+- Overview: send from the map's message box to General, a channel, or a new thread in a project, and right-click a stuck worker to mark it resolved.
+
+### Changes
+
+- Overview: the message box sends to General, a channel, or a new thread in a project (Send to menu), and right-clicking a blocked, undecided or failed worker marks it resolved. A Trackpad / Mouse switch in the top bar picks how the wheel moves the map. (#441)
+
+- Worker artifacts: preview artifacts show in a card on hover and open large on click, replacing the Open preview button. (#442)
+
+### Fixes
+
+- Right sidebar: with many tabs open, the last tab no longer slides under the + button where it couldn't be closed. (#439)
+
+- Model tiers: a dragged row now stays where it is dropped instead of jumping back first. (#438)
+
+## 2026.12.3000-beta.1
+
+### Highlights
+
+- Channel goals: the channel agent drafts goals with tasks from the channel instructions, you review and start them, and it follows up on its own.
+
+### Changes
+
+- Channels: the channel agent drafts goals with tasks, you review and start them, and it follows up on its own; goals show beside the channel or as a card that folds into the top bar. (#435)
+
+- iOS: pairing screen makes scanning the Mac's QR code the single primary action, with a full-bleed hero banner, clearer error recovery, and manual code entry tucked into a fallback sheet. (#434)
+
+### Fixes
+
+- Previews: HTML pages a worker saves in its artifacts folder render in the file viewer even when not reported as a preview. (#433)
+
 ## 2026.12.2900-beta.4
 
 ### Highlights

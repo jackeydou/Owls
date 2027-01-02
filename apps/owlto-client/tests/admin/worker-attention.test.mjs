@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { WorkerAttention } = require('../../out/main/app/runtime.js')
+const { WorkerAttention } = loadRuntime()
 
 function request(id, options = {}) {
   return {
@@ -49,7 +48,7 @@ function harness({ sessions = [], focused = false, enabled = true, language = 'e
   return { attention, state, shown, closed, badges }
 }
 
-test('announces a new approval once, with the worker as the target', () => {
+test('announces approvals and localized questions once with the worker target', () => {
   const { attention, shown, badges } = harness()
   attention.observe({ type: 'session', session: session('s1', [request('a')]) })
   attention.observe({ type: 'session', session: session('s1', [request('a')]) })
@@ -59,20 +58,21 @@ test('announces a new approval once, with the worker as the target', () => {
   assert.equal(shown[0].body, 'pnpm test')
   assert.deepEqual(shown[0].target, { sessionId: 's1', workerId: 'w1', routerId: 'r1' })
   assert.deepEqual(badges, [0, 1])
-})
 
-test('questions use the question text and Chinese copy follows the language', () => {
-  const { attention, shown } = harness({ language: 'zh-CN' })
+  const zh = harness({ language: 'zh-CN' })
   const question = request('q', {
     kind: 'question',
     title: '',
     questions: [{ id: 'x', header: 'Pick', question: 'Which branch?', options: null }]
   })
-  attention.observe({ type: 'session', session: session('s2', [question], { provider: 'codex' }) })
-  assert.equal(shown[0].title, 'Codex 有个问题要问你')
-  assert.equal(shown[0].subtitle, 'Session title')
-  assert.equal(shown[0].body, 'Which branch?')
-  assert.deepEqual(shown[0].target, { sessionId: 's2', workerId: null, routerId: null })
+  zh.attention.observe({
+    type: 'session',
+    session: session('s2', [question], { provider: 'codex' })
+  })
+  assert.equal(zh.shown[0].title, 'Codex 有个问题要问你')
+  assert.equal(zh.shown[0].subtitle, 'Session title')
+  assert.equal(zh.shown[0].body, 'Which branch?')
+  assert.deepEqual(zh.shown[0].target, { sessionId: 's2', workerId: null, routerId: null })
 })
 
 test('stays quiet while focused or switched off, but still keeps the count', () => {

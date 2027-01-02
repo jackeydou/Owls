@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { jsonResponse as json, loadRuntime } from '../fixtures/helpers.mjs'
 import { cipher, memoryRouterStore } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   normalizeOpenArtifactsServer,
   OpenArtifactsAuth,
   OpenArtifactsClient,
   routerOpenArtifactsTools,
   workerOpenArtifactsTools
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
 const SERVER = 'https://api.example.test'
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const refusal = (code, status, extra = {}) =>
   json({ error: { code, message: code, ...extra } }, status)
 

@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { BROWSER_RESULT_LIMIT, runBrowserCode } = require('../../out/main/app/runtime.js')
+const { BROWSER_RESULT_LIMIT, runBrowserCode, runRestrictedBrowserCode } = loadRuntime()
 
 const noImage = async () => assert.fail('no image expected')
 
-test('a script sees its scope, logs to the agent, and returns a JSON value', async () => {
+test('a script sees its scope, logs, saves screenshots, and truncates long results', async () => {
   const page = { title: async () => 'Owlto' }
   const outcome = await runBrowserCode(
     "console.log('opened', { n: 1 }); return { title: await page.title() }",
@@ -20,6 +19,22 @@ test('a script sees its scope, logs to the agent, and returns a JSON value', asy
     outcome.text,
     'Result: {\n  "title": "Owlto"\n}\n\nConsole:\n[log] opened {\n  "n": 1\n}'
   )
+  const saved = []
+  const shot = await runBrowserCode(
+    'return new Uint8Array([1, 2, 3])',
+    {},
+    1_000,
+    async (bytes) => {
+      saved.push([...bytes])
+      return '/tmp/shot.png'
+    }
+  )
+  assert.deepEqual(saved, [[1, 2, 3]])
+  assert.equal(shot.text, 'Result: {\n  "image": "/tmp/shot.png"\n}')
+  const cut = await runBrowserCode("return 'x'.repeat(50_000)", {}, 1_000, noImage)
+  assert.equal(cut.ok, true)
+  assert.ok(cut.text.length < BROWSER_RESULT_LIMIT + 200)
+  assert.match(cut.text, /cut at 20000 characters/)
 })
 
 test('a thrown error or a timeout fails the call and keeps the logs', async () => {
@@ -48,30 +63,6 @@ test('a thrown error or a timeout fails the call and keeps the logs', async () =
   assert.equal(syntax.ok, false)
   assert.match(syntax.text, /^Error: SyntaxError: /)
 })
-
-test('returned screenshot bytes are saved and come back as a path', async () => {
-  const saved = []
-  const outcome = await runBrowserCode(
-    'return new Uint8Array([1, 2, 3])',
-    {},
-    1_000,
-    async (bytes) => {
-      saved.push([...bytes])
-      return '/tmp/shot.png'
-    }
-  )
-  assert.deepEqual(saved, [[1, 2, 3]])
-  assert.equal(outcome.text, 'Result: {\n  "image": "/tmp/shot.png"\n}')
-})
-
-test('a long result is cut with a hint', async () => {
-  const outcome = await runBrowserCode("return 'x'.repeat(50_000)", {}, 1_000, noImage)
-  assert.equal(outcome.ok, true)
-  assert.ok(outcome.text.length < BROWSER_RESULT_LIMIT + 200)
-  assert.match(outcome.text, /cut at 20000 characters/)
-})
-
-const { runRestrictedBrowserCode } = require('../../out/main/app/runtime.js')
 
 /** A stand-in for a Playwright Page, made in the host realm like the real one. */
 class FakePage {
@@ -105,7 +96,7 @@ class FakePage {
 const restricted = (code, page = new FakePage(), saveImage = noImage) =>
   runRestrictedBrowserCode(code, { page }, 1_000, saveImage)
 
-test('a restricted script drives the page and gets plain data back', async () => {
+test('a restricted script drives the page, returns plain data, and saves screenshots', async () => {
   const page = new FakePage()
   const outcome = await restricted(
     `const data = await page.evaluate(() => document.title)
@@ -119,14 +110,11 @@ test('a restricted script drives the page and gets plain data back', async () =>
     outcome.text,
     'Result: {\n  "title": "Owlto",\n  "source": "() => document.title",\n  "frames": 2\n}\n\nConsole:\n[log] Owlto 2'
   )
-})
-
-test('a restricted script returns screenshot bytes as a saved image', async () => {
-  const outcome = await restricted('return await page.screenshot()', new FakePage(), async (b) => {
+  const shot = await restricted('return await page.screenshot()', new FakePage(), async (b) => {
     assert.deepEqual([...b], [7, 8])
     return '/tmp/shot.png'
   })
-  assert.equal(outcome.text, 'Result: {\n  "image": "/tmp/shot.png"\n}')
+  assert.equal(shot.text, 'Result: {\n  "image": "/tmp/shot.png"\n}')
 })
 
 test('a restricted script cannot reach Node or the host realm', async () => {

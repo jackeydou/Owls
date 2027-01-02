@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
+import { fakeHost as makeFakeHost, scriptedEngine, waitFor } from '../fixtures/router-harness.mjs'
 import { cipher, commands, memoryRouterStore } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   AutomationService,
   automationsInScope,
@@ -18,7 +16,7 @@ const {
   scheduleFromInput,
   WorkflowService,
   workflowAgentRunner
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
 const local = (...parts) => new Date(...parts)
 
@@ -163,74 +161,27 @@ test('deleting a thread drops agent automations and frees user ones', () => {
   service.close()
 })
 
-function fakeHost() {
-  const sent = []
-  const turns = { profiles: null }
-  const settings = {
-    agents: {
-      codex: { model: 'gpt-test', effort: null, permission: 'workspace-write', browser: true },
-      'claude-code': {
-        model: null,
-        effort: null,
-        permission: 'workspace-write',
-        browser: true,
-        chrome: false
-      },
-      cursor: { model: null, effort: null, permission: 'workspace-write', browser: true }
-    },
-    agentTiers: [],
-    router: {
-      engine: 'owlto',
-      model: null,
-      owlto: null
-    },
-    features: { memoryPage: false, notes: true, miniapps: true }
-  }
-  return {
-    sent,
-    turns,
-    settings,
-    host: {
-      projects: () => [],
-      threadHome: () => '/tmp/owlto-thread-home',
-      workspace: () => '/tmp/owlto-workspace',
-      settings: () => settings,
-      providerReady: () => true,
-      agentModels: () => [],
-      createSession: (input, worker) => ({ id: crypto.randomUUID(), ...input, worker }),
-      remove: () => {},
-      send: async (input) => {
-        await turns.profiles?.prepare(input.sessionId)
-        sent.push(input)
-      },
-      steer: async () => 'not_running',
-      interrupt: async () => {}
-    }
-  }
-}
-
 /** A Router with a scripted engine and automations, as the app wires them. */
 function app() {
   const store = memoryRouterStore()
-  const fake = fakeHost()
-  const runs = []
-  let tools = []
-  const engine = {
-    async run(input, sink) {
-      runs.push(input)
-      sink.item({
-        id: `reply-${runs.length}`,
-        kind: 'assistant',
-        status: 'completed',
-        text: 'ok',
-        detail: '',
-        turnId: input.batchId
-      })
-      return { status: 'completed', error: null, native: { engine: 'owlto' } }
-    },
-    steer: async () => 'not_running',
-    abort() {}
-  }
+  const fake = makeFakeHost({
+    projects: [],
+    ready: ['codex', 'claude-code', 'cursor', 'antigravity'],
+    settings: {
+      agents: {
+        codex: { model: 'gpt-test', effort: null, permission: 'workspace-write', browser: true },
+        'claude-code': {
+          model: null,
+          effort: null,
+          permission: 'workspace-write',
+          browser: true,
+          chrome: false
+        },
+        cursor: { model: null, effort: null, permission: 'workspace-write', browser: true }
+      }
+    }
+  })
+  const { engine, factory } = scriptedEngine()
   let router = null
   const automations = new AutomationService({
     records: memoryRecords(),
@@ -243,10 +194,7 @@ function app() {
     commands(),
     fake.host,
     () => {},
-    (request) => {
-      tools = request.tools
-      return engine
-    },
+    factory,
     undefined,
     undefined,
     undefined,
@@ -290,32 +238,46 @@ function app() {
     },
     folder: () => '/Users/me/Owlto/Notes'
   })
-  return { router, store, automations, runs, fake, notes, tools: () => tools }
-}
-
-async function waitFor(check, label) {
-  const deadline = Date.now() + 3000
-  while (Date.now() < deadline) {
-    if (check()) return
-    await new Promise((resolve) => setTimeout(resolve, 5))
+  const tools = () => engine.tools
+  const tool = (name) => tools().find((t) => t.name === name)
+  const startThread = async (channelId = null) => {
+    const thread = router.createThread({ projectId: null })
+    if (channelId) thread.channelId = channelId
+    router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
+    await waitFor(() => engine.runs.length === 1, 'the first batch')
+    return thread
   }
-  assert.fail(`Timed out waiting for ${label}`)
+  const dispatch = async (input) => {
+    const before = fake.sent.length
+    const { workerId } = JSON.parse(await tool('dispatch_task').execute(input))
+    await waitFor(() => fake.sent.length === before + 1, 'the worker turn')
+    return router.worker(workerId)
+  }
+  return {
+    router,
+    store,
+    automations,
+    runs: engine.runs,
+    fake,
+    notes,
+    tools,
+    tool,
+    startThread,
+    dispatch
+  }
 }
 
 test('the Router creates an automation whose run comes back to its thread', async () => {
-  const { router, store, automations, runs, tools } = app()
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
+  const { router, store, automations, runs, tools, tool, startThread } = app()
+  const thread = await startThread()
   const names = tools().map((t) => t.name)
   assert.deepEqual(
     names,
     [...names].sort((a, b) => a.localeCompare(b)),
     'tools stay sorted by name'
   )
-  const create = tools().find((t) => t.name === 'create_automation')
   const result = JSON.parse(
-    await create.execute({
+    await tool('create_automation').execute({
       name: 'PR check',
       instructions: 'Check open pull requests.',
       schedule: { frequency: 'weekdays', time: '09:00' }
@@ -323,13 +285,9 @@ test('the Router creates an automation whose run comes back to its thread', asyn
   )
   assert.equal(result.automation.schedule, 'weekdays at 09:00')
   assert.equal(result.automation.wakes, 'router')
-  const list = JSON.parse(
-    await tools()
-      .find((t) => t.name === 'list_automations')
-      .execute({})
-  )
+  const list = JSON.parse(await tool('list_automations').execute({}))
   assert.equal(list.automations.length, 1)
-  const update = tools().find((t) => t.name === 'update_automation')
+  const update = tool('update_automation')
   const paused = JSON.parse(
     await update.execute({
       automationId: result.automation.automationId,
@@ -366,10 +324,22 @@ test('the Router creates an automation whose run comes back to its thread', asyn
   assert.deepEqual(item.item.automation, { id: automation.id, name: 'PR check' })
   assert.equal(store.events(thread.id, 'pending').length, 0)
 
+  const rendered = renderBatch('b_1', [
+    {
+      seq: 3,
+      kind: 'automation_run',
+      at: '2026-11-13T09:00:00.000Z',
+      automationId: 'au_1',
+      name: 'Briefing',
+      instructions: 'Summarize yesterday.',
+      createdBy: 'user'
+    }
+  ])
+  assert.match(rendered, /\[3\] automation_run · au_1 · 09:00:00 · Briefing/)
+  assert.match(rendered, /written by the user when it was created:\nSummarize yesterday\./)
+
   await assert.rejects(
-    tools()
-      .find((t) => t.name === 'delete_automation')
-      .execute({ automationId: 'au_missing' }),
+    tool('delete_automation').execute({ automationId: 'au_missing' }),
     /No automation/
   )
   router.close()
@@ -377,7 +347,7 @@ test('the Router creates an automation whose run comes back to its thread', asyn
 })
 
 test('workers get the browser tools when their agent allows it, read-only included', async () => {
-  const { router, automations, runs, fake, tools } = app()
+  const { router, automations, fake, startThread, dispatch } = app()
   const calls = []
   router.attachBrowser({
     run: async (key, code, timeoutMs, mode) => {
@@ -389,19 +359,8 @@ test('workers get the browser tools when their agent allows it, read-only includ
       return { ok: true, text: 'The user handed the tab back.' }
     }
   })
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const dispatch = async (input) =>
-    router.worker(
-      JSON.parse(
-        await tools()
-          .find((t) => t.name === 'dispatch_task')
-          .execute(input)
-      ).workerId
-    )
+  await startThread()
   const writer = await dispatch({ goal: 'Check the page' })
-  await waitFor(() => fake.sent.length === 1, 'the writing worker turn')
   const tool = router.profile(writer.sessionId).tools.find((t) => t.name === 'browser')
   assert.ok(tool, 'a workspace-write worker gets the browser tool')
   assert.match(
@@ -430,7 +389,6 @@ test('workers get the browser tools when their agent allows it, read-only includ
 
   fake.host.settings().agents.codex.permission = 'read-only'
   const reader = await dispatch({ goal: 'Read the docs' })
-  await waitFor(() => fake.sent.length === 2, 'the read-only worker turn')
   assert.equal(reader.permission, 'read-only')
   const readerTool = router.profile(reader.sessionId).tools.find((t) => t.name === 'browser')
   assert.ok(readerTool, 'a read-only worker gets the browser tool too')
@@ -440,14 +398,12 @@ test('workers get the browser tools when their agent allows it, read-only includ
 
   fake.host.settings().agents.codex.browser = false
   const off = await dispatch({ goal: 'Check another page' })
-  await waitFor(() => fake.sent.length === 3, 'the worker turn with the browser off')
   assert.equal(
     router.profile(off.sessionId).tools.some((t) => t.name.startsWith('browser')),
     false,
     'the Codex browser switch turns the tools off'
   )
   const claude = await dispatch({ goal: 'Check with Claude', provider: 'claude-code' })
-  await waitFor(() => fake.sent.length === 4, 'the Claude worker turn')
   assert.equal(claude.provider, 'claude-code')
   assert.ok(
     router.profile(claude.sessionId).tools.some((t) => t.name === 'browser'),
@@ -458,17 +414,9 @@ test('workers get the browser tools when their agent allows it, read-only includ
 })
 
 test('a worker schedules its own follow-up, and a user automation opens its own thread', async () => {
-  const { router, store, automations, runs, fake, tools } = app()
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const dispatched = JSON.parse(
-    await tools()
-      .find((t) => t.name === 'dispatch_task')
-      .execute({ goal: 'Open a PR' })
-  )
-  await waitFor(() => fake.sent.length === 1, 'the worker turn')
-  const worker = router.worker(dispatched.workerId)
+  const { router, store, automations, fake, startThread, dispatch } = app()
+  const thread = await startThread()
+  const worker = await dispatch({ goal: 'Open a PR' })
   const profile = router.profile(worker.sessionId)
   assert.deepEqual(
     profile.tools.map((t) => t.name),
@@ -529,17 +477,10 @@ test('a worker schedules its own follow-up, and a user automation opens its own 
 })
 
 test('pull request changes go to the worker that opened it, or the Router once it is gone', async () => {
-  const { router, store, automations, runs, fake, tools } = app()
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const { workerId } = JSON.parse(
-    await tools()
-      .find((t) => t.name === 'dispatch_task')
-      .execute({ goal: 'Open a PR' })
-  )
-  await waitFor(() => fake.sent.length === 1, 'the worker turn')
-  const worker = router.worker(workerId)
+  const { router, store, automations, runs, fake, startThread, dispatch } = app()
+  const thread = await startThread()
+  const worker = await dispatch({ goal: 'Open a PR' })
+  const workerId = worker.id
   router.settled(worker.sessionId, { status: 'completed', structured: null, text: '' })
   await waitFor(() => runs.length === 2, 'the batch for the worker report')
   const pr = {
@@ -586,28 +527,10 @@ test('pull request changes go to the worker that opened it, or the Router once i
   automations.close()
 })
 
-test('a batch renders an automation run for the Router', () => {
-  const text = renderBatch('b_1', [
-    {
-      seq: 3,
-      kind: 'automation_run',
-      at: '2026-11-13T09:00:00.000Z',
-      automationId: 'au_1',
-      name: 'Briefing',
-      instructions: 'Summarize yesterday.',
-      createdBy: 'user'
-    }
-  ])
-  assert.match(text, /\[3\] automation_run · au_1 · 09:00:00 · Briefing/)
-  assert.match(text, /written by the user when it was created:\nSummarize yesterday\./)
-})
-
-test('the Router and workers save notes with save_note', async () => {
-  const { router, runs, fake, notes, tools } = app()
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const save = tools().find((t) => t.name === 'save_note')
+test('the Router and workers save, list, read, and edit notes', async () => {
+  const { router, notes, tool, startThread, dispatch } = app()
+  const thread = await startThread()
+  const save = tool('save_note')
   const saved = JSON.parse(
     await save.execute({ title: 'Summary', body: 'Three points.', tags: ['b', 'a'] })
   )
@@ -626,62 +549,15 @@ test('the Router and workers save notes with save_note', async () => {
     return true
   })
 
-  const dispatched = JSON.parse(
-    await tools()
-      .find((t) => t.name === 'dispatch_task')
-      .execute({ goal: 'Research' })
-  )
-  await waitFor(() => fake.sent.length === 1, 'the worker turn')
-  const worker = router.worker(dispatched.workerId)
-  const profile = router.profile(worker.sessionId)
-  // Workers are told where the note files are, so they can search and read them.
-  assert.match(profile.instructions, /Notes are Markdown files in \/Users\/me\/Owlto\/Notes/)
-  const workerSave = profile.tools.find((t) => t.name === 'save_note')
-  const result = workerSave.call({ title: 'Findings', body: 'Done.' })
-  assert.equal(result.ok, true, result.text)
-  assert.equal(notes[1].source.kind, 'worker')
-  assert.equal(notes[1].source.workerId, worker.id)
-  assert.deepEqual(notes[1].tags, [])
-})
-
-test('with Notes off, the Router and workers get no note tools or notes folder', async () => {
-  const { router, runs, fake, tools } = app()
-  fake.settings.features = { ...fake.settings.features, notes: false }
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const names = tools().map((t) => t.name)
-  for (const name of ['save_note', 'edit_note', 'list_notes', 'read_note'])
-    assert.ok(!names.includes(name), names.join(', '))
-
-  const dispatched = JSON.parse(
-    await tools()
-      .find((t) => t.name === 'dispatch_task')
-      .execute({ goal: 'Research' })
-  )
-  await waitFor(() => fake.sent.length === 1, 'the worker turn')
-  const profile = router.profile(router.worker(dispatched.workerId).sessionId)
-  assert.doesNotMatch(profile.instructions, /Notes are Markdown files/)
-  const workerNames = profile.tools.map((t) => t.name)
-  for (const name of ['save_note', 'edit_note', 'list_notes', 'read_note'])
-    assert.ok(!workerNames.includes(name), workerNames.join(', '))
-})
-
-test('the Router and workers list and read notes', async () => {
-  const { router, runs, fake, tools } = app()
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const tool = (name) => tools().find((t) => t.name === name)
-  await tool('save_note').execute({ title: 'Trip', body: 'Pack.', tags: ['travel'] })
-  await tool('save_note').execute({ title: 'Unreadable', body: 'x' })
-  const listed = JSON.parse(await tool('list_notes').execute({ tag: 'travel' }))
-  assert.deepEqual(listed, { total: 1, notes: [{ noteId: 'c_0', title: 'Trip' }] })
-  const all = JSON.parse(await tool('list_notes').execute({}))
-  assert.equal(all.total, 2, 'the limit defaults when left out')
+  await save.execute({ title: 'Unreadable', body: 'x' })
+  assert.deepEqual(JSON.parse(await tool('list_notes').execute({ tag: 'a' })), {
+    total: 1,
+    notes: [{ noteId: 'c_0', title: 'Summary' }]
+  })
+  assert.equal(JSON.parse(await tool('list_notes').execute({})).total, 2)
   await assert.rejects(tool('list_notes').execute({ limit: 0 }), { code: 'invalid_request' })
   const read = JSON.parse(await tool('read_note').execute({ noteId: 'c_0', files: ['a.html'] }))
-  assert.equal(read.body, 'Pack.')
+  assert.equal(read.body, 'Three points.')
   assert.deepEqual(read.asked, ['a.html'])
   await assert.rejects(tool('read_note').execute({ noteId: 'c_9' }), {
     message: 'This note no longer exists.'
@@ -690,33 +566,17 @@ test('the Router and workers list and read notes', async () => {
     message: 'The note could not be read.'
   })
 
-  const dispatched = JSON.parse(await tool('dispatch_task').execute({ goal: 'Research' }))
-  await waitFor(() => fake.sent.length === 1, 'the worker turn')
-  const profile = router.profile(router.worker(dispatched.workerId).sessionId)
-  assert.match(profile.instructions, /find them with list_notes/)
-  const workerRead = profile.tools.find((t) => t.name === 'read_note').call({ noteId: 'c_0' })
-  assert.equal(workerRead.ok, true, workerRead.text)
-  assert.equal(JSON.parse(workerRead.text).body, 'Pack.')
-  const workerList = profile.tools.find((t) => t.name === 'list_notes').call({ query: 'x' })
-  assert.equal(workerList.ok, true, workerList.text)
-})
-
-test('the Router and workers edit notes with edit_note', async () => {
-  const { router, runs, fake, notes, tools } = app()
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const save = tools().find((t) => t.name === 'save_note')
-  await save.execute({ title: 'Summary', body: 'Three points.' })
-  const edit = tools().find((t) => t.name === 'edit_note')
-  const edited = JSON.parse(
-    await edit.execute({
-      noteId: 'c_0',
-      edits: [{ oldText: 'Three', newText: 'Four' }],
-      tags: ['x']
-    })
+  const edit = tool('edit_note')
+  assert.deepEqual(
+    JSON.parse(
+      await edit.execute({
+        noteId: 'c_0',
+        edits: [{ oldText: 'Three', newText: 'Four' }],
+        tags: ['x']
+      })
+    ),
+    { edited: { noteId: 'c_0', title: 'Summary', tags: ['x'] } }
   )
-  assert.deepEqual(edited, { edited: { noteId: 'c_0', title: 'Summary', tags: ['x'] } })
   assert.deepEqual(notes[0].lastEdit, {
     id: 'c_0',
     title: undefined,
@@ -735,26 +595,47 @@ test('the Router and workers edit notes with edit_note', async () => {
     return true
   })
 
-  const dispatched = JSON.parse(
-    await tools()
-      .find((t) => t.name === 'dispatch_task')
-      .execute({ goal: 'Research' })
-  )
-  await waitFor(() => fake.sent.length === 1, 'the worker turn')
-  const worker = router.worker(dispatched.workerId)
+  const worker = await dispatch({ goal: 'Research' })
   const profile = router.profile(worker.sessionId)
+  assert.match(profile.instructions, /Notes are Markdown files in \/Users\/me\/Owlto\/Notes/)
+  assert.match(profile.instructions, /find them with list_notes/)
   assert.match(profile.instructions, /change an existing one only with edit_note/)
-  const workerEdit = profile.tools.find((t) => t.name === 'edit_note')
-  const result = workerEdit.call({ noteId: 'c_0', body: 'Rewritten.' })
-  assert.equal(result.ok, true, result.text)
+  const wTool = (name) => profile.tools.find((t) => t.name === name)
+  const wSaved = wTool('save_note').call({ title: 'Findings', body: 'Done.' })
+  assert.equal(wSaved.ok, true, wSaved.text)
+  assert.equal(notes[2].source.kind, 'worker')
+  assert.equal(notes[2].source.workerId, worker.id)
+  assert.deepEqual(notes[2].tags, [])
+  const wRead = wTool('read_note').call({ noteId: 'c_0' })
+  assert.equal(wRead.ok, true, wRead.text)
+  assert.equal(JSON.parse(wRead.text).body, 'Three points.')
+  assert.equal(wTool('list_notes').call({ query: 'x' }).ok, true)
+  const wEdit = wTool('edit_note').call({ noteId: 'c_0', body: 'Rewritten.' })
+  assert.equal(wEdit.ok, true, wEdit.text)
   assert.equal(notes[0].body, 'Rewritten.')
-  const missing = workerEdit.call({ noteId: 'c_9', body: 'x' })
-  assert.equal(missing.ok, false)
-  assert.equal(missing.text, 'This note no longer exists.')
+  assert.deepEqual(wTool('edit_note').call({ noteId: 'c_9', body: 'x' }), {
+    ok: false,
+    text: 'This note no longer exists.'
+  })
+})
+
+test('with Notes off, the Router and workers get no note tools or notes folder', async () => {
+  const { router, fake, tools, startThread, dispatch } = app()
+  fake.settings.features = { ...fake.settings.features, notes: false }
+  await startThread()
+  const names = tools().map((t) => t.name)
+  for (const name of ['save_note', 'edit_note', 'list_notes', 'read_note'])
+    assert.ok(!names.includes(name), names.join(', '))
+  const worker = await dispatch({ goal: 'Research' })
+  const profile = router.profile(worker.sessionId)
+  assert.doesNotMatch(profile.instructions, /Notes are Markdown files/)
+  const workerNames = profile.tools.map((t) => t.name)
+  for (const name of ['save_note', 'edit_note', 'list_notes', 'read_note'])
+    assert.ok(!workerNames.includes(name), workerNames.join(', '))
 })
 
 test('each channel and the main conversation keep their own scheduled tasks', async () => {
-  const { router, automations, runs, tools } = app()
+  const { router, automations, tool, startThread } = app()
   const channel = router.createChannel({ name: 'Ops', greeting: 'Hi' })
   const schedule = { frequency: 'daily', hour: 9, minute: 0 }
   const inChannel = automations.save({
@@ -773,19 +654,13 @@ test('each channel and the main conversation keep their own scheduled tasks', as
     channelId: null,
     enabled: true
   })
-  // A Router in one of the channel's threads makes its own.
-  const thread = router.createThread({ projectId: null })
-  thread.channelId = channel.id
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
+  await startThread(channel.id)
   const made = JSON.parse(
-    await tools()
-      .find((t) => t.name === 'create_automation')
-      .execute({
-        name: 'Ops check',
-        instructions: 'Check ops.',
-        schedule: { frequency: 'daily', time: '10:00' }
-      })
+    await tool('create_automation').execute({
+      name: 'Ops check',
+      instructions: 'Check ops.',
+      schedule: { frequency: 'daily', time: '10:00' }
+    })
   )
   const names = (scope) =>
     automationsInScope(automations.list(), router.snapshot().routers, scope).map((a) => a.name)
@@ -817,29 +692,17 @@ test('each channel and the main conversation keep their own scheduled tasks', as
 })
 
 test('the Reusable flows switch alone gives agents the workflow tools', async (t) => {
-  const { router, runs, fake, tools } = app()
+  const { router, fake, tools, startThread, dispatch } = app()
   router.attachWorkflows({ engine: {} })
   t.after(() => router.close())
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
+  await startThread()
   assert.ok(!tools().some((tool) => tool.name === 'run_workflow'), 'off: the Router has none')
-  const dispatch = async (input) =>
-    router.worker(
-      JSON.parse(
-        await tools()
-          .find((tool) => tool.name === 'dispatch_task')
-          .execute(input)
-      ).workerId
-    )
   fake.host.settings().agents.codex.permission = 'read-only'
   const off = await dispatch({ goal: 'Read the docs' })
-  await waitFor(() => fake.sent.length === 1, 'the worker turn with the switch off')
   assert.ok(!router.profile(off.sessionId).tools.some((tool) => tool.name.includes('workflow')))
 
   fake.settings.features = { ...fake.settings.features, workflows: true }
   const on = await dispatch({ goal: 'Write a flow' })
-  await waitFor(() => fake.sent.length === 2, 'the worker turn with the switch on')
   assert.equal(on.permission, 'read-only')
   const names = router.profile(on.sessionId).tools.map((tool) => tool.name)
   assert.ok(names.includes('save_workflow'), 'a read-only worker writes workflows too')
@@ -847,9 +710,9 @@ test('the Reusable flows switch alone gives agents the workflow tools', async (t
 })
 
 test('a workflow run the Router starts reports back to its thread when it ends', async (t) => {
-  const { router, runs, fake, tools } = app()
+  const { router, runs, fake, tools, tool, startThread } = app()
   fake.settings.features = { ...fake.settings.features, workflows: true }
-  const dataRoot = mkdtempSync(join(tmpdir(), 'owlto-workflows-'))
+  const dataRoot = tempDir(t, 'owlto-workflows-')
   const workflows = new WorkflowService({
     dataRoot,
     runnerEntry: join(import.meta.dirname, '../../out/main/workflows/runner.js'),
@@ -860,7 +723,6 @@ test('a workflow run the Router starts reports back to its thread when it ends',
   t.after(() => {
     router.close()
     workflows.close()
-    rmSync(dataRoot, { recursive: true, force: true })
   })
   await workflows.engine.saveWorkflow({
     name: 'double',
@@ -873,16 +735,12 @@ export class Double extends WorkflowEntrypoint<{}, { n: number }> {
   }
 }`
   })
-  const thread = router.createThread({ projectId: null })
-  router.send({ routerId: thread.id, commandId: crypto.randomUUID(), text: 'hi' })
-  await waitFor(() => runs.length === 1, 'the first batch')
-  const names = tools().map((tool) => tool.name)
+  await startThread()
+  const names = tools().map((t) => t.name)
   assert.ok(names.includes('run_workflow'))
   assert.ok(!names.includes('save_workflow'), 'the Router runs workflows but does not write them')
   const started = JSON.parse(
-    await tools()
-      .find((tool) => tool.name === 'run_workflow')
-      .execute({ name: 'double', params: { n: 21 } })
+    await tool('run_workflow').execute({ name: 'double', params: { n: 21 } })
   )
   assert.equal(started.run.workflow, 'double')
   await waitFor(() => runs.length === 2, 'the workflow result batch')

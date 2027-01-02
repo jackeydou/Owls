@@ -1,10 +1,14 @@
-import type { Failure } from '@owlto/sdk/shared/app'
+import type { Failure, Reply } from '@owlto/sdk/shared/app'
 import i18next from 'i18next'
 
 export class UIError extends Error {
   constructor(readonly failure: Failure) {
     super(failure.message)
   }
+}
+export function unwrapReply<T>(reply: Reply<T>): T {
+  if (!reply.ok) throw new UIError(reply.error)
+  return reply.value
 }
 export function uiFailure(error: unknown): Failure {
   return error instanceof UIError

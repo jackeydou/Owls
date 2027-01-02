@@ -153,20 +153,37 @@ test('releasing a worktree removes clean work, keeps branches with commits and d
   assert.doesNotMatch(branches(), /w_clean|w_merged|w_dirty/)
 })
 
+test('parking removes a clean worktree folder with its ignored files, keeps its branch, and leaves dirty trees', async (t) => {
+  const { repo, workspaces } = tempRepo(t)
+  const top = await workspaces.inspect(repo)
+  const ready = async (id) => {
+    const plan = workspaces.plan(top, id, 'head')
+    plan.baseCommit = await workspaces.ensure(plan)
+    commitIn(plan.path, '.gitignore', 'node_modules/\n.env\n')
+    return plan
+  }
+
+  const clean = await ready('w_park')
+  commitIn(clean.path, 'work.txt', 'done\n')
+  mkdirSync(join(clean.path, 'node_modules', 'dep'), { recursive: true })
+  writeFileSync(join(clean.path, 'node_modules', 'dep', 'index.js'), 'rebuilt by install\n')
+  writeFileSync(join(clean.path, '.env'), 'TOKEN=x\n')
+  assert.equal(await workspaces.park(clean), 'parked')
+  assert.equal(existsSync(clean.path), false)
+  assert.match(gitIn(repo, 'branch', '--list', 'owlto/*'), /owlto\/w_park/, 'branch kept')
+  assert.equal(await workspaces.park(clean), 'missing')
+  assert.equal(await workspaces.ensure(clean), clean.baseCommit, 'checked out again')
+  assert.equal(readFileSync(join(clean.path, 'work.txt'), 'utf8'), 'done\n')
+
+  const dirty = await ready('w_dirty')
+  writeFileSync(join(dirty.path, 'draft.txt'), 'not committed\n')
+  assert.equal(await workspaces.park(dirty), 'dirty')
+  assert.ok(existsSync(join(dirty.path, 'draft.txt')))
+})
+
 test('a default-branch worktree starts from the fetched remote branch', async (t) => {
-  const { dir, repo, workspaces } = tempRepo(t)
-  const remote = join(dir, 'remote.git')
-  gitIn(dir, 'clone', '--quiet', '--bare', repo, remote)
-  gitIn(repo, 'remote', 'add', 'origin', remote)
-  gitIn(repo, 'fetch', '--quiet', 'origin')
+  const { repo, remote, workspaces } = repoWithRemote(t)
   gitIn(repo, 'remote', 'set-head', 'origin', 'main')
-  // The remote moves on, and the user is on a feature branch with local work.
-  const upstream = join(dir, 'upstream')
-  gitIn(dir, 'clone', '--quiet', remote, upstream)
-  gitIn(upstream, 'config', 'user.email', 'test@example.com')
-  gitIn(upstream, 'config', 'user.name', 'Test')
-  commitIn(upstream, 'remote.txt', 'from remote\n')
-  gitIn(upstream, 'push', '--quiet', 'origin', 'main')
   gitIn(repo, 'switch', '--quiet', '-c', 'feature')
   commitIn(repo, 'local.txt', 'local only\n')
 
@@ -269,7 +286,9 @@ test('a project repository lists its branches and remotes, sorted', async (t) =>
   assert.equal(await workspaces.refs(plain), null)
 })
 
-test('the Router runs with the instructions saved in Settings, or the defaults', () => {
+const tier = (provider, model = null, effort = null) => ({ provider, model, effort })
+
+test('router and project instructions resolve custom overrides and fixed ordering', () => {
   const base = { engine: 'owlto', model: null, owlto: null }
   assert.deepEqual(routerInstructions({ ...base, instructions: null }), {
     text: ROUTER_INSTRUCTIONS,
@@ -280,9 +299,7 @@ test('the Router runs with the instructions saved in Settings, or the defaults',
   assert.match(mine.custom, /^[0-9a-f]{16}$/)
   assert.equal(routerInstructions({ ...base, instructions: 'Route my way.' }).custom, mine.custom)
   assert.notEqual(routerInstructions({ ...base, instructions: 'Route.' }).custom, mine.custom)
-})
 
-test('project instructions follow the worker instructions in a fixed order', () => {
   assert.equal(projectInstructions({ general: ' ', codeReview: '', pullRequest: '' }), null)
   const text = projectInstructions({
     general: 'Use pnpm.',
@@ -294,7 +311,7 @@ test('project instructions follow the worker instructions in a fixed order', () 
   assert.match(text, /report to the Router/)
 })
 
-test('the Router reads each project description in its project list', () => {
+test('renderProjects formats descriptions, default markers, and app/project model tiers', () => {
   const text = renderProjects(
     [
       { id: 'p2', name: 'web', path: '/w', settings: { description: 'Marketing\n site' } },
@@ -308,35 +325,34 @@ test('the Router reads each project description in its project list', () => {
     `Coding agents connected: codex, cursor\n${DEFAULT_TIERS}\nProjects:\n- api · p1 · default\n- web · p2 — Marketing site`
   )
   assert.equal(renderProjects([], null, []), `Coding agents connected: none\n${DEFAULT_TIERS}`)
-})
 
-const tier = (provider, model = null, effort = null) => ({ provider, model, effort })
-
-test('the Router reads the tiers of projects that set their own', () => {
   const settings = (agents) => ({ description: '', agents })
-  const text = renderProjects(
-    [
-      {
-        id: 'p1',
-        name: 'api',
-        path: '/a',
-        settings: settings({
-          custom: true,
-          tiers: [tier('claude-code', 'opus', 'high'), tier('codex'), tier('claude-code', 'sonnet')]
-        })
-      },
-      {
-        id: 'p2',
-        name: 'web',
-        path: '/w',
-        settings: settings({ custom: false, tiers: [tier('codex', 'gpt-6')] })
-      }
-    ],
-    null,
-    ['codex', 'claude-code']
-  )
   assert.equal(
-    text,
+    renderProjects(
+      [
+        {
+          id: 'p1',
+          name: 'api',
+          path: '/a',
+          settings: settings({
+            custom: true,
+            tiers: [
+              tier('claude-code', 'opus', 'high'),
+              tier('codex'),
+              tier('claude-code', 'sonnet')
+            ]
+          })
+        },
+        {
+          id: 'p2',
+          name: 'web',
+          path: '/w',
+          settings: settings({ custom: false, tiers: [tier('codex', 'gpt-6')] })
+        }
+      ],
+      null,
+      ['codex', 'claude-code']
+    ),
     [
       'Coding agents connected: codex, claude-code',
       DEFAULT_TIERS,
@@ -346,9 +362,6 @@ test('the Router reads the tiers of projects that set their own', () => {
       '- web · p2'
     ].join('\n')
   )
-})
-
-test('the Router reads the app model tiers', () => {
   assert.equal(
     renderProjects([], null, ['codex'], [tier('claude-code', 'opus', 'max'), tier('codex')]),
     'Coding agents connected: codex\nModel tiers, hardest tasks first (pass the number as tier), for the Workspace and projects without their own: 1. claude-code opus · effort max; 2. codex (its default model)'
@@ -620,6 +633,60 @@ test('restart prunes worktrees and finishes a cleanup that did not complete', as
   ])
   assert.equal(two.service.snapshot().workers[0].workspace.state, 'released')
   two.service.close()
+})
+
+test('finished workers past the cleanup setting or in an archived thread park their worktrees', async () => {
+  const workspaces = fakeWorkspaces()
+  const { engine, factory } = scriptedEngine()
+  const settings = { router: { ...worktreeSettings.router, worktreeCleanupDays: 3 } }
+  const { service, router, current } = harness([], {
+    factory,
+    workspaces,
+    host: { ready: ['claude-code'], settings }
+  })
+  engine.onRun = async (_input, tools) => {
+    if (engine.runs.length !== 1) return
+    for (const goal of ['Done', 'Busy']) await tools[0].execute({ goal })
+  }
+  send(service, router, 'Two changes')
+  await waitFor(() => current().status === 'idle' && service.snapshot().workers.length === 2, 'go')
+  const byGoal = (goal) => service.snapshot().workers.find((w) => w.goal === goal)
+  service.settled(byGoal('Done').sessionId, report('ok'))
+  await waitFor(() => byGoal('Done').status !== 'running', 'done reported')
+  const parks = () => workspaces.calls.filter((c) => c[0] === 'park').map((c) => c[1])
+  const day = 24 * 60 * 60 * 1000
+
+  assert.deepEqual(await service.sweepWorktrees(Date.now() + 2 * day), [], 'not old enough')
+  assert.deepEqual(await service.sweepWorktrees(Date.now() + 4 * day), [byGoal('Done').id])
+  assert.deepEqual(
+    parks(),
+    [byGoal('Done').workspace.branch],
+    'a running worker keeps its worktree'
+  )
+  assert.equal(byGoal('Done').workspace.state, 'active', 'parking is not a release')
+
+  const before = workspaces.calls.filter((c) => c[0] === 'ensure').length
+  await service.prepare(byGoal('Done').sessionId)
+  assert.equal(
+    workspaces.calls.filter((c) => c[0] === 'ensure').length,
+    before + 1,
+    'the next turn checks it out again'
+  )
+
+  service.settled(byGoal('Busy').sessionId, report('ok'))
+  await waitFor(() => byGoal('Busy').status !== 'running', 'busy reported')
+  service.archive({ routerId: router.id, archived: true })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.ok(
+    !parks().includes(byGoal('Busy').workspace.branch),
+    'just used, so archive leaves it for now'
+  )
+  assert.deepEqual(
+    await service.pool.parkThreads([router.id], Date.now() + 11 * 60_000),
+    [byGoal('Busy').id, byGoal('Done').id].sort(),
+    'an archived thread parks its finished workers without waiting for the setting'
+  )
+  service.close()
 })
 
 test('the host lists the sessions of every runtime, newest first, and routes by owner', async () => {

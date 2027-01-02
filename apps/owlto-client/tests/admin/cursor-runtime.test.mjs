@@ -1,89 +1,35 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import {
+  executableFixture,
+  loadRuntime,
+  memoryAgentStore,
+  readJsonl,
+  tempDir,
+  until
+} from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  AcpAgentService,
-  acpNormalize,
-  cursorAgent,
-  cursorNormalize,
-  parseReport
-} = require('../../out/main/app/runtime.js')
-const fixture = fileURLToPath(new URL('../fixtures/cursor/mock-cursor-agent.cjs', import.meta.url))
-chmodSync(fixture, 0o755)
+const { AcpAgentService, acpNormalize, cursorAgent, cursorNormalize, parseReport } = loadRuntime()
+const fixture = executableFixture('cursor/mock-cursor-agent.cjs')
 
-function memoryStore(project, executable = fixture) {
-  const sessions = new Map()
-  const commands = new Set()
-  return {
-    settings: () => ({ cursorExecutablePath: executable }),
-    sessionHeads: (provider) =>
-      [...sessions.values()]
-        .filter((s) => s.provider === provider)
-        .map(({ items: _items, diff: _diff, ...head }) => structuredClone(head)),
-    session: (id) => structuredClone(sessions.get(id) ?? null),
-    saveSession: (session) => sessions.set(session.id, structuredClone(session)),
-    removeSession: (id) => sessions.delete(id),
-    projects: () => [{ id: 'p', name: 'project', path: project }],
-    acceptCommand: (id) => {
-      if (commands.has(id)) return false
-      commands.add(id)
-      return true
-    }
-  }
-}
+const frames = (project) => readJsonl(join(project, '.mock-acp-log.jsonl'))
 
-/** Records what the service reports to the Router. */
-function fakeProfiles(profile = null) {
+function setup(t, { executable = fixture, profile = null } = {}) {
+  const project = tempDir(t, 'owlto-cursor-')
   const settled = []
-  return { settled, profile: () => profile, prepare: async () => {} }
-}
-
-function withProfiles(service, profiles) {
-  service.setTurnProfiles({
-    profile: profiles.profile,
-    prepare: profiles.prepare,
-    settled: (sessionId, outcome) => profiles.settled.push({ sessionId, ...outcome })
-  })
-}
-
-async function until(check, label) {
-  const started = Date.now()
-  while (Date.now() - started < 10_000) {
-    const value = check()
-    if (value) return value
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-  throw new Error(`Timed out waiting for ${label}`)
-}
-
-function frames(project) {
-  return readFileSync(join(project, '.mock-acp-log.jsonl'), 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
-}
-
-function setup(t, profile = null) {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-cursor-')))
-  const events = []
   const service = new AcpAgentService(
-    memoryStore(project),
-    (event) => events.push(event),
+    memoryAgentStore(project, { cursorExecutablePath: executable }),
+    () => {},
     cursorAgent
   )
-  const profiles = fakeProfiles(profile)
-  withProfiles(service, profiles)
-  t.after(() => {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
+  service.setTurnProfiles({
+    profile: () => profile,
+    prepare: async () => {},
+    settled: (sessionId, outcome) => settled.push({ sessionId, ...outcome })
   })
-  return { project, service, profiles, events }
+  t.after(() => service.close())
+  return { project, service, profiles: { settled } }
 }
 
 const session = (service, id) => service.session(id)
@@ -218,9 +164,11 @@ test('Cursor normalization reads accounts, models, tools, and approvals', () => 
 
 test('Cursor service connects and runs a turn over ACP with approvals and streaming', async (t) => {
   const { project, service, profiles } = setup(t, {
-    instructions: 'You are an Owlto worker.',
-    reportSchema: { type: 'object' },
-    toolkit: async () => ({ mcp: [], plugin: null, skillsRoot: null })
+    profile: {
+      instructions: 'You are an Owlto worker.',
+      reportSchema: { type: 'object' },
+      toolkit: async () => ({ mcp: [], plugin: null, skillsRoot: null })
+    }
   })
   const connection = await service.connect()
   assert.equal(connection.status, 'ready')
@@ -373,15 +321,8 @@ test('Cursor service stops a running turn and uses ask mode for read-only work',
 })
 
 test('Cursor service reports a missing executable and refuses turns until connected', async (t) => {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-cursor-')))
-  const service = new AcpAgentService(
-    memoryStore(project, join(project, 'missing-agent')),
-    () => {},
-    cursorAgent
-  )
-  t.after(() => {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
+  const { project, service } = setup(t, {
+    executable: join(tempDir(t, 'owlto-cursor-miss-'), 'missing-agent')
   })
   const connection = await service.connect()
   assert.equal(connection.status, 'error')

@@ -10,6 +10,7 @@ import type {
   RespondRequest,
   Session
 } from '../../shared/app.js'
+import type { AgentUsage } from '../../shared/usage.js'
 import type { ExecutableSearch } from './discovery.js'
 import type { Items, TurnView } from './projection.js'
 
@@ -57,6 +58,8 @@ export type AcpAgent = {
   connectionEvent(connection: AcpAgentConnection): AppEvent
   /** Reads the account and model catalog after `--version` answered. */
   probe(run: RunCli): Promise<AcpProbe>
+  /** Optional noninteractive plan quota command. */
+  usage?(run: RunCli): Promise<AgentUsage>
   /** The arguments that start the agent's ACP server for one session's turn. */
   args(session: Pick<Session, 'model'>): string[]
   /** An auth method to call after `initialize` when the agent offers it. */

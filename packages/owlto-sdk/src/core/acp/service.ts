@@ -5,29 +5,23 @@ import type {
   AgentRequest,
   AppEvent,
   CreateSession,
-  Failure,
   RespondRequest,
-  Session,
-  SessionEntry
+  Session
 } from '../../shared/app.js'
-import { isActiveSession } from '../../shared/app.js'
 import { type AgentUsage, unavailableUsage } from '../../shared/usage.js'
 import {
+  isActiveSession,
+  PerTurnAgentService,
   type RuntimeSend,
   type RuntimeTurn,
-  type SessionPlace,
-  sessionCwd,
-  sessionProject,
-  type WorkerUsageRecorder
+  type SessionPlace
 } from '../app/agent-runtime.js'
-import { splitAttachments, turnText, userItemFields } from '../app/attachments.js'
-import { OwltoError, toFailure } from '../app/errors.js'
-import { SessionShelf } from '../app/session-shelf.js'
+import { splitAttachments, turnText } from '../app/attachments.js'
+import { OwltoError } from '../app/errors.js'
 import type { OwltoStore } from '../app/store.js'
 import { recordSchema, safeText, string } from '../app/values.js'
 import { turnDiff } from '../claude/normalize.js'
 import { REPORT_SERVER_NAME } from '../router/report.js'
-import type { TurnProfiles } from '../router/service.js'
 import { EMPTY_TOOLKIT, type ResolvedMcp, resolveCommand } from '../toolkit/service.js'
 import type { AcpAgent } from './agent.js'
 import { AcpConnection, AcpReplyError, METHOD_NOT_FOUND } from './connection.js'
@@ -80,17 +74,10 @@ type PendingRequest = {
  * applies the session's model and mode, sends one prompt, and stops the process
  * when it ends.
  */
-export class AcpAgentService {
-  private readonly sessions: SessionShelf
+export class AcpAgentService extends PerTurnAgentService {
   private readonly runtimes = new Map<string, Runtime>()
   private readonly requests = new Map<string, PendingRequest>()
-  /** Sessions whose worktree is being prepared, and whether the user stopped them meanwhile. */
-  private readonly preparing = new Map<string, { stopped: boolean }>()
   private connecting: Promise<AcpAgentConnection> | null = null
-  private profiles: TurnProfiles | null = null
-  private recordUsage: WorkerUsageRecorder = () => {}
-  private notesFolder: () => string | null = () => null
-  private closed = false
   private connection: AcpAgentConnection = {
     status: 'disconnected',
     executablePath: null,
@@ -100,37 +87,14 @@ export class AcpAgentService {
     error: null
   }
   constructor(
-    private readonly store: OwltoStore,
-    private readonly emit: (event: AppEvent) => void,
+    store: OwltoStore,
+    emit: (event: AppEvent) => void,
     private readonly agent: AcpAgent
   ) {
-    this.sessions = new SessionShelf(store, agent.provider, emit)
-  }
-  /** Lets the Router give each worker turn its instructions and report format. */
-  setTurnProfiles(profiles: TurnProfiles): void {
-    this.profiles = profiles
-  }
-  setUsageRecorder(recorder: WorkerUsageRecorder): void {
-    this.recordUsage = recorder
-  }
-  /** The user's notes folder, which sessions may read without asking; null while Notes are off. */
-  setNotesFolder(folder: () => string | null): void {
-    this.notesFolder = folder
-  }
-  owns(sessionId: string): boolean {
-    return this.sessions.has(sessionId)
-  }
-  session(sessionId: string): Session | undefined {
-    return this.sessions.get(sessionId)
-  }
-  sessionList(): SessionEntry[] {
-    return this.sessions.list()
+    super(store, emit, agent.provider)
   }
   connectionState(): AcpAgentConnection {
     return this.connection
-  }
-  hasActiveTasks(): boolean {
-    return this.sessions.active().length > 0
   }
   connect(): Promise<AcpAgentConnection> {
     if (this.connecting) return this.connecting
@@ -181,18 +145,25 @@ export class AcpAgentService {
         status: 'error',
         account: { kind: 'unknown' },
         models: [],
-        error: this.failure(error, this.agent.codes.notConnected)
+        error: this.fallbackFailure(error, this.agent.codes.notConnected)
       }
     }
     this.emitConnection()
     return this.connection
   }
-  /**
-   * Cursor and Antigravity show plan usage only in their interactive terminal
-   * screens; neither has a command, JSON output, or ACP method that reports it,
-   * so Owlto says so instead of scraping the terminal UI.
-   */
-  usage(): AgentUsage {
+  usage(): AgentUsage | Promise<AgentUsage> {
+    if (this.agent.usage) {
+      let executable: string
+      try {
+        executable = discoverExecutable(
+          this.agent.executablePath(this.store.settings()),
+          this.agent.search
+        )
+      } catch {
+        return unavailableUsage(this.agent.provider, 'not-connected')
+      }
+      return this.agent.usage((args, timeout) => this.run(executable, args, timeout))
+    }
     const { status, account } = this.connection
     const provider = this.agent.provider
     if (status !== 'ready') return unavailableUsage(provider, 'not-connected')
@@ -213,31 +184,8 @@ export class AcpAgentService {
    * thinking-level choice; Cursor has none.
    */
   createSession(input: CreateSession, place?: SessionPlace): Session {
-    const cwd = sessionCwd(input.cwd, place, this.store.projects())
     this.validateModel(input.model)
-    const now = new Date().toISOString()
-    const session: Session = {
-      id: crypto.randomUUID(),
-      provider: this.agent.provider,
-      threadId: null,
-      title: '',
-      cwd,
-      projectPath: sessionProject(cwd, place),
-      model: input.model,
-      effort: this.agent.thoughtLevel ? input.effort : null,
-      permission: input.permission,
-      status: 'idle',
-      turnId: null,
-      error: null,
-      items: [],
-      requests: [],
-      diff: '',
-      tokens: null,
-      createdAt: now,
-      updatedAt: now
-    }
-    this.sessions.add(session)
-    return session
+    return this.buildSession(input, place, this.agent.thoughtLevel ? input.effort : null)
   }
   async send(input: RuntimeSend): Promise<void> {
     const session = this.getSession(input.sessionId)
@@ -251,19 +199,8 @@ export class AcpAgentService {
     this.changed(session, true)
     if (!(await this.prepared(session, previous))) return
     const turnId = crypto.randomUUID()
-    session.error = null
-    session.diff = ''
     session.turnId = turnId
-    if (!session.title) session.title = input.text.split('\n')[0].slice(0, 90)
-    session.items.push({
-      id: input.commandId,
-      kind: 'user',
-      status: 'completed',
-      text: input.text,
-      detail: '',
-      turnId,
-      ...userItemFields(input)
-    })
+    this.beginUserTurn(session, input, turnId)
     const runtime: Runtime = {
       turnId,
       connection: null,
@@ -280,7 +217,7 @@ export class AcpAgentService {
   }
   /** ACP has no way to add a message to a running turn, so the caller queues it for the next. */
   steer(sessionId: string, _turn: RuntimeTurn): 'steered' | 'not_running' {
-    if (!this.owns(sessionId)) throw new OwltoError('task_not_found', 'Task not found.')
+    this.getSession(sessionId)
     return 'not_running'
   }
   private async runTurn(
@@ -368,7 +305,7 @@ export class AcpAgentService {
       }
     } catch (error) {
       if (this.runtimes.get(session.id) === runtime && !runtime.cancelled) {
-        const failure = this.failure(error, this.agent.codes.disconnected)
+        const failure = this.fallbackFailure(error, this.agent.codes.disconnected)
         const detail = connection.diagnostics()
         session.error = {
           code: failure.code,
@@ -530,12 +467,7 @@ export class AcpAgentService {
     const request = session.requests.find((r) => r.id === input.requestId)
     if (!pending || pending.sessionId !== session.id || request?.status !== 'pending')
       throw new OwltoError('request_unavailable', 'This request is no longer available.')
-    if (
-      input.decision === 'accept' &&
-      request.kind === 'question' &&
-      request.questions.some((q) => !input.answers?.[q.id]?.some((answer) => answer.trim()))
-    )
-      throw new OwltoError('answer_required', 'Answer each question before continuing.')
+    if (input.decision === 'accept') this.assertAnswers(request, input.answers)
     this.requests.delete(input.requestId)
     request.status = 'resolved'
     pending.resolve(input.decision === 'cancel' ? pending.cancelled : pending.answer(input))
@@ -565,34 +497,6 @@ export class AcpAgentService {
     // Stop the process if the agent does not end the turn after the cancel notification.
     runtime.stopTimer = setTimeout(() => connection.close(), 15_000)
   }
-  archive(id: string): void {
-    const session = this.sessions.entry(id)
-    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
-    if (isActiveSession(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
-    this.sessions.remove(id)
-  }
-  /**
-   * Creates a Router worker's worktree before the agent starts in it. False when
-   * it was stopped meanwhile and the turn must not start.
-   */
-  private async prepared(session: Session, previous: Session['status']): Promise<boolean> {
-    const preparing = { stopped: false }
-    this.preparing.set(session.id, preparing)
-    try {
-      await this.profiles?.prepare(session.id)
-    } catch (error) {
-      session.status = previous
-      this.changed(session, true)
-      throw error
-    } finally {
-      this.preparing.delete(session.id)
-    }
-    if (!preparing.stopped) return true
-    session.status = 'interrupted'
-    this.changed(session, true)
-    this.profiles?.settled(session.id, { status: 'interrupted', structured: null, text: '' })
-    return false
-  }
   private expireRequests(session: Session): void {
     for (const request of session.requests) {
       const pending = this.requests.get(request.id)
@@ -605,17 +509,9 @@ export class AcpAgentService {
     }
     this.refreshWaiting(session)
   }
-  private refreshWaiting(session: Session): void {
-    if (session.status === 'waiting' && !session.requests.some((r) => r.status === 'pending'))
-      session.status = 'running'
-  }
   private validateModel(model: string | null): void {
-    if (!model || !this.connection.models.length) return
-    if (!this.connection.models.some((m) => m.id === model))
-      throw new OwltoError(
-        'model_unavailable',
-        `This model is not available in the connected ${this.agent.label} account.`
-      )
+    if (!this.connection.models.length) return
+    this.validateModelSelection(this.connection.models, model, null, this.agent.label, false)
   }
   private readyExecutable(): string {
     if (
@@ -628,20 +524,6 @@ export class AcpAgentService {
         `Connect your local ${this.agent.label} CLI in Settings.`
       )
     return this.connection.executablePath
-  }
-  private getSession(id: string): Session {
-    const session = this.sessions.get(id)
-    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
-    return session
-  }
-  private failure(error: unknown, fallback: Failure['code']) {
-    const failure = toFailure(error)
-    return failure.code === 'native_error' && !failure.message
-      ? { code: fallback, message: '' }
-      : failure
-  }
-  private changed(session: Session, immediate = false): void {
-    this.sessions.changed(session, immediate)
   }
   private emitConnection(): void {
     this.emit(this.agent.connectionEvent(this.connection))

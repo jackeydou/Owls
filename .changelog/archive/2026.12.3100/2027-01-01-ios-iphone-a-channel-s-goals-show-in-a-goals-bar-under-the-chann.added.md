@@ -1,0 +1,1 @@
+- iPhone: a channel's goals show in a Goals bar under the channel row; its sheet starts drafts, finishes your tasks, answers the agent's proposals, and pauses, resumes, completes, or deletes goals. (#446)

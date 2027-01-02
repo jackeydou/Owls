@@ -10,6 +10,7 @@ import {
 import type { AppSettings, Project, Router, Session, SessionItem } from '../../shared/app.js'
 import type { Automation } from '../../shared/automations.js'
 import type { Board } from '../../shared/cards.js'
+import type { Goal } from '../../shared/goals.js'
 import type { Memory, MemoryCategory, MemoryRun } from '../../shared/memory.js'
 import type { RouterWorker } from '../../shared/router.js'
 
@@ -261,6 +262,13 @@ export const automationsTable = sqliteTable('automations', {
   id: text('id').primaryKey(),
   updatedAt: text('updated_at').notNull(),
   value: text('value', { mode: 'json' }).$type<Automation>().notNull()
+})
+/** Channel goals with their tasks. Local to this device, where the channel runs. */
+export const goalsTable = sqliteTable('goals', {
+  id: text('id').primaryKey(),
+  channelId: text('channel_id').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  value: text('value', { mode: 'json' }).$type<Goal>().notNull()
 })
 /** This device's Remote Router key pair: one row; the private key is encrypted with safeStorage. */
 export const remoteIdentityTable = sqliteTable('remote_identity', {

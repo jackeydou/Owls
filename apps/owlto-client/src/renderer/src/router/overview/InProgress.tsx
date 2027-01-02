@@ -89,6 +89,7 @@ function Unit({
         ref={button}
         type="button"
         className="overview-task"
+        data-overview-id={id}
         data-dim={dim || undefined}
         aria-busy={busy || undefined}
         onClick={onOpen}

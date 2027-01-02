@@ -840,6 +840,7 @@
   .overview-hud {
     gap: 6px;
   }
+  .overview-destination > span,
   .overview-hud .overview-summary,
   .overview-waiting kbd {
     display: none;

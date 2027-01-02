@@ -52,6 +52,7 @@ You can also just say what you want: "Use Codex for the API task" or "Start from
 ## Follow progress
 
 - Press `⌘J` for the Overview: what needs you, what is in progress, and everything finished, each with its project and Mac. There, `N` jumps to the next task waiting on you and `/` searches finished work.
+- Choose **Send to** in the Overview to open General, a channel, or a new project thread. Write your task in that conversation. Right-click a task to open its details or mark unresolved work in its project as handled on that Mac.
 - The Router reports when workers finish. Each report names the branch so you can review it. See [Review and merge worker results](/docs/review-and-merge/).
 
 > **Note:** Separate branches keep workers from overwriting each other while they work. They don't prevent merge conflicts later: if two workers change the same lines, you resolve that when you merge.

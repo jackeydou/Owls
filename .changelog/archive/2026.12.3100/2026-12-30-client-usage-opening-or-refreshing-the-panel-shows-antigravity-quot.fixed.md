@@ -1,0 +1,1 @@
+- Usage: Opening or refreshing the panel shows Antigravity quota in aligned columns. Hovering never starts the CLI.

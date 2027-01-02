@@ -88,6 +88,8 @@ function eventText(event: InboxEvent): string {
       return gitHubEventText(event)
     case 'workflow_run':
       return workflowRunText(event)
+    case 'goal':
+      return `[${event.seq}] goal · ${escapeBatch(event.goalId)} · ${clock(event.at)} · ${event.reason === 'user' ? 'user' : 'regular check'} · ${escapeBatch(short(event.title, 160))}\n${escapeBatch(event.text)}\nThe goal as it stands is in the <goals> block.`
     case 'peer_message':
     case 'peer_ask':
     case 'peer_reply':

@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
 import { showGuideEntry } from '../../src/renderer/src/onboarding/visibility.ts'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 import { harness } from '../fixtures/router-harness.mjs'
 
-const { settingsSchema, settingsUpdateSchema, startupGuide, withInitialRouter } = createRequire(
-  import.meta.url
-)('../../out/main/app/runtime.js')
+const { settingsSchema, settingsUpdateSchema, startupGuide, withInitialRouter } = loadRuntime()
 const guide = settingsSchema.shape.guide.parse(undefined)
 const initial = { guide, onboarding: 'pending' }
 
-test('only the first snapshot of a new database opens setup, even with legacy pending status', () => {
+test('startup guide opens only on first snapshot of a new DB, and shortcuts only when skipped and visible', () => {
   assert.deepEqual(guide, { step: 'agents', hidden: false, reviewed: false })
   const first = startupGuide(true)
   assert.equal(first(initial), true)
@@ -19,6 +17,17 @@ test('only the first snapshot of a new database opens setup, even with legacy pe
   assert.equal(startupGuide(true)({ ...initial, guide: { ...guide, hidden: true } }), false)
   for (const onboarding of ['skipped', 'done'])
     assert.equal(startupGuide(true)({ ...initial, onboarding }), false)
+
+  const skipped = { ...initial, onboarding: 'skipped' }
+  const hidden = { ...skipped, guide: { ...guide, hidden: true } }
+  for (const view of ['chat', 'map', 'projects', 'cards', 'automations']) {
+    assert.equal(showGuideEntry(initial, view), false)
+    assert.equal(showGuideEntry(skipped, view), true)
+    assert.equal(showGuideEntry(hidden, view), false)
+    assert.equal(showGuideEntry({ ...skipped, onboarding: 'done' }, view), false)
+  }
+  assert.equal(showGuideEntry(skipped, 'guide'), false)
+  assert.equal(showGuideEntry(skipped, 'settings'), false)
 })
 
 test('guide progress, completion and hiding leave mixed model tiers in order', () => {
@@ -155,17 +164,4 @@ test('the saved first connection affects only future threads and leaves worker t
   assert.equal(next.engine, 'codex')
   assert.equal(next.model, null)
   assert.deepEqual(settings.agentTiers, tiers)
-})
-
-test('only a skipped, visible guide has a shortcut outside setup and settings', () => {
-  const skipped = { ...initial, onboarding: 'skipped' }
-  const hidden = { ...skipped, guide: { ...guide, hidden: true } }
-  for (const view of ['chat', 'overview', 'projects', 'cards', 'automations']) {
-    assert.equal(showGuideEntry(initial, view), false)
-    assert.equal(showGuideEntry(skipped, view), true)
-    assert.equal(showGuideEntry(hidden, view), false)
-    assert.equal(showGuideEntry({ ...skipped, onboarding: 'done' }, view), false)
-  }
-  assert.equal(showGuideEntry(skipped, 'guide'), false)
-  assert.equal(showGuideEntry(skipped, 'settings'), false)
 })

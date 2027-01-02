@@ -140,6 +140,7 @@ function Actions({ need, onOpen, opening }: { need: Need; onOpen(): void; openin
 }
 
 function Card({
+  workerId,
   tone,
   avatar,
   title,
@@ -150,6 +151,7 @@ function Card({
   actions,
   onOpen
 }: {
+  workerId?: string
   tone: 'wait' | 'bad'
   avatar: ReactNode
   title: string
@@ -162,7 +164,7 @@ function Card({
 }) {
   const { t } = useTranslation()
   return (
-    <li className={`overview-need ${tone}`}>
+    <li data-overview-id={workerId} className={`overview-need ${tone}`}>
       <div className="overview-need-head">
         {avatar}
         <button type="button" aria-label={t('overview.openTask', { title })} onClick={onOpen}>
@@ -189,6 +191,7 @@ function NeedCard({ need, now }: { need: Need; now: number }) {
     open(worker.id, () => openWorker({ workerId: worker.id, routerId: worker.routerId }, owner))
   return (
     <Card
+      workerId={worker.id}
       tone={kind === 'failed' ? 'bad' : 'wait'}
       avatar={<OwlAvatar speaker={worker.provider} />}
       title={workerTitle(worker)}

@@ -1,49 +1,17 @@
 import assert from 'node:assert/strict'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { loadRuntime, openCardsHarness } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  CardService,
-  CardStore,
-  createICloudAccess,
-  NOTES_ICLOUD_CONTAINER,
-  NotesStorageService,
-  OwltoStore
-} = require('../../out/main/app/runtime.js')
-
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
+const { createICloudAccess, NOTES_ICLOUD_CONTAINER, NotesStorageService } = loadRuntime()
 const NOW = new Date('2026-11-24T12:00:00.000Z')
 
 /** A Mac with notes in `local`, and an iCloud container at `container` when `icloud` is on. */
 function setup(t, { icloud = 'available' } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-notes-storage-'))
-  const client = openSqlite(join(dir, 'owlto.db'))
-  t.after(() => {
-    client.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
-  const local = join(dir, 'Owlto', 'Notes')
-  const container = join(dir, 'Mobile Documents', 'iCloud~dev~owlto~app')
-  const icloudNotes = join(container, 'Documents', 'Notes')
   let location = 'local'
+  let local = ''
+  let container = ''
   const folders = []
   const downloads = []
   const access = {
@@ -53,33 +21,30 @@ function setup(t, { icloud = 'available' } = {}) {
         : { icloud: { status: 'unavailable', reason: icloud }, container: null },
     startDownloading: (path) => downloads.push(path)
   }
-  const storage = new NotesStorageService({
-    localFolder: local,
-    icloud: access,
-    location: () => location,
-    saveLocation: (next) => {
-      location = next
-    },
-    folderChanged: (folder) => folders.push(folder),
-    expectedContainer: container
-  })
-  const store = new CardStore(new OwltoStore(client, MIGRATIONS), storage.startFolder(), () => NOW)
-  let changes = 0
-  // A stand-in for the Trash; a test can hold a move open with `trash.before`.
-  const trash = { folder: join(dir, 'Trash'), moved: [], before: null }
-  const cards = new CardService({
-    store,
-    projects: () => [],
-    content: () => assert.fail('no capture expected'),
-    changed: () => changes++,
-    trash: async (path) => {
-      if (trash.before) await trash.before(path)
-      mkdirSync(trash.folder, { recursive: true })
-      const to = join(trash.folder, `${trash.moved.length} ${basename(path)}`)
-      renameSync(path, to)
-      trash.moved.push(to)
-    },
-    now: () => NOW
+  let storage
+  const {
+    client,
+    service: cards,
+    trash,
+    changes
+  } = openCardsHarness(t, {
+    prefix: 'owlto-notes-storage-',
+    now: NOW,
+    folder: (dir) => {
+      local = join(dir, 'Owlto', 'Notes')
+      container = join(dir, 'Mobile Documents', 'iCloud~dev~owlto~app')
+      storage = new NotesStorageService({
+        localFolder: local,
+        icloud: access,
+        location: () => location,
+        saveLocation: (next) => {
+          location = next
+        },
+        folderChanged: (folder) => folders.push(folder),
+        expectedContainer: container
+      })
+      return storage.startFolder()
+    }
   })
   return {
     storage,
@@ -88,11 +53,11 @@ function setup(t, { icloud = 'available' } = {}) {
     trash,
     access,
     local,
-    icloudNotes,
+    icloudNotes: join(container, 'Documents', 'Notes'),
     folders,
     downloads,
     location: () => location,
-    changes: () => changes
+    changes
   }
 }
 const add = (cards, title, body = '') =>

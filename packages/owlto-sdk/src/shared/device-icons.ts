@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { hashIndex } from './assistant.js'
 
 /**
  * How a device looks wherever Owlto tells devices apart: the thread list, the map, and
@@ -34,16 +35,6 @@ export type DeviceIconKind = 'mac' | 'phone' | 'unknown'
 
 /** Colors handed out to other devices by default; graphite stays this Mac's. */
 const OTHER_COLORS: readonly DeviceColor[] = ['blue', 'purple', 'brown', 'indigo', 'rose']
-
-/** A stable, well-spread index for a device id, so a device keeps its default color. */
-function hashIndex(key: string, size: number): number {
-  let hash = 2166136261
-  for (let index = 0; index < key.length; index++) {
-    hash ^= key.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0) % size
-}
 
 /**
  * The icon of a device the user did not set one for. This Mac is a graphite desktop; another

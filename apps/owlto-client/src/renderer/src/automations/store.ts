@@ -1,13 +1,7 @@
-import type { Reply } from '@owlto/sdk/shared/app'
 import type { Automation, AutomationSave, AutomationScope } from '@owlto/sdk/shared/automations'
 import { create } from 'zustand'
-import { UIError, uiFailure } from '../app/failures'
+import { uiFailure, unwrapReply } from '../app/failures'
 import { useRouterStore } from '../router/store'
-
-function unwrap<T>(reply: Reply<T>): T {
-  if (!reply.ok) throw new UIError(reply.error)
-  return reply.value
-}
 
 /** What the dialog edits: a new automation in a channel (null is the main conversation), or an existing one. */
 export type Editing =
@@ -51,7 +45,7 @@ export const useAutomationsStore = create<State>((set, get) => ({
     else set({ failed: true })
   },
   edit: (editing) => set({ editing }),
-  save: async (input) => unwrap(await window.owlto.automations.save(input)),
+  save: async (input) => unwrapReply(await window.owlto.automations.save(input)),
   setEnabled: async (id, enabled) => {
     const flip = (value: boolean) =>
       set({
@@ -60,7 +54,7 @@ export const useAutomationsStore = create<State>((set, get) => ({
       })
     flip(enabled)
     try {
-      unwrap(await window.owlto.automations.setEnabled({ id, enabled }))
+      unwrapReply(await window.owlto.automations.setEnabled({ id, enabled }))
     } catch (error) {
       flip(!enabled)
       toast(error)
@@ -68,12 +62,12 @@ export const useAutomationsStore = create<State>((set, get) => ({
   },
   remove: async (id) => {
     try {
-      unwrap(await window.owlto.automations.remove(id))
+      unwrapReply(await window.owlto.automations.remove(id))
     } catch (error) {
       toast(error)
     }
   },
-  runNow: async (id) => unwrap(await window.owlto.automations.runNow(id))
+  runNow: async (id) => unwrapReply(await window.owlto.automations.runNow(id))
 }))
 
 /**

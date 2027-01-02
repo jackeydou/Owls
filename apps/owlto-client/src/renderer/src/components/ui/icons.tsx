@@ -77,38 +77,16 @@ export const ArchiveIcon = createIcon(
     <line x1="6.5" y1="9" x2="9.5" y2="9" />
   </g>
 )
-export const ArrowDownIcon = createIcon(
-  'ArrowDown',
-  'outline',
-  <g transform="rotate(90 8 8)">
+const arrowGlyph = (angle?: number) => (
+  <g transform={angle ? `rotate(${angle} 8 8)` : undefined}>
     <line x1="2.75" y1="8" x2="13.25" y2="8" />
     <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
   </g>
 )
-export const ArrowLeftIcon = createIcon(
-  'ArrowLeft',
-  'outline',
-  <g transform="rotate(180 8 8)">
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
-export const ArrowRightIcon = createIcon(
-  'ArrowRight',
-  'outline',
-  <g>
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
-export const ArrowUpIcon = createIcon(
-  'ArrowUp',
-  'outline',
-  <g transform="rotate(-90 8 8)">
-    <line x1="2.75" y1="8" x2="13.25" y2="8" />
-    <path d="M8.5 3.25 L13.25 8 L8.5 12.75" />
-  </g>
-)
+export const ArrowDownIcon = createIcon('ArrowDown', 'outline', arrowGlyph(90))
+export const ArrowLeftIcon = createIcon('ArrowLeft', 'outline', arrowGlyph(180))
+export const ArrowRightIcon = createIcon('ArrowRight', 'outline', arrowGlyph())
+export const ArrowUpIcon = createIcon('ArrowUp', 'outline', arrowGlyph(-90))
 export const BoardIcon = createIcon(
   'Board',
   'outline',
@@ -183,20 +161,13 @@ export const CheckIcon = createIcon(
     <path d="M2.75 8.5 L6.25 12 L13.25 4.5" />
   </g>
 )
-export const ChevronDownIcon = createIcon(
-  'ChevronDown',
-  'outline',
-  <g transform="rotate(90 8 8)">
+const chevronGlyph = (angle?: number) => (
+  <g transform={angle ? `rotate(${angle} 8 8)` : undefined}>
     <path d="M5.875 3.75 L10.125 8 L5.875 12.25" />
   </g>
 )
-export const ChevronRightIcon = createIcon(
-  'ChevronRight',
-  'outline',
-  <g>
-    <path d="M5.875 3.75 L10.125 8 L5.875 12.25" />
-  </g>
-)
+export const ChevronDownIcon = createIcon('ChevronDown', 'outline', chevronGlyph(90))
+export const ChevronRightIcon = createIcon('ChevronRight', 'outline', chevronGlyph())
 export const CircleCheckIcon = createIcon(
   'CircleCheck',
   'outline',
@@ -253,6 +224,15 @@ export const CollapseAllIcon = createIcon(
     <path d="M6 3.75 L8 5.75 L10 3.75" />
     <line x1="8" y1="14" x2="8" y2="10.25" />
     <path d="M6 12.25 L8 10.25 L10 12.25" />
+  </g>
+)
+/** Yanlin's double chevron (2026-12-30): folds a floating panel away. */
+export const CollapseIcon = createIcon(
+  'Collapse',
+  'outline',
+  <g transform="rotate(-90 8 8)">
+    <path d="M3.75 4.5 L7.25 8 L3.75 11.5" />
+    <path d="M8.75 4.5 L12.25 8 L8.75 11.5" />
   </g>
 )
 export const CopyIcon = createIcon(
@@ -339,15 +319,6 @@ export const FileCodeIcon = createIcon(
     <path d="M9.25 7.75 L10.75 9.5 L9.25 11.25" />
   </g>
 )
-export const FlaskIcon = createIcon(
-  'Flask',
-  'outline',
-  <g>
-    <path d="M6.25 2 L6.25 6.264 C6.25 6.419 6.214 6.572 6.144 6.711 L3.474 12.053 C3.141 12.718 3.625 13.5 4.368 13.5 L11.632 13.5 C12.375 13.5 12.859 12.718 12.526 12.053 L9.856 6.711 C9.786 6.572 9.75 6.419 9.75 6.264 L9.75 2" />
-    <line x1="5" y1="2" x2="11" y2="2" />
-    <line x1="4.375" y1="10.25" x2="11.625" y2="10.25" />
-  </g>
-)
 export const ToggleIcon = createIcon(
   'Toggle',
   'outline',
@@ -368,14 +339,6 @@ export const FolderOpenIcon = createIcon(
   'outline',
   <g>
     <path d="M2.25 12.75 L2.25 5.25 C2.25 4.145 3.145 3.25 4.25 3.25 L5.33 3.25 C5.914 3.25 6.469 3.505 6.849 3.948 L7.151 4.302 C7.531 4.745 8.086 5 8.67 5 L11.25 5 C11.802 5 12.25 5.448 12.25 6 L12.25 7" />
-    <path d="M5.183 7 L12.785 7 C13.489 7 13.973 7.709 13.716 8.364 L12.249 12.114 C12.099 12.498 11.729 12.75 11.317 12.75 L3.715 12.75 C3.011 12.75 2.527 12.041 2.784 11.386 L4.251 7.636 C4.401 7.252 4.771 7 5.183 7 Z" />
-  </g>
-)
-export const FolderOpenTiltIcon = createIcon(
-  'FolderOpenTilt',
-  'outline',
-  <g>
-    <path d="M1.609 13.188 L2.129 5.121 C2.197 4.069 3.071 3.25 4.125 3.25 L5.33 3.25 C5.914 3.25 6.469 3.505 6.849 3.948 L7.151 4.302 C7.531 4.745 8.086 5 8.67 5 L11.25 5 C11.802 5 12.25 5.448 12.25 6 L12.25 7" />
     <path d="M5.183 7 L12.785 7 C13.489 7 13.973 7.709 13.716 8.364 L12.249 12.114 C12.099 12.498 11.729 12.75 11.317 12.75 L3.715 12.75 C3.011 12.75 2.527 12.041 2.784 11.386 L4.251 7.636 C4.401 7.252 4.771 7 5.183 7 Z" />
   </g>
 )
@@ -402,6 +365,16 @@ export const ForwardIcon = createIcon(
   <g>
     <path d="M2.5 12.5 V11 A4 4 0 0 1 6.5 7 H13.25" />
     <path d="M9.75 3.5 L13.25 7 L9.75 10.5" />
+  </g>
+)
+/** Yanlin's target with a sparkle (2026-12-30): a channel goal. */
+export const GoalIcon = createIcon(
+  'Goal',
+  'outline',
+  <g>
+    <circle cx="7" cy="9" r="5" />
+    <circle cx="7" cy="9" r="2" />
+    <path d="M12.75 1.5 Q12.75 3.25 14.5 3.25 Q12.75 3.25 12.75 5 Q12.75 3.25 11 3.25 Q12.75 3.25 12.75 1.5 Z" />
   </g>
 )
 export const GaugeIcon = createIcon(
@@ -631,15 +604,6 @@ export const RotateCcwIcon = createIcon(
     <path d="M2.25 2.25 L2.25 5.5 L5.5 5.5" />
   </g>
 )
-export const RouteIcon = createIcon(
-  'Route',
-  'outline',
-  <g>
-    <circle cx="3.75" cy="12" r="1.75" />
-    <path d="M5.5 12 H11.5 A2 2 0 0 0 11.5 8 H4.5 A2 2 0 0 1 4.5 4 H10.5" />
-    <circle cx="12.25" cy="4" r="1.75" />
-  </g>
-)
 export const ScrollTextIcon = createIcon(
   'ScrollText',
   'outline',
@@ -861,6 +825,23 @@ export const LockIcon = createIcon(
   <g>
     <rect x="3.25" y="7" width="9.5" height="7" rx="1.5" />
     <path d="M5.25 7 L5.25 5 C5.25 3.481 6.481 2.25 8 2.25 C9.519 2.25 10.75 3.481 10.75 5 L10.75 7" />
+  </g>
+)
+export const MouseIcon = createIcon(
+  'Mouse',
+  'outline',
+  <g>
+    <rect x="4.25" y="1.75" width="7.5" height="12.5" rx="3.75" />
+    <line x1="8" y1="4.5" x2="8" y2="6.5" />
+  </g>
+)
+export const TrackpadIcon = createIcon(
+  'Trackpad',
+  'outline',
+  <g>
+    <rect x="2.25" y="3.25" width="11.5" height="9.5" rx="1.75" />
+    <line x1="2.25" y1="10" x2="13.75" y2="10" />
+    <line x1="8" y1="10" x2="8" y2="12.75" />
   </g>
 )
 export const HandIcon = createIcon(

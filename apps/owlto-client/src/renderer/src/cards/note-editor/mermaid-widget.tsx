@@ -1,43 +1,32 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { type EditorState, type Extension, RangeSetBuilder, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
+import type { ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MermaidBlock } from '../../app/MermaidDiagram'
 import { activeRanges, setFocused, touches } from './live-preview'
 
-/**
- * A closed ```mermaid fence drawn as its diagram, the same way a reply draws it. Like a
- * directive, it shows its Markdown while the caret is in the fence; the pencil button puts
- * the caret there.
- */
-class MermaidWidget extends WidgetType {
+/** Shared CodeMirror block widget that mounts a React element and focuses source on edit. */
+export abstract class ReactBlockWidget extends WidgetType {
   private root: Root | null = null
-  constructor(readonly code: string) {
+  constructor(private readonly className: string) {
     super()
   }
-  eq(other: MermaidWidget): boolean {
-    return other.code === this.code
-  }
+  protected abstract renderBlock(onEditSource: () => void): ReactNode
   toDOM(view: EditorView): HTMLElement {
     const dom = document.createElement('div')
-    dom.className = 'cm-md-mermaid'
+    dom.className = this.className
     this.root = createRoot(dom)
     this.root.render(
-      <MermaidBlock
-        code={this.code}
-        onEditSource={() => {
-          const at = view.posAtDOM(dom)
-          view.focus()
-          view.dispatch({ selection: { anchor: at }, scrollIntoView: true })
-        }}
-      />
+      this.renderBlock(() => {
+        const at = view.posAtDOM(dom)
+        view.focus()
+        view.dispatch({ selection: { anchor: at }, scrollIntoView: true })
+      })
     )
     return dom
   }
-  get estimatedHeight(): number {
-    return 240
-  }
-  // The diagram handles its own clicks, zoom, and panning; none of them may move the caret.
+  // Interactive blocks handle their own clicks without moving the editor caret.
   ignoreEvent(): boolean {
     return true
   }
@@ -46,6 +35,26 @@ class MermaidWidget extends WidgetType {
     this.root = null
     // React must not unmount during CodeMirror's own DOM update.
     queueMicrotask(() => root?.unmount())
+  }
+}
+
+/**
+ * A closed ```mermaid fence drawn as its diagram, the same way a reply draws it. Like a
+ * directive, it shows its Markdown while the caret is in the fence; the pencil button puts
+ * the caret there.
+ */
+class MermaidWidget extends ReactBlockWidget {
+  constructor(readonly code: string) {
+    super('cm-md-mermaid')
+  }
+  eq(other: MermaidWidget): boolean {
+    return other.code === this.code
+  }
+  protected renderBlock(onEditSource: () => void): ReactNode {
+    return <MermaidBlock code={this.code} onEditSource={onEditSource} />
+  }
+  get estimatedHeight(): number {
+    return 240
   }
 }
 

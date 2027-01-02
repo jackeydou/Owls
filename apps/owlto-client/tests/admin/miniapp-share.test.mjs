@@ -2,25 +2,20 @@ import assert from 'node:assert/strict'
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { loadRuntime, tempDir as mkTempDir, openTestStore } from '../fixtures/helpers.mjs'
+import { cipher } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   MiniappSharing,
   MiniappStore,
-  OwltoStore,
   collectShareFiles,
   freeAppId,
   newShareKeyPair,
@@ -29,18 +24,9 @@ const {
   shareDigest,
   shareFingerprint,
   sharePathAllowed
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
-
-function tempDir(t) {
-  const root = mkdtempSync(join(tmpdir(), 'owlto-share-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  return root
-}
+const tempDir = (t) => mkTempDir(t, 'owlto-share-')
 
 function write(root, path, text) {
   mkdirSync(dirname(join(root, path)), { recursive: true })
@@ -81,15 +67,13 @@ const sharedText = (root, key = newShareKeyPair(), authorName = 'Yan', exportedA
     exportedAt
   })
 
-test('a share carries only the manifest and allowed source files', (t) => {
-  const files = collectShareFiles(appFolder(tempDir(t)))
+test('share collection, allowlist, and pack/read round-trip preserve source files and digest', (t) => {
+  const root = tempDir(t)
+  const files = collectShareFiles(appFolder(root))
   assert.deepEqual(
     files.map((file) => file.path),
     ['owlto.app.json', 'src/logo.png', 'src/main.tsx', 'src/ui/App.tsx']
   )
-})
-
-test('paths outside the source allowlist are refused', () => {
   for (const path of ['owlto.app.json', 'src/main.tsx', 'src/a/b.module.css', 'src/font.woff2'])
     assert.equal(sharePathAllowed(path), true, path)
   for (const path of [
@@ -104,11 +88,11 @@ test('paths outside the source allowlist are refused', () => {
     'src'
   ])
     assert.equal(sharePathAllowed(path), false, path)
-})
 
-test('a packed app reads back with its files, author, and manifest', (t) => {
   const key = newShareKeyPair()
-  const app = readShare(sharedText(tempDir(t), key))
+  const app = readShare(
+    packShare({ appId: 'translator', authorName: 'Yan', files, key, exportedAt: EXPORTED })
+  )
   assert.equal(app.appId, 'translator')
   assert.equal(app.authorName, 'Yan')
   assert.equal(app.authorKey, key.publicKey)
@@ -135,19 +119,15 @@ test('any change on the way is refused', (t) => {
     return JSON.stringify(copy)
   }
   const evil = Buffer.from('steal()').toString('base64')
-  // A changed file no longer matches the digest.
-  assert.equal(
-    refusal(
-      edit((s) => {
+  const cases = [
+    [
+      (s) => {
         s.files['src/main.tsx'] = evil
-      })
-    ),
-    'tampered'
-  )
-  // A matching digest without the author's key fails the signature.
-  assert.equal(
-    refusal(
-      edit((s) => {
+      },
+      'tampered'
+    ],
+    [
+      (s) => {
         s.files['src/main.tsx'] = evil
         s.digest = shareDigest(
           Object.entries(s.files).map(([path, data]) => ({
@@ -155,77 +135,20 @@ test('any change on the way is refused', (t) => {
             data: Buffer.from(data, 'base64')
           }))
         )
-      })
-    ),
-    'badSignature'
-  )
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.author.name = 'Someone else'
-      })
-    ),
-    'badSignature'
-  )
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.app.id = 'translator-pro'
-      })
-    ),
-    'badSignature'
-  )
-  // A later export time would pass an old file off as an update.
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.app.exportedAt = '2027-01-01T00:00:00.000Z'
-      })
-    ),
-    'badSignature'
-  )
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.author.key = newShareKeyPair().publicKey
-      })
-    ),
-    'badSignature'
-  )
-  // Build output or a path out of the folder is refused before anything else.
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.files['.owlto/build/bundle.js'] = evil
-      })
-    ),
-    'badPath'
-  )
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.files['src/../../x.ts'] = evil
-      })
-    ),
-    'badPath'
-  )
+      },
+      'badSignature'
+    ],
+    [(s) => (s.author.name = 'Someone else'), 'badSignature'],
+    [(s) => (s.app.id = 'translator-pro'), 'badSignature'],
+    [(s) => (s.app.exportedAt = '2027-01-01T00:00:00.000Z'), 'badSignature'],
+    [(s) => (s.author.key = newShareKeyPair().publicKey), 'badSignature'],
+    [(s) => (s.files['.owlto/build/bundle.js'] = evil), 'badPath'],
+    [(s) => (s.files['src/../../x.ts'] = evil), 'badPath'],
+    [(s) => (s.format = 1), 'notShare'],
+    [(s) => (s.files['src/main.tsx'] = `${s.files['src/main.tsx']}\n`), 'notShare']
+  ]
+  for (const [mutate, problem] of cases) assert.equal(refusal(edit(mutate)), problem)
   assert.equal(refusal('not json'), 'notShare')
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.format = 1
-      })
-    ),
-    'notShare'
-  )
-  assert.equal(
-    refusal(
-      edit((s) => {
-        s.files['src/main.tsx'] = `${s.files['src/main.tsx']}\n`
-      })
-    ),
-    'notShare'
-  )
 })
 
 test('a share an author signed whole still needs a manifest and entry', (t) => {
@@ -265,12 +188,10 @@ test('a taken id gets the first free numbered one, within the id length', () => 
 
 function sharing(t, { buildOk = true } = {}) {
   const state = { buildOk }
-  const root = tempDir(t)
+  const { dir: root, store: owlto } = openTestStore(t, 'owlto-share-')
   const home = join(root, 'Apps')
   mkdirSync(home)
-  const client = openSqlite(join(root, 'owlto.db'))
-  t.after(() => client.close())
-  const store = new MiniappStore(new OwltoStore(client, MIGRATIONS).db)
+  const store = new MiniappStore(owlto.db)
   const seen = { built: [], removed: [], forgotten: [] }
   const miniapps = {
     appsFolder: () => home,
@@ -284,11 +205,6 @@ function sharing(t, { buildOk = true } = {}) {
       seen.removed.push(appId)
       rmSync(join(home, appId), { recursive: true, force: true })
     }
-  }
-  const cipher = {
-    unavailable: async () => null,
-    encrypt: async (plain) => `enc:${plain}`,
-    decrypt: async (encoded) => ({ plain: encoded.slice(4), stale: false })
   }
   const service = new MiniappSharing({
     miniapps,
@@ -337,13 +253,14 @@ test('an imported app installs under a free id, from source only, with nothing a
   assert.deepEqual(await service.install(preview.token), { kind: 'expired' })
 })
 
-test('an app that does not build is not kept', async (t) => {
+test('apps that fail to build are neither kept on install nor exported', async (t) => {
   const { root, home, seen, service } = sharing(t, { buildOk: false })
   const opened = await service.open(sharedText(join(root, 'author')))
-  const result = await service.install(opened.preview.token)
-  assert.equal(result.kind, 'buildFailed')
+  assert.equal((await service.install(opened.preview.token)).kind, 'buildFailed')
   assert.deepEqual(seen.removed, ['translator'])
   assert.deepEqual(readdirSync(home), [])
+  appFolder(home)
+  assert.equal((await service.pack('translator')).kind, 'buildFailed')
 })
 
 test('exports are signed with one stored key, and own files show as mine', async (t) => {
@@ -354,19 +271,12 @@ test('exports are signed with one stored key, and own files show as mine', async
   assert.equal(first.fileName, 'translator.owltoapp')
   const second = await service.pack('translator')
   const key = store.shareKey()
-  assert.ok(key.secret.startsWith('enc:'))
+  assert.notEqual(key.secret, (await cipher.decrypt(key.secret)).plain)
   assert.equal(readShare(first.text).authorKey, key.publicKey)
   assert.equal(readShare(second.text).authorKey, key.publicKey)
   const opened = await service.open(first.text)
   assert.equal(opened.preview.mine, true)
   assert.equal(opened.preview.appId, 'translator-2')
-})
-
-test('an app that does not build is not exported', async (t) => {
-  const { home, service } = sharing(t, { buildOk: false })
-  appFolder(home)
-  const packed = await service.pack('translator')
-  assert.equal(packed.kind, 'buildFailed')
 })
 
 /** A second version of the author's app: a changed entry, a new file, one dropped, and new asks. */
@@ -466,18 +376,14 @@ test('an update drops grants and hosts the new version no longer declares', asyn
   assert.deepEqual(store.settings('translator').hosts, [])
 })
 
-test('an older or same export of an installed app is refused', async (t) => {
-  const { root, service, key } = await installed(t)
+test('older exports are refused and another key installs beside the existing app', async (t) => {
+  const { root, home, service, key } = await installed(t)
   const again = await service.open(sharedText(join(root, 'again'), key))
   assert.deepEqual(again, { kind: 'invalid', problem: 'notNewer' })
   const older = await service.open(
     sharedText(join(root, 'older'), key, 'Yan', new Date('2026-12-01T00:00:00Z'))
   )
   assert.deepEqual(older, { kind: 'invalid', problem: 'notNewer' })
-})
-
-test('the same app signed by another key installs beside it, never over it', async (t) => {
-  const { root, home, service } = await installed(t)
   const other = await service.open(
     sharedText(join(root, 'other'), newShareKeyPair(), 'Yan', new Date('2026-12-11T00:00:00Z'))
   )

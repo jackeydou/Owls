@@ -1,7 +1,6 @@
 import { faviconHost, faviconUrl } from '@owlto/sdk/shared/favicons'
 import type { WorkerReport } from '@owlto/sdk/shared/router'
 import { ActionButton } from '@renderer/components/ui/action-button'
-import { Button } from '@renderer/components/ui/button'
 import {
   ChevronRightIcon,
   FileIcon,
@@ -21,6 +20,7 @@ import { markdownRemarkPlugins } from '../files/remark-file-links'
 import { useFilesStore } from '../files/store'
 import { useMiniappOpen } from '../miniapps/use-miniapps'
 import { useScopeDevice } from '../remote/device-scope'
+import { PreviewArtifactTitle } from './ArtifactPreview'
 
 type Artifact = WorkerReport['artifacts'][number]
 
@@ -94,27 +94,24 @@ function FileArtifact({ entry, projectPath }: { entry: Artifact; projectPath: st
 }
 
 /**
- * A preview the worker made for the user: its title, its format, and a button that opens it
- * rendered in the file viewer, which can switch to its source.
+ * A preview the worker made for the user: its title, which shows the preview on hover and
+ * large on click, and its format.
  */
 function PreviewArtifactEntry({ entry }: { entry: Extract<Artifact, { kind: 'preview' }> }) {
   const { t } = useTranslation()
   const base = useContext(FileBaseContext)
   const openFile = useFilesStore((s) => s.openFile)
   const device = useScopeDevice()
+  const target = { ref: entry.ref, base }
   return (
     <span className="worker-artifact-ref worker-artifact-preview">
-      <span className="worker-artifact-name">{entry.title}</span>
+      <PreviewArtifactTitle
+        target={target}
+        device={device}
+        title={entry.title}
+        onOpenFile={() => openFile(target, device)}
+      />
       <span className="worker-artifact-format">{t(`worker.previewFormat.${entry.format}`)}</span>
-      <Button
-        variant="outline"
-        size="sm"
-        className="worker-artifact-open"
-        aria-label={t('worker.openPreviewLabel', { title: entry.title })}
-        onClick={() => openFile({ ref: entry.ref, base }, device)}
-      >
-        {t('worker.openPreview')}
-      </Button>
     </span>
   )
 }

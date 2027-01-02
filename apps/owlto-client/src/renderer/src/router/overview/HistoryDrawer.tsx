@@ -68,6 +68,7 @@ function HistoryRowButton({
     <button
       type="button"
       className="overview-row"
+      data-overview-id={item.worker.id}
       style={{ ...hueStyle(item.project), top, height: ROW_HEIGHT }}
       aria-busy={busy || undefined}
       onClick={onOpen}

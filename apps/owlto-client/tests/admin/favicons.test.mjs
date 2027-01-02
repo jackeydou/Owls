@@ -1,25 +1,17 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  FaviconService,
-  faviconCandidates,
-  faviconHost,
-  iconContentType
-} = require('../../out/main/app/runtime.js')
+const { FaviconService, faviconCandidates, faviconHost, iconContentType } = loadRuntime()
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
 const ICO = Buffer.from([0, 0, 1, 0, 1, 0, 16, 16])
 const publicDns = async () => ['93.184.216.34']
 
 function setup(t, routes, resolve = publicDns) {
-  const dir = mkdtempSync(join(tmpdir(), 'owlto-favicons-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = tempDir(t, 'owlto-favicons-')
   const requests = []
   let now = Date.parse('2026-12-12T00:00:00Z')
   const get = async (url, { maxBytes }) => {
@@ -162,7 +154,7 @@ test('shares one fetch between concurrent requests for a host', async (t) => {
   assert.equal(app.requests.length, 2)
 })
 
-test('follows redirects only to public hosts and skips oversized icons', async (t) => {
+test('follows redirects only to public hosts, skips oversized icons, and refuses local hosts', async (t) => {
   const resolve = async (host) => (host === 'evil.example' ? ['127.0.0.1'] : ['93.184.216.34'])
   const app = setup(
     t,
@@ -179,12 +171,9 @@ test('follows redirects only to public hosts and skips oversized icons', async (
   )
   assert.equal((await app.serve('example.com')).status, 404)
   assert.ok(!app.requests.includes('https://evil.example/i.png'))
-})
-
-test('refuses local hosts without fetching', async (t) => {
-  const app = setup(t, {})
-  assert.equal((await app.serve('localhost')).status, 404)
-  assert.equal((await app.serve('192.168.1.1')).status, 404)
-  assert.equal(app.requests.length, 0)
-  assert.equal(existsSync(join(app.dir, 'localhost.json')), false)
+  const local = setup(t, {})
+  assert.equal((await local.serve('localhost')).status, 404)
+  assert.equal((await local.serve('192.168.1.1')).status, 404)
+  assert.equal(local.requests.length, 0)
+  assert.equal(existsSync(join(local.dir, 'localhost.json')), false)
 })

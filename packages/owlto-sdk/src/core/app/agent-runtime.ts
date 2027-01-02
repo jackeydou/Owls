@@ -1,18 +1,206 @@
 import { realpathSync } from 'node:fs'
 import type {
   AgentConnection,
+  AgentProvider,
+  AgentRequest,
+  AppEvent,
   CreateSession,
+  Failure,
   Project,
   RespondRequest,
   SendMessage,
   Session,
+  SessionEntry,
   TurnInput
 } from '../../shared/app.js'
+import { isActiveSession } from '../../shared/app.js'
 import type { AgentUsage } from '../../shared/usage.js'
 import type { TurnUsage } from '../../shared/usage-stats.js'
 import type { TurnProfiles } from '../router/service.js'
-import type { AttachmentFile } from './attachments.js'
-import { OwltoError } from './errors.js'
+import { type AttachmentFile, userItemFields } from './attachments.js'
+import { OwltoError, toFailure } from './errors.js'
+
+import { SessionShelf } from './session-shelf.js'
+import type { OwltoStore } from './store.js'
+
+export { isActiveSession }
+
+/** Shared session store, debounced persistence, validation, and lifecycle for coding agent runtimes. */
+export abstract class BaseAgentService {
+  protected readonly sessions: SessionShelf
+  protected profiles: TurnProfiles | null = null
+  protected recordUsage: WorkerUsageRecorder = () => {}
+  protected closed = false
+
+  constructor(
+    protected readonly store: OwltoStore,
+    protected readonly emit: (event: AppEvent) => void,
+    protected readonly provider: AgentProvider
+  ) {
+    this.sessions = new SessionShelf(store, provider, emit)
+  }
+  session(id: string): Session | undefined {
+    return this.sessions.get(id)
+  }
+
+  /** Lets the Router give each worker turn its instructions and report format. */
+  setTurnProfiles(profiles: TurnProfiles): void {
+    this.profiles = profiles
+  }
+  setUsageRecorder(recorder: WorkerUsageRecorder): void {
+    this.recordUsage = recorder
+  }
+  owns(sessionId: string): boolean {
+    return this.sessions.has(sessionId)
+  }
+  hasActiveTasks(): boolean {
+    return this.sessions.active().length > 0
+  }
+  archive(id: string): void {
+    const session = this.sessions.entry(id)
+    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
+    if (isActiveSession(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
+    this.sessions.remove(id)
+  }
+
+  protected buildSession(
+    input: CreateSession,
+    place: SessionPlace | undefined,
+    effort: Session['effort']
+  ): Session {
+    const cwd = sessionCwd(input.cwd, place, this.store.projects())
+    const now = new Date().toISOString()
+    const session: Session = {
+      id: crypto.randomUUID(),
+      provider: this.provider,
+      threadId: null,
+      title: '',
+      cwd,
+      projectPath: sessionProject(cwd, place),
+      model: input.model,
+      effort,
+      permission: input.permission,
+      status: 'idle',
+      turnId: null,
+      error: null,
+      items: [],
+      requests: [],
+      diff: '',
+      tokens: null,
+      createdAt: now,
+      updatedAt: now
+    }
+    this.sessions.add(session)
+    return session
+  }
+
+  protected beginUserTurn(session: Session, input: RuntimeSend, turnId: string | null): void {
+    session.error = null
+    session.diff = ''
+    if (!session.title) session.title = input.text.split('\n')[0].slice(0, 90)
+    session.items.push({
+      id: input.commandId,
+      kind: 'user',
+      status: 'completed',
+      text: input.text,
+      detail: '',
+      turnId,
+      ...userItemFields(input)
+    })
+  }
+
+  protected getSession(id: string): Session {
+    const session = this.sessions.get(id)
+    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
+    return session
+  }
+
+  protected refreshWaiting(session: Session): void {
+    if (session.status === 'waiting' && !session.requests.some((r) => r.status === 'pending'))
+      session.status = 'running'
+  }
+
+  protected assertAnswers(request: AgentRequest, answers: RespondRequest['answers']): void {
+    if (
+      request.kind === 'question' &&
+      request.questions.some((q) => !answers?.[q.id]?.some((answer) => answer.trim()))
+    )
+      throw new OwltoError('answer_required', 'Answer each question before continuing.')
+  }
+
+  protected validateModelSelection(
+    models: readonly { id: string; efforts?: readonly string[] }[],
+    model: string | null,
+    effort: Session['effort'],
+    label: string,
+    checkEffort = true
+  ): void {
+    if (checkEffort && !model && effort)
+      throw new OwltoError(
+        'effort_unavailable',
+        'Choose a model before selecting its reasoning effort.'
+      )
+    if (!model) return
+    const entry = models.find((m) => m.id === model)
+    if (!entry)
+      throw new OwltoError(
+        'model_unavailable',
+        `This model is not available in the connected ${label} account.`
+      )
+    if (checkEffort && effort && entry.efforts && !entry.efforts.includes(effort))
+      throw new OwltoError(
+        'effort_unavailable',
+        'This reasoning effort is not supported by the selected model.'
+      )
+  }
+
+  protected fallbackFailure(error: unknown, fallback: Failure['code']): Failure {
+    const failure = toFailure(error)
+    return failure.code === 'native_error' && !failure.message
+      ? { code: fallback, message: '' }
+      : failure
+  }
+
+  protected changed(session: Session, immediate = false): void {
+    this.sessions.changed(session, immediate)
+  }
+}
+
+/** Shared helpers for runtimes that start a fresh CLI process per turn (Claude Code, ACP). */
+export abstract class PerTurnAgentService extends BaseAgentService {
+  protected readonly preparing = new Map<string, { stopped: boolean }>()
+  protected notesFolder: () => string | null = () => null
+
+  /** The user's notes folder, which sessions may read without asking; null while Notes are off. */
+  setNotesFolder(folder: () => string | null): void {
+    this.notesFolder = folder
+  }
+  sessionList(): SessionEntry[] {
+    return this.sessions.list()
+  }
+  /**
+   * Creates a Router worker's worktree before the agent starts in it. False when
+   * it was stopped meanwhile and the turn must not start.
+   */
+  protected async prepared(session: Session, previous: Session['status']): Promise<boolean> {
+    const preparing = { stopped: false }
+    this.preparing.set(session.id, preparing)
+    try {
+      await this.profiles?.prepare(session.id)
+    } catch (error) {
+      session.status = previous
+      this.changed(session, true)
+      throw error
+    } finally {
+      this.preparing.delete(session.id)
+    }
+    if (!preparing.stopped) return true
+    session.status = 'interrupted'
+    this.changed(session, true)
+    this.profiles?.settled(session.id, { status: 'interrupted', structured: null, text: '' })
+    return false
+  }
+}
 
 /**
  * Where a worker session runs when its `cwd` is not a project's own folder: a

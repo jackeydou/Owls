@@ -1,19 +1,8 @@
 import assert from 'node:assert/strict'
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk/core'
 import {
   createModels,
@@ -25,10 +14,16 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import {
+  executableFixture,
+  loadRuntime,
+  openTestStore,
+  readJsonl,
+  until
+} from '../fixtures/helpers.mjs'
+import { lastUserText } from '../fixtures/router-harness.mjs'
 import { cipher, commands } from '../fixtures/router-store.mjs'
-import { openSqlite } from '../fixtures/sqlite.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   ClaudeService,
   CodexService,
@@ -37,39 +32,21 @@ const {
   cursorAgent,
   OwltoEngine,
   OwltoHost,
-  OwltoStore,
   parseToolReport,
   WORKER_NOTE_LIMIT,
   RouterCredentials,
   RouterStore,
   RouterService,
   WorkerReportServer
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-const here = dirname(fileURLToPath(import.meta.url))
-const MIGRATIONS = resolve(here, '../../../../packages/owlto-sdk/migrations')
-const fixture = (name) => {
-  const path = resolve(here, '../fixtures', name)
-  chmodSync(path, 0o755)
-  return path
-}
-const CODEX = fixture('codex/mock-codex.cjs')
-const CURSOR = fixture('cursor/mock-cursor-agent.cjs')
-const CLAUDE = fixture('claude/mock-claude.cjs')
+const CODEX = executableFixture('codex/mock-codex.cjs')
+const CURSOR = executableFixture('cursor/mock-cursor-agent.cjs')
+const CLAUDE = executableFixture('claude/mock-claude.cjs')
 const workerCleanup =
   /Before your final report, stop any temporary services and related background processes you started for this task/
 const pageCleanup =
   /close the ones you have finished with by running `await page\.close\(\)` in the browser tool; leave open pages the user took over/
-
-async function until(check, label, ms = 10_000) {
-  const deadline = Date.now() + ms
-  while (Date.now() < deadline) {
-    const value = check()
-    if (value) return value
-    await new Promise((done) => setTimeout(done, 10))
-  }
-  assert.fail(`Timed out waiting for ${label}`)
-}
 
 /**
  * A stand-in for the Agent SDK's query() that behaves like Claude Code calling
@@ -127,10 +104,8 @@ function claudeSdk() {
  * `provider`, and the batch after that is captured.
  */
 async function app(t, provider, goal = 'report through mcp') {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-report-tool-')))
+  const { dir: root, store, beforeClose } = openTestStore(t, 'owlto-report-tool-')
   const workspace = join(root, 'workspace')
-  const client = openSqlite(join(root, 'owlto.db'))
-  const store = new OwltoStore(client, MIGRATIONS)
   store.saveSettings({
     ...store.settings(),
     executablePath: CODEX,
@@ -157,12 +132,6 @@ async function app(t, provider, goal = 'report through mcp') {
   const faux = fauxProvider()
   const models = createModels()
   models.setProvider(faux.provider)
-  const last = (context) => {
-    const user = context.messages.findLast((m) => m.role === 'user')
-    return typeof user.content === 'string'
-      ? user.content
-      : user.content.map((c) => c.text ?? '').join('')
-  }
   faux.setResponses([
     () =>
       fauxAssistantMessage([fauxToolCall('dispatch_task', { goal })], {
@@ -170,7 +139,7 @@ async function app(t, provider, goal = 'report through mcp') {
       }),
     () => fauxAssistantMessage(fauxText('Started.')),
     (context) => {
-      batches.push(last(context))
+      batches.push(lastUserText(context))
       return fauxAssistantMessage(fauxText('Reported.'))
     }
   ])
@@ -197,14 +166,12 @@ async function app(t, provider, goal = 'report through mcp') {
       })
   )
   host.attachRouter(router)
-  t.after(() => {
+  beforeClose(() => {
     router.close()
     codex.close()
     claude.close()
     cursor.close()
     antigravity.close()
-    client.close()
-    rmSync(root, { recursive: true, force: true })
   })
   if (provider === 'codex') await codex.connect()
   if (provider === 'cursor') await cursor.connect()
@@ -262,10 +229,7 @@ test('a Codex worker reports through its dynamic tool instead of its final messa
   assert.match(answer, /tool result: \{"success":true/, 'Codex got the tool result back')
   assert.match(answer, /Report received/)
   const session = codex.session(worker.sessionId)
-  const started = readFileSync(join(session.cwd, '.mock-codex-log.jsonl'), 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
+  const started = readJsonl(join(session.cwd, '.mock-codex-log.jsonl'))
   assert.equal(started.length, 1)
   assert.match(started[0].developerInstructions, workerCleanup)
   assert.match(started[0].developerInstructions, pageCleanup)
@@ -281,10 +245,7 @@ test('a Cursor worker reports through the local HTTP MCP server', async (t) => {
   assert.match(batch, /Artifacts: file:notes\.md/)
   const worker = router.snapshot().workers[0]
   assert.equal(worker.degraded, false)
-  const log = readFileSync(join(workspace, '.mock-acp-log.jsonl'), 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
+  const log = readJsonl(join(workspace, '.mock-acp-log.jsonl'))
   const created = log.find((e) => e.frame?.method === 'session/new').frame.params
   assert.equal(created.mcpServers.length, 1)
   assert.equal(created.mcpServers[0].type, 'http')
@@ -340,10 +301,7 @@ test('a Cursor worker without HTTP MCP support gets cleanup instructions on both
     )
   }, 'the resumed worker turn')
 
-  const log = readFileSync(join(workspace, '.mock-acp-log.jsonl'), 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
+  const log = readJsonl(join(workspace, '.mock-acp-log.jsonl'))
   const created = log.find((e) => e.frame?.method === 'session/new').frame.params
   assert.deepEqual(created.mcpServers, [])
   assert.ok(log.some((e) => e.frame?.method === 'session/load'))

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import test from 'node:test'
 import {
   applyFleetEvent,
@@ -7,9 +6,9 @@ import {
   replayEvents
 } from '../../src/renderer/src/remote/fleet-threads.ts'
 import { onViewedReconnect } from '../../src/renderer/src/remote/viewed-reconnect.ts'
+import { loadRuntime } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const { workerState, workerTone } = require('../../out/main/app/runtime.js')
+const { workerState, workerTone } = loadRuntime()
 
 const worker = (id, options = {}) => ({
   id,
@@ -33,7 +32,7 @@ const worker = (id, options = {}) => ({
 })
 const reported = (status) => ({ status, summary: status, artifacts: [] })
 
-test('resolved work shows as resolved and stops waiting on the user', () => {
+test('resolved work stops waiting on the user, while running or done states take precedence', () => {
   for (const options of [
     { status: 'reported', report: reported('blocked') },
     { status: 'idle', report: reported('needs_input') },
@@ -46,9 +45,6 @@ test('resolved work shows as resolved and stops waiting on the user', () => {
     assert.equal(workerState(resolved), 'resolved')
     assert.equal(workerTone(resolved), 'done')
   }
-})
-
-test('a resolved flag left on a worker that runs again does not hide its state', () => {
   assert.equal(workerState(worker('w', { status: 'running', resolved: true })), 'running')
   assert.equal(
     workerState(worker('w', { status: 'reported', report: reported('done'), resolved: true })),

@@ -1,22 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 
 const require = createRequire(import.meta.url)
-const { MiniappSkillInstaller } = require('../../out/main/app/runtime.js')
+const { MiniappSkillInstaller } = loadRuntime()
 
 const RESOURCES = resolve(dirname(fileURLToPath(import.meta.url)), '../../resources')
 
@@ -29,8 +21,7 @@ function esbuildBinary() {
 }
 
 function setup(t) {
-  const root = mkdtempSync(join(tmpdir(), 'owlto-skill-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir(t, 'owlto-skill-')
   const home = join(root, 'home')
   mkdirSync(home)
   let apps = join(root, "Owlto's Apps")

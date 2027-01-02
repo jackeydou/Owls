@@ -1,0 +1,1 @@
+- Model tiers: a dragged row now stays where it is dropped instead of jumping back first. (#438)

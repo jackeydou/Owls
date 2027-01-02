@@ -221,6 +221,7 @@ function UsageEntry() {
         aria-haspopup="dialog"
         aria-current={open || undefined}
         onClick={() => {
+          if (!open) void useUsageStore.getState().loadAntigravity()
           setPeek(false)
           setOpen((value) => !value)
         }}

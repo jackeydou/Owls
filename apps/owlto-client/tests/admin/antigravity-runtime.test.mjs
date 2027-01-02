@@ -1,84 +1,39 @@
 import assert from 'node:assert/strict'
-import {
-  chmodSync,
-  copyFileSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { chmodSync, copyFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import {
+  executableFixture,
+  loadRuntime,
+  memoryAgentStore,
+  readJsonl,
+  tempDir,
+  until
+} from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
-const {
-  AcpAgentService,
-  antigravityAgent,
-  antigravityNormalize,
-  parseReport
-} = require('../../out/main/app/runtime.js')
-const fixture = fileURLToPath(new URL('../fixtures/antigravity/mock-agy.cjs', import.meta.url))
-chmodSync(fixture, 0o755)
+const { AcpAgentService, antigravityAgent, antigravityNormalize, parseReport } = loadRuntime()
+const fixture = executableFixture('antigravity/mock-agy.cjs')
 
-function memoryStore(project, executable = fixture) {
-  const sessions = new Map()
-  const commands = new Set()
-  return {
-    settings: () => ({ antigravityExecutablePath: executable }),
-    sessionHeads: (provider) =>
-      [...sessions.values()]
-        .filter((s) => s.provider === provider)
-        .map(({ items: _items, diff: _diff, ...head }) => structuredClone(head)),
-    session: (id) => structuredClone(sessions.get(id) ?? null),
-    saveSession: (session) => sessions.set(session.id, structuredClone(session)),
-    removeSession: (id) => sessions.delete(id),
-    projects: () => [{ id: 'p', name: 'project', path: project }],
-    acceptCommand: (id) => {
-      if (commands.has(id)) return false
-      commands.add(id)
-      return true
-    }
-  }
-}
-
-async function until(check, label) {
-  const started = Date.now()
-  while (Date.now() - started < 10_000) {
-    const value = check()
-    if (value) return value
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-  throw new Error(`Timed out waiting for ${label}`)
-}
-
-function frames(project) {
-  return readFileSync(join(project, '.mock-acp-log.jsonl'), 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
-}
+const frames = (project) => readJsonl(join(project, '.mock-acp-log.jsonl'))
 const methods = (project) =>
   frames(project).flatMap((e) => (e.frame?.method ? [e.frame.method] : []))
 
 function setup(t, { executable = fixture, profile = null } = {}) {
-  const project = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-agy-')))
+  const project = tempDir(t, 'owlto-agy-')
   const settled = []
   const usage = []
-  const service = new AcpAgentService(memoryStore(project, executable), () => {}, antigravityAgent)
+  const service = new AcpAgentService(
+    memoryAgentStore(project, { antigravityExecutablePath: executable }),
+    () => {},
+    antigravityAgent
+  )
   service.setTurnProfiles({
     profile: () => profile,
     prepare: async () => {},
     settled: (sessionId, outcome) => settled.push({ sessionId, ...outcome })
   })
   service.setUsageRecorder((sessionId, entry) => usage.push({ sessionId, ...entry }))
-  t.after(() => {
-    service.close()
-    rmSync(project, { recursive: true, force: true })
-  })
+  t.after(() => service.close())
   return { project, service, settled, usage }
 }
 
@@ -290,9 +245,38 @@ test('Antigravity read-only work uses plan mode, asks before commands, and stops
   assert.equal(methods(project).at(-1), 'session/cancel')
 })
 
+test('Antigravity reads quota before connecting and aligns piped CLI output', async (t) => {
+  const { service } = setup(t)
+  const result = await service.usage()
+  assert.equal(result.state, 'text')
+  assert.equal(result.text, 'Gemini  Weekly     87%   tomorrow\nGPT     Five Hour  100%')
+})
+
+test('Antigravity preserves formatted quota and keeps command errors private', async () => {
+  const formatted = 'Quota:\n  Gemini   87%'
+  const result = await antigravityAgent.usage(async (args, timeout) => {
+    assert.deepEqual(args, ['usage'])
+    assert.equal(timeout, 15_000)
+    return formatted
+  })
+  assert.equal(result.text, formatted)
+  for (const run of [
+    async () => '  ',
+    async () => {
+      throw new Error('private failure')
+    }
+  ]) {
+    assert.deepEqual(await antigravityAgent.usage(run), {
+      provider: 'antigravity',
+      state: 'unavailable',
+      reason: 'failed',
+      plan: null
+    })
+  }
+})
+
 test('Antigravity reports a signed-out CLI and a missing one', async (t) => {
-  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-agy-bin-')))
-  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  const folder = tempDir(t, 'owlto-agy-bin-')
   const copy = join(folder, 'agy')
   copyFileSync(fixture, copy)
   chmodSync(copy, 0o755)
@@ -301,7 +285,7 @@ test('Antigravity reports a signed-out CLI and a missing one', async (t) => {
   const connection = await signedOut.service.connect()
   assert.equal(connection.status, 'ready')
   assert.deepEqual(connection.account, { kind: 'signed-out' })
-  assert.deepEqual(signedOut.service.usage(), {
+  assert.deepEqual(await signedOut.service.usage(), {
     provider: 'antigravity',
     state: 'unavailable',
     reason: 'signed-out',

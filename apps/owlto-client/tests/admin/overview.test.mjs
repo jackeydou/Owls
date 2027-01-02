@@ -25,7 +25,8 @@ registerHooks({
   }
 })
 const load = (path) => import(`../../src/renderer/src/${path}.ts`)
-const { collectTasks, plainExcerpt, quickAnswers, splitTasks } = await load('router/overview/tasks')
+const { collectTasks, plainExcerpt, quickAnswers, splitTasks, unresolvedAt } =
+  await load('router/overview/tasks')
 const { openAsks } = await load('router/overview/asks')
 const history = await load('router/overview/history')
 const { daysAt, layDune, periodAt, periodDays, spanOf, xOf } = await load('router/overview/dune')
@@ -123,6 +124,40 @@ test('collects every device once, sharing a project by name', () => {
     ['thinking']
   )
   assert.deepEqual(ids(kept), ['kept'])
+})
+
+test('resolving a project respects the device, project id, and offline status', () => {
+  const failed = (id) => worker(id, { status: 'failed' })
+  const { tasks } = collectTasks(
+    [
+      source(null, {
+        projects: [project('p', 'App'), project('other', 'Other')],
+        workers: [
+          failed('one'),
+          failed('two'),
+          failed('three'),
+          worker('handled', { status: 'failed', resolved: true }),
+          worker('running')
+        ],
+        homes: new Map([
+          ['one', 'p'],
+          ['two', 'p'],
+          ['three', 'other'],
+          ['handled', 'p'],
+          ['running', 'p']
+        ])
+      }),
+      source('peer', {
+        projects: [project('p', 'App')],
+        workers: [failed('remote')],
+        homes: new Map([['remote', 'p']])
+      })
+    ],
+    'Workspace'
+  )
+  assert.deepEqual(ids(unresolvedAt(tasks, tasks[0])), ['one', 'two'])
+  assert.deepEqual(ids(unresolvedAt(tasks, tasks.at(-1))), ['remote'])
+  assert.deepEqual(unresolvedAt(tasks, { ...tasks[0], online: false }), [])
 })
 
 test('splits what needs the user from what is moving', () => {

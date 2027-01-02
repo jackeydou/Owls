@@ -14,7 +14,7 @@ import type {
   Session,
   SessionItem
 } from '../../shared/app.js'
-import { isActiveSession, questionSchema } from '../../shared/app.js'
+import { questionSchema } from '../../shared/app.js'
 import {
   APPS_PROJECT_DESCRIPTION,
   defaultProjectSettings,
@@ -22,16 +22,14 @@ import {
 } from '../../shared/projects.js'
 import type { AgentUsage } from '../../shared/usage.js'
 import {
+  BaseAgentService,
+  isActiveSession,
   type RuntimeSend,
   type RuntimeTurn,
-  type SessionPlace,
-  sessionCwd,
-  sessionProject,
-  type WorkerUsageRecorder
+  type SessionPlace
 } from '../app/agent-runtime.js'
 import { userItemFields } from '../app/attachments.js'
 import { OwltoError, toFailure } from '../app/errors.js'
-import { SessionShelf } from '../app/session-shelf.js'
 import type { OwltoStore } from '../app/store.js'
 import { record, recordSchema, safeText, string } from '../app/values.js'
 import {
@@ -39,7 +37,7 @@ import {
   REPORT_TOOL_DESCRIPTION,
   REPORT_TOOL_INPUT_SCHEMA
 } from '../router/report.js'
-import type { TurnOutcome, TurnProfile, TurnProfiles } from '../router/service.js'
+import type { TurnOutcome, TurnProfile } from '../router/service.js'
 import { codexToolName } from '../router/worker-tools.js'
 import { EMPTY_TOOLKIT, type ResolvedMcp } from '../toolkit/service.js'
 import { codexCallUsage } from '../usage/turn-usage.js'
@@ -74,8 +72,7 @@ type PendingRequest = {
   method: string
   params: Record<string, unknown>
 }
-export class CodexService {
-  private readonly sessions: SessionShelf
+export class CodexService extends BaseAgentService {
   private readonly loaded = new Set<string>()
   private readonly requests = new Map<string, PendingRequest>()
   private readonly cancelled = new Set<string>()
@@ -88,35 +85,16 @@ export class CodexService {
   private readonly interruptions = new Map<string, Promise<void>>()
   private readonly account: CodexAccountConnection
   private loginId: string | null = null
-  private profiles: TurnProfiles | null = null
-  private recordUsage: WorkerUsageRecorder = () => {}
   /** The model Codex picked for each loaded thread, for usage records. */
   private readonly models = new Map<string, string>()
-  private closed = false
-  constructor(
-    private readonly store: OwltoStore,
-    private readonly emit: (event: AppEvent) => void
-  ) {
+  constructor(store: OwltoStore, emit: (event: AppEvent) => void) {
+    super(store, emit, 'codex')
     this.account = new CodexAccountConnection(
       () => this.store.settings().executablePath,
       (frame) => this.onFrame(frame),
       (connection) => this.emit({ type: 'connection', connection }),
       (reason) => this.disconnected(reason)
     )
-    this.sessions = new SessionShelf(store, 'codex', emit)
-  }
-  /** Lets the Router give each worker turn its instructions and report format. */
-  setTurnProfiles(profiles: TurnProfiles): void {
-    this.profiles = profiles
-  }
-  setUsageRecorder(recorder: WorkerUsageRecorder): void {
-    this.recordUsage = recorder
-  }
-  owns(sessionId: string): boolean {
-    return this.sessions.has(sessionId)
-  }
-  session(sessionId: string): Session | undefined {
-    return this.sessions.get(sessionId)
   }
   snapshot(): Omit<
     AppSnapshot,
@@ -217,31 +195,8 @@ export class CodexService {
    * the workspace folder (`SessionPlace`).
    */
   createSession(input: CreateSession, place?: SessionPlace): Session {
-    const cwd = sessionCwd(input.cwd, place, this.store.projects())
     this.validateSelection(input.model, input.effort)
-    const now = new Date().toISOString()
-    const session: Session = {
-      id: crypto.randomUUID(),
-      provider: 'codex',
-      threadId: null,
-      title: '',
-      cwd,
-      projectPath: sessionProject(cwd, place),
-      model: input.model,
-      effort: input.effort,
-      permission: input.permission,
-      status: 'idle',
-      turnId: null,
-      error: null,
-      items: [],
-      requests: [],
-      diff: '',
-      tokens: null,
-      createdAt: now,
-      updatedAt: now
-    }
-    this.sessions.add(session)
-    return session
+    return this.buildSession(input, place, input.effort)
   }
   async send(input: RuntimeSend): Promise<void> {
     const session = this.getSession(input.sessionId)
@@ -257,18 +212,7 @@ export class CodexService {
     this.changed(session, true)
     const writableRoots = await this.prepared(session, previous)
     if (!writableRoots) return
-    session.error = null
-    session.diff = ''
-    if (!session.title) session.title = input.text.split('\n')[0].slice(0, 90)
-    session.items.push({
-      id: input.commandId,
-      kind: 'user',
-      status: 'completed',
-      text: input.text,
-      detail: '',
-      turnId: null,
-      ...userItemFields(input)
-    })
+    this.beginUserTurn(session, input, null)
     this.expectEcho(session.id, input)
     this.changed(session, true)
     const profile = this.profiles?.profile(session.id) ?? null
@@ -443,12 +387,7 @@ export class CodexService {
     let result: unknown
     if (request.kind === 'question') {
       const answers = input.answers ?? {}
-      if (input.decision === 'accept') {
-        for (const question of request.questions) {
-          if (!answers[question.id]?.some((answer) => answer.trim()))
-            throw new OwltoError('answer_required', 'Answer each question before continuing.')
-        }
-      }
+      if (input.decision === 'accept') this.assertAnswers(request, answers)
       result = {
         answers: Object.fromEntries(
           Object.entries(answers).map(([id, values]) => [id, { answers: values }])
@@ -465,11 +404,8 @@ export class CodexService {
     this.changed(session, true)
     if (input.decision === 'cancel') void this.interrupt(session.id).catch(() => {})
   }
-  archive(id: string): void {
-    const session = this.sessions.entry(id)
-    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
-    if (isActiveSession(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
-    this.sessions.remove(id)
+  override archive(id: string): void {
+    super.archive(id)
     this.loaded.delete(id)
   }
   async signIn(): Promise<string> {
@@ -775,37 +711,10 @@ export class CodexService {
     })
   }
   private validateSelection(model: string | null, effort: Session['effort']): void {
-    if (!model && effort)
-      throw new OwltoError(
-        'effort_unavailable',
-        'Choose a model before selecting its reasoning effort.'
-      )
-    if (!model) return
-    const entry = this.account.state.models.find((m) => m.id === model)
-    if (!entry)
-      throw new OwltoError(
-        'model_unavailable',
-        'This model is not available in the connected Codex account.'
-      )
-    if (effort && !entry.efforts.includes(effort))
-      throw new OwltoError(
-        'effort_unavailable',
-        'This reasoning effort is not supported by the selected model.'
-      )
-  }
-  private getSession(id: string): Session {
-    const session = this.sessions.get(id)
-    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
-    return session
-  }
-  private changed(session: Session, immediate = false): void {
-    this.sessions.changed(session, immediate)
+    this.validateModelSelection(this.account.state.models, model, effort, 'Codex')
   }
   private errorText(error: unknown): Failure {
     return toFailure(error)
-  }
-  hasActiveTasks(): boolean {
-    return this.sessions.active().length > 0
   }
   close(): void {
     if (this.closed) return

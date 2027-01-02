@@ -1,4 +1,3 @@
-import { defaultAgentConfigs } from '@owlto/sdk/shared/agents'
 import type {
   AcpAgentConnection,
   AgentConnection,
@@ -20,31 +19,20 @@ import type {
   SessionEntry
 } from '@owlto/sdk/shared/app'
 import {
-  defaultAppLogo,
-  defaultExperimentsSettings,
-  defaultFeatureSettings,
-  defaultGuide,
-  defaultLayoutSettings,
+  defaultAppSettings,
+  type defaultLayoutSettings,
   isFullSession,
   paneWidthBounds
 } from '@owlto/sdk/shared/app'
-import { defaultDeviceSettings } from '@owlto/sdk/shared/assistant'
-import { defaultBrowserSettings } from '@owlto/sdk/shared/browser-panel'
 import type { GitHubAccount } from '@owlto/sdk/shared/github'
-import { defaultMemorySettings } from '@owlto/sdk/shared/memory'
-import { defaultMiniappSettings } from '@owlto/sdk/shared/miniapps'
 import type { OpenArtifactsAccount } from '@owlto/sdk/shared/openartifacts'
-import { defaultProfile, type ProfileUpdate } from '@owlto/sdk/shared/profile'
+import type { ProfileUpdate } from '@owlto/sdk/shared/profile'
 import type {
   CloneProject,
   CreateProject,
   ProjectGitRefs,
   SaveProject
 } from '@owlto/sdk/shared/projects'
-import { defaultRouterSettings } from '@owlto/sdk/shared/router'
-import { defaultSimulatorSettings } from '@owlto/sdk/shared/simulator'
-import { defaultThreadTitleSettings } from '@owlto/sdk/shared/thread-titles'
-import { defaultToolkitSettings } from '@owlto/sdk/shared/toolkit'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { create } from 'zustand'
 import { backend, backendFor } from '../remote/backend'
@@ -52,7 +40,7 @@ import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
 import { fadeBetweenViews } from '../router/motion'
 import { useRouterStore } from '../router/store'
-import { UIError, uiFailure } from './failures'
+import { uiFailure, unwrapReply } from './failures'
 import {
   applySession,
   keepSession,
@@ -88,10 +76,6 @@ export function isAgentStarting(
   const { status } = agentConnection(state, provider)
   if (status === 'connecting') return true
   return status === 'disconnected' && state.settings.connectedAgents.includes(provider)
-}
-function unwrap<T>(reply: Reply<T>): T {
-  if (!reply.ok) throw new UIError(reply.error)
-  return reply.value
 }
 export type SettingsTab =
   /** The user's profile, appearance, and updates, on one page. */
@@ -288,7 +272,8 @@ type State = {
 export const paneWidthKey = {
   sidebar: 'sidebarWidth',
   right: 'rightWidth',
-  panel: 'panelWidth'
+  panel: 'panelWidth',
+  goals: 'goalsWidth'
 } as const satisfies Record<ResizablePane, keyof typeof defaultLayoutSettings>
 export function clampPaneWidth(pane: ResizablePane, width: number): number {
   const { min, max } = paneWidthBounds[pane]
@@ -305,21 +290,79 @@ function latestThread(routers: Router[], projectId?: string): Router | null {
       routers.filter((r) => !r.channel)
   return [...threads].sort(byRecent)[0] ?? null
 }
-let connectionEvents = 0
-let claudeEvents = 0
-let cursorEvents = 0
-let antigravityEvents = 0
-let gitHubEvents = 0
-let openArtifactsEvents = 0
+const disconnected = <T extends AgentConnection['account']>(account: T) => ({
+  status: 'disconnected' as const,
+  executablePath: null,
+  version: null,
+  account,
+  models: [],
+  error: null
+})
+const eventVersions = {
+  connection: 0,
+  claude: 0,
+  cursor: 0,
+  antigravity: 0,
+  github: 0,
+  openArtifacts: 0
+}
+const ACCOUNT_EVENTS = {
+  connection: ['connection', 'connection'],
+  'claude-connection': ['claude', 'connection'],
+  'cursor-connection': ['cursor', 'connection'],
+  'antigravity-connection': ['antigravity', 'connection'],
+  'github-account': ['github', 'account'],
+  'openartifacts-account': ['openArtifacts', 'account']
+} as const
+
 export const useAppStore = create<State>((set, get) => {
   async function action<T>(fn: () => Promise<Reply<T>>): Promise<T | undefined> {
     try {
       set({ error: null })
-      return unwrap(await fn())
+      return unwrapReply(await fn())
     } catch (error) {
       set({ error: uiFailure(error) })
       return undefined
     }
+  }
+  async function runVoid(fn: () => Promise<Reply<unknown>>): Promise<void> {
+    await action(fn)
+  }
+  async function applySettings(fn: () => Promise<Reply<AppSettings | null>>): Promise<boolean> {
+    const settings = await action(fn)
+    if (settings) set({ settings })
+    return Boolean(settings)
+  }
+  async function applyAppsFolder(fn: () => Promise<Reply<AppSettings | null>>): Promise<boolean> {
+    if (!(await applySettings(fn))) return false
+    await get().initialize()
+    return true
+  }
+  function updateLayout(patch: Partial<AppSettings['layout']>): void {
+    const { settings, saveSettings } = get()
+    const layout = { ...settings.layout, ...patch }
+    // Applied before the save resolves so UI controls don't jump back while saving.
+    set({ settings: { ...settings, layout } })
+    void saveSettings({ ...settings, layout })
+  }
+  function openSettings(patch: Partial<State>): void {
+    onThisMac()
+    set((state) => ({
+      view: 'settings',
+      lastView: state.view === 'settings' ? state.lastView : state.view,
+      ...patch,
+      error: null
+    }))
+  }
+  async function connectWith<K extends 'connection' | 'claude' | 'cursor' | 'antigravity'>(
+    key: K,
+    fn: () => Promise<Reply<State[K] | null>>,
+    reload = false
+  ): Promise<void> {
+    const value = await action(fn)
+    if (!value) return
+    set({ [key]: value } as Pick<State, K>)
+    if (reload) await get().initialize()
   }
   /**
    * Notes, automations, pull requests, and Settings belong to this Mac, so
@@ -351,7 +394,7 @@ export const useAppStore = create<State>((set, get) => {
   }
   async function addProject(fn: () => Promise<Reply<Project>>): Promise<Failure | null> {
     try {
-      await openProject(unwrap(await fn()))
+      await openProject(unwrapReply(await fn()))
       return null
     } catch (error) {
       return uiFailure(error)
@@ -409,90 +452,13 @@ export const useAppStore = create<State>((set, get) => {
     keptSessions: [],
     failedSession: null,
     projects: [],
-    settings: {
-      executablePath: null,
-      agents: defaultAgentConfigs,
-      theme: 'system',
-      skin: 'standard',
-      language: 'en',
-      sendKey: 'enter',
-      appLogo: defaultAppLogo,
-      sidebarCollapsed: false,
-      claudeExecutablePath: null,
-      cursorExecutablePath: null,
-      antigravityExecutablePath: null,
-      router: defaultRouterSettings,
-      memory: defaultMemorySettings,
-      miniapps: defaultMiniappSettings,
-      toolkit: defaultToolkitSettings,
-      titles: defaultThreadTitleSettings,
-      layout: defaultLayoutSettings,
-      experiments: defaultExperimentsSettings,
-      features: defaultFeatureSettings,
-      updateChannel: null,
-      pullRequestFollowUps: true,
-      requestNotifications: true,
-      usageData: true,
-      workspacePath: null,
-      appsPath: null,
-      workspaceDismissed: [],
-      agentTiers: [],
-      connectedAgents: [],
-      openInApp: null,
-      profile: defaultProfile,
-      initialRouterPending: false,
-      guide: defaultGuide,
-      onboarding: 'pending',
-      remoteAccess: false,
-      remoteRelay: false,
-      remoteRelayServer: null,
-      remoteKeepAwake: false,
-      browser: defaultBrowserSettings,
-      browserDownloadsPath: null,
-      notesLocation: 'local',
-      simulator: defaultSimulatorSettings,
-      deviceIcons: {},
-      device: defaultDeviceSettings
-    },
-    connection: {
-      status: 'disconnected',
-      executablePath: null,
-      version: null,
-      account: { kind: 'signed-out' },
-      models: [],
-      error: null
-    },
-    claude: {
-      status: 'disconnected',
-      executablePath: null,
-      version: null,
-      account: { kind: 'unknown' },
-      models: [],
-      error: null
-    },
-    cursor: {
-      status: 'disconnected',
-      executablePath: null,
-      version: null,
-      account: { kind: 'unknown' },
-      models: [],
-      error: null
-    },
-    antigravity: {
-      status: 'disconnected',
-      executablePath: null,
-      version: null,
-      account: { kind: 'unknown' },
-      models: [],
-      error: null
-    },
+    settings: { ...defaultAppSettings },
+    connection: disconnected({ kind: 'signed-out' }),
+    claude: disconnected({ kind: 'unknown' }),
+    cursor: disconnected({ kind: 'unknown' }),
+    antigravity: disconnected({ kind: 'unknown' }),
     initialize: async (options) => {
-      const version = connectionEvents
-      const claudeVersion = claudeEvents
-      const cursorVersion = cursorEvents
-      const antigravityVersion = antigravityEvents
-      const gitHubVersion = gitHubEvents
-      const openArtifactsVersion = openArtifactsEvents
+      const seen = { ...eventVersions }
       const device = viewingDevice()
       const fresh = options?.fresh ?? false
       const snapshot = await action(() => backend().snapshot())
@@ -536,17 +502,18 @@ export const useAppStore = create<State>((set, get) => {
           snapshot.projects[0]?.id ??
           null,
         sessions,
-        connection: version === connectionEvents ? snapshot.connection : state.connection,
-        claude: claudeVersion === claudeEvents ? snapshot.claude : state.claude,
-        cursor: cursorVersion === cursorEvents ? snapshot.cursor : state.cursor,
+        connection:
+          seen.connection === eventVersions.connection ? snapshot.connection : state.connection,
+        claude: seen.claude === eventVersions.claude ? snapshot.claude : state.claude,
+        cursor: seen.cursor === eventVersions.cursor ? snapshot.cursor : state.cursor,
         // A paired Mac on an older Owlto sends no Antigravity connection.
         antigravity:
-          antigravityVersion === antigravityEvents
+          seen.antigravity === eventVersions.antigravity
             ? (snapshot.antigravity ?? state.antigravity)
             : state.antigravity,
-        github: own && gitHubVersion === gitHubEvents ? own.github : state.github,
+        github: own && seen.github === eventVersions.github ? own.github : state.github,
         openArtifacts:
-          own?.openArtifacts && openArtifactsVersion === openArtifactsEvents
+          own?.openArtifacts && seen.openArtifacts === eventVersions.openArtifacts
             ? own.openArtifacts
             : state.openArtifacts
       }))
@@ -585,34 +552,10 @@ export const useAppStore = create<State>((set, get) => {
       await get().initialize({ fresh: true })
     },
     event: (event) => {
-      if (event.type === 'connection') {
-        connectionEvents++
-        set({ connection: event.connection })
-        return
-      }
-      if (event.type === 'claude-connection') {
-        claudeEvents++
-        set({ claude: event.connection })
-        return
-      }
-      if (event.type === 'cursor-connection') {
-        cursorEvents++
-        set({ cursor: event.connection })
-        return
-      }
-      if (event.type === 'antigravity-connection') {
-        antigravityEvents++
-        set({ antigravity: event.connection })
-        return
-      }
-      if (event.type === 'github-account') {
-        gitHubEvents++
-        set({ github: event.account })
-        return
-      }
-      if (event.type === 'openartifacts-account') {
-        openArtifactsEvents++
-        set({ openArtifacts: event.account })
+      if (event.type in ACCOUNT_EVENTS) {
+        const [key, field] = ACCOUNT_EVENTS[event.type as keyof typeof ACCOUNT_EVENTS]
+        eventVersions[key]++
+        set({ [key]: (event as Record<string, unknown>)[field] } as Partial<State>)
         return
       }
       if (event.type === 'initial-router') {
@@ -654,39 +597,21 @@ export const useAppStore = create<State>((set, get) => {
         set((state) => ({ sessions: state.sessions.filter((s) => s.id !== event.sessionId) }))
         return
       }
-      // This Mac reads its own mode from settings; the fleet keeps each paired device's.
-      if (event.type === 'conversation-mode' || event.type === 'assistant') return
+      if (event.type !== 'session') return
       set((state) => ({
         sessions: applySession(state.sessions, event.session, state.keptSessions)
       }))
     },
-    gitHubSignIn: async () => {
-      await action(() => window.owlto.gitHubSignIn())
-    },
-    gitHubConnectCli: async () => {
-      await action(() => window.owlto.gitHubConnectCli())
-    },
-    gitHubConnectToken: async (token) => {
-      await action(() => window.owlto.gitHubConnectToken(token))
-    },
-    gitHubCancelSignIn: async () => {
-      await action(() => window.owlto.gitHubCancelSignIn())
-    },
-    gitHubSignOut: async () => {
-      await action(() => window.owlto.gitHubSignOut())
-    },
-    openArtifactsSignIn: async (server) => {
-      await action(() => window.owlto.openArtifactsSignIn(server))
-    },
-    openArtifactsConnectKey: async (server, key) => {
-      await action(() => window.owlto.openArtifactsConnectKey({ server, key }))
-    },
-    openArtifactsCancelSignIn: async () => {
-      await action(() => window.owlto.openArtifactsCancelSignIn())
-    },
-    openArtifactsSignOut: async () => {
-      await action(() => window.owlto.openArtifactsSignOut())
-    },
+    gitHubSignIn: () => runVoid(() => window.owlto.gitHubSignIn()),
+    gitHubConnectCli: () => runVoid(() => window.owlto.gitHubConnectCli()),
+    gitHubConnectToken: (token) => runVoid(() => window.owlto.gitHubConnectToken(token)),
+    gitHubCancelSignIn: () => runVoid(() => window.owlto.gitHubCancelSignIn()),
+    gitHubSignOut: () => runVoid(() => window.owlto.gitHubSignOut()),
+    openArtifactsSignIn: (server) => runVoid(() => window.owlto.openArtifactsSignIn(server)),
+    openArtifactsConnectKey: (server, key) =>
+      runVoid(() => window.owlto.openArtifactsConnectKey({ server, key })),
+    openArtifactsCancelSignIn: () => runVoid(() => window.owlto.openArtifactsCancelSignIn()),
+    openArtifactsSignOut: () => runVoid(() => window.owlto.openArtifactsSignOut()),
     showGuide: () => {
       onThisMac()
       const { view, lastView } = get()
@@ -705,66 +630,28 @@ export const useAppStore = create<State>((set, get) => {
       }
       if (get().view === 'guide') set({ view: guideReturn })
     },
-    updateGuide: async (change, result) => {
+    updateGuide: (change, result) => {
       const { guide, onboarding } = get().settings
-      const saved = await action(() =>
+      return applySettings(() =>
         window.owlto.saveSettings({
           guide: { ...guide, ...change },
           onboarding: result ?? onboarding
         })
       )
-      if (saved) set({ settings: saved })
-      return Boolean(saved)
     },
-    showSettings: (tab) => {
-      onThisMac()
-      set((state) => ({
-        view: 'settings',
-        lastView: state.view === 'settings' ? state.lastView : state.view,
-        settingsTab: tab ?? state.settingsTab,
-        error: null
-      }))
-    },
-    showAgentSettings: (provider) => {
-      onThisMac()
-      set((state) => ({
-        view: 'settings',
-        lastView: state.view === 'settings' ? state.lastView : state.view,
-        settingsTab: 'agents',
-        settingsAgent: provider,
-        error: null
-      }))
-    },
-    showDevToolsSettings: (tab) => {
-      onThisMac()
-      set((state) => ({
-        view: 'settings',
-        lastView: state.view === 'settings' ? state.lastView : state.view,
-        settingsTab: 'devTools',
-        settingsDevToolsTab: tab,
-        error: null
-      }))
-    },
+    showSettings: (tab) => openSettings(tab ? { settingsTab: tab } : {}),
+    showAgentSettings: (provider) =>
+      openSettings({ settingsTab: 'agents', settingsAgent: provider }),
+    showDevToolsSettings: (tab) =>
+      openSettings({ settingsTab: 'devTools', settingsDevToolsTab: tab }),
     showProjectSettings: (projectId, page = 'general') => {
-      onThisMac()
       // The Apps project's settings live under Features → Mini apps.
       const apps = get().projects.some((p) => p.id === projectId && p.fixed === 'apps')
-      if (apps) {
-        set((state) => ({
-          view: 'settings',
-          lastView: state.view === 'settings' ? state.lastView : state.view,
-          settingsTab: 'features',
-          error: null
-        }))
-        return
-      }
-      set((state) => ({
-        view: 'settings',
-        lastView: state.view === 'settings' ? state.lastView : state.view,
-        settingsTab: 'project',
-        settingsProject: { projectId, page },
-        error: null
-      }))
+      openSettings(
+        apps
+          ? { settingsTab: 'features' }
+          : { settingsTab: 'project', settingsProject: { projectId, page } }
+      )
     },
     leaveSettings: () => set((state) => ({ view: state.lastView, error: null })),
     showChat: (projectId) => {
@@ -843,29 +730,15 @@ export const useAppStore = create<State>((set, get) => {
     },
     workspaceFolder: async () => (await action(() => window.owlto.workspaceFolder())) ?? null,
     inboxRouterFolder: async () => (await action(() => window.owlto.inboxRouterFolder())) ?? null,
-    selectWorkspaceFolder: async () => {
-      const settings = await action(() => window.owlto.selectWorkspaceFolder())
-      if (settings) set({ settings })
-      return Boolean(settings)
-    },
+    selectWorkspaceFolder: () => applySettings(() => window.owlto.selectWorkspaceFolder()),
     resetWorkspaceFolder: async () => {
-      const settings = await action(() => window.owlto.resetWorkspaceFolder())
-      if (settings) set({ settings })
+      await applySettings(() => window.owlto.resetWorkspaceFolder())
     },
     appsFolder: async () => (await action(() => window.owlto.appsFolder())) ?? null,
     // Moving the folder changes the Apps project's path, so the projects load again.
-    selectAppsFolder: async () => {
-      const settings = await action(() => window.owlto.selectAppsFolder())
-      if (!settings) return false
-      set({ settings })
-      await get().initialize()
-      return true
-    },
+    selectAppsFolder: () => applyAppsFolder(() => window.owlto.selectAppsFolder()),
     resetAppsFolder: async () => {
-      const settings = await action(() => window.owlto.resetAppsFolder())
-      if (!settings) return
-      set({ settings })
-      await get().initialize()
+      await applyAppsFolder(() => window.owlto.resetAppsFolder())
     },
     cloneProject: (input) => addProject(() => window.owlto.cloneProject(input)),
     createProject: (input) => addProject(() => window.owlto.createProject(input)),
@@ -886,113 +759,47 @@ export const useAppStore = create<State>((set, get) => {
       void saveSettings({ ...settings, sidebarCollapsed: !settings.sidebarCollapsed })
     },
     openRightSidebar: () => {
-      const { settings, saveSettings } = get()
-      if (settings.layout.projectsOpen) return
-      const layout = { ...settings.layout, projectsOpen: true }
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
+      if (!get().settings.layout.projectsOpen) updateLayout({ projectsOpen: true })
     },
-    toggleProjects: () => {
-      const { settings, saveSettings } = get()
-      const layout = { ...settings.layout, projectsOpen: !settings.layout.projectsOpen }
-      // Applied before the save resolves, so the title bar button answers at once.
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
-    },
+    toggleProjects: () => updateLayout({ projectsOpen: !get().settings.layout.projectsOpen }),
     saveRightTabs: (rightTabs) => {
-      const { settings, saveSettings } = get()
-      if (JSON.stringify(settings.layout.rightTabs) === JSON.stringify(rightTabs)) return
-      const layout = { ...settings.layout, rightTabs }
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
+      if (JSON.stringify(get().settings.layout.rightTabs) !== JSON.stringify(rightTabs))
+        updateLayout({ rightTabs })
     },
     setNotesView: (notesView) => {
-      const { settings, saveSettings } = get()
-      if (settings.layout.notesView === notesView) return
-      const layout = { ...settings.layout, notesView }
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
+      if (get().settings.layout.notesView !== notesView) updateLayout({ notesView })
     },
     setThreadDevices: (deviceIds) => {
-      const { settings, saveSettings } = get()
       const threadDevices = deviceIds?.length ? [...new Set(deviceIds)].sort() : null
-      if (JSON.stringify(settings.layout.threadDevices) === JSON.stringify(threadDevices)) return
-      const layout = { ...settings.layout, threadDevices }
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
+      if (JSON.stringify(get().settings.layout.threadDevices) !== JSON.stringify(threadDevices))
+        updateLayout({ threadDevices })
     },
     setChannelGroupFolded: (deviceId, folded) => {
-      const { settings, saveSettings } = get()
-      if (settings.layout.channelGroups[deviceId] === folded) return
-      const layout = {
-        ...settings.layout,
-        channelGroups: { ...settings.layout.channelGroups, [deviceId]: folded }
-      }
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
+      const { channelGroups } = get().settings.layout
+      if (channelGroups[deviceId] !== folded)
+        updateLayout({ channelGroups: { ...channelGroups, [deviceId]: folded } })
     },
     setPaneWidth: (pane, width) => {
-      const { settings, saveSettings } = get()
       const clamped = clampPaneWidth(pane, width)
       // The default is saved as null, so a pane left at it follows later default changes.
       const next = clamped === paneWidthBounds[pane].initial ? null : clamped
       const key = paneWidthKey[pane]
-      if (settings.layout[key] === next) return
-      const layout = { ...settings.layout, [key]: next }
-      // Held locally first, so a released pane doesn't jump back while the save is in flight.
-      set({ settings: { ...settings, layout } })
-      void saveSettings({ ...settings, layout })
+      if (get().settings.layout[key] !== next) updateLayout({ [key]: next })
     },
-    connect: async () => {
-      const connection = await action(() => window.owlto.connect())
-      if (connection) set({ connection })
-    },
-    selectExecutable: async () => {
-      const connection = await action(() => window.owlto.selectExecutable())
-      if (connection) {
-        set({ connection })
-        await get().initialize()
-      }
-    },
-    connectClaude: async () => {
-      const claude = await action(() => window.owlto.connectClaude())
-      if (claude) set({ claude })
-    },
-    selectClaudeExecutable: async () => {
-      const claude = await action(() => window.owlto.selectClaudeExecutable())
-      if (claude) {
-        set({ claude })
-        await get().initialize()
-      }
-    },
-    connectCursor: async () => {
-      const cursor = await action(() => window.owlto.connectCursor())
-      if (cursor) set({ cursor })
-    },
-    disconnectAgent: async (provider) => {
-      // The agent's connection event, sent before this reply, updates its state.
-      await action(() => window.owlto.disconnectAgent(provider))
-    },
-    selectCursorExecutable: async () => {
-      const cursor = await action(() => window.owlto.selectCursorExecutable())
-      if (cursor) {
-        set({ cursor })
-        await get().initialize()
-      }
-    },
-    connectAntigravity: async () => {
-      const antigravity = await action(() => window.owlto.connectAntigravity())
-      if (antigravity) set({ antigravity })
-    },
-    selectAntigravityExecutable: async () => {
-      const antigravity = await action(() => window.owlto.selectAntigravityExecutable())
-      if (antigravity) {
-        set({ antigravity })
-        await get().initialize()
-      }
-    },
-    saveSettings: async (settings) => {
-      const saved = await action(() =>
+    connect: () => connectWith('connection', () => window.owlto.connect()),
+    selectExecutable: () => connectWith('connection', () => window.owlto.selectExecutable(), true),
+    connectClaude: () => connectWith('claude', () => window.owlto.connectClaude()),
+    selectClaudeExecutable: () =>
+      connectWith('claude', () => window.owlto.selectClaudeExecutable(), true),
+    connectCursor: () => connectWith('cursor', () => window.owlto.connectCursor()),
+    disconnectAgent: (provider) => runVoid(() => window.owlto.disconnectAgent(provider)),
+    selectCursorExecutable: () =>
+      connectWith('cursor', () => window.owlto.selectCursorExecutable(), true),
+    connectAntigravity: () => connectWith('antigravity', () => window.owlto.connectAntigravity()),
+    selectAntigravityExecutable: () =>
+      connectWith('antigravity', () => window.owlto.selectAntigravityExecutable(), true),
+    saveSettings: (settings) =>
+      applySettings(() =>
         window.owlto.saveSettings({
           agents: settings.agents,
           theme: settings.theme,
@@ -1012,6 +819,7 @@ export const useAppStore = create<State>((set, get) => {
           updateChannel: settings.updateChannel,
           pullRequestFollowUps: settings.pullRequestFollowUps,
           requestNotifications: settings.requestNotifications,
+          goalCheckMinutes: settings.goalCheckMinutes,
           usageData: settings.usageData,
           openInApp: settings.openInApp,
           browser: settings.browser,
@@ -1020,23 +828,12 @@ export const useAppStore = create<State>((set, get) => {
           device: settings.device,
           agentTiers: settings.agentTiers
         })
-      )
-      if (saved) set({ settings: saved })
-      return Boolean(saved)
-    },
-    saveProfile: async (update) => {
-      const saved = await action(() => window.owlto.saveProfile(update))
-      if (saved) set({ settings: saved })
-      return Boolean(saved)
-    },
-    applyGitHubAvatar: async () => {
-      const saved = await action(() => window.owlto.applyGitHubAvatar())
-      if (saved) set({ settings: saved })
-      return Boolean(saved)
-    },
-    respond: async (input, device) => {
+      ),
+    saveProfile: (update) => applySettings(() => window.owlto.saveProfile(update)),
+    applyGitHubAvatar: () => applySettings(() => window.owlto.applyGitHubAvatar()),
+    respond: (input, device) => {
       const target = device === undefined ? backend() : backendFor(device)
-      await action(() => target.respond(input))
+      return runVoid(() => target.respond(input))
     }
   }
 })

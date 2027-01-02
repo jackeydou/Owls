@@ -2,6 +2,7 @@ import type { AppSettings } from '@owlto/sdk/shared/app'
 import { Switch } from '@renderer/components/ui/switch'
 import { useTranslation } from 'react-i18next'
 import { NotesICloudSetting } from '../cards/SettingsNotes'
+import { GoalCheckRow } from '../goals/SettingsGoals'
 import { MiniappsFeatureSettings } from '../miniapps/SettingsMiniapps'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
@@ -97,6 +98,21 @@ export function FeaturesSettingsPane() {
         />
       </SettingRow>
       {features.miniapps ? <MiniappsFeatureSettings /> : null}
+
+      <h3 className="owlto-settings-heading">{t('goals.title')}</h3>
+      <SettingRow
+        label={t('features.goals')}
+        htmlFor="features-goals"
+        beta
+        description={t('features.goalsHelp')}
+      >
+        <Switch
+          id="features-goals"
+          checked={features.goals}
+          onCheckedChange={(on) => void saveFeature('goals', on)}
+        />
+      </SettingRow>
+      {features.goals ? <GoalCheckRow /> : null}
 
       <h3 className="owlto-settings-heading">{t('router.panel.workflows')}</h3>
       <SettingRow

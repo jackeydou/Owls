@@ -27,6 +27,7 @@ import {
 import { feedbackInputSchema } from '../../shared/feedback.js'
 import { fileRefsCheckSchema, fileTargetSchema } from '../../shared/file-preview.js'
 import { gitHubTokenSchema } from '../../shared/github.js'
+import { goalActionSchema, goalListSchema } from '../../shared/goals.js'
 import {
   memoryCategoryActionSchema,
   memoryExportSchema,
@@ -298,6 +299,7 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   handle('feedback-send', (input) => host.sendFeedback(feedbackInputSchema.parse(input)))
   handle('agent-latest-versions', (input) => host.agentLatestVersions(z.boolean().parse(input)))
   handle('agent-update', (input) => host.updateAgent(providerSchema.parse(input)))
+  handle('antigravity-usage', () => host.antigravityUsage())
   handle('agent-usage', (input) => host.usage(z.boolean().parse(input)))
   handle('usage-stats', (input) => host.usageStats(usageStatsRequestSchema.parse(input)))
   handle('memory-list', (input) => host.memoryList(memoryListSchema.parse(input)))
@@ -327,6 +329,8 @@ export function registerCoreRpc(handle: IpcHandle, deps: CoreRpcDeps): void {
   )
   handle('automations-remove', (input) => host.automationRemove(automationIdSchema.parse(input)))
   handle('automations-run', (input) => host.automationRun(automationIdSchema.parse(input)))
+  handle('goals-list', (input) => host.goalList(goalListSchema.parse(input)))
+  handle('goals-act', (input) => host.goalAct(goalActionSchema.parse(input)))
   handle('updates-snapshot', () => updates.snapshot())
   handle('updates-check', () => updates.check())
   handle('updates-install', () => updates.install())

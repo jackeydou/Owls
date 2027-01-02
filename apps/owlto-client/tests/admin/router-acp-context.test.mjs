@@ -2,20 +2,10 @@
 // state, projects, channel instructions, and memory once, and a session that goes on does not
 // read them again.
 import assert from 'node:assert/strict'
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { executableFixture, loadRuntime, tempDir } from '../fixtures/helpers.mjs'
 import {
   defaultEngineFactory,
   fakeHost,
@@ -27,10 +17,8 @@ import {
 } from '../fixtures/router-harness.mjs'
 import { cipher, memoryRouterStore } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
-const { RouterToolServer, antigravityAgent, cursorAgent } = require('../../out/main/app/runtime.js')
-const fixture = fileURLToPath(new URL('../fixtures/acp/mock-session-agent.cjs', import.meta.url))
-chmodSync(fixture, 0o755)
+const { RouterToolServer, antigravityAgent, cursorAgent } = loadRuntime()
+const fixture = executableFixture('acp/mock-session-agent.cjs')
 
 const PARTS = {
   state: /Current workers:/g,
@@ -47,8 +35,7 @@ const ONCE = { state: 1, projects: 1, channel: 1, memory: 1 }
 
 /** A folder for the agent's sessions, which outlive the app and the agent process. */
 function agentFolder(t) {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-acp-context-')))
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const cwd = tempDir(t, 'owlto-acp-context-')
   const file = join(cwd, '.mock-sessions.json')
   return {
     cwd,

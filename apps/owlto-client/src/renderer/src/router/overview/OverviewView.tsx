@@ -11,6 +11,7 @@ import { viewingDevice } from '../../remote/viewing'
 import { workerTitle } from '../activity'
 import { openThread } from '../open-worker'
 import { useRouterStore } from '../store'
+import { DestinationPicker } from './DestinationPicker'
 import { dayNumber } from './days'
 import { flyFrom } from './flight'
 import { HistoryDrawer } from './HistoryDrawer'
@@ -19,6 +20,7 @@ import { buildHistory, type DayRange, EMPTY_FILTER, type HistoryFilter } from '.
 import { InProgress } from './InProgress'
 import { useLabels } from './labels'
 import { NeedsYou } from './NeedsYou'
+import { useTaskMenu } from './TaskMenu'
 import { type OverviewTask, splitTasks } from './tasks'
 import { useCalm } from './useCalm'
 import { useOverviewTasks, useRequests } from './useOverview'
@@ -102,6 +104,7 @@ export function OverviewView() {
   const now = useMinuteClock()
   const today = dayNumber(now)
   const { tasks, busy, kept, asks, owners, deviceOf } = useOverviewTasks()
+  const { menu, onContextMenu } = useTaskMenu(tasks)
   const requests = useRequests()
   const { needs, running } = useMemo(() => splitTasks(tasks, requests), [tasks, requests])
   const history = useMemo(() => buildHistory(tasks), [tasks])
@@ -174,7 +177,12 @@ export function OverviewView() {
           ? 'allDone'
           : 'empty'
   return (
-    <main className="overview" ref={page} data-waiting={waiting > 0 || undefined}>
+    <main
+      onContextMenu={onContextMenu}
+      className="overview"
+      ref={page}
+      data-waiting={waiting > 0 || undefined}
+    >
       <header className="overview-hud">
         <Tooltip>
           <TooltipTrigger asChild>
@@ -195,6 +203,7 @@ export function OverviewView() {
           </TooltipContent>
         </Tooltip>
         {fleet ? <DeviceFilter /> : null}
+        <DestinationPicker />
         {working ? (
           <span className="overview-summary">{t('overview.runningCount', { count: working })}</span>
         ) : null}
@@ -260,6 +269,7 @@ export function OverviewView() {
         onProject={(project) => setFilter((current) => ({ ...current, project }))}
         onOpen={browse}
       />
+      {menu}
       <div className="overview-flights" ref={flights} aria-hidden />
     </main>
   )

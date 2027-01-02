@@ -1,0 +1,1 @@
+- Overview: the message box sends to General, a channel, or a new thread in a project (Send to menu), and right-clicking a blocked, undecided or failed worker marks it resolved. A Trackpad / Mouse switch in the top bar picks how the wheel moves the map. (#441)

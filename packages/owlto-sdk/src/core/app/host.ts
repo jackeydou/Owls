@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join, relative } from 'node:path'
 import type { z } from 'zod'
@@ -48,6 +48,7 @@ import type {
   FileTarget
 } from '../../shared/file-preview.js'
 import type { GitHubAccount } from '../../shared/github.js'
+import type { Goal, GoalAction } from '../../shared/goals.js'
 import type {
   MemoryCategoryAction,
   MemoryExportFormat,
@@ -95,6 +96,7 @@ import type { ClaudeService } from '../claude/service.js'
 import type { CodexService } from '../codex/service.js'
 import type { GitHubAuth } from '../github/auth.js'
 import type { FeedbackSender } from '../github/feedback.js'
+import { GoalError, type GoalService } from '../goals/service.js'
 import type { DreamingRunner } from '../memory/dreaming.js'
 import type { MemoryService } from '../memory/service.js'
 import type { MemorySweeper } from '../memory/sweep.js'
@@ -127,7 +129,7 @@ import {
 } from './workspace-folders.js'
 
 const USAGE_TTL_MS = 60_000
-const USAGE_ORDER: AgentProvider[] = ['claude-code', 'codex', 'cursor', 'antigravity']
+const USAGE_ORDER: AgentProvider[] = ['claude-code', 'codex', 'cursor']
 
 type CardSaveInput = z.infer<typeof cardSaveSchema>
 type CardCaptureInput = z.infer<typeof cardCaptureSchema>
@@ -157,6 +159,7 @@ export class OwltoHost {
   } | null = null
   private cards: CardService | null = null
   private automations: AutomationService | null = null
+  private goals: GoalService | null = null
   private profile: UserProfile | null = null
   private assistantOf: (() => AssistantIdentity) | null = null
   private ledger: UsageLedger | null = null
@@ -257,6 +260,22 @@ export class OwltoHost {
   automationRun(id: string): Promise<Automation> {
     return this.requireAutomations().runNow(id)
   }
+  attachGoals(goals: GoalService): void {
+    this.goals = goals
+  }
+  /** One channel's goals, needs-you first; empty for a channel on another device. */
+  goalList(input: { channelId: string }): Goal[] {
+    return this.goals?.list(input.channelId) ?? []
+  }
+  goalAct(action: GoalAction): Goal | null {
+    if (!this.goals) throw new OwltoError('router_unavailable', 'Goals are not available.')
+    try {
+      return this.goals.act(action)
+    } catch (error) {
+      if (error instanceof GoalError) throw new OwltoError('request_unavailable', error.message)
+      throw error
+    }
+  }
   private requireAutomations(): AutomationService {
     if (!this.automations)
       throw new OwltoError('router_unavailable', 'Automations are not available.')
@@ -353,25 +372,22 @@ export class OwltoHost {
   antigravityConnection(): AcpAgentConnection {
     return this.antigravity.connectionState()
   }
-  connect(): Promise<CodexConnection> {
-    const connection = this.codex.connect()
-    this.rememberConnected('codex', true)
+  private connectRuntime<T>(provider: AgentProvider, start: () => Promise<T>): Promise<T> {
+    const connection = start()
+    this.rememberConnected(provider, true)
     return connection
+  }
+  connect(): Promise<CodexConnection> {
+    return this.connectRuntime('codex', () => this.codex.connect())
   }
   connectClaude(): Promise<ClaudeConnection> {
-    const connection = this.claude.connect()
-    this.rememberConnected('claude-code', true)
-    return connection
+    return this.connectRuntime('claude-code', () => this.claude.connect())
   }
   connectCursor(): Promise<AcpAgentConnection> {
-    const connection = this.cursor.connect()
-    this.rememberConnected('cursor', true)
-    return connection
+    return this.connectRuntime('cursor', () => this.cursor.connect())
   }
   connectAntigravity(): Promise<AcpAgentConnection> {
-    const connection = this.antigravity.connect()
-    this.rememberConnected('antigravity', true)
-    return connection
+    return this.connectRuntime('antigravity', () => this.antigravity.connect())
   }
   /**
    * Reconnects only the agents the user connected before; a new install connects none.
@@ -515,9 +531,14 @@ export class OwltoHost {
   removeWorker(input: WorkerAction): void {
     this.requireRouter().removeWorker(input)
   }
-  /** The folder a worker works in: its worktree, or its project or the workspace folder. */
-  workerFolder(input: WorkerAction): string {
-    const sessionId = this.requireRouter().workerSession(input)
+  /**
+   * The folder a worker works in: its worktree, or its project or the workspace folder.
+   * A parked worktree is checked out again first, so the folder is there to open.
+   */
+  async workerFolder(input: WorkerAction): Promise<string> {
+    const router = this.requireRouter()
+    const sessionId = router.workerSession(input)
+    await router.restoreWorktree(input)
     const session = this.snapshot().sessions.find((s) => s.id === sessionId)
     if (!session) throw new OwltoError('request_unavailable', 'This worker no longer exists.')
     return session.cwd
@@ -541,10 +562,14 @@ export class OwltoHost {
     const workspace = this.workspaceFolder()
     const live = new Set(sessions.map((s) => s.id))
     // A removed worker's worktree stays while it has uncommitted changes; once it is gone,
-    // a path in it is looked up at the same place in the project's own checkout.
+    // or while a finished worker's worktree is parked, a path in it is looked up at the
+    // same place in the project's own checkout.
     const former = workers
-      .filter((w) => !live.has(w.sessionId))
-      .flatMap((w) => (w.workspace.kind === 'worktree' ? [w.workspace] : []))
+      .flatMap((w) =>
+        w.workspace.kind === 'worktree' ? [{ live: live.has(w.sessionId), tree: w.workspace }] : []
+      )
+      .filter(({ live, tree }) => !live || !existsSync(tree.path))
+      .map(({ tree }) => tree)
       .sort((a, b) => a.path.localeCompare(b.path))
     const own: PreviewRoot[] = [
       ...projects.map((p) => ({ path: p.path, name: p.name })),
@@ -686,7 +711,7 @@ export class OwltoHost {
    */
   async updateAgent(provider: AgentProvider): Promise<void> {
     const runtime = this.runtimes[provider]
-    const { status, executablePath } = this.agentConnection(provider)
+    const { status, executablePath } = runtime.connectionState()
     if (status !== 'ready' || !executablePath) throw new OwltoError('not_connected')
     if (runtime.hasActiveTasks()) throw new OwltoError('busy')
     await runAgentUpdate(executablePath)
@@ -695,14 +720,8 @@ export class OwltoHost {
     else if (provider === 'cursor') await this.connectCursor()
     else await this.connectAntigravity()
   }
-  private agentConnection(provider: AgentProvider): AgentConnection {
-    if (provider === 'claude-code') return this.claude.connectionState()
-    if (provider === 'cursor') return this.cursor.connectionState()
-    if (provider === 'antigravity') return this.antigravity.connectionState()
-    return this.codex.connectionState()
-  }
   /**
-   * Every worker agent's plan usage. Answers are kept for a minute so opening
+   * Background usage for the sidebar. Answers are kept for a minute so opening
    * the panel again does not restart the Claude Code CLI; `refresh` reads again.
    */
   usage(refresh: boolean): Promise<UsageOverview> {
@@ -725,6 +744,9 @@ export class OwltoHost {
       entry.at = Date.now()
     })
     return value
+  }
+  antigravityUsage() {
+    return this.antigravity.usage()
   }
   feedbackDiagnostics(): FeedbackDiagnostics {
     return this.requireGitHub().feedback.diagnostics()
@@ -790,31 +812,30 @@ export class OwltoHost {
   cardFilePath(id: string): string {
     return this.requireCards().filePath(id)
   }
-  private requireCards(): CardService {
-    if (!this.cards) throw new OwltoError('router_unavailable', 'Cards are not available.')
-    return this.cards
+  private requireService<T>(
+    value: T | null,
+    code: ConstructorParameters<typeof OwltoError>[0],
+    message: string
+  ): T {
+    if (!value) throw new OwltoError(code, message)
+    return value
   }
-  private requireMemory(): NonNullable<OwltoHost['memory']> {
-    if (!this.memory) throw new OwltoError('router_unavailable', 'Memory is not available.')
-    return this.memory
-  }
-  private requireProfile(): UserProfile {
-    if (!this.profile) throw new OwltoError('request_unavailable', 'The profile is not available.')
-    return this.profile
-  }
-  private requireGitHub(): NonNullable<OwltoHost['github']> {
-    if (!this.github) throw new OwltoError('github_unavailable', 'GitHub is not available.')
-    return this.github
-  }
-  private requireOpenArtifacts(): OpenArtifactsAuth {
-    if (!this.openArtifacts)
-      throw new OwltoError('request_unavailable', 'OpenArtifacts is not available.')
-    return this.openArtifacts
-  }
-  private requireRouter(): RouterService {
-    if (!this.router) throw new OwltoError('router_unavailable', 'The Router is not available.')
-    return this.router
-  }
+  private requireCards = () =>
+    this.requireService(this.cards, 'router_unavailable', 'Cards are not available.')
+  private requireMemory = () =>
+    this.requireService(this.memory, 'router_unavailable', 'Memory is not available.')
+  private requireProfile = () =>
+    this.requireService(this.profile, 'request_unavailable', 'The profile is not available.')
+  private requireGitHub = () =>
+    this.requireService(this.github, 'github_unavailable', 'GitHub is not available.')
+  private requireOpenArtifacts = () =>
+    this.requireService(
+      this.openArtifacts,
+      'request_unavailable',
+      'OpenArtifacts is not available.'
+    )
+  private requireRouter = () =>
+    this.requireService(this.router, 'router_unavailable', 'The Router is not available.')
   addProject(path: string): Project {
     return this.codex.addProject(path)
   }

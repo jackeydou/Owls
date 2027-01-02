@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { executableFixture, loadRuntime, openTestStore } from '../fixtures/helpers.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   ClaudeService,
   CodexService,
@@ -15,20 +10,12 @@ const {
   antigravityAgent,
   cursorAgent,
   OwltoHost,
-  OwltoStore,
   parseClaudeUsage,
   parseCodexRateLimits
-} = require('../../out/main/app/runtime.js')
+} = loadRuntime()
 
-const here = dirname(fileURLToPath(import.meta.url))
-const MIGRATIONS = resolve(here, '../../../../packages/owlto-sdk/migrations')
-const fixture = (name) => {
-  const path = resolve(here, '../fixtures', name)
-  chmodSync(path, 0o755)
-  return path
-}
-const CODEX = fixture('codex/mock-codex.cjs')
-const CLAUDE = fixture('claude/mock-claude.cjs')
+const CODEX = executableFixture('codex/mock-codex.cjs')
+const CLAUDE = executableFixture('claude/mock-claude.cjs')
 
 const claudeLimits = {
   five_hour: { utilization: 63, resets_at: '2026-11-14T05:00:00Z' },
@@ -46,7 +33,7 @@ const session = {
   model_usage: {}
 }
 
-test('Claude usage keeps the plan windows in the CLI order and clamps percentages', () => {
+test('Claude usage keeps plan windows in CLI order, clamps percentages, and classifies unavailable reasons', () => {
   const usage = parseClaudeUsage(
     {
       session,
@@ -69,47 +56,37 @@ test('Claude usage keeps the plan windows in the CLI order and clamps percentage
     ]
   )
   assert.deepEqual(usage.spend, { enabled: true, usedPercent: 20 })
-})
 
-test('Claude accounts without plan limits say why instead of showing meters', () => {
-  const answer = {
+  const empty = {
     session,
     subscription_type: null,
     rate_limits_available: false,
     rate_limits: null,
     behaviors: null
   }
-  assert.deepEqual(parseClaudeUsage(answer, { kind: 'api-key' }), {
-    provider: 'claude-code',
-    state: 'unavailable',
-    reason: 'api-key',
-    plan: null
-  })
-  assert.equal(
-    parseClaudeUsage(
-      { ...answer, subscription_type: 'max' },
-      { kind: 'claude', email: null, plan: 'max' }
-    ).reason,
-    'no-plan-limits'
-  )
-})
-
-test('Claude usage tells a signed-out CLI and a failed read apart from no plan limits', () => {
-  const answer = {
-    session,
-    subscription_type: null,
-    rate_limits_available: false,
-    rate_limits: null,
-    behaviors: null
+  for (const [reply, account, reason, plan] of [
+    [empty, { kind: 'api-key' }, 'api-key', null],
+    [
+      { ...empty, subscription_type: 'max' },
+      { kind: 'claude', email: null, plan: 'max' },
+      'no-plan-limits',
+      'max'
+    ],
+    [empty, { kind: 'unknown' }, 'signed-out', null],
+    [
+      { ...empty, subscription_type: 'max', rate_limits_available: true },
+      { kind: 'claude', email: null, plan: 'max' },
+      'failed',
+      'max'
+    ]
+  ]) {
+    assert.deepEqual(parseClaudeUsage(reply, account), {
+      provider: 'claude-code',
+      state: 'unavailable',
+      reason,
+      plan
+    })
   }
-  assert.equal(parseClaudeUsage(answer, { kind: 'unknown' }).reason, 'signed-out')
-  assert.equal(
-    parseClaudeUsage(
-      { ...answer, subscription_type: 'max', rate_limits_available: true },
-      { kind: 'claude', email: null, plan: 'max' }
-    ).reason,
-    'failed'
-  )
 })
 
 test('Codex rate limits map the primary and secondary windows and credits', () => {
@@ -145,7 +122,6 @@ function claudeSdk() {
     query({ prompt }) {
       const iterator = prompt[Symbol.asyncIterator]()
       const generator = (async function* () {
-        // Nothing is sent to the model: the probe closes before a prompt.
         const first = await iterator.next()
         if (!first.done) yield* []
       })()
@@ -170,10 +146,8 @@ function claudeSdk() {
   }
 }
 
-test('The host reads every agent through its own runtime and keeps the answer a minute', async (t) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'owlto-usage-')))
-  const client = openSqlite(join(root, 'owlto.db'))
-  const store = new OwltoStore(client, MIGRATIONS)
+test('Background usage skips agy, even on refresh, and keeps the other answers a minute', async (t) => {
+  const { dir: root, store } = openTestStore(t, 'owlto-usage-')
   store.saveSettings({
     ...store.settings(),
     executablePath: CODEX,
@@ -200,18 +174,16 @@ test('The host reads every agent through its own runtime and keeps the answer a 
     claude.close()
     cursor.close()
     antigravity.close()
-    client.close()
-    rmSync(root, { recursive: true, force: true })
   })
 
+  const quota = t.mock.method(antigravity, 'usage')
   const before = await host.usage(false)
   assert.deepEqual(
     before.agents.map((a) => [a.provider, a.state, a.reason]),
     [
       ['claude-code', 'unavailable', 'not-connected'],
       ['codex', 'unavailable', 'not-connected'],
-      ['cursor', 'unavailable', 'not-connected'],
-      ['antigravity', 'unavailable', 'not-connected']
+      ['cursor', 'unavailable', 'not-connected']
     ]
   )
 
@@ -235,4 +207,9 @@ test('The host reads every agent through its own runtime and keeps the answer a 
   )
   assert.deepEqual(codexUsage.credits, { hasCredits: true, unlimited: false, balance: '12.50' })
   assert.equal(cursorUsage.reason, 'not-connected')
+  assert.equal(quota.mock.callCount(), 0)
+  assert.equal((await host.antigravityUsage()).reason, 'not-connected')
+  assert.equal(quota.mock.callCount(), 1)
+  await host.usage(false)
+  assert.equal(quota.mock.callCount(), 1)
 })

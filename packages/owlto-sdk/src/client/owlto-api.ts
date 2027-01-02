@@ -113,6 +113,7 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
     sendFeedback: (input) => t.invoke('owlto:feedback-send', input),
     agentLatestVersions: (refresh) => t.invoke('owlto:agent-latest-versions', refresh),
     updateAgent: (provider) => t.invoke('owlto:agent-update', provider),
+    antigravityUsage: () => t.invoke('owlto:antigravity-usage'),
     agentUsage: (refresh: boolean) => t.invoke('owlto:agent-usage', refresh),
     usageStats: (request) => t.invoke('owlto:usage-stats', request),
     deviceId: () => t.invoke('owlto:device-id'),
@@ -153,6 +154,11 @@ export function createOwltoApi(t: OwltoTransport, options: OwltoApiOptions): Owl
       remove: (id) => t.invoke('owlto:automations-remove', id),
       runNow: (id) => t.invoke('owlto:automations-run', id),
       onChanged: (listener) => t.on('owlto:automations-changed', () => listener())
+    },
+    goals: {
+      list: (channelId) => t.invoke('owlto:goals-list', { channelId }),
+      act: (action) => t.invoke('owlto:goals-act', action),
+      onChanged: (listener) => t.on<string>('owlto:goals-changed', listener)
     },
     updates: {
       snapshot: () => t.invoke('owlto:updates-snapshot'),

@@ -17,6 +17,7 @@ import type { AssistantIdentity } from '../../shared/assistant.js'
 import type { Attachment } from '../../shared/attachments.js'
 import { defaultProjectSettings, type ProjectSettings } from '../../shared/projects.js'
 import {
+  DEFAULT_WORKTREE_CLEANUP_DAYS,
   type PendingWorkerMessage,
   PREVIEW_HISTORY_LIMIT,
   type PreviewArtifact,
@@ -238,6 +239,18 @@ export const WORKER_LIMIT = 4
 export const QUEUE_LIMIT = 16
 /** Minimum gap between Codex worker starts, which lowers one-off 429s (F5). */
 export const CODEX_START_GAP_MS = 1000
+/** How often finished workers' worktrees are checked against the cleanup setting. */
+const WORKTREE_SWEEP_MS = 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+/** An archived thread's worker that ran this recently keeps its worktree until the next sweep. */
+const ARCHIVE_GRACE_MS = 10 * 60 * 1000
+/** Workers whose turn is over; only their worktrees may be parked. */
+const FINISHED_STATUSES: ReadonlySet<WorkerStatus> = new Set([
+  'reported',
+  'idle',
+  'stopped',
+  'failed'
+])
 export const activeWorker = (w: RouterWorker) =>
   w.status === 'starting' || w.status === 'running' || w.status === 'waiting'
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -258,6 +271,11 @@ export class WorkerPool implements TurnProfiles {
   private readonly restarting = new Set<string>()
   /** Final reports sent through the report tool during the current turn, by worker. */
   private readonly turnReports = new Map<string, WorkerReport>()
+  /** Worktrees being parked, by worker; a turn waits for its worker's before it starts. */
+  private readonly parking = new Map<string, Promise<boolean>>()
+  /** When each worker last began preparing a turn in this run, so parking leaves it alone. */
+  private readonly touched = new Map<string, number>()
+  private sweepTimer: ReturnType<typeof setInterval> | null = null
   private nextCodexStart = 0
   private closed = false
   /** Where workers keep previews for the user; previews are not offered without it. */
@@ -290,6 +308,10 @@ export class WorkerPool implements TurnProfiles {
       }
     }
     this.recovered = this.recover()
+    void this.recovered.then(() => this.sweepWorktrees())
+    this.sweepTimer = setInterval(() => void this.sweepWorktrees(), WORKTREE_SWEEP_MS)
+    // The sweep never keeps a process alive on its own.
+    this.sweepTimer.unref?.()
   }
 
   attachArtifacts(artifacts: TaskArtifacts): void {
@@ -709,9 +731,12 @@ export class WorkerPool implements TurnProfiles {
   async prepare(sessionId: string): Promise<string[]> {
     const worker = this.bySession(sessionId)
     if (!worker || worker.status === 'removed') return []
+    this.touched.set(worker.id, Date.now())
     const artifacts = this.artifactsFolder(worker)
     const tree = worktreeOf(worker)
     if (!tree) return artifacts
+    // A worktree parked meanwhile is checked out again from its branch below.
+    await this.parking.get(worker.id)
     try {
       const baseCommit = await this.workspaces.ensure(tree, this.projectSettings(worker).git)
       if (tree.baseCommit !== baseCommit) {
@@ -1032,6 +1057,70 @@ export class WorkerPool implements TurnProfiles {
 
   close(): void {
     this.closed = true
+    if (this.sweepTimer) clearInterval(this.sweepTimer)
+    this.sweepTimer = null
+  }
+
+  /**
+   * Parks the worktrees of workers that finished longer ago than the user's cleanup
+   * setting: their folders go, their branches stay, and the next turn checks them out
+   * again. Returns the ids of the workers whose worktree was parked.
+   */
+  async sweepWorktrees(now = Date.now()): Promise<string[]> {
+    if (this.closed) return []
+    const days = this.host.settings().router.worktreeCleanupDays ?? DEFAULT_WORKTREE_CLEANUP_DAYS
+    const cutoff = now - days * DAY_MS
+    return this.parkAll((worker) => this.lastUsed(worker) <= cutoff)
+  }
+
+  /** Parks the finished workers' worktrees of threads the user just archived. */
+  parkThreads(routerIds: readonly string[], now = Date.now()): Promise<string[]> {
+    const threads = new Set(routerIds)
+    return this.parkAll(
+      (worker) => threads.has(worker.routerId) && now - this.lastUsed(worker) >= ARCHIVE_GRACE_MS
+    )
+  }
+
+  private lastUsed(worker: RouterWorker): number {
+    return Math.max(Date.parse(worker.updatedAt) || 0, this.touched.get(worker.id) ?? 0)
+  }
+
+  /** One worktree at a time, each checked again just before it goes. */
+  private async parkAll(due: (worker: RouterWorker) => boolean): Promise<string[]> {
+    const candidates = [...this.workers.values()]
+      .filter((w) => this.parkable(w) && due(w))
+      .sort((a, b) => a.id.localeCompare(b.id))
+    const parked: string[] = []
+    for (const worker of candidates) {
+      if (!this.parkable(worker) || !due(worker)) continue
+      if (await this.park(worker)) parked.push(worker.id)
+    }
+    return parked
+  }
+
+  private parkable(worker: RouterWorker): boolean {
+    const tree = worktreeOf(worker)
+    return (
+      !this.closed &&
+      tree?.state === 'active' &&
+      FINISHED_STATUSES.has(worker.status) &&
+      !this.parking.has(worker.id)
+    )
+  }
+
+  private park(worker: RouterWorker): Promise<boolean> {
+    const tree = worktreeOf(worker)
+    if (!tree) return Promise.resolve(false)
+    // Set before the first await, so a turn that starts from here on waits for it.
+    const run = this.workspaces
+      .park(tree)
+      .then(
+        (result) => result === 'parked',
+        () => false
+      )
+      .finally(() => this.parking.delete(worker.id))
+    this.parking.set(worker.id, run)
+    return run
   }
 
   private canStart(worker: RouterWorker): boolean {

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { projectHue } from '../router/activity'
 import { ProjectIcon } from '../router/ProjectIcon'
-import { WorktreesRow } from '../router/RouterSettings'
+import { WorktreeCleanupRow, WorktreesRow } from '../router/RouterSettings'
 import { PathChangeButton, PathField, PathResetButton } from './PathField'
 import { SettingRow } from './SettingRow'
 import { useAppStore } from './store'
@@ -117,6 +117,7 @@ export function WorkspaceSettingsPane() {
       <p>{t('workspace.page.body')}</p>
       <WorkspaceFolderRow />
       <WorktreesRow />
+      <WorktreeCleanupRow />
       <SettingRow
         label={t('workspace.folders')}
         description={t('workspace.foldersBody')}

@@ -8,7 +8,9 @@ import type { RemoteHostApi } from './server.js'
  */
 export function remoteHostApi(
   host: OwltoHost,
-  peers: { resolveAsk(input: ResolvePeerAsk): void; recentAsks(): PeerAskSummary[] }
+  peers: { resolveAsk(input: ResolvePeerAsk): void; recentAsks(): PeerAskSummary[] },
+  /** Settings → Features → Goals: off, the Mac hides its goals, so paired devices see none. */
+  goalsOn: () => boolean
 ): RemoteHostApi {
   const lightSnapshot = () => {
     const { settings, github: _github, ...rest } = host.snapshot()
@@ -47,6 +49,8 @@ export function remoteHostApi(
     peerAsks: () => peers.recentAsks(),
     createChannel: (input) => host.createChannel(input),
     updateChannel: (input) => host.updateChannel(input),
-    deleteChannel: (routerId) => host.deleteChannel(routerId)
+    deleteChannel: (routerId) => host.deleteChannel(routerId),
+    goals: (input) => (goalsOn() ? host.goalList(input) : []),
+    goalAct: (action) => host.goalAct(action)
   }
 }

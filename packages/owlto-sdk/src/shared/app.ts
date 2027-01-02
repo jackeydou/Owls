@@ -52,6 +52,12 @@ import {
 } from './file-preview.js'
 import type { GitHubAccount, WorkerGitHubStatus } from './github.js'
 import {
+  DEFAULT_GOAL_CHECK_MINUTES,
+  type Goal,
+  type GoalAction,
+  goalCheckMinutesSchema
+} from './goals.js'
+import {
   defaultMemorySettings,
   type MemoryCategoryAction,
   type MemoryExportFormat,
@@ -86,6 +92,7 @@ import {
   type CreateChannel,
   type CreateThread,
   channelSchema,
+  defaultRouterSettings,
   type ForwardMessage,
   type PendingMessageAction,
   type PinThread,
@@ -121,7 +128,7 @@ import {
   toolkitSettingsSchema
 } from './toolkit.js'
 import { type UpdateSnapshot, updateChannelSchema } from './updates.js'
-import type { UsageOverview } from './usage.js'
+import type { AgentUsage, UsageOverview } from './usage.js'
 import type { UsageStats, UsageStatsRequest } from './usage-stats.js'
 import type { WorkflowsAPI } from './workflows.js'
 import type { WorkspaceListing } from './workspace.js'
@@ -358,12 +365,17 @@ export const paneWidthBounds = {
    * an open worker), so switching tabs never makes it jump; only the user's drag changes it.
    */
   right: { min: 260, max: 1280, initial: 360 },
-  panel: { min: 360, max: 960, initial: 480 }
+  panel: { min: 360, max: 960, initial: 480 },
+  /** A channel's goals, beside its conversation while the right sidebar is closed. */
+  goals: { min: 320, max: 800, initial: 440 }
 } as const
 export type ResizablePane = keyof typeof paneWidthBounds
 /** A width the user dragged to, or null to follow the pane's current default. */
 const paneWidthSchema = z.number().int().positive().nullable()
 /** How the Notes page lays out its notes: tiles in a grid, or one row each. */
+/** How the map reads the wheel: a trackpad scrolls to pan and pinches to zoom; a mouse wheel zooms. */
+export const mapInputSchema = z.enum(['trackpad', 'mouse'])
+export type MapInput = z.infer<typeof mapInputSchema>
 export const notesViewSchema = z.enum(['cards', 'list'])
 export type NotesView = z.infer<typeof notesViewSchema>
 export const rightPanelSchema = z.enum([
@@ -413,12 +425,16 @@ export const layoutSettingsSchema = z.object({
   /** The right sidebar, shared by all its tabs; replaced per-tab widths, so older rows reset. */
   rightWidth: paneWidthSchema.catch(null),
   panelWidth: paneWidthSchema,
+  /** The channel goals split view; added later, so older rows use the default. */
+  goalsWidth: paneWidthSchema.catch(null).default(null),
   /** Whether the right-hand sidebar is open; named for its first and once only content. */
   projectsOpen: z.boolean(),
   /** The right sidebar's open tabs; added later, so older rows open with none. */
   rightTabs: rightTabsSchema.catch({ tabs: [], active: null }).default({ tabs: [], active: null }),
   /** The Notes page's layout; added later, so older rows show cards. */
   notesView: notesViewSchema.catch('cards').default('cards'),
+  /** The map's gesture mode; added later, so older rows use the trackpad. */
+  mapInput: mapInputSchema.catch('trackpad').default('trackpad'),
   /**
    * The devices the merged thread list and the map show, by device id with this Mac's own:
    * null for all. Added later, so older rows show all.
@@ -445,6 +461,8 @@ export const featureSettingsSchema = z.object({
    * the right sidebar's Owlto Workflow tab. Saved workflows and their runs stay either way.
    */
   workflows: z.boolean().catch(false),
+  /** Channel goals: the goal panel, the channel agent's goal tools, and the regular check. Goals stay either way. */
+  goals: z.boolean().catch(true),
   /**
    * Hides the sidebar's Threads section and its new-thread button, so the user writes only
    * to General and channels, where the message router places each message in a thread.
@@ -457,6 +475,7 @@ export const defaultFeatureSettings: FeatureSettings = {
   notes: false,
   miniapps: true,
   workflows: false,
+  goals: true,
   hideThreads: false
 }
 /** Features still being tried out; each is off until the user turns it on. */
@@ -475,9 +494,11 @@ export const defaultLayoutSettings: LayoutSettings = {
   sidebarWidth: null,
   rightWidth: null,
   panelWidth: null,
+  goalsWidth: null,
   projectsOpen: false,
   rightTabs: { tabs: [], active: null },
   notesView: 'cards',
+  mapInput: 'trackpad',
   threadDevices: null,
   channelGroups: {}
 }
@@ -554,6 +575,10 @@ export const settingsSchema = z.object({
    * or an answer while Owlto is in the background; added later, so older rows have it on.
    */
   requestNotifications: z.boolean().catch(true).default(true),
+  /** How often, in minutes, Owlto looks at active channel goals; added later, so older rows get hourly. */
+  goalCheckMinutes: goalCheckMinutesSchema
+    .catch(DEFAULT_GOAL_CHECK_MINUTES)
+    .default(DEFAULT_GOAL_CHECK_MINUTES),
   /**
    * Sends anonymous usage data (installs, launches, feature use, no content) in release
    * builds that carry analytics; added later, so older rows have it on. Builds without
@@ -639,6 +664,52 @@ export const settingsSchema = z.object({
    */
   device: deviceSettingsSchema.catch(defaultDeviceSettings).default(defaultDeviceSettings)
 })
+export const defaultAppSettings: z.infer<typeof settingsSchema> = {
+  executablePath: null,
+  agents: defaultAgentConfigs,
+  theme: 'system',
+  skin: 'standard',
+  language: 'en',
+  sendKey: 'enter',
+  appLogo: defaultAppLogo,
+  sidebarCollapsed: false,
+  claudeExecutablePath: null,
+  cursorExecutablePath: null,
+  antigravityExecutablePath: null,
+  router: defaultRouterSettings,
+  memory: defaultMemorySettings,
+  miniapps: defaultMiniappSettings,
+  toolkit: defaultToolkitSettings,
+  titles: defaultThreadTitleSettings,
+  layout: defaultLayoutSettings,
+  experiments: defaultExperimentsSettings,
+  features: defaultFeatureSettings,
+  updateChannel: null,
+  pullRequestFollowUps: true,
+  requestNotifications: true,
+  goalCheckMinutes: DEFAULT_GOAL_CHECK_MINUTES,
+  usageData: true,
+  workspacePath: null,
+  appsPath: null,
+  workspaceDismissed: [],
+  agentTiers: [],
+  connectedAgents: [],
+  openInApp: null,
+  profile: defaultProfile,
+  initialRouterPending: false,
+  guide: defaultGuide,
+  onboarding: 'pending',
+  remoteAccess: false,
+  remoteRelay: false,
+  remoteRelayServer: null,
+  remoteKeepAwake: false,
+  browser: defaultBrowserSettings,
+  browserDownloadsPath: null,
+  notesLocation: 'local',
+  simulator: defaultSimulatorSettings,
+  deviceIcons: {},
+  device: defaultDeviceSettings
+}
 /**
  * The thread mode a settings row was saved with, from before the two modes were merged:
  * true for single-thread mode, false for the thread list, null once the row is migrated.
@@ -884,6 +955,11 @@ export type AppEvent =
   | { type: 'conversation-mode'; singleThread: boolean; hideThreads?: boolean }
   /** The device's assistant got a new name or avatar, or the device a new name. */
   | { type: 'assistant'; assistant: AssistantIdentity }
+  /**
+   * A channel's goals changed. Sent to paired devices, which read them again with `goals`;
+   * this device's own window hears `owlto:goals-changed` instead.
+   */
+  | { type: 'goals'; channelId: string }
 /** A worker a notification points at; `routerId` is null for a session that is not a worker. */
 export type OpenWorkerTarget = {
   sessionId: string
@@ -1051,7 +1127,9 @@ export interface OwltoAPI {
   agentLatestVersions(refresh: boolean): Promise<Reply<AgentLatestVersions>>
   /** Runs a connected agent CLI's own update command, then reconnects it to read the new version. */
   updateAgent(provider: AgentProvider): Promise<Reply<void>>
-  /** Each worker agent's plan usage; `refresh` skips the answer kept from the last minute. */
+  /** Only requested from the open Usage panel. */
+  antigravityUsage(): Promise<Reply<AgentUsage>>
+  /** Background plan usage; `refresh` skips the answer kept from the last minute. */
   agentUsage(refresh: boolean): Promise<Reply<UsageOverview>>
   /** Token usage recorded on this device over a range, for one agent or all, summed for the usage page. */
   usageStats(request: UsageStatsRequest): Promise<Reply<UsageStats>>
@@ -1067,6 +1145,7 @@ export interface OwltoAPI {
   memory: MemoryAPI
   cards: CardsAPI
   automations: AutomationsAPI
+  goals: GoalsAPI
   updates: UpdatesAPI
   remote: RemoteAPI
   browser: BrowserAPI
@@ -1099,6 +1178,15 @@ export interface AutomationsAPI {
   /** Runs it now, off its schedule; resolves once the run reached its thread. */
   runNow(id: string): Promise<Reply<Automation>>
   onChanged(listener: () => void): () => void
+}
+/** `window.owlto.goals`: a channel's goals and their tasks, which its agent follows up. */
+export interface GoalsAPI {
+  /** One channel's goals, needs-you first. */
+  list(channelId: string): Promise<Reply<Goal[]>>
+  /** What the user does in the goal panel; null once the goal is deleted. */
+  act(action: GoalAction): Promise<Reply<Goal | null>>
+  /** A channel's goals changed; the listener gets its id. */
+  onChanged(listener: (channelId: string) => void): () => void
 }
 /** `window.owlto.cards`: the user's notes, one Markdown file each, and boards. */
 export interface CardsAPI {

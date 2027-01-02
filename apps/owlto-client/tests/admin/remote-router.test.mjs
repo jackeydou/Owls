@@ -1,21 +1,16 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { startNodeRelay } from '../../../../packages/owlto-relay/src/node.ts'
-import { openSqlite } from '../fixtures/sqlite.mjs'
+import { loadRuntime, openTestStore, until as waitUntil } from '../fixtures/helpers.mjs'
+import { cipher, memoryRouterStore } from '../fixtures/router-store.mjs'
 
-const require = createRequire(import.meta.url)
 const {
   FrameCipher,
   KeepAwake,
   OwltoError,
-  OwltoStore,
   RelayListener,
   RemoteService,
   RemoteStore,
@@ -35,22 +30,7 @@ const {
   tcpListen,
   toFailure,
   listAddresses
-} = require('../../out/main/app/runtime.js')
-
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/owlto-sdk/migrations'
-)
-
-/** safeStorage stand-in: reversible, so tests can check the key is stored encrypted at all. */
-const cipher = {
-  unavailable: async () => null,
-  encrypt: async (plain) => `enc:${Buffer.from(plain).toString('base64')}`,
-  decrypt: async (encoded) => ({
-    plain: Buffer.from(encoded.slice(4), 'base64').toString(),
-    stale: false
-  })
-}
+} = loadRuntime()
 
 /** Two in-memory frame channels wired to each other, like the two ends of a socket. */
 function framePair() {
@@ -155,25 +135,14 @@ function hostApi(calls) {
     previewFile: record('previewFile', { kind: 'missing' }),
     createChannel: record('createChannel', { id: 'channel' }),
     updateChannel: record('updateChannel', { id: 'channel' }),
-    deleteChannel: record('deleteChannel', undefined)
-  }
-}
-
-/** The credentials table, in memory. */
-function memoryCredentials() {
-  const rows = new Map()
-  return {
-    rows,
-    credential: (id) => rows.get(id) ?? null,
-    saveCredential: (id, type, secret) => rows.set(id, { type, secret }),
-    removeCredential: (id) => rows.delete(id)
+    deleteChannel: record('deleteChannel', undefined),
+    goals: record('goals', []),
+    goalAct: record('goalAct', null)
   }
 }
 
 function device(t, name, net, overrides = {}) {
-  const dir = mkdtempSync(join(tmpdir(), `owlto-remote-${name}-`))
-  const client = openSqlite(join(dir, 'owlto.db'))
-  const store = new OwltoStore(client, MIGRATIONS)
+  const { store, beforeClose } = openTestStore(t, `owlto-remote-${name}-`)
   let access = false
   let relay = false
   let keepAwake = false
@@ -204,7 +173,7 @@ function device(t, name, net, overrides = {}) {
     lookupRendezvous,
     dropItem: dropRelayItem,
     readAttachment: async () => new Uint8Array([1, 2, 3]),
-    credentials: memoryCredentials(),
+    credentials: memoryRouterStore(),
     // Most tests run a relay without accounts; the account tests turn this back on.
     relaySignInRequired: false,
     toFailure,
@@ -214,11 +183,7 @@ function device(t, name, net, overrides = {}) {
     addresses: () => [{ host: '192.168.1.20', interface: 'en0', recommended: true }],
     ...overrides
   })
-  t.after(() => {
-    service.close()
-    client.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
+  beforeClose(() => service.close())
   return { service, store, calls, events, overviews, raw: new RemoteStore(store.db) }
 }
 
@@ -233,12 +198,24 @@ const freePort = () =>
     })
   })
 
-const until = async (check, ms = 2000) => {
-  const started = Date.now()
-  while (!check()) {
-    if (Date.now() - started > ms) throw new Error('timed out')
-    await new Promise((r) => setTimeout(r, 10))
-  }
+const until = (check, ms = 2000) => waitUntil(check, 'remote condition', ms)
+
+function startListener(t, url) {
+  const listener = new RelayListener({
+    url,
+    mailbox: 'M'.repeat(32),
+    secret: 'S'.repeat(32),
+    tickets: () => [],
+    pairingTicket: () => null,
+    session: async () => null,
+    accept: (frames) => frames.close(),
+    queued: () => {},
+    pushGone: () => {},
+    changed: () => {}
+  })
+  t.after(() => listener.close())
+  listener.start()
+  return listener
 }
 
 async function paired(t, address = 'mini') {
@@ -284,8 +261,10 @@ test('pairing with the code links both devices and stores only an encrypted key'
     ['192.168.1.20']
   )
   const identity = laptop.raw.identity()
-  assert.match(identity.secret, /^enc:/)
   assert.ok(!identity.secret.includes('PRIVATE'))
+  const decrypted = await cipher.decrypt(identity.secret)
+  assert.notEqual(identity.secret, decrypted.plain)
+  assert.ok(decrypted.plain.length > 0)
 })
 
 test('a paired device drives the host through the allowed methods only', async (t) => {
@@ -334,10 +313,34 @@ test('host events reach the client, with streaming session updates coalesced', a
   assert.ok(laptop.events.every((e) => e.deviceId === remote.deviceId))
 })
 
-test('a wrong code fails, and five wrong codes end the pairing', async (t) => {
+test('a paired device reads and acts on channel goals, and hears when they change', async (t) => {
+  const { host, laptop, remote } = await paired(t)
+  assert.deepEqual(await laptop.service.call(remote.deviceId, 'goals', { channelId: 'c1' }), [])
+  await laptop.service.call(remote.deviceId, 'goalAct', { kind: 'start', goalId: 'g1' })
+  // The host checks actions with the same schema its own window uses.
+  await assert.rejects(
+    laptop.service.call(remote.deviceId, 'goalAct', { kind: 'launch', goalId: 'g1' })
+  )
+  assert.deepEqual(
+    host.calls.map((c) => [c.name, c.input]),
+    [
+      ['goals', { channelId: 'c1' }],
+      ['goalAct', { kind: 'start', goalId: 'g1' }]
+    ]
+  )
+  host.service.observe({ type: 'goals', channelId: 'c1' })
+  await until(() => laptop.events.length >= 1)
+  assert.deepEqual(laptop.events[0].event, { type: 'goals', channelId: 'c1' })
+})
+
+test('pairing rejects disabled access, unknown hosts, and closes after five wrong codes', async (t) => {
   const net = network()
   const host = device(t, 'mini', net)
   const laptop = device(t, 'laptop', net)
+  assert.throws(() => host.service.startPairing(), { code: 'remote_unsupported' })
+  await assert.rejects(laptop.service.pair({ address: 'nowhere', code: 'ABCDEFGH' }), {
+    code: 'remote_unreachable'
+  })
   await host.service.setAccess(true)
   const { pairing } = host.service.startPairing()
   const wrong = pairing.code === 'AAAAAAAA' ? 'BBBBBBBB' : 'AAAAAAAA'
@@ -353,16 +356,6 @@ test('a wrong code fails, and five wrong codes end the pairing', async (t) => {
   })
   assert.deepEqual(host.service.overview().clients, [])
   assert.deepEqual(laptop.service.overview().devices, [])
-})
-
-test('pairing needs remote access, and an unknown address is unreachable', async (t) => {
-  const net = network()
-  const host = device(t, 'mini', net)
-  const laptop = device(t, 'laptop', net)
-  assert.throws(() => host.service.startPairing(), { code: 'remote_unsupported' })
-  await assert.rejects(laptop.service.pair({ address: 'nowhere', code: 'ABCDEFGH' }), {
-    code: 'remote_unreachable'
-  })
 })
 
 test('revoking a device closes it out; it cannot reconnect with its old key', async (t) => {
@@ -413,8 +406,13 @@ test('pairing a Mac on the same network pairs both ways, and only the typed side
   assert.equal(host.service.overview().devices[0].verified, true)
 })
 
-test('a host that restarts is reconnected with the stored keys', async (t) => {
+test('a host that restarts reconnects on call or by hand without waiting for backoff', async (t) => {
   const { host, laptop, remote } = await paired(t)
+  await host.service.setAccess(false)
+  await until(() => laptop.service.overview().devices[0].status === 'offline')
+  await host.service.setAccess(true)
+  const overview = await laptop.service.reconnectDevice(remote.deviceId)
+  assert.equal(overview.devices[0].status, 'online')
   await host.service.setAccess(false)
   await until(() => laptop.service.overview().devices[0].status !== 'online')
   await host.service.setAccess(true)
@@ -423,15 +421,6 @@ test('a host that restarts is reconnected with the stored keys', async (t) => {
     host.calls.map((c) => c.name),
     ['threadItems']
   )
-})
-
-test('reconnecting by hand reaches a host that came back without waiting for the backoff', async (t) => {
-  const { host, laptop, remote } = await paired(t)
-  await host.service.setAccess(false)
-  await until(() => laptop.service.overview().devices[0].status === 'offline')
-  await host.service.setAccess(true)
-  const overview = await laptop.service.reconnectDevice(remote.deviceId)
-  assert.equal(overview.devices[0].status, 'online')
 })
 
 test('reconnecting by hand drops a link that stopped answering and dials a fresh one', async (t) => {
@@ -729,7 +718,7 @@ test('the host keeps its relay mailbox across restarts and stores its secret enc
   const { url } = await localRelay(t)
   const host = await relayHost(t, network(), url)
   const first = host.raw.relayIdentity()
-  assert.match(first.secret, /^enc:/)
+  assert.ok((await cipher.decrypt(first.secret)).plain.length > 0)
   await host.service.setAccess(false)
   assert.equal(host.service.overview().relay.state, 'off')
   await host.service.setAccess(true)
@@ -739,28 +728,9 @@ test('the host keeps its relay mailbox across restarts and stores its secret enc
 
 test('two Macs with one relay mailbox do not push each other off forever', async (t) => {
   const { url } = await localRelay(t)
-  const mailbox = 'M'.repeat(32)
-  const secret = 'S'.repeat(32)
-  const listener = () => {
-    const created = new RelayListener({
-      url,
-      mailbox,
-      secret,
-      tickets: () => [],
-      pairingTicket: () => null,
-      session: async () => null,
-      accept: (frames) => frames.close(),
-      queued: () => {},
-      pushGone: () => {},
-      changed: () => {}
-    })
-    t.after(() => created.close())
-    created.start()
-    return created
-  }
-  const first = listener()
+  const first = startListener(t, url)
   await until(() => first.status().state === 'online')
-  const second = listener()
+  const second = startListener(t, url)
   await until(() => second.status().state === 'online')
   await until(() => first.status().error === 'relay_replaced')
   // The first one waits for a wake instead of taking the mailbox back a second later.
@@ -779,20 +749,7 @@ test('two Macs with one relay mailbox do not push each other off forever', async
 })
 
 test('an unreachable relay says when the listener tries again', async (t) => {
-  const listener = new RelayListener({
-    url: 'ws://127.0.0.1:9',
-    mailbox: 'M'.repeat(32),
-    secret: 'S'.repeat(32),
-    tickets: () => [],
-    pairingTicket: () => null,
-    session: async () => null,
-    accept: (frames) => frames.close(),
-    queued: () => {},
-    pushGone: () => {},
-    changed: () => {}
-  })
-  t.after(() => listener.close())
-  listener.start()
+  const listener = startListener(t, 'ws://127.0.0.1:9')
   await until(() => listener.status().state === 'offline')
   const status = listener.status()
   assert.equal(status.error, 'relay_unreachable')
@@ -839,20 +796,7 @@ test('a wake checks a relay socket that still looks online and reconnects when i
     for (const client of server.clients) client.terminate()
     server.close()
   })
-  const listener = new RelayListener({
-    url: `ws://127.0.0.1:${server.address().port}`,
-    mailbox: 'M'.repeat(32),
-    secret: 'S'.repeat(32),
-    tickets: () => [],
-    pairingTicket: () => null,
-    session: async () => null,
-    accept: (frames) => frames.close(),
-    queued: () => {},
-    pushGone: () => {},
-    changed: () => {}
-  })
-  t.after(() => listener.close())
-  listener.start()
+  const listener = startListener(t, `ws://127.0.0.1:${server.address().port}`)
   await until(() => listener.status().state === 'online')
   listener.reconnectNow()
   // Still online until the ping goes unanswered for a few seconds; then it dials again.
@@ -919,7 +863,7 @@ test('turning the relay on asks for a sign-in, keeps only the relay session, and
         : null
     }
   })
-  const credentials = memoryCredentials()
+  const credentials = memoryRouterStore()
   const host = device(t, 'mini', network(), {
     relayUrl: url,
     credentials,
@@ -949,10 +893,10 @@ test('turning the relay on asks for a sign-in, keeps only the relay session, and
   // The relay OAuth App asked GitHub, and the relay saw the token once; only the relay's own
   // session is kept, encrypted.
   assert.deepEqual(seen, ['Ov23liMVwICtVSHS13Jr', 'gho_relay_0123456789abcdef'])
-  const row = credentials.rows.get('relay')
+  const row = credentials.credential('relay')
   assert.equal(row.type, 'relay_session')
-  assert.match(row.secret, /^enc:/)
   assert.ok(!row.secret.includes('gho_'))
+  assert.ok(!(await cipher.decrypt(row.secret)).plain.includes('gho_'))
 
   const macs = await host.service.relayMacs()
   assert.equal(macs.length, 1)
@@ -970,30 +914,34 @@ test('turning the relay on asks for a sign-in, keeps only the relay session, and
   assert.equal(signedOut.relay.enabled, false)
   assert.equal(signedOut.relay.state, 'off')
   assert.equal(signedOut.relay.account.status, 'signed-out')
-  assert.equal(credentials.rows.get('relay'), undefined)
+  assert.equal(credentials.credential('relay'), null)
   await assert.rejects(host.service.relayMacs(), { code: 'remote_relay_login' })
 })
 
-test('removing a Mac from the relay account cuts it off and ends its sign-in', async (t) => {
-  const { url } = await localRelay(t, {
-    verifyIdentity: async () => ({ id: 7, login: 'yanlin' })
+/** A Mac signed in to a local account relay; returns it once online. */
+async function signedInMac(t, url, name) {
+  const credentials = memoryRouterStore()
+  const mac = device(t, name, network(), {
+    relayUrl: url,
+    credentials,
+    relayHttp: relayGitHub(`gho_${name}_0123456789abcdef`, [])
   })
-  const signedIn = async (name) => {
-    // The relay switch is already on, as when a stored sign-in ended.
-    const mac = device(t, name, network(), {
-      relayUrl: url,
-      relayHttp: relayGitHub(`gho_${name}_0123456789abcdef`, [])
-    })
-    await mac.service.setAccess(true)
-    // The sign-in may finish before the relay's first, session-less attempt is turned
-    // away; that refusal must not undo it.
-    await Promise.all([mac.service.setRelay(true), mac.service.relaySignIn('github')])
-    await until(() => mac.service.overview().relay.state === 'online')
-    assert.equal(mac.service.overview().relay.account.status, 'signed-in')
-    return mac
-  }
-  const mini = await signedIn('mini')
-  const laptop = await signedIn('laptop')
+  await mac.service.setAccess(true)
+  // The sign-in may finish before the relay's first, session-less attempt is turned away;
+  // that refusal must not undo it.
+  await Promise.all([mac.service.setRelay(true), mac.service.relaySignIn('github')])
+  await until(() => mac.service.overview().relay.state === 'online')
+  assert.equal(mac.service.overview().relay.account.status, 'signed-in')
+  return { ...mac, credentials }
+}
+
+const accountRelay = (t) =>
+  localRelay(t, { verifyIdentity: async () => ({ id: 7, login: 'yanlin' }) })
+
+test('removing a Mac from the relay account cuts it off and ends its sign-in', async (t) => {
+  const { url } = await accountRelay(t)
+  const mini = await signedInMac(t, url, 'mini')
+  const laptop = await signedInMac(t, url, 'laptop')
   const macs = await mini.service.relayMacs()
   assert.deepEqual(
     macs.map((mac) => [mac.name, mac.thisMac]),
@@ -1015,21 +963,9 @@ test('removing a Mac from the relay account cuts it off and ends its sign-in', a
 })
 
 test('Macs on one relay account pair both ways on their own', async (t) => {
-  const { url } = await localRelay(t, {
-    verifyIdentity: async () => ({ id: 7, login: 'yanlin' })
-  })
-  const signedIn = async (name) => {
-    const mac = device(t, name, network(), {
-      relayUrl: url,
-      relayHttp: relayGitHub(`gho_${name}_0123456789abcdef`, [])
-    })
-    await mac.service.setAccess(true)
-    await Promise.all([mac.service.setRelay(true), mac.service.relaySignIn('github')])
-    await until(() => mac.service.overview().relay.state === 'online')
-    return mac
-  }
-  const mini = await signedIn('mini')
-  const laptop = await signedIn('laptop')
+  const { url } = await accountRelay(t)
+  const mini = await signedInMac(t, url, 'mini')
+  const laptop = await signedInMac(t, url, 'laptop')
   const both = (mac, other) => {
     const overview = mac.service.overview()
     return (
@@ -1081,23 +1017,9 @@ async function accountMacs(t) {
   t.after(() => {
     for (const service of services) service.close()
   })
-  const { url } = await localRelay(t, {
-    verifyIdentity: async () => ({ id: 7, login: 'yanlin' })
-  })
-  const signedIn = async (name) => {
-    const credentials = memoryCredentials()
-    const mac = device(t, name, network(), {
-      relayUrl: url,
-      credentials,
-      relayHttp: relayGitHub(`gho_${name}_0123456789abcdef`, [])
-    })
-    await mac.service.setAccess(true)
-    await Promise.all([mac.service.setRelay(true), mac.service.relaySignIn('github')])
-    await until(() => mac.service.overview().relay.state === 'online')
-    return { ...mac, credentials }
-  }
-  const mini = await signedIn('mini')
-  const laptop = await signedIn('laptop')
+  const { url } = await accountRelay(t)
+  const mini = await signedInMac(t, url, 'mini')
+  const laptop = await signedInMac(t, url, 'laptop')
   const linked = (mac, other) => {
     const id = other.store.deviceId
     return (
@@ -1146,7 +1068,7 @@ test('a Mac whose relay sign-in is not loaded keeps its way to the other Mac', a
   const laptopId = laptop.store.deviceId
   const before = laptop.raw.peer(miniId, 'host')
   const ticket = mini.raw.peer(laptopId, 'client').relayTicketHash
-  const signedOut = restartLaptop(memoryCredentials())
+  const signedOut = restartLaptop(memoryRouterStore())
   await signedOut.service.call(miniId, 'interruptRouter', randomUUID())
   // The route is asked for on connecting; its answer comes back around the call's.
   await new Promise((r) => setTimeout(r, 200))
@@ -1158,32 +1080,35 @@ test('a Mac whose relay sign-in is not loaded keeps its way to the other Mac', a
   assert.equal(mini.raw.peer(laptopId, 'client').relayTicketHash, ticket)
 })
 
-test('a Mac that lost its relay route to an account Mac gets a new one on its own', async (t) => {
+test('an account Mac recovers a lost route or rejected relay ticket on its own', async (t) => {
   const { mini, laptop, restartLaptop, online } = await accountMacs(t)
-  laptop.raw.saveRelayRoute(mini.store.deviceId, null)
-  mini.raw.saveClientTicket(laptop.store.deviceId, null)
-  const back = restartLaptop(laptop.credentials)
-  await back.service.setAccess(true)
-  await back.service.setRelay(true)
-  await until(() => online(back), 10_000)
-  // The keys did not change, so the safety code the user compared still counts.
-  assert.equal(mini.raw.peer(laptop.store.deviceId, 'client').verified, true)
-  assert.equal(laptop.raw.peer(mini.store.deviceId, 'host').verified, true)
-  await back.service.call(mini.store.deviceId, 'interruptRouter', randomUUID())
-})
+  const miniId = mini.store.deviceId
+  const laptopId = laptop.store.deviceId
+  const restartOnline = async () => {
+    const back = restartLaptop(laptop.credentials)
+    await back.service.setAccess(true)
+    await back.service.setRelay(true)
+    back.service.start()
+    await until(() => online(back), 10_000)
+    return back
+  }
+  // Lost relay route: recovers while preserving verified safety-code state.
+  laptop.raw.saveRelayRoute(miniId, null)
+  mini.raw.saveClientTicket(laptopId, null)
+  const afterLoss = await restartOnline()
+  assert.equal(mini.raw.peer(laptopId, 'client').verified, true)
+  assert.equal(laptop.raw.peer(miniId, 'host').verified, true)
+  await afterLoss.service.call(miniId, 'interruptRouter', randomUUID())
 
-test('a Mac whose relay ticket is turned down gets a new one on its own', async (t) => {
-  const { mini, laptop, restartLaptop, online } = await accountMacs(t)
-  laptop.raw.saveRelayRoute(mini.store.deviceId, {
-    url: laptop.raw.peer(mini.store.deviceId, 'host').relayUrl,
-    mailbox: laptop.raw.peer(mini.store.deviceId, 'host').relayMailbox,
+  // Rejected relay ticket: replaces bad ticket automatically.
+  afterLoss.service.close()
+  const peer = laptop.raw.peer(miniId, 'host')
+  laptop.raw.saveRelayRoute(miniId, {
+    url: peer.relayUrl,
+    mailbox: peer.relayMailbox,
     ticket: randomBytes(24).toString('base64url')
   })
-  const back = restartLaptop(laptop.credentials)
-  await back.service.setAccess(true)
-  await back.service.setRelay(true)
-  back.service.start()
-  await until(() => online(back), 10_000)
+  await restartOnline()
 })
 
 test('a Mac turned away in Settings cannot ask its way back in', async (t) => {
@@ -1272,7 +1197,7 @@ test('a phone away from the Mac gets a sealed notification it alone can open', a
   })
   const stored = host.raw.peer(phone.store.deviceId, 'client')
   assert.equal(stored.pushToken, token)
-  assert.match(stored.pushKey, /^enc:/, 'the key is stored encrypted')
+  assert.equal((await cipher.decrypt(stored.pushKey)).plain, key.toString('base64url'))
   const notice = {
     title: 'Codex needs your OK',
     subtitle: 'Fix the build',

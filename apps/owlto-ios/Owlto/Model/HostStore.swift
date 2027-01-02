@@ -17,6 +17,9 @@ final class HostStore {
   private(set) var threadItems: [String: [ThreadItem]] = [:]
   /// This Mac's open and recent asks with other Macs; empty from a Mac that predates them.
   private(set) var asks: [PeerAskSummary] = []
+  /// Goals of the channels the user opened, in the Mac's panel order (needs-you first). A
+  /// channel is here once its first read answered; a Mac that predates goals keeps none.
+  private(set) var goals: [String: [Goal]] = [:]
   /// Whether this Mac runs one conversation: the phone then shows its threads merged, the
   /// way the Mac does. Starts from what the phone last saw, until the Mac says again.
   private(set) var singleThread: Bool {
@@ -54,6 +57,15 @@ final class HostStore {
     }
   }
 
+  func setGoals(_ channelId: String, _ goals: [Goal]) {
+    self.goals[channelId] = goals
+  }
+
+  /// A channel's goals that are not done yet.
+  func openGoals(_ channelId: String) -> [Goal] {
+    goals[channelId]?.filter(\.isOpen) ?? []
+  }
+
   func setItems(_ routerId: String, _ items: [ThreadItem]) {
     threadItems[routerId] = items.sorted { $0.position < $1.position }
   }
@@ -66,6 +78,7 @@ final class HostStore {
       routers.removeAll { $0.id == routerId }
       workers.removeAll { workerIds.contains($0.id) }
       threadItems[routerId] = nil
+      goals[routerId] = nil
     case .threadItems(let routerId, let changed):
       // Only threads already loaded are kept current; others load in full when opened.
       guard var items = threadItems[routerId] else { return }
@@ -85,7 +98,7 @@ final class HostStore {
       sessions[id] = nil
     case .conversationMode(let single):
       singleThread = single
-    case .other:
+    case .goals, .other:
       break
     }
   }

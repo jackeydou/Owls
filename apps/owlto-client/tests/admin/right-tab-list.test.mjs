@@ -58,11 +58,14 @@ test('tabs move along the row', () => {
 })
 
 test('a crowded row shrinks to icons, then leaves the rest to the menu', () => {
-  assert.deepEqual(fitTabs(3, 0, 440), {
+  assert.deepEqual(fitTabs(3, 0, 460), {
     titled: true,
     visible: { from: 0, to: 3 },
     menu: false
   })
+  // Six tabs whose minimum widths fit, but not with the shown tab at its full title width.
+  assert.equal(fitTabs(6, 5, 6 * 98 + 32).titled, false)
+  assert.equal(fitTabs(6, 5, 5 * 98 + 222 + 32).titled, true)
   const icons = fitTabs(6, 2, 400)
   assert.equal(icons.titled, false)
   assert.equal(icons.menu, false)
