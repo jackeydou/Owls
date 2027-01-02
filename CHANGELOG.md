@@ -11,6 +11,24 @@ development history is intentionally not carried forward.
 
 ### Fixes
 
+## 2027.1.100
+
+### Highlights
+
+- The new Overview brings requests, active tasks, and searchable work history into one page.
+
+### Changes
+
+- Overview replaces the canvas map with a timeline of finished work along the bottom. Search or filter that history by month, project, or device. Handle requests at the top, follow active tasks by project and Mac, and right-click a task for worker and project actions. Choose Send to and write new tasks in the destination conversation. (#448)
+
+- Owlto uses less memory at startup by loading past worker conversations when you open them. (#448)
+
+- Worker history shows completion times and fills them in for older tasks when inbox history is available. (#448)
+
+### Fixes
+
+- If a paired Mac goes offline as you open a worker, the panel shows the last known task and retries the conversation when the Mac reconnects. (#448)
+
 ## 2026.12.3100
 
 ### Highlights
