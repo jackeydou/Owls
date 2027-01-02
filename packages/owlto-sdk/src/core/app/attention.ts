@@ -3,7 +3,8 @@ import type {
   AgentRequest,
   AppEvent,
   AppSettings,
-  Session
+  Session,
+  SessionEntry
 } from '../../shared/app.js'
 
 /** Where clicking a notice takes the user: the worker's thread and panel, when it is a worker. */
@@ -124,7 +125,7 @@ export class WorkerAttention {
   /** `sessions` are the ones already loaded, whose waiting requests were there before this run. */
   constructor(
     private readonly deps: AttentionDeps,
-    sessions: Session[]
+    sessions: SessionEntry[]
   ) {
     for (const session of sessions) this.pending.set(session.id, pendingIds(session))
     this.refreshBadge()
@@ -296,6 +297,6 @@ function simulatorNoticeId(sessionId: string): string {
   return `simulator:${sessionId}`
 }
 
-function pendingIds(session: Session): Set<string> {
+function pendingIds(session: SessionEntry): Set<string> {
   return new Set(session.requests.filter((r) => r.status === 'pending').map((r) => r.id))
 }

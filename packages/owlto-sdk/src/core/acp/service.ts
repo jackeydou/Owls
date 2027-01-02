@@ -535,7 +535,7 @@ export class AcpAgentService extends PerTurnAgentService {
       runtime.cancelled = true
       runtime.connection?.close()
     }
-    this.flush()
+    this.sessions.close()
     this.closed = true
   }
 }

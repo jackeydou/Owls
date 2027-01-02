@@ -1,17 +1,20 @@
 import type { AppEvent, Session } from '@owlto/sdk/shared/app'
 
-/** Applies one event; events that do not touch sessions leave the list as is. */
-export function applySessionEvent(sessions: Session[], event: AppEvent): Session[] {
-  if (event.type === 'removed') {
-    return sessions.some((s) => s.id === event.sessionId)
-      ? sessions.filter((s) => s.id !== event.sessionId)
-      : sessions
-  }
-  if (event.type !== 'session') return sessions
-  const current = sessions.find((s) => s.id === event.session.id)
-  // A snapshot can be newer than an event that was on its way while it loaded.
-  if (current && current.updatedAt > event.session.updatedAt) return sessions
-  return [event.session, ...sessions.filter((s) => s.id !== event.session.id)]
+/**
+ * The session of a worker on another device, for a panel that shows it while the window stays
+ * on a different one; null while the device has none. Pure, so tests can run it without a
+ * window. Events about anything else leave it as is.
+ */
+export function applySessionEvent(
+  current: Session | null,
+  sessionId: string,
+  event: AppEvent
+): Session | null {
+  if (event.type === 'removed') return event.sessionId === sessionId ? null : current
+  if (event.type !== 'session' || event.session.id !== sessionId) return current
+  // The reply can be newer than an event that was on its way while it loaded.
+  if (current && current.updatedAt > event.session.updatedAt) return current
+  return event.session
 }
 
 /**

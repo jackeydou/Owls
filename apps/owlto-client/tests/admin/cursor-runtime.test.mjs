@@ -32,7 +32,7 @@ function setup(t, { executable = fixture, profile = null } = {}) {
   return { project, service, profiles: { settled } }
 }
 
-const session = (service, id) => service.sessionList().find((s) => s.id === id)
+const session = (service, id) => service.session(id)
 
 test('Cursor normalization reads accounts, models, tools, and approvals', () => {
   const n = { ...acpNormalize, ...cursorNormalize }

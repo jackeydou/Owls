@@ -110,13 +110,63 @@ export class RouterStore {
       }))
   }
   workers(): RouterWorker[] {
-    return this.db
+    const workers = this.db
       .select()
       .from(workersTable)
       .orderBy(desc(workersTable.updatedAt), asc(workersTable.id))
       .all()
       .map((row) => workerSchema.parse(row.value))
+    const missing = workers.filter(
+      (w) =>
+        !w.completedAt &&
+        (w.report?.status === 'done' || w.status === 'failed' || w.status === 'stopped')
+    )
+    if (missing.length) this.backfillCompletions(missing)
+    return workers
   }
+
+  /** Only scan the inbox on upgrades. A failed or stopped retry can still carry an older done report. */
+  private backfillCompletions(workers: RouterWorker[]): void {
+    this.db.transaction((tx) => {
+      const value = inboxEventsTable.value
+      const workerId = sql<string>`json_extract(${value}, '$.workerId')`
+      const kind = sql<string>`json_extract(${value}, '$.kind')`
+      const timestamp = sql<string>`json_extract(${value}, '$.at')`
+      const events = tx
+        .select({
+          workerId,
+          kind,
+          at: sql<string>`max(${timestamp})`
+        })
+        .from(inboxEventsTable)
+        .where(sql`json_valid(${value}) and datetime(${timestamp}) is not null and (
+          ${kind} in ('worker_failed', 'worker_stopped') or
+          (${kind} = 'worker_report' and json_extract(${value}, '$.report.status') = 'done')
+        )`)
+        .groupBy(workerId, kind)
+        .all()
+      const latest = new Map(events.map((e) => [`${e.workerId}:${e.kind}`, e.at]))
+      for (const worker of workers) {
+        const event =
+          worker.status === 'failed' || worker.status === 'stopped'
+            ? `worker_${worker.status}`
+            : 'worker_report'
+        const at = latest.get(`${worker.id}:${event}`)
+        const completedAt =
+          typeof at === 'string' && Number.isFinite(Date.parse(at))
+            ? at
+            : worker.updatedAt || worker.createdAt
+        // Preserve unknown JSON fields, ownership and update order.
+        tx.update(workersTable)
+          .set({ value: sql`json_set(${workersTable.value}, '$.completedAt', ${completedAt})` })
+          .where(eq(workersTable.id, worker.id))
+          .run()
+        logChange(tx, 'worker', worker.id)
+        worker.completedAt = completedAt
+      }
+    })
+  }
+
   saveWorker(value: RouterWorker): void {
     const worker = workerSchema.parse(value)
     this.db.transaction((tx) => {

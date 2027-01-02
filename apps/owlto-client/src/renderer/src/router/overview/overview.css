@@ -1,0 +1,904 @@
+/* The Overview: three layers over one ground. What needs the user stands on top, work in
+   progress floats in the middle, and finished work settles along the bottom edge. */
+:root {
+  --overview-bg: #ffffff;
+  --overview-glow: color-mix(in srgb, var(--owl-wait) 9%, transparent);
+  --overview-card: var(--color-card);
+  --overview-shadow: 0 1px 2px rgb(16 18 22 / 5%), 0 6px 18px -10px rgb(16 18 22 / 14%);
+  --overview-horizon: clamp(128px, 20vh, 208px);
+  --overview-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="dark"] {
+  --overview-bg: #0d0d0d;
+  --overview-glow: color-mix(in srgb, var(--owl-wait) 8%, transparent);
+  --overview-card: #161616;
+  --overview-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}
+.overview {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--overview-bg);
+  color: var(--color-foreground);
+  font-size: var(--owl-text-xs);
+  container: overview / inline-size;
+}
+/* Warm light from above, only while something waits for the user. */
+.overview::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 300px;
+  background: radial-gradient(60% 100% at 50% 0, var(--overview-glow), transparent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms;
+}
+.overview[data-waiting]::before {
+  opacity: 1;
+}
+
+.overview-hud {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  height: var(--owl-bar-height);
+  padding: 0 16px 0 22px;
+  -webkit-app-region: drag;
+}
+.overview-hud > * {
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+.overview-hud-space {
+  flex: 1;
+  -webkit-app-region: drag;
+}
+.overview-back {
+  gap: 6px;
+  padding: 0 8px 0 6px;
+}
+.overview-back > span {
+  line-height: 1;
+}
+.overview-back svg {
+  /* Glyphs sit about a pixel above their box center; lift the arrow to meet them. */
+  translate: 0 -1px;
+}
+.overview-hud .overview-summary {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-waiting {
+  height: 28px;
+  border-color: var(--owl-wait-border);
+  color: var(--owl-wait);
+}
+
+.overview-work {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.overview-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  mask-image: linear-gradient(to top, transparent, #000 14px);
+  scrollbar-gutter: stable both-edges;
+}
+.overview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1240px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 8px 22px 16px;
+}
+.overview-body :is(ul, h1, h2, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overview-body h2 {
+  margin-bottom: 8px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  font-weight: 500;
+}
+.overview-state h1 {
+  font-size: var(--owl-text-sm);
+  font-weight: 600;
+}
+.overview-state p {
+  margin-top: 2px;
+  color: var(--color-muted-foreground);
+}
+/* With nothing in progress the line is the page. */
+.overview-body:is([data-state="allDone"], [data-state="empty"]) {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.overview-body:is([data-state="allDone"], [data-state="empty"]) h1 {
+  font-size: var(--owl-text-xl);
+  letter-spacing: -0.01em;
+}
+.overview-body:is([data-state="allDone"], [data-state="empty"]) p {
+  margin-top: 6px;
+  font-size: var(--owl-text-sm);
+}
+
+/* Where a task belongs: its project and the device that runs it. */
+.overview-where,
+.overview-project,
+.overview-device {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.overview-where {
+  gap: 9px;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 16px;
+}
+.overview-project {
+  flex: 0 1 auto;
+  gap: 5px;
+}
+.overview-project > i {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--owl-c);
+}
+.overview-device {
+  flex: 0 1 auto;
+  gap: 4px;
+}
+.overview-project > span,
+.overview-device > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-device .owl-device-avatar {
+  width: 14px;
+  height: 14px;
+}
+.overview-device[data-offline] .owl-device-avatar {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+/* Needs you: small cards, each with its question and its answer. */
+.overview-needs > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.overview-needs > button {
+  margin-top: 6px;
+}
+.overview-need {
+  --owl-c: var(--owl-wait);
+  position: relative;
+  display: flex;
+  flex: 1 1 min(100%, 316px);
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 460px;
+  min-height: 102px;
+  padding: 10px 10px 8px 12px;
+  border-radius: var(--owl-radius-lg);
+  outline: 2px solid transparent;
+  background:
+    linear-gradient(color-mix(in srgb, var(--owl-c) 5%, transparent), transparent 70%),
+    var(--overview-card);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--owl-c) 26%, transparent),
+    var(--overview-shadow);
+}
+.overview-need.bad {
+  --owl-c: var(--owl-bad);
+}
+.overview-need-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.overview-need-head .owlto-owl-avatar,
+.overview-row > .owlto-owl-avatar {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.overview-need-head > button {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--owl-radius-xs);
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-need-head > button:hover {
+  color: var(--color-foreground);
+}
+.overview-need-head > button:active {
+  opacity: 0.7;
+}
+.overview-need-head em {
+  flex-shrink: 0;
+  color: var(--owl-c);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+.overview-need-head time,
+.overview-task-head time,
+.overview-row time {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.overview-need-text {
+  flex: 1;
+  margin: 6px 0 8px;
+  overflow-wrap: anywhere;
+}
+.overview-need-text > * {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.overview-need-text strong {
+  font-size: var(--owl-text-xs);
+  font-weight: 500;
+  line-height: 18px;
+}
+.overview-need-text small {
+  margin-top: 3px;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 15px;
+}
+.overview-need-text pre {
+  display: block;
+  max-height: 62px;
+  margin: 0;
+  padding: 5px 8px;
+  overflow: auto;
+  border-radius: var(--owl-radius-sm);
+  background: color-mix(in srgb, var(--color-foreground) 5%, transparent);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 17px;
+  white-space: pre-wrap;
+}
+.overview-need-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.overview-need-foot .overview-where {
+  /* A device's name matters more than one row: the actions wrap before it is cut. */
+  flex: 1 1 auto;
+}
+.overview-need-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+.overview-need-actions button {
+  height: 26px;
+  max-width: 100%;
+  padding: 0 10px;
+  font-size: var(--owl-text-2xs);
+}
+
+/* In progress: a small live window, a title, one line, and where it runs. */
+.overview-running > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 2px 10px;
+  margin: 0 -8px;
+}
+.overview-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: var(--owl-radius-lg);
+  text-align: left;
+  transition:
+    background 120ms,
+    transform 100ms;
+}
+.overview-task:hover {
+  background: var(--color-sidebar-hover);
+}
+.overview-task:active {
+  transform: scale(0.985);
+}
+.overview-task[aria-busy] {
+  background: var(--color-sidebar-active);
+}
+.overview-window {
+  position: relative;
+  flex-shrink: 0;
+  width: 58px;
+  height: 44px;
+  border-radius: 7px;
+  background: var(--overview-card);
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    var(--overview-shadow);
+}
+.overview-window canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.overview-window .owlto-owl-avatar {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 17px;
+  height: 17px;
+}
+.overview-task[data-dim] .overview-window {
+  opacity: 0.6;
+}
+.overview-task-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.overview-task-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.overview-task-head b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-task-head svg {
+  align-self: center;
+}
+.overview-task-line {
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: 11.5px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-task-line.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* The ground: the heap itself, its totals above it, and its dates below. */
+.overview-horizon {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  height: var(--overview-horizon);
+}
+.overview-field {
+  position: absolute;
+  inset: 0 18px 0;
+}
+.overview-field canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.overview-field canvas[data-empty] {
+  cursor: default;
+}
+.overview-totals {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 28px;
+  pointer-events: none;
+}
+.overview-totals > p {
+  margin: 0 auto;
+  color: var(--color-muted-foreground);
+}
+.overview-totals button {
+  border-radius: var(--owl-radius-sm);
+  pointer-events: auto;
+  transition:
+    background 120ms,
+    transform 100ms,
+    opacity 120ms;
+}
+.overview-totals button:hover {
+  background: var(--color-sidebar-hover);
+}
+.overview-totals button:active {
+  transform: scale(0.97);
+}
+.overview-total {
+  display: flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: -8px;
+  padding: 4px 8px;
+}
+.overview-total b {
+  font-weight: 600;
+}
+.overview-total span {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.overview-legend {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+}
+.overview-legend button {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 150px;
+  padding: 4px 7px;
+}
+.overview-legend button[aria-pressed="true"] {
+  background: var(--color-sidebar-active);
+  color: var(--color-foreground);
+}
+.overview-axis {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 18px;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 14px;
+  pointer-events: none;
+}
+.overview-axis span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.overview-tip {
+  position: absolute;
+  bottom: calc(100% - 26px);
+  box-sizing: border-box;
+  width: 264px;
+  padding: 10px 12px;
+  border-radius: var(--owl-radius-lg);
+  background: var(--color-card-elevated);
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    0 12px 32px -12px rgb(0 0 0 / 28%);
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.overview-tip header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.overview-tip header b {
+  font-weight: 600;
+}
+.overview-tip header span,
+.overview-tip-projects {
+  color: var(--color-muted-foreground);
+}
+.overview-tip-share {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  margin: 8px 0;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.overview-tip-share i {
+  min-width: 2px;
+  background: var(--owl-c);
+}
+.overview-tip ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.overview-tip-projects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 11px;
+}
+.overview-tip-projects li {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+.overview-tip .overview-tip-latest {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--owl-text-2xs);
+}
+.overview-tip-latest li {
+  overflow: hidden;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The history rises from the ground and leaves it in sight, so a day can still be picked. */
+.overview-veil {
+  position: absolute;
+  z-index: 2;
+  inset: var(--owl-bar-height) 0 var(--overview-horizon);
+  background: color-mix(in srgb, var(--overview-bg) 72%, transparent);
+  animation: overview-fade 200ms;
+  -webkit-app-region: no-drag;
+}
+.overview-drawer-space {
+  position: absolute;
+  z-index: 3;
+  inset: var(--owl-bar-height) 16px var(--overview-horizon);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.overview-drawer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 960px;
+  height: 100%;
+  max-height: 620px;
+  overflow: hidden;
+  border-radius: var(--owl-radius-xl);
+  background: var(--color-card-elevated);
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    0 24px 60px -24px rgb(0 0 0 / 32%);
+  pointer-events: auto;
+  animation: overview-rise 320ms var(--overview-ease);
+}
+.overview-drawer > header {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 8px;
+}
+.overview-search {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--owl-radius-sm);
+  color: var(--color-muted-foreground);
+}
+.overview-search:focus-within {
+  border-color: var(--owl-field-focus-border);
+  box-shadow: var(--owl-field-focus-shadow);
+}
+.overview-search svg {
+  flex-shrink: 0;
+}
+.overview-search input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  color: var(--color-foreground);
+  font-size: var(--owl-text-xs);
+}
+.overview-search input::-webkit-search-cancel-button {
+  width: 14px;
+  height: 14px;
+  appearance: none;
+  background: var(--color-muted-foreground);
+  cursor: pointer;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+}
+.overview-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.overview-filters .owlto-select {
+  max-width: 170px;
+  height: 32px;
+  font-size: var(--owl-text-2xs);
+}
+.overview-drawer-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.overview-drawer-note {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 16px 4px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+}
+.overview-drawer-note button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--color-sidebar-active);
+  color: var(--color-foreground);
+  transition: transform 100ms;
+}
+.overview-drawer-note button:active {
+  transform: scale(0.96);
+}
+.overview-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border);
+  overscroll-behavior: contain;
+}
+.overview-rows > div:first-child:not(.overview-no-rows) {
+  position: relative;
+  margin: 2px 8px 8px;
+}
+.overview-day,
+.overview-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+}
+.overview-day {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  margin: 0;
+  padding: 0 8px 5px;
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  font-weight: 500;
+}
+.overview-day span {
+  opacity: 0.7;
+}
+.overview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: var(--owl-radius-md);
+  text-align: left;
+}
+.overview-row:hover {
+  background: var(--color-sidebar-hover);
+}
+.overview-row:active,
+.overview-row[aria-busy] {
+  background: var(--color-sidebar-active);
+}
+.overview-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.overview-row-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-row-text b {
+  font-weight: 500;
+  line-height: 19px;
+}
+.overview-row-text span {
+  color: var(--color-muted-foreground);
+  font-size: var(--owl-text-2xs);
+  line-height: 17px;
+}
+.overview-row mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--owl-wait) 26%, transparent);
+  color: inherit;
+}
+/* Project and device each keep a column, so a long list reads straight down. */
+.overview-row .overview-where {
+  flex-shrink: 0;
+  gap: 12px;
+}
+.overview-row .overview-where > * {
+  width: 116px;
+}
+.overview-row > :is(time, svg) {
+  width: 52px;
+  text-align: right;
+}
+.overview-no-rows {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  color: var(--color-muted-foreground);
+}
+.overview-no-rows p {
+  margin: 0;
+}
+
+/* The light a finished task sends down to its grain. */
+.overview-flights {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.overview-flights > i {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--owl-c);
+  box-shadow: 0 0 16px 3px color-mix(in srgb, var(--owl-c) 60%, transparent);
+}
+
+@keyframes overview-rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@keyframes overview-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@container overview (width < 700px) {
+  .overview-need {
+    max-width: none;
+  }
+}
+@container overview (width < 760px) {
+  .overview-body {
+    padding-inline: 12px;
+  }
+  .overview-hud {
+    gap: 6px;
+  }
+  .overview-destination > span,
+  .overview-hud .overview-summary,
+  .overview-waiting kbd {
+    display: none;
+  }
+  .overview-row .overview-where {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .overview-drawer-space {
+    right: 8px;
+    left: 8px;
+  }
+}
+@container overview (width < 520px) {
+  .overview-legend,
+  .overview-back > span {
+    display: none;
+  }
+  .overview-search {
+    flex-basis: calc(100% - 40px);
+  }
+  .overview-filters {
+    order: 1;
+    width: 100%;
+  }
+  .overview-filters .owlto-select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .overview-row > .owlto-owl-avatar {
+    display: none;
+  }
+  .overview-row .overview-where > * {
+    width: 88px;
+  }
+  .overview-row > :is(time, svg) {
+    width: 42px;
+  }
+}
+@media (height < 620px) {
+  .overview-body {
+    gap: 14px;
+    padding-bottom: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview::before,
+  .overview-task,
+  .overview-totals button {
+    transition: none;
+  }
+  .overview-task:active,
+  .overview-totals button:active {
+    transform: none;
+  }
+  .overview-veil,
+  .overview-drawer {
+    animation: none;
+  }
+}

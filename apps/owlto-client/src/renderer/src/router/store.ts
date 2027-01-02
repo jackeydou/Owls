@@ -11,7 +11,6 @@ import type {
   RouterProviderInfo,
   RouterWorker
 } from '@owlto/sdk/shared/router'
-import { dayKey } from '@owlto/sdk/shared/worker-map'
 import { create } from 'zustand'
 import { uiFailure, unwrapReply } from '../app/failures'
 import { backend, backendFor } from '../remote/backend'
@@ -31,7 +30,7 @@ export type RouterPanel =
   | { kind: 'router'; routerId: string }
 /** Where a message goes besides the Router's model: one worker, or agents and named workers. */
 export type SendTarget =
-  /** `origin: 'worker'` when written in the worker's panel or on the map, so the thread keeps no copy. */
+  /** `origin: 'worker'` when written in the worker's panel, so the thread keeps no copy. */
   | { workerId: string; origin?: 'worker' }
   /** For the Router: agents its workers must use, and workers it passes their part. */
   | { agents: AgentProvider[]; mentions: string[] }
@@ -64,12 +63,6 @@ type State = {
   /** The last message waits on the relay for its Mac, which was offline; cleared on dismiss. */
   queued: boolean
   panel: RouterPanel | null
-  /** Projects whose finished workers are open on the map. */
-  openDone: ReadonlySet<string>
-  /** Finished-work days flipped from their default fold on the map, keyed by `dayKey`. */
-  flippedDays: ReadonlySet<string>
-  /** Workers whose children are folded on the map. */
-  collapsed: ReadonlySet<string>
   /** Projects the user folded away in the projects list. */
   foldedProjects: ReadonlySet<string>
   hydrate(routers: Router[], workers: RouterWorker[]): void
@@ -144,9 +137,6 @@ type State = {
   removeWorker(routerId: string, workerId: string): Promise<void>
   discardWorktree(routerId: string, workerId: string): Promise<void>
   showPanel(panel: RouterPanel | null): void
-  toggleDone(projectId: string): void
-  toggleDay(projectId: string, day: string): void
-  toggleCollapsed(workerId: string): void
   toggleProjectFold(projectId: string): void
   loadProviders(): Promise<void>
   setKey(providerId: OwltoProviderId, key: string): Promise<boolean>
@@ -209,9 +199,6 @@ export const useRouterStore = create<State>((set, get) => {
     queued: false,
     error: null,
     panel: null,
-    openDone: new Set(),
-    flippedDays: new Set(),
-    collapsed: new Set(),
     foldedProjects: new Set(),
     hydrate: (routers, workers) =>
       set((state) => ({
@@ -443,11 +430,6 @@ export const useRouterStore = create<State>((set, get) => {
       await action(() => window.owlto.discardWorktree({ routerId, workerId }))
     },
     showPanel: (panel) => set({ panel }),
-    toggleDone: (projectId) => set((state) => ({ openDone: toggled(state.openDone, projectId) })),
-    toggleDay: (projectId, day) =>
-      set((state) => ({ flippedDays: toggled(state.flippedDays, dayKey(projectId, day)) })),
-    toggleCollapsed: (workerId) =>
-      set((state) => ({ collapsed: toggled(state.collapsed, workerId) })),
     toggleProjectFold: (projectId) =>
       set((state) => ({ foldedProjects: toggled(state.foldedProjects, projectId) })),
     loadProviders: async () => {

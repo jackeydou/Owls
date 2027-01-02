@@ -1,6 +1,6 @@
 import type { Project } from '@owlto/sdk/shared/app'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
-import { isInPlay, isResolvable } from '@owlto/sdk/shared/worker-map'
+import { isInPlay, isResolvable } from '@owlto/sdk/shared/worker-state'
 import { promotableFolders, WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
@@ -347,7 +347,7 @@ export function useWorkspaceRefresh() {
 }
 /**
  * The right sidebar's projects list: the Workspace, then each project, with their workers.
- * With paired devices it follows the map, one group per device in the device filter.
+ * With paired devices it follows the Overview, one group per device in the device filter.
  */
 export function ProjectsPane() {
   const { t } = useTranslation()

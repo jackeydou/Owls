@@ -56,8 +56,9 @@ When an owl is busy, you'll see it typing away on its laptop:
   side-by-side view of each change.
 - **Open in your favorite app.** Jump from a worker straight into VS Code,
   Cursor, Zed, Xcode, JetBrains IDEs, Finder, Terminal, Ghostty, and more.
-- **Overview map.** See all your projects and owls on one board and check who is
-  working, waiting, or done. Press `⌘J` to switch between the chat and the map.
+- **Overview.** See what needs you, what is in progress, and everything your owls
+  have finished, on all your Macs. Press `⌘J` to switch between the chat and the
+  Overview.
 - **Approvals you control.** When an owl wants to do something that needs your
   OK, the request waits right above the message box.
 - **Projects made easy.** Open a folder, clone a GitHub repository, or start an

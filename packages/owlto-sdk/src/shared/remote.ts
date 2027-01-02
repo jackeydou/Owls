@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { AppEvent, AppSnapshot, Reply, Router, ThreadItem } from './app.js'
+import type { AppEvent, AppSnapshot, Reply, Router, Session, ThreadItem } from './app.js'
 import { deviceIdSchema, respondSchema } from './app.js'
 import { ATTACHMENT_MAX_BYTES, type Attachment, stageAttachmentSchema } from './attachments.js'
 import type { FilePreviewResult } from './file-preview.js'
@@ -382,7 +382,14 @@ export const remoteStageAttachmentSchema = z
  * they are not here; files are copied to the host first with `stageAttachment`.
  */
 export const remoteMethodSchemas = {
+  /** Every session whole, which older clients and the phone expect. */
   snapshot: z.undefined(),
+  /**
+   * The snapshot with settled sessions as heads, and one session whole. Added after the
+   * first releases: an older host answers them as unknown methods.
+   */
+  lightSnapshot: z.undefined(),
+  session: z.string().uuid(),
   threadItems: threadItemsSchema,
   createThread: createThreadSchema,
   sendRouter: sendRouterSchema.refine(
@@ -425,6 +432,8 @@ export const remoteMethodSchema = z.enum(
 export type RemoteParams = { [M in RemoteMethod]: z.input<(typeof remoteMethodSchemas)[M]> }
 export type RemoteResults = {
   snapshot: RemoteSnapshot
+  lightSnapshot: RemoteSnapshot
+  session: Session | null
   threadItems: ThreadItem[]
   createThread: Router
   /** `queued` when the host was offline and the message waits on the relay for it. */

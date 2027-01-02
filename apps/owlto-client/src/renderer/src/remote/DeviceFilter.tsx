@@ -32,7 +32,7 @@ function activityOf(threads: DeviceThreads | null | undefined): FleetThreadState
   return states.includes('wait') ? 'wait' : states.includes('run') ? 'run' : null
 }
 
-/** Picks the one, several, or all devices whose projects the map and Projects lists show. */
+/** Picks the one, several, or all devices whose work the Overview and Projects lists show. */
 export function DeviceFilter() {
   const { t } = useTranslation()
   const overview = useRemoteStore((s) => s.overview)

@@ -86,7 +86,7 @@ import type {
 } from '../../shared/router.js'
 import { type UsageOverview, unavailableUsage } from '../../shared/usage.js'
 import type { UsageStats, UsageStatsRequest } from '../../shared/usage-stats.js'
-import { isInPlay } from '../../shared/worker-map.js'
+import { isInPlay } from '../../shared/worker-state.js'
 import { type WorkspaceListing, workerHome } from '../../shared/workspace.js'
 import type { AcpAgentService } from '../acp/service.js'
 import type { PullRequestWatcher } from '../automations/pull-request-events.js'
@@ -300,7 +300,12 @@ export class OwltoHost {
   }
   /** A worker session's items, from whichever runtime owns it. */
   sessionItems(sessionId: string): Session['items'] {
-    return this.snapshot().sessions.find((s) => s.id === sessionId)?.items ?? []
+    return this.session(sessionId)?.items ?? []
+  }
+  /** One session with its conversation, which `snapshot` leaves out once its turn ended. */
+  session(sessionId: string): Session | null {
+    const runtime = Object.values(this.runtimes).find((r) => r.owns(sessionId))
+    return runtime?.session(sessionId) ?? null
   }
   /** The narrow view of this host that Routers use to start workers. */
   workerHost(): WorkerHost {
@@ -331,6 +336,10 @@ export class OwltoHost {
       attachmentFiles: (list) => this.attachments.files(list)
     }
   }
+  /**
+   * Everything a window lists. Sessions whose turn ended come without their conversation,
+   * which `session` reads when one is opened.
+   */
   snapshot(): AppSnapshot {
     const codex = this.codex.snapshot()
     const router = this.router?.snapshot() ?? { routers: [], workers: [] }

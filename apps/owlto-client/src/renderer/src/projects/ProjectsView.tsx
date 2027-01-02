@@ -1,6 +1,6 @@
 import type { Project } from '@owlto/sdk/shared/app'
 import { APPS_PROJECT_DESCRIPTION } from '@owlto/sdk/shared/projects'
-import { isInPlay } from '@owlto/sdk/shared/worker-map'
+import { isInPlay } from '@owlto/sdk/shared/worker-state'
 import { WORKSPACE_ID } from '@owlto/sdk/shared/workspace'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { FolderPlusIcon, SettingsIcon } from '@renderer/components/ui/icons'
@@ -32,7 +32,7 @@ type CardEntry = {
   onEdit: (() => void) | null
 }
 
-/** Thread and worker counts for one card, from the same homes the map and sidebar use. */
+/** Thread and worker counts for one card, from the same homes the Overview and sidebar use. */
 function cardStats(group: ProjectGroup, id: string) {
   const threads = group.routers.filter(
     (r) => r.itemCount && !r.archivedAt && threadHome(r.projectId) === id
@@ -185,7 +185,7 @@ function GroupCards({ group }: { group: ProjectGroup }) {
 
 /**
  * The Projects page: the Workspace first as the default, then each project, as cards in one
- * grid. With paired devices it follows the map's device order and filter, and each card names
+ * grid. With paired devices it follows the Overview's device order and filter, and each card names
  * its device.
  */
 export function ProjectsView() {

@@ -790,14 +790,12 @@ export class ClaudeService extends PerTurnAgentService {
   /** Stops owned CLI processes. The shared store is closed by the host. */
   close(): void {
     if (this.closed) return
-    for (const session of this.sessions.values()) {
-      const runtime = this.runtimes.get(session.id)
-      if (!runtime) continue
+    for (const runtime of this.runtimes.values()) {
       runtime.cancelled = true
       runtime.input.close()
       runtime.abort.abort()
     }
-    this.flush()
+    this.sessions.close()
     this.closed = true
   }
 }

@@ -770,3 +770,13 @@ p.worker-composer-removed {
 .worker-browser-button[data-needs] {
   color: var(--owl-browser-handoff, #e8a200);
 }
+
+/* Most conversations load within a frame or two; the message shows only when one takes longer. */
+.worker-load-state[role="status"] {
+  animation: worker-load-state-in 120ms ease-out 200ms backwards;
+}
+@keyframes worker-load-state-in {
+  from {
+    opacity: 0;
+  }
+}

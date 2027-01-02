@@ -100,9 +100,8 @@ export class CodexService extends BaseAgentService {
     AppSnapshot,
     'claude' | 'cursor' | 'antigravity' | 'github' | 'routers' | 'workers'
   > {
-    this.flush()
     return {
-      sessions: [...this.sessions.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      sessions: this.sessions.list().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       projects: this.store.projects(),
       settings: this.store.settings(),
       connection: this.account.state
@@ -435,7 +434,7 @@ export class CodexService extends BaseAgentService {
       void this.account.refreshAccount()
       return
     }
-    const session = [...this.sessions.values()].find((s) => s.threadId === params.threadId)
+    const session = this.sessions.byThread(params.threadId)
     if (!session) {
       if (frame.id !== undefined) this.account.client?.reject(frame.id)
       return
@@ -660,8 +659,7 @@ export class CodexService extends BaseAgentService {
     this.echoes.clear()
     this.loaded.clear()
     this.requests.clear()
-    for (const session of this.sessions.values()) {
-      if (!isActiveSession(session)) continue
+    for (const session of this.sessions.active()) {
       session.status = 'interrupted'
       session.error = { code: 'disconnected', message: reason }
       session.turnId = null
@@ -722,7 +720,7 @@ export class CodexService extends BaseAgentService {
     if (this.closed) return
     this.account.disconnect()
     this.disconnected('Codex connection closed.')
-    this.flush()
+    this.sessions.close()
     this.closed = true
     this.store.close()
   }

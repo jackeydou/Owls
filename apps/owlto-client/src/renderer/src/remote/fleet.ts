@@ -5,7 +5,9 @@ import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import { useAppStore } from '../app/store'
 import { isWaitingOnUser, isWorking } from '../router/activity'
+import { backendFor } from './backend'
 import { useRemoteRouterEnabled } from './enabled'
+import { applyGlance, glancesOf, type SessionGlances } from './fleet-sessions'
 import { applyFleetEvent, type DeviceThreads, fromSnapshot, replayEvents } from './fleet-threads'
 import { useRemoteStore, watchRemote } from './store'
 import { viewingDevice } from './viewing'
@@ -25,7 +27,25 @@ export const useFleetStore = create<FleetState>(() => ({
 }))
 
 /**
- * The devices the map and the Projects lists show, as saved in settings: null for all, else
+ * What each device's sessions wait on and do right now, by device id ('' is this Mac). Apart
+ * from the threads, since it changes with every line a worker writes.
+ */
+export const useGlanceStore = create<Record<string, SessionGlances>>(() => ({}))
+const glanceKey = (deviceId: string | null) => deviceId ?? ''
+/** The glances of one device; null is this Mac. */
+export const glancesFor = (
+  state: Record<string, SessionGlances>,
+  deviceId: string | null
+): SessionGlances | undefined => state[glanceKey(deviceId)]
+function glance(deviceId: string | null, event: AppEvent): void {
+  const held = glancesFor(useGlanceStore.getState(), deviceId)
+  if (!held) return
+  const next = applyGlance(held, event)
+  if (next !== held) useGlanceStore.setState({ [glanceKey(deviceId)]: next })
+}
+
+/**
+ * The devices the Overview and the Projects lists show, as saved in settings: null for all, else
  * device ids, this Mac by its own. A device no longer paired drops out; with none left, all show.
  */
 export function useDeviceFilter(): string[] | null {
@@ -38,7 +58,7 @@ export function useDeviceFilter(): string[] | null {
     return shown.length ? shown : null
   }, [stored, overview])
 }
-/** Saves the devices the map and the Projects lists show: null or empty for all. */
+/** Saves the devices the Overview and the Projects lists show: null or empty for all. */
 export function setDeviceFilter(deviceIds: string[] | null): void {
   useAppStore.getState().setThreadDevices(deviceIds)
 }
@@ -132,21 +152,23 @@ function start(): () => void {
     loading.delete(null)
     if (closed || !reply.ok) return
     useFleetStore.setState({ local: replayEvents(fromSnapshot(reply.value), events) })
+    useGlanceStore.setState({
+      [glanceKey(null)]: events.reduce(applyGlance, glancesOf(reply.value.sessions))
+    })
     void loadAsks(null)
   }
   const loadDevice = async (deviceId: string) => {
     loading.set(deviceId, [])
-    const reply = await window.owlto.remote.call({
-      deviceId,
-      method: 'snapshot',
-      params: undefined
-    })
+    const reply = await backendFor(deviceId).snapshot()
     const events = loading.get(deviceId) ?? []
     loading.delete(deviceId)
     if (closed || !reply.ok) return
     useFleetStore.setState((state) => ({
       remote: { ...state.remote, [deviceId]: replayEvents(fromSnapshot(reply.value), events) }
     }))
+    useGlanceStore.setState({
+      [glanceKey(deviceId)]: events.reduce(applyGlance, glancesOf(reply.value.sessions))
+    })
     void loadAsks(deviceId)
   }
   void loadLocal()
@@ -164,11 +186,16 @@ function start(): () => void {
       useFleetStore.setState({
         remote: Object.fromEntries(Object.entries(remote).filter(([id]) => paired.has(id)))
       })
+    const glances = useGlanceStore.getState()
+    const held = Object.entries(glances).filter(([id]) => id === glanceKey(null) || paired.has(id))
+    if (held.length < Object.keys(glances).length)
+      useGlanceStore.setState(Object.fromEntries(held), true)
   }
   sync(useRemoteStore.getState().overview)
   const offOverview = useRemoteStore.subscribe((state) => sync(state.overview))
   const offLocal = window.owlto.onEvent((event) => {
     loading.get(null)?.push(event)
+    glance(null, event)
     const { local } = useFleetStore.getState()
     if (!local) return
     if (touchesAsks(local, event)) reloadAsks(null)
@@ -188,6 +215,7 @@ function start(): () => void {
   })
   const offRemote = window.owlto.remote.onEvent(({ deviceId, event }) => {
     loading.get(deviceId)?.push(event)
+    glance(deviceId, event)
     const threads = useFleetStore.getState().remote[deviceId]
     if (!threads) return
     if (touchesAsks(threads, event)) reloadAsks(deviceId)

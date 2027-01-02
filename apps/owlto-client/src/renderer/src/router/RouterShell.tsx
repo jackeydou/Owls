@@ -19,7 +19,7 @@ import { showGuideEntry } from '../onboarding/visibility'
 import { ProjectsView } from '../projects/ProjectsView'
 import { watchSimulator } from '../simulator/store'
 import { ForwardDialog } from './ForwardDialog'
-import { MapView } from './map/MapView'
+import { OverviewView } from './overview/OverviewView'
 import { usePaneWidth } from './pane-width'
 import { RightSidebar, RightSidebarToggle } from './RightSidebar'
 import { RouterChat } from './RouterChat'
@@ -70,8 +70,8 @@ function Stage({
     >
       {view === 'guide' ? (
         <Onboarding />
-      ) : view === 'map' ? (
-        <MapView />
+      ) : view === 'overview' ? (
+        <OverviewView />
       ) : view === 'cards' ? (
         <CardsView />
       ) : view === 'projects' ? (
@@ -122,7 +122,7 @@ function ActionError() {
 }
 /** Keys whose ⌘ shortcuts the macOS application menu owns there; see main/app/menu.ts. */
 const MENU_SHORTCUTS = new Set(window.owltoPlatform === 'darwin' ? [',', 'b', 'n', 'j', 'k'] : [])
-/** Backs out one level at a time: Settings, then a followed note link or details, then the map. */
+/** Backs out one level at a time: Settings, then a followed note link or details, then the Overview. */
 function stepBack() {
   const { panel, showPanel } = useRouterStore.getState()
   const { view, showChat, leaveSettings } = useAppStore.getState()
@@ -142,7 +142,7 @@ function stepBack() {
   if (view === 'settings') leaveSettings()
   // A worker shows in its own right sidebar tab, which stays open; only the details panel closes.
   else if (panel?.kind === 'router') showPanel(null)
-  else if (view === 'map') showChat()
+  else if (view === 'overview') showChat()
 }
 export function RouterShell() {
   const { t } = useTranslation()
@@ -162,7 +162,7 @@ export function RouterShell() {
       if (event.key === 'Escape' && !event.defaultPrevented) return stepBack()
       if (!(event.metaKey || event.ctrlKey)) return
       if (MENU_SHORTCUTS.has(event.key.toLowerCase())) return
-      const { view, showMap, showChat, showCards, showSettings, toggleSidebar, newThread } =
+      const { view, showOverview, showChat, showCards, showSettings, toggleSidebar, newThread } =
         useAppStore.getState()
       if (event.key === ',') {
         event.preventDefault()
@@ -179,8 +179,8 @@ export function RouterShell() {
       }
       if (event.key.toLowerCase() === 'j') {
         event.preventDefault()
-        if (view === 'map') showChat()
-        else showMap()
+        if (view === 'overview') showChat()
+        else showOverview()
       }
       if (
         event.key.toLowerCase() === 'k' &&

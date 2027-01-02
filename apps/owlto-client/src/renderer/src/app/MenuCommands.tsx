@@ -27,7 +27,7 @@ function run(command: MenuCommand, openProjectForm: (source: NewProjectSource) =
     case 'toggle-projects':
       return inSettings ? undefined : app.toggleProjects()
     case 'toggle-overview':
-      return app.view === 'map' ? app.showChat() : app.showMap()
+      return app.view === 'overview' ? app.showChat() : app.showOverview()
     case 'toggle-cards':
       if (!app.settings.features.notes) return undefined
       return app.view === 'cards' ? app.showChat() : app.showCards()

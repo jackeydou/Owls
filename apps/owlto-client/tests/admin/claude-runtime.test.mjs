@@ -25,7 +25,11 @@ function memoryStore(project, { chrome = true, executablePath = fixture } = {}) 
         'claude-code': { model: null, effort: null, permission: 'workspace-write', chrome }
       }
     }),
-    sessions: () => [...sessions.values()].map((s) => structuredClone(s)),
+    sessionHeads: (provider) =>
+      [...sessions.values()]
+        .filter((s) => s.provider === provider)
+        .map(({ items: _items, diff: _diff, ...head }) => structuredClone(head)),
+    session: (id) => structuredClone(sessions.get(id) ?? null),
     saveSession: (session) => sessions.set(session.id, structuredClone(session)),
     removeSession: (id) => sessions.delete(id),
     projects: () => [{ id: 'p', name: 'project', path: project }],
@@ -55,7 +59,7 @@ function openClaude(t, { chrome = true, executablePath = fixture, onEvent = () =
       { provider: 'claude-code', cwd, model: null, effort: null, permission },
       place
     )
-  const state = (id) => service.sessionList().find((s) => s.id === id)
+  const state = (id) => service.session(id)
   return { project, sdk, store, service, create, state }
 }
 

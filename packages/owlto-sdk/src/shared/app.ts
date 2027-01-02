@@ -333,6 +333,11 @@ export const sessionSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string()
 })
+/**
+ * A session without its conversation: everything lists, the map, and notices show. The
+ * items and the diff are nearly all of a session's size, so they are read only when needed.
+ */
+export const sessionHeadSchema = sessionSchema.omit({ items: true, diff: true })
 /** One conversation item in its thread. `rev` is null while it streams and is unsaved. */
 export const threadItemSchema = z.object({
   item: itemSchema,
@@ -843,6 +848,21 @@ export type ThreadItem = z.infer<typeof threadItemSchema>
 export type ForwardOrigin = z.infer<typeof forwardOriginSchema>
 export type AgentRequest = z.infer<typeof requestSchema>
 export type Session = z.infer<typeof sessionSchema>
+/** A session without its conversation; `requests` holds only the ones still open. */
+export type SessionHead = z.infer<typeof sessionHeadSchema>
+/** A listed session: whole while it is active, its head otherwise. */
+export type SessionEntry = Session | SessionHead
+export const isFullSession = (session: SessionEntry): session is Session => 'items' in session
+/** A turn is under way, so the session still changes. */
+export const isActiveSession = (session: Pick<Session, 'status'>): boolean =>
+  ['starting', 'running', 'waiting'].includes(session.status)
+export const isOpenRequest = (request: Pick<AgentRequest, 'status'>): boolean =>
+  request.status === 'pending' || request.status === 'answering'
+/** Drops a session's conversation and its settled requests. */
+export function sessionHead(session: SessionEntry): SessionHead {
+  const { items: _items, diff: _diff, ...head } = session as Session
+  return { ...head, requests: head.requests.filter(isOpenRequest) }
+}
 export type AppSettings = z.infer<typeof settingsSchema>
 export type AppLogo = z.infer<typeof appLogoSchema>
 export type Project = z.infer<typeof projectSchema>
@@ -892,7 +912,8 @@ export type AcpAgentConnection = {
 export type AgentConnection = CodexConnection | ClaudeConnection | AcpAgentConnection
 export type AppSnapshot = {
   openGuide?: boolean
-  sessions: Session[]
+  /** Active sessions whole, the others as heads; `session` reads one whole. */
+  sessions: SessionEntry[]
   projects: Project[]
   settings: AppSettings
   connection: CodexConnection
@@ -977,6 +998,8 @@ export type RespondRequest = z.infer<typeof respondSchema>
 export type AgentDetection = Record<AgentProvider, { path: string | null }>
 export interface OwltoAPI {
   snapshot(): Promise<Reply<AppSnapshot>>
+  /** One session with its conversation; null once it is removed. */
+  session(sessionId: string): Promise<Reply<Session | null>>
   connect(): Promise<Reply<CodexConnection>>
   selectExecutable(): Promise<Reply<CodexConnection | null>>
   connectClaude(): Promise<Reply<ClaudeConnection>>

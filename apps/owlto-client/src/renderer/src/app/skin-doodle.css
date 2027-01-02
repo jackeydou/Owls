@@ -85,11 +85,10 @@ html[data-skin="doodle"] {
   --owl-hue-3: var(--doodle-teal);
   --owl-hue-4: var(--doodle-amber);
 
-  /* Keep the map and note outlines outside the layout. */
-  --owl-map-bg: var(--doodle-bg);
-  --owl-map-dot: color-mix(in srgb, var(--doodle-line) 14%, transparent);
-  --owl-map-node-border: var(--doodle-line);
-  --owl-map-node-shadow: var(--doodle-shadow);
+  /* Keep the Overview and note outlines outside the layout. */
+  --overview-bg: var(--doodle-bg);
+  --overview-card: var(--doodle-card);
+  --overview-shadow: var(--doodle-shadow-sm);
   --owl-card-shadow: 0 0 0 1px var(--color-border-strong), var(--doodle-shadow);
   --owl-card-shadow-hover: 0 0 0 1px var(--color-border-strong), var(--doodle-shadow-lg);
   --owl-float-shadow: 0 0 0 1px var(--color-border-strong), var(--doodle-shadow-lg);
@@ -133,7 +132,6 @@ html[data-skin="doodle"][data-theme="dark"] {
   --owl-tag-bad-fg: #ffc4bd;
   --owl-tag-queue-bg: var(--doodle-tint);
   --owl-tag-queue-fg: var(--doodle-muted);
-  --owl-map-dot: color-mix(in srgb, var(--doodle-fg) 10%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -362,52 +360,23 @@ html[data-skin="doodle"] .owlto-logo-option:has(:checked) {
   box-shadow: var(--doodle-shadow);
 }
 
-/* Overview map nodes. */
-html[data-skin="doodle"] .map-node.project,
-html[data-skin="doodle"] .map-node.project.quiet {
+/* The Overview's cards, windows, and history. */
+html[data-skin="doodle"] .overview-need {
+  background: color-mix(in srgb, var(--owl-c) 12%, var(--doodle-card));
   box-shadow:
-    inset 0 0 0 1px var(--color-border-strong),
+    0 0 0 1px var(--doodle-line),
     var(--doodle-shadow);
 }
-html[data-skin="doodle"] .map-node.project:hover {
+html[data-skin="doodle"] .overview-window {
   box-shadow:
-    inset 0 0 0 1px var(--color-border-strong),
-    var(--doodle-shadow-lg);
-}
-html[data-skin="doodle"] .map-node.project[aria-selected="true"] {
-  background: color-mix(in srgb, var(--doodle-amber) 14%, var(--doodle-card));
-  box-shadow:
-    inset 0 0 0 1px var(--color-border-strong),
-    var(--doodle-shadow-lg);
-}
-html[data-skin="doodle"] .map-node.worker:is(.live, .wait, .bad, [aria-selected="true"]) {
-  border-color: var(--doodle-line);
-  box-shadow:
-    inset 0 0 0 1px var(--doodle-line),
+    0 0 0 1px var(--doodle-line),
     var(--doodle-shadow-sm);
 }
-html[data-skin="doodle"] .map-node.worker.wait {
-  background: color-mix(in srgb, var(--doodle-amber) 18%, var(--doodle-card));
-}
-html[data-skin="doodle"] .map-node.worker.bad {
-  background: color-mix(in srgb, var(--doodle-coral) 18%, var(--doodle-card));
-}
-html[data-skin="doodle"] .map-node.worker.ended {
-  border-color: color-mix(in srgb, var(--doodle-line) 35%, transparent);
-}
-html[data-skin="doodle"] .map-zoom {
-  border: var(--doodle-border);
-  background: var(--doodle-card);
-  box-shadow: var(--doodle-shadow-sm);
-}
-html[data-skin="doodle"][data-theme="dark"] .map-node.project[aria-selected="true"] {
-  background: var(--doodle-tint);
-}
-html[data-skin="doodle"] :is(.map-node.done, .map-node.kept) {
+html[data-skin="doodle"] :is(.overview-drawer, .overview-tip) {
   background: var(--doodle-card);
   box-shadow:
-    inset 0 0 0 1.5px var(--doodle-line),
-    var(--doodle-shadow-sm);
+    0 0 0 1px var(--doodle-line),
+    var(--doodle-shadow-lg);
 }
 
 /* Card and list surfaces across the pages. */

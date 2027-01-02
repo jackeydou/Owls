@@ -31,6 +31,7 @@ export {
   sandboxedCsp,
   sandboxedNavigationAllowed
 } from '@owlto/sdk/core/app/sandboxed-files.js'
+export { SessionShelf } from '@owlto/sdk/core/app/session-shelf.js'
 export { mergePaths, parseShellPath, readLoginShellPath } from '@owlto/sdk/core/app/shell-path.js'
 export { startupGuide, withInitialRouter } from '@owlto/sdk/core/app/startup-guide.js'
 export { OwltoStore } from '@owlto/sdk/core/app/store.js'
@@ -250,7 +251,6 @@ export {
   parseFileRef
 } from '@owlto/sdk/shared/file-preview.js'
 export { goalNeedsUser, nextGoalCheck, sortGoals } from '@owlto/sdk/shared/goals.js'
-export { mapAsks } from '@owlto/sdk/shared/map-asks.js'
 export {
   isMiniappHotkey,
   miniappAppearance,
@@ -282,14 +282,7 @@ export { ROUTER_INSTRUCTIONS } from '@owlto/sdk/shared/router-instructions.js'
 export { keystrokesFor } from '@owlto/sdk/shared/simulator-keys.js'
 export { cleanThreadTitle, threadTitleSettingsSchema } from '@owlto/sdk/shared/thread-titles.js'
 export { joinCommandLine, splitCommandLine } from '@owlto/sdk/shared/toolkit.js'
-export {
-  buildWorkerMap,
-  isResolved,
-  signalRoute,
-  workerSignals,
-  workerState,
-  workerTone
-} from '@owlto/sdk/shared/worker-map.js'
+export { isResolved, workerState, workerTone } from '@owlto/sdk/shared/worker-state.js'
 export {
   artifactFilePath,
   isWithin,

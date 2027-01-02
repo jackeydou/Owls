@@ -37,7 +37,7 @@ function setup(t, { executable = fixture, profile = null } = {}) {
   return { project, service, settled, usage }
 }
 
-const session = (service, id) => service.sessionList().find((s) => s.id === id)
+const session = (service, id) => service.session(id)
 
 test('Antigravity normalization reads models, sign-in failures, and modes', () => {
   const n = antigravityNormalize

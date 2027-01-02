@@ -27,7 +27,8 @@ const store = {
     claudeModel: null,
     claudeEffort: null
   }),
-  sessions: () => [...sessions.values()],
+  sessionHeads: () => [],
+  session: (id) => structuredClone(sessions.get(id) ?? null),
   saveSession: (session) => sessions.set(session.id, structuredClone(session)),
   removeSession: (id) => sessions.delete(id),
   projects: () => [{ id: 'live', name: 'live', path: directory }],
@@ -37,7 +38,7 @@ const service = new ClaudeService(store, () => {}, { query })
 async function finish(sessionId, approve) {
   const deadline = Date.now() + 120_000
   while (true) {
-    const session = service.sessionList().find((s) => s.id === sessionId)
+    const session = service.session(sessionId)
     if (!['starting', 'running', 'waiting'].includes(session.status)) return session
     for (const request of session.requests.filter((r) => r.status === 'pending')) {
       assert.ok(approve, `Unexpected approval request: ${request.kind}`)

@@ -9,7 +9,6 @@ import type {
   CodexConnection,
   Failure,
   FolderTarget,
-  MapInput,
   NotesView,
   Project,
   Reply,
@@ -17,11 +16,12 @@ import type {
   RespondRequest,
   RightTabs,
   Router,
-  Session
+  SessionEntry
 } from '@owlto/sdk/shared/app'
 import {
   defaultAppSettings,
   type defaultLayoutSettings,
+  isFullSession,
   paneWidthBounds
 } from '@owlto/sdk/shared/app'
 import type { GitHubAccount } from '@owlto/sdk/shared/github'
@@ -38,9 +38,16 @@ import { create } from 'zustand'
 import { backend, backendFor } from '../remote/backend'
 import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
-import { zoomBetweenViews } from '../router/motion'
+import { fadeBetweenViews } from '../router/motion'
 import { useRouterStore } from '../router/store'
 import { uiFailure, unwrapReply } from './failures'
+import {
+  applySession,
+  keepSession,
+  mergeSnapshot,
+  placeSession,
+  releaseSessions
+} from './session-entries'
 
 export function agentConnection(
   state: {
@@ -109,12 +116,12 @@ type State = {
   loaded: boolean
   error: Failure | null
   /**
-   * `chat` and `map` are the same space at two distances; `cards` is the user's
+   * `chat` is the conversation and `overview` all work at once; `cards` is the user's
    * knowledge library and boards; `projects` lists the Workspace and the projects;
    * `settings` replaces the whole window.
    */
   view: State['lastView'] | 'settings'
-  guideReturn: 'chat' | 'map' | 'cards' | 'projects'
+  guideReturn: 'chat' | 'overview' | 'cards' | 'projects'
   showGuide(): void
   leaveGuide(done?: boolean): Promise<void>
   updateGuide(
@@ -142,9 +149,14 @@ type State = {
   drafting: boolean
   /** Counts requests to put the caret in General's message box. */
   composerFocus: number
-  /** The project in focus: a new thread's default, and what the map composer sends to. */
+  /** The project in focus: a new thread's default. */
   routerProjectId: string | null
-  sessions: Session[]
+  /** Active sessions and the ones opened last whole, the others without their conversation. */
+  sessions: SessionEntry[]
+  /** The sessions whose conversations stay, last opened first. */
+  keptSessions: string[]
+  /** The session whose conversation could not be read when it was last opened. */
+  failedSession: string | null
   projects: Project[]
   settings: AppSettings
   connection: CodexConnection
@@ -153,6 +165,8 @@ type State = {
   antigravity: AcpAgentConnection
   /** Loads the shown device's state; `fresh` also opens its latest thread, as on a switch. */
   initialize(options?: { fresh: boolean }): Promise<void>
+  /** Keeps a session's conversation for the panel that shows it, loading it when needed. */
+  openSession(sessionId: string): Promise<void>
   event(event: AppEvent): void
   /** Shows a paired device's Router (Remote Router), or this Mac's with null. */
   viewDevice(deviceId: string | null): Promise<void>
@@ -183,7 +197,7 @@ type State = {
   newThread(projectId?: string): void
   /** Opens General, this device's one conversation. */
   showGeneral(): void
-  showMap(): void
+  showOverview(): void
   showCards(): void
   /** Lists the Workspace and every project as cards. */
   showProjects(): void
@@ -230,9 +244,7 @@ type State = {
   saveRightTabs(rightTabs: RightTabs): void
   /** Lays out the Notes page as tiles or as rows, and remembers it. */
   setNotesView(view: NotesView): void
-  /** Persists how the map reads the wheel. */
-  setMapInput(mode: MapInput): void
-  /** Persists the devices the merged thread list and the map show: null for all. */
+  /** Persists the devices the merged thread list and the Overview show: null for all. */
   setThreadDevices(deviceIds: string[] | null): void
   /** Folds or opens one device's group in the channel list. */
   setChannelGroupFolded(deviceId: string, folded: boolean): void
@@ -388,6 +400,38 @@ export const useAppStore = create<State>((set, get) => {
       return uiFailure(error)
     }
   }
+  /** Conversations on their way, by device and session, so none is read twice at once. */
+  const loading = new Set<string>()
+  const loadSession = async (sessionId: string): Promise<void> => {
+    const device = viewingDevice()
+    const key = `${device ?? ''}:${sessionId}`
+    if (loading.has(key)) return
+    loading.add(key)
+    try {
+      // A second read only when the session changed during the first.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const reply = await backend()
+          .session(sessionId)
+          .catch(() => null)
+        if (viewingDevice() !== device) return
+        if (!reply?.ok) break
+        const session = reply.value
+        // Gone from the device: its `removed` event says so too.
+        if (!session) {
+          set((state) => ({ sessions: state.sessions.filter((s) => s.id !== sessionId) }))
+          return
+        }
+        const sessions = placeSession(get().sessions, session)
+        if (sessions) {
+          if (sessions !== get().sessions) set({ sessions })
+          return
+        }
+      }
+      set({ failedSession: sessionId })
+    } finally {
+      loading.delete(key)
+    }
+  }
   return {
     loaded: false,
     error: null,
@@ -405,6 +449,8 @@ export const useAppStore = create<State>((set, get) => {
     openArtifacts: { status: 'signed-out', failure: null },
     routerProjectId: null,
     sessions: [],
+    keptSessions: [],
+    failedSession: null,
     projects: [],
     settings: { ...defaultAppSettings },
     connection: disconnected({ kind: 'signed-out' }),
@@ -429,6 +475,11 @@ export const useAppStore = create<State>((set, get) => {
       const latest = latestThread(snapshot.routers)
       // Settings and the GitHub account always stay this Mac's own.
       const own = 'settings' in snapshot ? (snapshot as AppSnapshot) : null
+      const { sessions, stale } = mergeSnapshot(
+        get().sessions,
+        snapshot.sessions,
+        get().keptSessions
+      )
       set((state) => ({
         loaded: true,
         ...(own?.openGuide && !state.loaded && state.view === 'chat' && !latest
@@ -450,10 +501,7 @@ export const useAppStore = create<State>((set, get) => {
           latest?.projectId ??
           snapshot.projects[0]?.id ??
           null,
-        sessions: snapshot.sessions.map((s) => {
-          const live = state.sessions.find((existing) => existing.id === s.id)
-          return live && live.updatedAt >= s.updatedAt ? live : s
-        }),
+        sessions,
         connection:
           seen.connection === eventVersions.connection ? snapshot.connection : state.connection,
         claude: seen.claude === eventVersions.claude ? snapshot.claude : state.claude,
@@ -469,16 +517,37 @@ export const useAppStore = create<State>((set, get) => {
             ? own.openArtifacts
             : state.openArtifacts
       }))
+      // A panel whose conversation could not be read tries again with each snapshot.
+      const { failedSession } = get()
+      if (failedSession) set({ failedSession: null })
+      for (const sessionId of failedSession ? [...stale, failedSession] : stale)
+        void loadSession(sessionId)
+    },
+    openSession: async (sessionId) => {
+      const before = get().keptSessions
+      const kept = keepSession(before, sessionId)
+      set((state) => ({
+        keptSessions: kept,
+        sessions: releaseSessions(
+          state.sessions,
+          before.filter((id) => !kept.includes(id))
+        ),
+        failedSession: null
+      }))
+      const entry = get().sessions.find((s) => s.id === sessionId)
+      if (entry && !isFullSession(entry)) await loadSession(sessionId)
     },
     viewDevice: async (deviceId) => {
       if (viewingDevice() === deviceId) return
       useViewingStore.setState({ deviceId })
       useRouterStore.getState().clearDevice()
       set((state) => ({
-        view: state.view === 'map' ? 'map' : 'chat',
+        view: state.view === 'overview' ? 'overview' : 'chat',
         threadId: null,
         drafting: false,
-        error: null
+        error: null,
+        keptSessions: [],
+        failedSession: null
       }))
       await get().initialize({ fresh: true })
     },
@@ -530,9 +599,7 @@ export const useAppStore = create<State>((set, get) => {
       }
       if (event.type !== 'session') return
       set((state) => ({
-        sessions: [event.session, ...state.sessions.filter((s) => s.id !== event.session.id)].sort(
-          (a, b) => b.updatedAt.localeCompare(a.updatedAt)
-        )
+        sessions: applySession(state.sessions, event.session, state.keptSessions)
       }))
     },
     gitHubSignIn: () => runVoid(() => window.owlto.gitHubSignIn()),
@@ -601,7 +668,7 @@ export const useAppStore = create<State>((set, get) => {
           routerProjectId: target,
           error: null
         }))
-      if (view === 'map') zoomBetweenViews('chat', target, show)
+      if (view === 'overview') fadeBetweenViews('chat', show)
       else show()
     },
     showThread: (threadId) => {
@@ -633,10 +700,9 @@ export const useAppStore = create<State>((set, get) => {
         composerFocus: state.composerFocus + 1,
         error: null
       })),
-    showMap: () => {
-      const { view, routerProjectId } = get()
-      const show = () => set({ view: 'map', error: null })
-      if (view === 'chat') zoomBetweenViews('map', routerProjectId, show)
+    showOverview: () => {
+      const show = () => set({ view: 'overview', error: null })
+      if (get().view === 'chat') fadeBetweenViews('overview', show)
       else show()
     },
     showCards: () => {
@@ -702,9 +768,6 @@ export const useAppStore = create<State>((set, get) => {
     },
     setNotesView: (notesView) => {
       if (get().settings.layout.notesView !== notesView) updateLayout({ notesView })
-    },
-    setMapInput: (mapInput) => {
-      if (get().settings.layout.mapInput !== mapInput) updateLayout({ mapInput })
     },
     setThreadDevices: (deviceIds) => {
       const threadDevices = deviceIds?.length ? [...new Set(deviceIds)].sort() : null

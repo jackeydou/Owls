@@ -1,0 +1,1 @@
+- Overview replaces the canvas map with a timeline of finished work along the bottom. Search or filter that history by month, project, or device. Handle requests at the top, follow active tasks by project and Mac, and right-click a task for worker and project actions. Choose Send to and write new tasks in the destination conversation.

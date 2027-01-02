@@ -42,7 +42,7 @@ app
           })
         }
       }
-      const state = () => host.snapshot().sessions.find((s) => s.id === session.id)
+      const state = () => host.session(session.id)
       const commandId = crypto.randomUUID()
       await host.send({ sessionId: session.id, commandId, text: 'hello' })
       await until(() => state().status === 'idle')
@@ -71,10 +71,10 @@ app
       host.close()
       host = null
       reopened = new CodexService(new OwltoStore(database, migrations), () => {})
-      assert.equal(reopened.snapshot().sessions[0].items.filter((i) => i.kind === 'user').length, 4)
-      assert.equal(reopened.snapshot().sessions[0].status, 'interrupted')
-      assert.equal(reopened.snapshot().sessions[0].error.code, 'disconnected')
-      assert.equal(reopened.snapshot().sessions[0].requests.at(-1).status, 'unavailable')
+      assert.equal(reopened.session(session.id).items.filter((i) => i.kind === 'user').length, 4)
+      assert.equal(reopened.session(session.id).status, 'interrupted')
+      assert.equal(reopened.session(session.id).error.code, 'disconnected')
+      assert.equal(reopened.session(session.id).requests.at(-1).status, 'unavailable')
       assert.equal(reopened.snapshot().connection.status, 'disconnected')
       assert.throws(
         () =>
@@ -87,8 +87,8 @@ app
       )
       await reopened.connect()
       await reopened.send({ sessionId: session.id, commandId: crypto.randomUUID(), text: 'hello' })
-      await until(() => reopened.snapshot().sessions[0].status === 'idle')
-      assert.equal(reopened.snapshot().sessions[0].threadId, nativeThreadId)
+      await until(() => reopened.session(session.id).status === 'idle')
+      assert.equal(reopened.session(session.id).threadId, nativeThreadId)
       // A worker's worktree is still being prepared: its task can be stopped, not removed.
       const settled = []
       let release
@@ -107,7 +107,7 @@ app
         effort: 'medium',
         permission: 'workspace-write'
       })
-      const workerState = () => reopened.snapshot().sessions.find((s) => s.id === worker.id)
+      const workerState = () => reopened.session(worker.id)
       const stopped = reopened.send({
         sessionId: worker.id,
         commandId: crypto.randomUUID(),

@@ -73,7 +73,11 @@ export function memoryAgentStore(project, settings = {}) {
   const commands = new Set()
   return {
     settings: () => settings,
-    sessions: () => [...sessions.values()].map((s) => structuredClone(s)),
+    sessionHeads: (provider) =>
+      [...sessions.values()]
+        .filter((s) => s.provider === provider)
+        .map(({ items: _items, diff: _diff, ...head }) => structuredClone(head)),
+    session: (id) => structuredClone(sessions.get(id) ?? null),
     saveSession: (session) => sessions.set(session.id, structuredClone(session)),
     removeSession: (id) => sessions.delete(id),
     projects: () => [{ id: 'p', name: 'project', path: project }],

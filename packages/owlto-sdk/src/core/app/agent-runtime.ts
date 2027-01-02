@@ -10,23 +10,24 @@ import type {
   RespondRequest,
   SendMessage,
   Session,
+  SessionEntry,
   TurnInput
 } from '../../shared/app.js'
+import { isActiveSession } from '../../shared/app.js'
 import type { AgentUsage } from '../../shared/usage.js'
 import type { TurnUsage } from '../../shared/usage-stats.js'
 import type { TurnProfiles } from '../router/service.js'
 import { type AttachmentFile, userItemFields } from './attachments.js'
 import { OwltoError, toFailure } from './errors.js'
+
+import { SessionShelf } from './session-shelf.js'
 import type { OwltoStore } from './store.js'
 
-export const isActiveSession = (s: Session): boolean =>
-  ['starting', 'running', 'waiting'].includes(s.status)
+export { isActiveSession }
 
 /** Shared session store, debounced persistence, validation, and lifecycle for coding agent runtimes. */
 export abstract class BaseAgentService {
-  protected readonly sessions = new Map<string, Session>()
-  private readonly dirty = new Set<string>()
-  private flushTimer: ReturnType<typeof setTimeout> | null = null
+  protected readonly sessions: SessionShelf
   protected profiles: TurnProfiles | null = null
   protected recordUsage: WorkerUsageRecorder = () => {}
   protected closed = false
@@ -36,23 +37,10 @@ export abstract class BaseAgentService {
     protected readonly emit: (event: AppEvent) => void,
     protected readonly provider: AgentProvider
   ) {
-    for (const session of store.sessions()) {
-      if (session.provider !== provider) continue
-      if (isActiveSession(session)) {
-        session.status = 'interrupted'
-        session.error = { code: 'interrupted', message: '' }
-        session.turnId = null
-      }
-      for (const request of session.requests) {
-        if (request.status === 'pending' || request.status === 'answering')
-          request.status = 'unavailable'
-      }
-      for (const item of session.items) {
-        if (item.status === 'running') item.status = 'interrupted'
-      }
-      this.sessions.set(session.id, session)
-      this.store.saveSession(session)
-    }
+    this.sessions = new SessionShelf(store, provider, emit)
+  }
+  session(id: string): Session | undefined {
+    return this.sessions.get(id)
   }
 
   /** Lets the Router give each worker turn its instructions and report format. */
@@ -66,14 +54,13 @@ export abstract class BaseAgentService {
     return this.sessions.has(sessionId)
   }
   hasActiveTasks(): boolean {
-    return [...this.sessions.values()].some(isActiveSession)
+    return this.sessions.active().length > 0
   }
   archive(id: string): void {
-    const session = this.getSession(id)
+    const session = this.sessions.entry(id)
+    if (!session) throw new OwltoError('task_not_found', 'Task not found.')
     if (isActiveSession(session)) throw new OwltoError('busy', 'Stop the task before removing it.')
-    this.store.removeSession(id)
-    this.sessions.delete(id)
-    this.emit({ type: 'removed', sessionId: id })
+    this.sessions.remove(id)
   }
 
   protected buildSession(
@@ -103,8 +90,7 @@ export abstract class BaseAgentService {
       createdAt: now,
       updatedAt: now
     }
-    this.sessions.set(session.id, session)
-    this.changed(session, true)
+    this.sessions.add(session)
     return session
   }
 
@@ -176,23 +162,7 @@ export abstract class BaseAgentService {
   }
 
   protected changed(session: Session, immediate = false): void {
-    if (this.closed) return
-    session.updatedAt = new Date().toISOString()
-    this.dirty.add(session.id)
-    if (immediate) this.flush()
-    else if (!this.flushTimer) this.flushTimer = setTimeout(() => this.flush(), 70)
-  }
-
-  protected flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-    this.flushTimer = null
-    for (const id of this.dirty) {
-      const session = this.sessions.get(id)
-      if (!session) continue
-      this.store.saveSession(session)
-      this.emit({ type: 'session', session })
-    }
-    this.dirty.clear()
+    this.sessions.changed(session, immediate)
   }
 }
 
@@ -205,9 +175,8 @@ export abstract class PerTurnAgentService extends BaseAgentService {
   setNotesFolder(folder: () => string | null): void {
     this.notesFolder = folder
   }
-  sessionList(): Session[] {
-    this.flush()
-    return [...this.sessions.values()]
+  sessionList(): SessionEntry[] {
+    return this.sessions.list()
   }
   /**
    * Creates a Router worker's worktree before the agent starts in it. False when
@@ -279,6 +248,8 @@ export type WorkerUsageRecorder = (sessionId: string, usage: TurnUsage) => void
  */
 export interface AgentRuntime {
   owns(sessionId: string): boolean
+  /** The session with its conversation, read from the store unless it is in use. */
+  session(sessionId: string): Session | undefined
   connectionState(): AgentConnection
   /** Ends the connection until the user connects again; throws `busy` while work runs. */
   disconnect(): AgentConnection

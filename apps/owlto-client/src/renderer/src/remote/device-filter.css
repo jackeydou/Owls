@@ -1,4 +1,4 @@
-/* The map's device filter: "All", then one button per device. Pressed devices are raised
+/* The Overview's device filter: "All", then one button per device. Pressed devices are raised
    with a line in their color; while filtering, the others go grey. */
 .device-filter {
   display: flex;
