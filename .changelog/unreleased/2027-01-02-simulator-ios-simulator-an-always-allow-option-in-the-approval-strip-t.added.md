@@ -1,0 +1,1 @@
+- iOS Simulator: an Always allow option in the approval strip, toolbar, device menu, and Developer Tools settings automatically approves worker simulator requests. (#450)
