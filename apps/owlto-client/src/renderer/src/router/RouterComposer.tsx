@@ -7,14 +7,13 @@ import { useTranslation } from 'react-i18next'
 import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDraft'
 import { useRouterStore } from './store'
 
-/** The Overview's and the board's one-line input. The board's follows its selection. */
+/** The board's one-line input. It follows the board's selection. */
 export function RouterComposer({
   projectId,
   router,
   linkedCards,
   onSent,
   onThread,
-  focusOnOpen,
   prompt
 }: {
   /** Where a new thread's workers run by default; null is the Workspace. */
@@ -23,8 +22,6 @@ export function RouterComposer({
   linkedCards?: CardRef[]
   onSent?: () => void
   onThread?: (threadId: string) => void
-  /** False where single keys do things until the user picks the input. */
-  focusOnOpen?: boolean
   /** Placeholder and label in place of the Router prompt. */
   prompt?: string
 }) {
@@ -35,8 +32,7 @@ export function RouterComposer({
     router,
     linkedCards,
     onSent,
-    onThread,
-    focusOnOpen
+    onThread
   })
   const { empty, sending, addressed } = draft
   const running = router?.status === 'running'

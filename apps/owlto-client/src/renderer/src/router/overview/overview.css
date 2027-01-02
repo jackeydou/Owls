@@ -416,44 +416,6 @@
   font-size: 11px;
 }
 
-/* The new task line, above the ground. */
-.overview-new {
-  position: relative;
-  flex-shrink: 0;
-  width: min(560px, calc(100% - 32px));
-  margin: 0 auto;
-  padding: 6px 0 8px;
-}
-.overview-sent {
-  position: absolute;
-  bottom: calc(100% + 2px);
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  margin: 0;
-  padding: 0 12px;
-  border-radius: 14px;
-  background: var(--color-card-elevated);
-  box-shadow:
-    0 0 0 1px var(--color-border-strong),
-    var(--overview-shadow);
-  font-size: var(--owl-text-2xs);
-  white-space: nowrap;
-  transform: translateX(-50%);
-  animation: overview-rise 240ms var(--overview-ease);
-}
-.overview-sent svg {
-  color: var(--owl-run);
-}
-.overview-sent button {
-  color: var(--owl-link);
-}
-.overview-sent button:hover {
-  text-decoration: underline;
-}
-
 /* The ground: the heap itself, its totals above it, and its dates below. */
 .overview-horizon {
   position: relative;
@@ -934,7 +896,6 @@
   .overview-totals button:active {
     transform: none;
   }
-  .overview-sent,
   .overview-veil,
   .overview-drawer {
     animation: none;

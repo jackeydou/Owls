@@ -1657,7 +1657,7 @@ html[data-theme="dark"] .router-automation-run a {
   font-size: var(--owl-text-2xs);
 }
 
-/* The Overview's and the board's input */
+/* The board's input */
 .router-composer {
   position: relative;
   width: 100%;

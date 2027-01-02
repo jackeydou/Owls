@@ -201,7 +201,6 @@ export function useRouterDraft({
   router,
   target,
   disabled = false,
-  focusOnOpen = true,
   onThread,
   linkedCards,
   onSent,
@@ -215,8 +214,6 @@ export function useRouterDraft({
   router: Router | undefined
   target?: RouterWorker | null
   disabled?: boolean
-  /** Whether the input takes the keyboard when it appears. */
-  focusOnOpen?: boolean
   /** Told which thread took the first message of a new one. */
   onThread?: (threadId: string) => void
   /** Cards that follow a selection elsewhere, such as a board's; they replace the attached ones. */
@@ -307,7 +304,7 @@ export function useRouterDraft({
   const editor = useEditor({
     extensions: [PlainText, MentionNode, DraftMarkdown],
     content: saved?.doc ?? undefined,
-    autofocus: focusOnOpen ? 'end' : false,
+    autofocus: 'end',
     editorProps: {
       attributes: { class: 'router-draft-input', role: 'textbox', 'aria-multiline': 'true' },
       handleKeyDown: (_view, event) => keyDown.current(event),

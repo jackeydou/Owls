@@ -1,6 +1,5 @@
-import { isMainInbox } from '@owlto/sdk/shared/conversation'
 import { Button } from '@renderer/components/ui/button'
-import { ArrowLeftIcon, CircleCheckIcon, GitBranchIcon } from '@renderer/components/ui/icons'
+import { ArrowLeftIcon, GitBranchIcon } from '@renderer/components/ui/icons'
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '@renderer/components/ui/menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -11,7 +10,6 @@ import { useFleetMode } from '../../remote/fleet'
 import { viewingDevice } from '../../remote/viewing'
 import { workerTitle } from '../activity'
 import { openThread } from '../open-worker'
-import { RouterComposer } from '../RouterComposer'
 import { useRouterStore } from '../store'
 import { dayNumber } from './days'
 import { flyFrom } from './flight'
@@ -28,7 +26,6 @@ import { DeviceTag, hueOf } from './Where'
 import './overview.css'
 
 const MINUTE = 60_000
-const SENT_MS = 6_000
 
 function useMinuteClock(): number {
   const [now, setNow] = useState(() => Date.now())
@@ -69,41 +66,6 @@ function KeptWorktrees({ tasks }: { tasks: OverviewTask[] }) {
         ))}
       </MenuContent>
     </Menu>
-  )
-}
-
-/** Starts a task in General without leaving the page, and says it went. */
-function NewTask() {
-  const { t } = useTranslation()
-  const inbox = useRouterStore((s) => s.routers.find(isMainInbox))
-  const [sent, setSent] = useState<{ thread: string; at: number } | null>(null)
-  useEffect(() => {
-    if (!sent) return
-    const timer = setTimeout(() => setSent(null), SENT_MS)
-    return () => clearTimeout(timer)
-  }, [sent])
-  return (
-    <div className="overview-new">
-      <div role="status">
-        {sent ? (
-          <p className="overview-sent">
-            <CircleCheckIcon size={14} aria-hidden />
-            {t('overview.sent')}
-            <button type="button" onClick={() => void openThread(sent.thread, viewingDevice())}>
-              {t('overview.viewChat')}
-            </button>
-          </p>
-        ) : null}
-      </div>
-      <RouterComposer
-        projectId={null}
-        router={inbox}
-        prompt={t('overview.newTask')}
-        focusOnOpen={false}
-        onSent={() => inbox && setSent({ thread: inbox.id, at: Date.now() })}
-        onThread={(thread) => setSent({ thread, at: Date.now() })}
-      />
-    </div>
   )
 }
 
@@ -268,7 +230,6 @@ export function OverviewView() {
             ) : null}
           </div>
         </div>
-        <NewTask />
       </div>
       {browsing ? (
         <>
