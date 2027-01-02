@@ -11,6 +11,7 @@ import { create } from 'zustand'
 import { useAppStore } from '../app/store'
 import { backendFor } from '../remote/backend'
 import { type DeviceThreads, useFleetStore } from '../remote/fleet'
+import { useRemoteStore } from '../remote/store'
 import { useViewingStore } from '../remote/viewing'
 import { applySessionEvent, panelDevice } from './device-sessions'
 import { useRouterStore } from './store'
@@ -105,32 +106,30 @@ export function usePanelWorker(
 ): PanelWorker | null {
   const viewed = useViewingStore((s) => s.deviceId)
   const { device, foreign } = panelDevice(target?.device, viewed)
-  const workerId = target?.workerId ?? null
-  const own = useRouterStore((s) =>
-    !foreign && workerId ? s.workers.find((w) => w.id === workerId) : undefined
+  const { worker, fromFleet } = useWorkerSource(target?.workerId, device, foreign)
+  const offline = useRemoteStore(
+    (s) =>
+      device !== null &&
+      s.overview?.devices.some((d) => d.deviceId === device && d.status !== 'online')
   )
-  const fleetWorker = useFleetStore((s) =>
-    foreign && workerId ? threadsOf(s, device)?.workers.find((w) => w.id === workerId) : undefined
-  )
-  const worker = own ?? fleetWorker
   const routerId = worker?.routerId
   const ownRouter = useRouterStore((s) =>
-    !foreign && routerId ? s.routers.find((r) => r.id === routerId) : undefined
+    !fromFleet && routerId ? s.routers.find((r) => r.id === routerId) : undefined
   )
   const fleetRouter = useFleetStore((s) =>
-    foreign && routerId ? threadsOf(s, device)?.routers.find((r) => r.id === routerId) : undefined
+    fromFleet && routerId ? threadsOf(s, device)?.routers.find((r) => r.id === routerId) : undefined
   )
   const sessionId = worker?.sessionId
   useEffect(
-    () => (foreign && sessionId ? watchSession(device, sessionId) : undefined),
-    [foreign, device, sessionId]
+    () => (fromFleet && !offline && sessionId ? watchSession(device, sessionId) : undefined),
+    [fromFleet, offline, device, sessionId]
   )
   const entry = useAppStore((s) =>
-    !foreign && sessionId ? s.sessions.find((x) => x.id === sessionId) : undefined
+    !fromFleet && sessionId ? s.sessions.find((x) => x.id === sessionId) : undefined
   )
   const ownSession = entry && isFullSession(entry) ? entry : undefined
   const openSession = useAppStore((s) => s.openSession)
-  const ownId = foreign ? undefined : sessionId
+  const ownId = fromFleet || offline ? undefined : sessionId
   const unread = entry !== undefined && ownSession === undefined
   // Runs again when the conversation is missing, such as after the window changed devices.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `unread` is what it reacts to.
@@ -139,29 +138,30 @@ export function usePanelWorker(
   }, [ownId, unread, openSession])
   const failed = useAppStore((s) => unread && s.failedSession === sessionId)
   const loaded = useForeignSession((s) =>
-    foreign && s.loaded?.device === device && s.loaded.sessionId === sessionId ? s.loaded : null
+    fromFleet && s.loaded?.device === device && s.loaded.sessionId === sessionId ? s.loaded : null
   )
   const projectId = worker?.projectId
   const ownPath = useAppStore((s) =>
-    !foreign ? s.projects.find((p) => p.id === projectId)?.path : undefined
+    !fromFleet ? s.projects.find((p) => p.id === projectId)?.path : undefined
   )
   const fleetPath = useFleetStore((s) =>
-    foreign ? threadsOf(s, device)?.projects.find((p) => p.id === projectId)?.path : undefined
+    fromFleet ? threadsOf(s, device)?.projects.find((p) => p.id === projectId)?.path : undefined
   )
   if (!worker) return null
-  const session = foreign
+  const session = fromFleet
     ? ((loaded?.status === 'ready' ? loaded.session : null) ?? undefined)
     : ownSession
-  const head = foreign ? session : entry
+  const head = fromFleet ? session : entry
   const ownState = !unread ? 'ready' : failed ? 'failed' : 'loading'
   return {
     worker,
-    router: foreign ? fleetRouter : ownRouter,
+    router: fromFleet ? fleetRouter : ownRouter,
     head,
     session,
-    sessionState: foreign ? (loaded?.status ?? 'loading') : ownState,
+    sessionState:
+      offline && !session ? 'failed' : fromFleet ? (loaded?.status ?? 'loading') : ownState,
     // A workspace worker has no project; its session's folder shortens paths instead.
-    projectPath: (foreign ? fleetPath : ownPath) ?? head?.cwd ?? '',
+    projectPath: (fromFleet ? fleetPath : ownPath) ?? head?.cwd ?? '',
     device
   }
 }
@@ -169,12 +169,18 @@ export function usePanelWorker(
 /** A worker tab's worker, for its title and owl: from the window's stores or the fleet's. */
 export function useTabWorker(workerId: string, device: string | null): RouterWorker | undefined {
   const viewed = useViewingStore((s) => s.deviceId)
-  const foreign = device !== viewed
+  return useWorkerSource(workerId, device, device !== viewed).worker
+}
+
+// The window switches device before its snapshot arrives. If that read fails,
+// even the viewed device may only have a last-known worker in the fleet.
+function useWorkerSource(workerId: string | undefined, device: string | null, foreign: boolean) {
   const own = useRouterStore((s) =>
-    foreign ? undefined : s.workers.find((w) => w.id === workerId)
+    !foreign && workerId ? s.workers.find((w) => w.id === workerId) : undefined
   )
-  const fleet = useFleetStore((s) =>
-    foreign ? threadsOf(s, device)?.workers.find((w) => w.id === workerId) : undefined
+  const fromFleet = foreign || (!own && device !== null)
+  const cached = useFleetStore((s) =>
+    fromFleet && workerId ? threadsOf(s, device)?.workers.find((w) => w.id === workerId) : undefined
   )
-  return own ?? fleet
+  return { worker: own ?? cached, fromFleet }
 }

@@ -411,3 +411,54 @@ test('glances follow another device’s requests and lines without keeping its c
     {}
   )
 })
+
+test('Overview actions and single reads target the owner even while viewing another Mac', async (t) => {
+  const { backendFor } = await load('remote/backend')
+  const { useViewingStore } = await load('remote/viewing')
+  const calls = []
+  const reply = { ok: true, value: null }
+  const local = (method) => async (params) => {
+    calls.push({ deviceId: null, method, params })
+    return reply
+  }
+  const previous = globalThis.window
+  t.after(() => {
+    useViewingStore.setState({ deviceId: null })
+    if (previous === undefined) delete globalThis.window
+    else globalThis.window = previous
+  })
+  globalThis.window = {
+    owlto: {
+      respond: local('respond'),
+      resolveWorker: local('resolveWorker'),
+      session: local('session'),
+      remote: {
+        call: async (call) => {
+          calls.push(call)
+          return call.deviceId === 'offline'
+            ? { ok: false, error: { code: 'remote_offline' } }
+            : reply
+        }
+      }
+    }
+  }
+  useViewingStore.setState({ deviceId: 'other' })
+  const approval = { sessionId: 's', requestId: 'a', decision: 'accept' }
+  const answer = { sessionId: 's', requestId: 'b', decision: 'accept', answers: { q: ['Yes'] } }
+  const handled = { routerId: 'r', workerId: 'w' }
+  for (const deviceId of [null, 'paired']) {
+    const owner = backendFor(deviceId)
+    await owner.respond(approval)
+    await owner.respond(answer)
+    await owner.resolveWorker(handled)
+    await owner.session('s')
+    assert.deepEqual(calls.splice(0), [
+      { deviceId, method: 'respond', params: approval },
+      { deviceId, method: 'respond', params: answer },
+      { deviceId, method: 'resolveWorker', params: handled },
+      { deviceId, method: 'session', params: 's' }
+    ])
+  }
+  assert.equal((await backendFor('offline').session('s')).ok, false)
+  assert.deepEqual(calls, [{ deviceId: 'offline', method: 'session', params: 's' }])
+})

@@ -17,6 +17,8 @@ const {
   OwltoHost,
   OwltoStore,
   remoteHostApi,
+  RouterService,
+  RouterStore,
   SessionShelf,
   WorkerAttention
 } = require('../../out/main/app/runtime.js')
@@ -135,6 +137,63 @@ test('starting lists every session without reading or rewriting a settled conver
   assert.equal(host.session(crypto.randomUUID()), null)
   assert.ok(!('items' in host.snapshot().sessions.find((s) => s.id === sessions[3].id)))
   host.close()
+})
+
+test('recovering worker completions leaves history unloaded until the panel asks', async (t) => {
+  const { store, reads, seed } = openStore(t)
+  const session = makeSession('codex')
+  seed(session)
+  const routers = new RouterStore(store)
+  const report = { status: 'done', summary: 'Ready' }
+  const at = '2026-11-30T00:00:00.000Z'
+  routers.saveWorker({
+    id: 'w',
+    routerId: 'r',
+    projectId: 'p',
+    sessionId: session.id,
+    provider: session.provider,
+    goal: 'Review',
+    title: null,
+    parentId: null,
+    context: null,
+    pullRequest: null,
+    permission: 'read-only',
+    next: null,
+    status: 'idle',
+    workspace: { kind: 'checkout' },
+    report,
+    degraded: false,
+    createdAt: at,
+    updatedAt: session.updatedAt
+  })
+  routers.appendEvent('r', 'e', {
+    kind: 'worker_report',
+    workerId: 'w',
+    goal: 'Review',
+    report,
+    at
+  })
+  const host = openHost(store)
+  const router = new RouterService(
+    routers,
+    {},
+    store,
+    host.workerHost(),
+    () => {},
+    () => assert.fail('unexpected engine start')
+  )
+  host.attachRouter(router)
+  try {
+    await router.recovered
+    const snapshot = host.snapshot()
+    assert.equal(snapshot.workers[0].completedAt, at)
+    assert.equal('items' in snapshot.sessions[0], false)
+    assert.deepEqual(reads, [])
+    assert.deepEqual(host.session(snapshot.workers[0].sessionId), session)
+    assert.deepEqual(reads, [session.id])
+  } finally {
+    host.close()
+  }
 })
 
 test('heads read for one runtime never hide another one’s later writes', (t) => {

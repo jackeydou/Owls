@@ -1,0 +1,1 @@
+- Owlto uses less memory at startup by loading past worker conversations when you open them.

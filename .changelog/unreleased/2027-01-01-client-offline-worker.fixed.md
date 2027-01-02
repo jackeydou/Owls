@@ -1,0 +1,1 @@
+- If a paired Mac goes offline as you open a worker, the panel shows the last known task and retries the conversation when the Mac reconnects.
