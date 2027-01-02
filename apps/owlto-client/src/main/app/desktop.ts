@@ -495,6 +495,8 @@ void app
         if (saved.appLogo !== previous.appLogo) applyAppLogo(saved.appLogo, window)
         if (saved.requestNotifications !== previous.requestNotifications)
           attention?.settingsChanged()
+        if (saved.simulator.alwaysAllow && !previous.simulator.alwaysAllow)
+          simulator?.allowAllPending()
         if (saved.features.miniapps !== previous.features.miniapps) {
           if (saved.features.miniapps) {
             host.miniappsTurnedOn()

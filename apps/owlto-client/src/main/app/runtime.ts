@@ -211,7 +211,7 @@ export { WorkerPool } from '@owlto/sdk/core/router/workers.js'
 export { checkoutOnly, GitWorkspaces } from '@owlto/sdk/core/router/worktrees.js'
 export { describeScreen } from '@owlto/sdk/core/simulator/ax.js'
 export { unwrapAvcc } from '@owlto/sdk/core/simulator/envelope.js'
-export { SimulatorService } from '@owlto/sdk/core/simulator/service.js'
+export { answerSimulatorAsk, SimulatorService } from '@owlto/sdk/core/simulator/service.js'
 export {
   compareDevices,
   parseDevices,
@@ -279,6 +279,10 @@ export {
 } from '@owlto/sdk/shared/remote.js'
 export { artifactLine, workerReportSchema } from '@owlto/sdk/shared/router.js'
 export { ROUTER_INSTRUCTIONS } from '@owlto/sdk/shared/router-instructions.js'
+export {
+  simulatorAnswerSchema,
+  simulatorSettingsSchema
+} from '@owlto/sdk/shared/simulator.js'
 export { keystrokesFor } from '@owlto/sdk/shared/simulator-keys.js'
 export { cleanThreadTitle, threadTitleSettingsSchema } from '@owlto/sdk/shared/thread-titles.js'
 export { joinCommandLine, splitCommandLine } from '@owlto/sdk/shared/toolkit.js'

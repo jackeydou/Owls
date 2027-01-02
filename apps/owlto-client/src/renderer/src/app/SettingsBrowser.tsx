@@ -175,6 +175,20 @@ export function SimulatorSettings() {
         />
       </SettingRow>
       <SettingRow
+        label={t('simulatorSettings.alwaysAllow')}
+        htmlFor="simulator-always-allow"
+        description={t('simulatorSettings.alwaysAllowHelp')}
+      >
+        <Switch
+          id="simulator-always-allow"
+          checked={settings.simulator.alwaysAllow}
+          disabled={!settings.simulator.enabled}
+          onCheckedChange={(alwaysAllow) =>
+            void saveSettings({ ...settings, simulator: { ...settings.simulator, alwaysAllow } })
+          }
+        />
+      </SettingRow>
+      <SettingRow
         label={t('simulatorSettings.allowed')}
         description={
           allowed
