@@ -57,11 +57,14 @@ back on the same port, so input never passes through IPC handlers.
 - **Leases.** A worker holds one device at a time. A lease ends after 10 idle
   minutes, when the worker ends, or when the user detaches.
 - **Consent.** The first time a worker attaches a device, the panel opens with
-  an ask. Allowing it remembers the device in `settings.simulator.allowedDevices`.
-- **Approvals.** Below full access, installs, launches of apps the worker did
-  not install, and `simulator_open_url` ask the user first. Each ask times out
-  after 10 minutes. A waiting ask also raises a system notification and the
-  dock badge.
+  an ask unless `settings.simulator.alwaysAllow` is on. Allowing a device
+  remembers it in `settings.simulator.allowedDevices`; choosing Always allow
+  turns on `settings.simulator.alwaysAllow` and approves waiting and future
+  requests automatically.
+- **Approvals.** Below full access (and when `alwaysAllow` is off), installs,
+  launches of apps the worker did not install, and `simulator_open_url` ask the
+  user first. Each ask times out after 10 minutes. A waiting ask also raises a
+  system notification and the dock badge.
 - **Cleanup.** Devices Owlto booted shut down after 10 idle minutes.
 
 ### Worker tools
@@ -81,12 +84,14 @@ only do anything on macOS with Xcode installed.
 
 The right sidebar gets a Simulator tab next to Browser, sharing the sidebar's
 one width (`layout.rightWidth`). It reuses the browser panel's toolbar and status
-line: a device menu, Home and Lock buttons, Detach and Shut down, a line
-saying which worker drives the device, and the ask strip. The panel does not
-open when a worker attaches; it opens only when an ask needs the user.
+line: a device menu (including an Always allow toggle), an Always allow toggle
+button in the toolbar, Home and Lock buttons, Detach and Shut down, a line
+saying which worker drives the device (or whether Always allow is on), and the
+ask strip (with Don't allow, Always allow, and Allow). The panel does not open
+when a worker attaches; it opens only when an ask needs the user.
 
-Settings → Developer Tools → iOS Simulator has the enable switch and a button that forgets
-the allowed devices.
+Settings → Developer Tools → iOS Simulator has the enable switch, the Always
+allow switch, and a button that forgets the allowed devices.
 
 ### Xcode 27 and Device Hub
 

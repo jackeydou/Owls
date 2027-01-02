@@ -5,13 +5,35 @@
 .simulator-toolbar {
   border-bottom: 1px solid var(--color-border);
 }
+.simulator-toolbar > button:not(.simulator-device-trigger) {
+  flex: none;
+}
 .simulator-toolbar-gap {
   flex: 1;
 }
+.simulator-always-allow-toggle[data-active] {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--color-success);
+}
+.simulator-always-allow-toggle[data-active]:hover {
+  background: color-mix(in srgb, var(--color-success) 20%, transparent);
+  color: var(--color-success);
+}
+.simulator-status-shield {
+  flex: none;
+  color: var(--color-success);
+}
+.simulator-status-action {
+  height: 22px;
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: var(--owl-text-xs);
+}
 .simulator-device-trigger {
+  flex: 0 1 auto;
   gap: 6px;
   min-width: 0;
-  max-width: 70%;
+  max-width: 65%;
   padding: 0 8px;
 }
 .simulator-device-trigger > span {

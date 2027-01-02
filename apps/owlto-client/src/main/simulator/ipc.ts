@@ -1,7 +1,7 @@
 import type { IpcHandle } from '@owlto/sdk/core/app/rpc.js'
-import type { SimulatorService } from '@owlto/sdk/core/simulator/service.js'
+import { answerSimulatorAsk, type SimulatorService } from '@owlto/sdk/core/simulator/service.js'
 import type { AppSettings } from '@owlto/sdk/shared/app.js'
-import { simulatorAnswerSchema, simulatorUdidSchema } from '@owlto/sdk/shared/simulator.js'
+import { simulatorUdidSchema } from '@owlto/sdk/shared/simulator.js'
 import { SIMULATOR_STREAM_MESSAGE } from '@owlto/sdk/shared/simulator-stream.js'
 import { MessageChannelMain, type WebContents } from 'electron'
 import type { SimulatorHostClient } from './host-client.js'
@@ -25,23 +25,7 @@ export function registerSimulatorIpc(
   handle('simulator-repair-input', (input) =>
     simulator.repairInput(simulatorUdidSchema.parse(input))
   )
-  handle('simulator-answer', (input) => {
-    const { askId, answer } = simulatorAnswerSchema.parse(input)
-    const ask = simulator.pendingAsk(askId)
-    if (!ask) return null
-    let saved: AppSettings | null = null
-    // Consent is saved before the ask settles, so the worker's call already sees it.
-    if (answer === 'allow' && ask.kind === 'device') {
-      const settings = deps.settings()
-      const allowed = new Set([...settings.simulator.allowedDevices, ask.udid])
-      saved = deps.save({
-        ...settings,
-        simulator: { ...settings.simulator, allowedDevices: [...allowed].sort() }
-      })
-    }
-    simulator.answer(askId, answer === 'allow')
-    return saved
-  })
+  handle('simulator-answer', (input) => answerSimulatorAsk(simulator, input, deps))
   handle('simulator-open-stream', async (input) => {
     const udid = simulatorUdidSchema.parse(input)
     const target = deps.contents()

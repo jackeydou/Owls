@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import test from 'node:test'
-import { loadRuntime, tempDir } from '../fixtures/helpers.mjs'
+import { loadRuntime, MIGRATIONS, tempDir } from '../fixtures/helpers.mjs'
+import { openSqlite } from '../fixtures/sqlite.mjs'
 
 const {
+  answerSimulatorAsk,
   describeScreen,
   keystrokesFor,
+  OwltoStore,
   parseDevices,
   parseLaunchPid,
   runtimeName,
   SimulatorService,
+  simulatorAnswerSchema,
+  simulatorSettingsSchema,
   simulatorTools,
   unwrapAvcc
 } = loadRuntime()
@@ -123,14 +129,23 @@ test('unwrapAvcc strips stream envelopes and keystrokesFor handles US keyboard o
 })
 
 /** The service over fake simctl and host calls, recording what reached each. */
-function harness(t, { permission = 'workspace-write', allowed = [], shadowed = false } = {}) {
+function harness(
+  t,
+  {
+    permission = 'workspace-write',
+    allowed = [],
+    alwaysAllow = false,
+    shadowed = false,
+    settingsRef = null
+  } = {}
+) {
   const hub = { shadowed }
   const shots = tempDir(t, 'owlto-sim-')
   const calls = []
   const needs = []
   const snapshots = []
   let devices = parseDevices(listJson)
-  const settings = { enabled: true, allowedDevices: allowed }
+  const settings = { enabled: true, alwaysAllow, allowedDevices: allowed }
   const service = new SimulatorService({
     platform: 'darwin',
     simctl: {
@@ -183,7 +198,7 @@ function harness(t, { permission = 'workspace-write', allowed = [], shadowed = f
           }
         ])
     },
-    settings: () => settings,
+    settings: () => (settingsRef ? settingsRef() : settings),
     worker: (key) =>
       key === 'w1' || key === 'w2'
         ? { provider: 'codex', title: key === 'w1' ? 'Fix login' : 'Other', permission }
@@ -316,4 +331,79 @@ test('the simulator tools are sorted and validate their input', async () => {
   assert.deepEqual(seen, [['w9', { ref: '@e2' }, 60]])
   assert.equal((await tap.call({ x: 3 })).ok, false)
   assert.equal((await tap.call({ ref: 'e2' })).ok, false)
+})
+
+test('Always Allow persists across restarts, auto-approves requests, and can be turned off', async (t) => {
+  assert.deepEqual(simulatorSettingsSchema.parse({ enabled: true, allowedDevices: [] }), {
+    enabled: true,
+    alwaysAllow: false,
+    allowedDevices: []
+  })
+  assert.equal(simulatorAnswerSchema.safeParse({ askId: 'ask-1', answer: 'always' }).success, true)
+
+  const dir = tempDir(t, 'owlto-sim-store-')
+  const dbPath = join(dir, 'owlto.db')
+  let client = openSqlite(dbPath)
+  let store = new OwltoStore(client, MIGRATIONS)
+  const h = harness(t, { settingsRef: () => store.settings().simulator })
+  t.after(() => client.close())
+
+  assert.equal(store.settings().simulator.alwaysAllow, false)
+
+  // Two workers queue asks; choosing "Always allow" settles both and persists the setting.
+  const firstAttach = h.service.attachForWorker('w1', 'iPhone 17 Pro')
+  const secondAttach = h.service.attachForWorker('w2', 'iPad Air')
+  await new Promise((resolve) => setImmediate(resolve))
+  const ask = h.service.snapshot().ask
+  assert.equal(ask.kind, 'device')
+  assert.equal(ask.udid, PHONE)
+
+  const saved = answerSimulatorAsk(
+    h.service,
+    { askId: ask.id, answer: 'always' },
+    {
+      settings: () => store.settings(),
+      save: (next) => store.saveSettings(next)
+    }
+  )
+  assert.equal(saved.simulator.alwaysAllow, true)
+  assert.match(await firstAttach, /Attached iPhone 17 Pro/)
+  assert.match(await secondAttach, /Attached iPad Air/)
+  assert.equal(h.service.snapshot().ask, null)
+  assert.deepEqual(h.needs.at(-1), ['w1', null])
+
+  // Reopen the store to verify persistence across restarts.
+  client.close()
+  client = openSqlite(dbPath)
+  store = new OwltoStore(client, MIGRATIONS)
+  assert.equal(store.settings().simulator.alwaysAllow, true)
+
+  // Below full-access, install, launch of other apps, open-url, and new devices go straight through.
+  assert.match(
+    await h.service.install('w1', '/tmp/Demo.app', false, []),
+    /Installed com\.example\.demo/
+  )
+  assert.match(await h.service.launch('w1', 'com.apple.Preferences', [], true), /Launched/)
+  assert.match(
+    await h.service.openUrl('w1', 'https://example.com'),
+    /Opened https:\/\/example\.com/
+  )
+  assert.match(await h.service.attachForWorker('w1', 'iPhone 15'), /Attached iPhone 15/)
+  assert.equal(h.service.snapshot().ask, null)
+
+  // Turning Always Allow off restores approval prompts for unallowed devices and actions.
+  const current = store.settings()
+  store.saveSettings({
+    ...current,
+    simulator: { ...current.simulator, alwaysAllow: false }
+  })
+  assert.equal(store.settings().simulator.alwaysAllow, false)
+
+  const opening = h.service.openUrl('w1', 'demo://after-reset')
+  await new Promise((resolve) => setImmediate(resolve))
+  const nextAsk = h.service.snapshot().ask
+  assert.equal(nextAsk.kind, 'open-url')
+  assert.equal(nextAsk.detail, 'demo://after-reset')
+  h.service.answer(nextAsk.id, false)
+  await assert.rejects(opening, /declined/)
 })

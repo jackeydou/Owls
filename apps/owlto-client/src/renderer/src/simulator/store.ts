@@ -60,7 +60,15 @@ export const simulatorActions = {
     })) ?? false,
   answer: async (input: SimulatorAnswer) => {
     const saved = await call(() => api().answer(input))
-    // Allowing a device saved it in Settings; keep the store in step so a later save keeps it.
+    // Allowing a device or turning on Always Allow saved in Settings; keep the store in step.
     if (saved) useAppStore.setState({ settings: saved })
+  },
+  setAlwaysAllow: async (alwaysAllow: boolean) => {
+    const { settings, saveSettings } = useAppStore.getState()
+    if (settings.simulator.alwaysAllow === alwaysAllow) return true
+    return saveSettings({
+      ...settings,
+      simulator: { ...settings.simulator, alwaysAllow }
+    })
   }
 }

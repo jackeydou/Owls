@@ -1,11 +1,12 @@
 import type {
+  SimulatorAnswer,
   SimulatorAsk,
   SimulatorDevice,
   SimulatorInputMessage,
   SimulatorLease
 } from '@owlto/sdk/shared/simulator'
 import { hidUsageForCode } from '@owlto/sdk/shared/simulator-keys'
-import { ActionButton } from '@renderer/components/ui/action-button'
+import { ActionButton, ActionIconButton } from '@renderer/components/ui/action-button'
 import { Button } from '@renderer/components/ui/button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import {
@@ -15,6 +16,7 @@ import {
   LockIcon,
   PowerIcon,
   RefreshIcon,
+  ShieldCheckIcon,
   SmartphoneIcon,
   XIcon
 } from '@renderer/components/ui/icons'
@@ -28,6 +30,7 @@ import {
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { OwlAvatar } from '../app/OwlAvatar'
+import { useAppStore } from '../app/store'
 import { WorkingDots } from '../app/WorkingDots'
 import { simulatorActions, useSimulatorStore } from './store'
 import { useSimulatorStream } from './stream'
@@ -36,10 +39,12 @@ import './simulator.css'
 
 function DeviceMenu({
   devices,
-  active
+  active,
+  alwaysAllow
 }: {
   devices: SimulatorDevice[]
   active: SimulatorDevice | null
+  alwaysAllow: boolean
 }) {
   const { t } = useTranslation()
   return (
@@ -65,9 +70,17 @@ function DeviceMenu({
           </MenuItem>
         ))}
         <MenuSeparator />
+        <MenuItem onSelect={() => void simulatorActions.setAlwaysAllow(!alwaysAllow)}>
+          <span className="simulator-device-check">
+            {alwaysAllow ? <CheckIcon size={13} /> : null}
+          </span>
+          <span className="simulator-device-name">{t('simulator.alwaysAllow')}</span>
+        </MenuItem>
         <MenuItem onSelect={() => void simulatorActions.refresh()}>
-          <RefreshIcon size={13} />
-          {t('simulator.refresh')}
+          <span className="simulator-device-check">
+            <RefreshIcon size={13} />
+          </span>
+          <span className="simulator-device-name">{t('simulator.refresh')}</span>
         </MenuItem>
       </MenuContent>
     </Menu>
@@ -78,18 +91,36 @@ function Toolbar({
   devices,
   active,
   attached,
+  alwaysAllow,
   send
 }: {
   devices: SimulatorDevice[]
   active: SimulatorDevice | null
   attached: boolean
+  alwaysAllow: boolean
   send: (message: SimulatorInputMessage) => void
 }) {
   const { t } = useTranslation()
+  const alwaysAllowHint = t(
+    alwaysAllow ? 'simulator.alwaysAllowOnHint' : 'simulator.alwaysAllowOffHint'
+  )
   return (
     <div className="browser-toolbar simulator-toolbar">
-      <DeviceMenu devices={devices} active={active} />
+      <DeviceMenu devices={devices} active={active} alwaysAllow={alwaysAllow} />
       <span className="simulator-toolbar-gap" />
+      <ActionIconButton
+        size="sm"
+        className="simulator-always-allow-toggle"
+        data-active={alwaysAllow || undefined}
+        aria-pressed={alwaysAllow}
+        label={alwaysAllowHint}
+        tooltip={alwaysAllowHint}
+        tooltipSide="bottom"
+        icon={<ShieldCheckIcon size={15} />}
+        onAction={async () => {
+          await simulatorActions.setAlwaysAllow(!alwaysAllow)
+        }}
+      />
       <IconButton
         size="sm"
         label={t('simulator.home')}
@@ -135,7 +166,7 @@ function Toolbar({
 function AskStrip({ ask, device }: { ask: SimulatorAsk; device: SimulatorDevice | null }) {
   const { t } = useTranslation()
   const values = { owner: ask.title, device: device?.name ?? '', detail: ask.detail }
-  const answer = (value: 'allow' | 'deny') =>
+  const answer = (value: SimulatorAnswer['answer']) =>
     simulatorActions.answer({ askId: ask.id, answer: value })
   return (
     <div className="browser-status" data-control="ask" role="alert">
@@ -147,6 +178,9 @@ function AskStrip({ ask, device }: { ask: SimulatorAsk; device: SimulatorDevice 
       <div className="browser-ask-actions">
         <ActionButton variant="ghost" size="sm" onAction={() => answer('deny')}>
           {t('simulator.ask.deny')}
+        </ActionButton>
+        <ActionButton variant="outline" size="sm" onAction={() => answer('always')}>
+          {t('simulator.ask.always')}
         </ActionButton>
         <ActionButton size="sm" onAction={() => answer('allow')}>
           {t('simulator.ask.allow')}
@@ -178,15 +212,37 @@ function InputBlockedStrip({ udid }: { udid: string }) {
   )
 }
 
-/** Who drives the device: the worker holding it, or nobody. */
-function Status({ lease }: { lease: SimulatorLease | null }) {
+function AlwaysAllowStatus({ attached }: { attached: boolean }) {
   const { t } = useTranslation()
-  if (!lease)
+  return (
+    <div className="browser-status" data-control="user" role="status">
+      <ShieldCheckIcon size={14} className="simulator-status-shield" />
+      <span>{t(attached ? 'simulator.yoursAlwaysAllow' : 'simulator.alwaysAllowActive')}</span>
+      <ActionButton
+        variant="ghost"
+        size="sm"
+        className="simulator-status-action"
+        onAction={async () => {
+          await simulatorActions.setAlwaysAllow(false)
+        }}
+      >
+        {t('simulator.turnOffAlwaysAllow')}
+      </ActionButton>
+    </div>
+  )
+}
+
+/** Who drives the device: the worker holding it, or nobody. */
+function Status({ lease, alwaysAllow }: { lease: SimulatorLease | null; alwaysAllow: boolean }) {
+  const { t } = useTranslation()
+  if (!lease) {
+    if (alwaysAllow) return <AlwaysAllowStatus attached />
     return (
       <div className="browser-status" data-control="user" role="status">
         <span>{t('simulator.yours')}</span>
       </div>
     )
+  }
   const action = lease.action
   return (
     <div className="browser-status" data-control="agent" role="status">
@@ -360,6 +416,7 @@ export function SimulatorPane() {
   const leases = useSimulatorStore((s) => s.leases)
   const ask = useSimulatorStore((s) => s.ask)
   const inputBlocked = useSimulatorStore((s) => s.inputBlocked)
+  const alwaysAllow = useAppStore((s) => s.settings.simulator.alwaysAllow)
   const active = devices.find((x) => x.udid === activeUdid) ?? null
   const attached = Boolean(activeUdid && attachedList.includes(activeUdid))
   const lease = activeUdid ? (leases[activeUdid] ?? null) : null
@@ -372,13 +429,21 @@ export function SimulatorPane() {
       className="router-right-pane browser-pane simulator-pane"
       aria-label={t('router.panel.simulator')}
     >
-      <Toolbar devices={devices} active={active} attached={attached} send={stream.send} />
+      <Toolbar
+        devices={devices}
+        active={active}
+        attached={attached}
+        alwaysAllow={alwaysAllow}
+        send={stream.send}
+      />
       {ask ? (
         <AskStrip ask={ask} device={askDevice} />
       ) : attached && activeUdid && inputBlocked.includes(activeUdid) ? (
         <InputBlockedStrip udid={activeUdid} />
       ) : attached ? (
-        <Status lease={lease} />
+        <Status lease={lease} alwaysAllow={alwaysAllow} />
+      ) : alwaysAllow ? (
+        <AlwaysAllowStatus attached={false} />
       ) : null}
       {attached && activeUdid ? (
         <Screen

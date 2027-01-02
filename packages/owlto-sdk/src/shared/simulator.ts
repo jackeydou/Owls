@@ -72,7 +72,7 @@ export const simulatorUdidSchema = z
   .regex(/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i)
 export const simulatorAnswerSchema = z.object({
   askId: z.string().min(1).max(64),
-  answer: z.enum(['allow', 'deny'])
+  answer: z.enum(['allow', 'always', 'deny'])
 })
 export type SimulatorAnswer = z.infer<typeof simulatorAnswerSchema>
 
@@ -80,11 +80,17 @@ export type SimulatorAnswer = z.infer<typeof simulatorAnswerSchema>
 export const simulatorSettingsSchema = z.object({
   /** Whether workers get the `simulator_*` tools. */
   enabled: z.boolean().catch(true).default(true),
+  /** Automatically approve worker simulator requests without asking in the panel. */
+  alwaysAllow: z.boolean().catch(false).default(false),
   /** Devices the user let workers drive, by udid, sorted. */
   allowedDevices: z.array(simulatorUdidSchema).max(200).catch([]).default([])
 })
 export type SimulatorSettings = z.infer<typeof simulatorSettingsSchema>
-export const defaultSimulatorSettings: SimulatorSettings = { enabled: true, allowedDevices: [] }
+export const defaultSimulatorSettings: SimulatorSettings = {
+  enabled: true,
+  alwaysAllow: false,
+  allowedDevices: []
+}
 
 /**
  * Messages on a device's stream port. The host posts video and the screen size; the panel
@@ -121,7 +127,10 @@ export interface SimulatorAPI {
   shutdown(udid: string): Promise<Reply<void>>
   /** Reconnects input Device Hub disconnected; it restarts SpringBoard and closes apps. */
   repairInput(udid: string): Promise<Reply<void>>
-  /** Answers an ask; allowing a device saves it and returns the saved settings, else null. */
+  /**
+   * Answers an ask: allow once (remembering a device), always allow future simulator requests,
+   * or deny. Returns the saved settings when consent changed, else null.
+   */
   answer(input: SimulatorAnswer): Promise<Reply<AppSettings | null>>
   /**
    * Opens the device's live stream. A MessagePort cannot cross an invoke or the context

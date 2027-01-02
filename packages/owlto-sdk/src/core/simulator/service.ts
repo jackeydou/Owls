@@ -1,15 +1,18 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentProvider, Permission } from '../../shared/agents.js'
-import type {
-  SimulatorAction,
-  SimulatorAsk,
-  SimulatorAvailability,
-  SimulatorButton,
-  SimulatorDevice,
-  SimulatorLease,
-  SimulatorSettings,
-  SimulatorSnapshot
+import type { AppSettings } from '../../shared/app.js'
+import {
+  type SimulatorAction,
+  type SimulatorAnswer,
+  type SimulatorAsk,
+  type SimulatorAvailability,
+  type SimulatorButton,
+  type SimulatorDevice,
+  type SimulatorLease,
+  type SimulatorSettings,
+  type SimulatorSnapshot,
+  simulatorAnswerSchema
 } from '../../shared/simulator.js'
 import {
   HID_COMMAND,
@@ -186,6 +189,17 @@ export class SimulatorService {
     this.emit()
   }
 
+  /** Settles every waiting ask as allowed when the user turns on Always Allow. */
+  allowAllPending(): void {
+    if (!this.asks.length) return
+    for (const pending of this.asks.splice(0)) {
+      this.allowedFor(pending.key).add(`${pending.ask.kind}:${pending.ask.detail}`)
+      pending.resolve(true)
+    }
+    this.announceNeed()
+    this.emit()
+  }
+
   /** The ask waiting under this id, if it still waits. */
   pendingAsk(askId: string): SimulatorAsk | null {
     return this.asks.find((x) => x.ask.id === askId)?.ask ?? null
@@ -241,7 +255,8 @@ export class SimulatorService {
       )
     const worker = this.deps.worker(key)
     if (!worker) throw new Error('This worker is no longer running.')
-    if (!this.deps.settings().allowedDevices.includes(device.udid)) {
+    const simSettings = this.deps.settings()
+    if (!simSettings.alwaysAllow && !simSettings.allowedDevices.includes(device.udid)) {
       const allowed = await this.ask(key, worker, 'device', device.udid, '')
       if (!allowed) throw new Error(`The user did not let you use ${device.name}.`)
     }
@@ -529,7 +544,7 @@ export class SimulatorService {
     udid: string,
     detail: string
   ): Promise<void> {
-    if (worker.permission === 'full-access') return
+    if (worker.permission === 'full-access' || this.deps.settings().alwaysAllow) return
     if (this.allowedFor(key).has(`${kind}:${detail}`)) return
     if (!(await this.ask(key, worker, kind, udid, detail)))
       throw new Error('The user declined. Ask them in your reply if you need it.')
@@ -648,4 +663,41 @@ function availabilityText(availability: SimulatorAvailability): string {
   if (availability === 'no-devices')
     return 'Xcode has no iOS simulators. Ask the user to install an iOS simulator runtime (xcodebuild -downloadPlatform iOS).'
   return 'The simulator is ready.'
+}
+
+/**
+ * Settles a user's answer to a simulator ask and persists consent changes before waking the
+ * waiting worker(s). Shared by the IPC handler and integration tests.
+ */
+export function answerSimulatorAsk(
+  simulator: SimulatorService,
+  input: unknown,
+  deps: {
+    settings: () => AppSettings
+    save: (settings: AppSettings) => AppSettings
+  }
+): AppSettings | null {
+  const { askId, answer }: SimulatorAnswer = simulatorAnswerSchema.parse(input)
+  const ask = simulator.pendingAsk(askId)
+  if (!ask) return null
+  let saved: AppSettings | null = null
+  if (answer === 'always') {
+    const settings = deps.settings()
+    saved = deps.save({
+      ...settings,
+      simulator: { ...settings.simulator, alwaysAllow: true }
+    })
+    simulator.allowAllPending()
+    return saved
+  }
+  if (answer === 'allow' && ask.kind === 'device') {
+    const settings = deps.settings()
+    const allowed = new Set([...settings.simulator.allowedDevices, ask.udid])
+    saved = deps.save({
+      ...settings,
+      simulator: { ...settings.simulator, allowedDevices: [...allowed].sort() }
+    })
+  }
+  simulator.answer(askId, answer === 'allow')
+  return saved
 }
