@@ -15,6 +15,7 @@ import { onboardingEn, onboardingZh } from '../onboarding/i18n'
 import { projectsPageEn, projectsPageZh } from '../projects/i18n'
 import { remoteEn, remoteZh } from '../remote/i18n'
 import { routerEn, routerZh } from '../router/i18n'
+import { overviewEn, overviewZh } from '../router/i18n-overview'
 import { workerComposerEn, workerComposerZh } from '../router/i18n-worker-composer'
 import { simulatorEn, simulatorZh } from '../simulator/i18n'
 import { updatesEn, updatesZh } from '../updates/i18n'
@@ -488,6 +489,7 @@ void i18next.use(initReactI18next).init({
         ...openArtifactsEn,
         ...archivesEn,
         ...threadActionsEn,
+        ...overviewEn,
         ...workerComposerEn,
         ...feedbackEn,
         ...projectsPageEn,
@@ -523,6 +525,7 @@ void i18next.use(initReactI18next).init({
         ...openArtifactsZh,
         ...archivesZh,
         ...threadActionsZh,
+        ...overviewZh,
         ...workerComposerZh,
         ...feedbackZh,
         ...projectsPageZh,

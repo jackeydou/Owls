@@ -475,18 +475,26 @@ export function BoardCanvas({ boardId }: { boardId: string }) {
               <button
                 type="button"
                 className="board-zoom-level"
-                aria-label={t('map.fit')}
+                aria-label={t('cards.boardFit')}
                 onClick={() => camera.fit(placements)}
               >
                 <span ref={zoomLabel}>100%</span>
               </button>
             </TooltipTrigger>
-            <TooltipContent>{t('map.fit')}</TooltipContent>
+            <TooltipContent>{t('cards.boardFit')}</TooltipContent>
           </Tooltip>
-          <button type="button" aria-label={t('map.zoomIn')} onClick={() => camera.zoomBy(1.25)}>
+          <button
+            type="button"
+            aria-label={t('cards.boardZoomIn')}
+            onClick={() => camera.zoomBy(1.25)}
+          >
             <PlusIcon size={16} />
           </button>
-          <button type="button" aria-label={t('map.zoomOut')} onClick={() => camera.zoomBy(0.8)}>
+          <button
+            type="button"
+            aria-label={t('cards.boardZoomOut')}
+            onClick={() => camera.zoomBy(0.8)}
+          >
             <span className="board-zoom-minus" />
           </button>
         </div>

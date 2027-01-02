@@ -1,32 +1,30 @@
 import type { Router } from '@owlto/sdk/shared/app'
 import type { CardRef } from '@owlto/sdk/shared/cards'
-import type { RouterWorker } from '@owlto/sdk/shared/router'
 import { ActionIconButton } from '@renderer/components/ui/action-button'
 import { IconButton } from '@renderer/components/ui/icon-button'
 import { ArrowUpIcon, LoaderIcon, StopIcon } from '@renderer/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import { DraftCards, DraftInput, DraftTarget, MentionMenu, useRouterDraft } from './RouterDraft'
+import { DraftCards, DraftInput, MentionMenu, useRouterDraft } from './RouterDraft'
 import { useRouterStore } from './store'
 
-/** The map's and the board's one-line input. It follows their selection. */
+/** The Overview's and the board's one-line input. The board's follows its selection. */
 export function RouterComposer({
   projectId,
   router,
-  target,
-  onClearTarget,
   linkedCards,
   onSent,
   onThread,
+  focusOnOpen,
   prompt
 }: {
   /** Where a new thread's workers run by default; null is the Workspace. */
   projectId: string | null
   router: Router | undefined
-  target?: RouterWorker | null
-  onClearTarget?: () => void
   linkedCards?: CardRef[]
   onSent?: () => void
   onThread?: (threadId: string) => void
+  /** False where single keys do things until the user picks the input. */
+  focusOnOpen?: boolean
   /** Placeholder and label in place of the Router prompt. */
   prompt?: string
 }) {
@@ -35,10 +33,10 @@ export function RouterComposer({
   const draft = useRouterDraft({
     projectId,
     router,
-    target,
     linkedCards,
     onSent,
-    onThread
+    onThread,
+    focusOnOpen
   })
   const { empty, sending, addressed } = draft
   const running = router?.status === 'running'
@@ -52,7 +50,6 @@ export function RouterComposer({
         onPick={draft.pick}
       />
       <div className="owlto-composer">
-        {target ? <DraftTarget worker={target} onClear={() => onClearTarget?.()} /> : null}
         <DraftCards cards={draft.cards} onRemove={draft.removeCard} />
         <DraftInput editor={draft.editor} empty={empty} label={label} placeholder={label} />
         <div className="owlto-composer-toolbar">

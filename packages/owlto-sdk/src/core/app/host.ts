@@ -85,7 +85,7 @@ import type {
 } from '../../shared/router.js'
 import { type UsageOverview, unavailableUsage } from '../../shared/usage.js'
 import type { UsageStats, UsageStatsRequest } from '../../shared/usage-stats.js'
-import { isInPlay } from '../../shared/worker-map.js'
+import { isInPlay } from '../../shared/worker-state.js'
 import { type WorkspaceListing, workerHome } from '../../shared/workspace.js'
 import type { AcpAgentService } from '../acp/service.js'
 import type { PullRequestWatcher } from '../automations/pull-request-events.js'

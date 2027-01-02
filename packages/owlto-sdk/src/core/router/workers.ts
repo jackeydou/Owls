@@ -27,7 +27,7 @@ import {
   type WorkerReport,
   type WorkerStatus
 } from '../../shared/router.js'
-import { isResolvable } from '../../shared/worker-map.js'
+import { isResolvable } from '../../shared/worker-state.js'
 import type { SessionPlace } from '../app/agent-runtime.js'
 import type { AttachmentFile } from '../app/attachments.js'
 import { OwltoError } from '../app/errors.js'

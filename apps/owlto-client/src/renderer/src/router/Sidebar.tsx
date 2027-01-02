@@ -255,11 +255,11 @@ function UsageEntry() {
 export function Sidebar() {
   const { t } = useTranslation()
   const { width, handle } = usePaneWidth('sidebar', 'right')
-  const onMap = useAppStore((s) => s.view === 'map')
+  const onOverview = useAppStore((s) => s.view === 'overview')
   const onCards = useAppStore((s) => s.view === 'cards')
   const onProjects = useAppStore((s) => s.view === 'projects')
   const notesOn = useAppStore((s) => s.settings.features.notes)
-  const { showMap, showCards, showProjects, showSettings } = useAppStore()
+  const { showOverview, showCards, showProjects, showSettings } = useAppStore()
   const threadsHidden = useThreadsHidden()
   return (
     <nav className="router-sidebar" style={{ width }} aria-label={t('router.sidebar')}>
@@ -269,11 +269,11 @@ export function Sidebar() {
       <button
         type="button"
         className="router-sidebar-item router-sidebar-action"
-        aria-current={onMap || undefined}
-        onClick={showMap}
+        aria-current={onOverview || undefined}
+        onClick={showOverview}
       >
         <NetworkIcon size={17} />
-        <span>{t('map.title')}</span>
+        <span>{t('overview.title')}</span>
         <kbd>⌘ J</kbd>
       </button>
       <button

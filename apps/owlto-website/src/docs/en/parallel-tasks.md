@@ -51,7 +51,7 @@ You can also just say what you want: "Use Codex for the API task" or "Start from
 
 ## Follow progress
 
-- Press `⌘J` for the Overview map: every project and worker, with who is working, waiting, or done. In the map, `N` jumps to the next worker waiting on you.
+- Press `⌘J` for the Overview: what needs you, what is in progress, and everything finished, each with its project and Mac. There, `N` jumps to the next task waiting on you and `/` searches finished work.
 - The Router reports when workers finish. Each report names the branch so you can review it. See [Review and merge worker results](/docs/review-and-merge/).
 
 > **Note:** Separate branches keep workers from overwriting each other while they work. They don't prevent merge conflicts later: if two workers change the same lines, you resolve that when you merge.

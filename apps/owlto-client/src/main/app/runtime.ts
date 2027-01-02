@@ -248,7 +248,6 @@ export {
   nestedFileBase,
   parseFileRef
 } from '@owlto/sdk/shared/file-preview.js'
-export { mapAsks } from '@owlto/sdk/shared/map-asks.js'
 export {
   isMiniappHotkey,
   miniappAppearance,
@@ -280,14 +279,7 @@ export { ROUTER_INSTRUCTIONS } from '@owlto/sdk/shared/router-instructions.js'
 export { keystrokesFor } from '@owlto/sdk/shared/simulator-keys.js'
 export { cleanThreadTitle, threadTitleSettingsSchema } from '@owlto/sdk/shared/thread-titles.js'
 export { joinCommandLine, splitCommandLine } from '@owlto/sdk/shared/toolkit.js'
-export {
-  buildWorkerMap,
-  isResolved,
-  signalRoute,
-  workerSignals,
-  workerState,
-  workerTone
-} from '@owlto/sdk/shared/worker-map.js'
+export { isResolved, workerState, workerTone } from '@owlto/sdk/shared/worker-state.js'
 export {
   artifactFilePath,
   isWithin,

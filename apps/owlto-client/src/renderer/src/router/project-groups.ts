@@ -29,7 +29,7 @@ export type ProjectGroup = {
 
 /**
  * What the right sidebar's Projects list shows. Outside fleet mode it is the viewed device.
- * In fleet mode it is every device in the thread list's device filter, in the map's order:
+ * In fleet mode it is every device in the thread list's device filter, in the Overview's order:
  * the viewed device from its live stores, the others from the fleet. Only this Mac's
  * Workspace folder is known, so other devices' Workspace workers count by project alone.
  */

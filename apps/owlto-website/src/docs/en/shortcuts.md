@@ -1,7 +1,7 @@
 ---
 title: Owlto keyboard shortcuts
 navTitle: Keyboard shortcuts
-description: Every keyboard shortcut in Owlto, for threads, the Overview map, notes, settings, the @ menu, and the message boxes.
+description: Every keyboard shortcut in Owlto, for threads, the Overview, notes, settings, the @ menu, and the message boxes.
 group: reference
 order: 1
 updated: 2026-12-11
@@ -14,13 +14,13 @@ footer: true
 | Shortcut | Action |
 | --- | --- |
 | `⌘N` | New thread |
-| `⌘J` | Open the Overview map. Press again to go back. |
+| `⌘J` | Open the Overview. Press again to go back. |
 | `⌘K` | Open your notes, when Notes is on in **Settings → Features**. Press again to go back. |
 | `⌘,` | Open Settings |
 | `⌘B` | Show or hide the sidebar |
 | `⌥⌘B` | Show or hide the right sidebar |
 | `⌘O` | Open a folder as a project |
-| `Esc` | Back out one level: Settings, then the details panel, then the map |
+| `Esc` | Back out one level: Settings, then the details panel, then the Overview |
 
 ## Message boxes
 
@@ -41,16 +41,16 @@ footer: true
 | `Enter` or `Tab` | Pick a suggestion |
 | `Esc` | Close the menu |
 
-## Overview map
+## Overview
 
 These work when no text field has focus.
 
 | Shortcut | Action |
 | --- | --- |
-| Arrow keys | Move between cards |
-| `Enter` | Open the focused card |
-| `F` | Reset the view |
-| `N` | Jump to the next worker waiting on you |
+| `N` | Jump to the next task waiting on you |
+| `/` | Search finished work |
+| `↑` `↓` | Move through finished work while it is open |
+| `Esc` | Close finished work, then go back |
 
 ## Elsewhere
 

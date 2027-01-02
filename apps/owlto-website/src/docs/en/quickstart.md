@@ -27,7 +27,7 @@ Click the add button in the **Projects** sidebar and choose one of:
 - **Open GitHub project**: clones a repository into `~/Owlto/projects`. Private repositories may need a GitHub connection in **Settings → Developer Tools → GitHub**.
 - **Quick start**: a new empty project, set up as a git repository so workers can use worktrees.
 
-The project now appears in the sidebar and on the Overview map.
+The project now appears in the sidebar.
 
 ## Step 2: Ask the Router
 
@@ -47,7 +47,7 @@ Use one worker per task.
 
 ## Step 3: Watch the workers start
 
-The Router replies with what it started and ends its turn. Each worker appears as a card in the thread and on the Overview map (`⌘J`). Workers run in the background, and the Router reports back on its own when they finish, so you don't need to keep the window open on the thread.
+The Router replies with what it started and ends its turn. Each worker appears in the thread and in the Overview (`⌘J`). Workers run in the background, and the Router reports back on its own when they finish, so you don't need to keep the window open on the thread.
 
 Each worker that edits code gets its own git worktree on a branch named `owlto/w_` plus eight characters, for example `owlto/w_1a2b3c4d`. Your own checkout is not touched.
 

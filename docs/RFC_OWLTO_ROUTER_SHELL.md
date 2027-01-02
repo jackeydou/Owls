@@ -5,6 +5,9 @@
 全局 thread 已替换本文「每个项目一个 Router」的模型和第 8 节的持久化说明，见
 [RFC_OWLTO_GLOBAL_THREADS.md](RFC_OWLTO_GLOBAL_THREADS.md)。
 
+全景导图（第 3.1 节和第 6 节的 `map/`）已由新的全景替换：上方是需要用户处理的任务，中间是进行中的任务，
+底部按完成日期沉积已完成的任务，可搜索和筛选。代码在 `router/overview/`，数据聚合、筛选和沙丘布局是纯函数。
+
 交互原型：`output/router-prototype/`（未入库）。本文替换
 [RFC_OWLTO_SUPER_AGENT.md](RFC_OWLTO_SUPER_AGENT.md) 中「保留直接建任务」相关的决策（第 11 节），
 Router/Worker 的运行时设计继续有效。

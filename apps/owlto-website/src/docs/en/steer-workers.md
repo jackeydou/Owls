@@ -36,7 +36,7 @@ A worker asks before doing anything its permission doesn't allow. The request ap
 
 - A tray above the thread's message box, "*Agent* needs you", with **View context** and a count of other waiting requests.
 - The worker's own conversation.
-- The worker's card on the Overview map. Press `N` on the map to jump to the next worker waiting on you.
+- The worker's card in the Overview. Press `N` there to jump to the next task waiting on you.
 
 For a permission request, choose **Allow once** or **Decline**. For a question or a proposed plan, choose **Continue** or **Cancel**. The Router can't approve anything for you.
 

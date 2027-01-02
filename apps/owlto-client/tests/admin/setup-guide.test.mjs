@@ -160,7 +160,7 @@ test('the saved first connection affects only future threads and leaves worker t
 test('only a skipped, visible guide has a shortcut outside setup and settings', () => {
   const skipped = { ...initial, onboarding: 'skipped' }
   const hidden = { ...skipped, guide: { ...guide, hidden: true } }
-  for (const view of ['chat', 'map', 'projects', 'cards', 'automations']) {
+  for (const view of ['chat', 'overview', 'projects', 'cards', 'automations']) {
     assert.equal(showGuideEntry(initial, view), false)
     assert.equal(showGuideEntry(skipped, view), true)
     assert.equal(showGuideEntry(hidden, view), false)

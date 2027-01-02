@@ -6,7 +6,7 @@ import { useViewingRemote } from '../remote/viewing'
 import { useRouterStore } from './store'
 
 /**
- * Where each worker counts in the Projects list and on the map (`workerHome`):
+ * Where each worker counts in the Projects list and the Overview (`workerHome`):
  * its project, the workspace project holding its files, or the Workspace. The Workspace
  * folder is this Mac's, so another device's workers count by project alone.
  */
@@ -21,5 +21,5 @@ export function useWorkerHomes(): ReadonlyMap<string, string> {
   )
 }
 
-/** The map and list id a thread belongs to: its default project, else the Workspace. */
+/** The list id a thread belongs to: its default project, else the Workspace. */
 export const threadHome = (projectId: string | null): string => projectId ?? WORKSPACE_ID

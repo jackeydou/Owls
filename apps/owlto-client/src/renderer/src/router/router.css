@@ -335,7 +335,7 @@ div.router-project:hover {
 .router-sidebar-project:hover > .router-project.foldable {
   padding-right: 52px;
 }
-/* With paired devices, the Projects list holds one group per device, as the map does. */
+/* With paired devices, the Projects list holds one group per device, as the Overview does. */
 .router-projects-group {
   display: flex;
   flex-shrink: 0;
@@ -845,7 +845,7 @@ html.pane-resizing * {
 }
 /* The title bar makes room for the window controls and the sidebar's toggle. */
 .router-stage.sidebar-hidden .owlto-topbar,
-.router-stage.sidebar-hidden .map-hud {
+.router-stage.sidebar-hidden .overview-hud {
   padding-left: calc(var(--owl-toggle-left) + var(--owl-toggle-size) + 12px);
 }
 /* With the Projects sidebar closed, whatever reaches the window's right edge makes room for its
@@ -854,7 +854,7 @@ html.pane-resizing * {
   --owl-projects-toggle-room: calc(var(--owl-toggle-right) + var(--owl-right-toggles-width) + 8px);
 }
 .router-stage.projects-hidden .owlto-topbar,
-.router-stage.projects-hidden .map-hud,
+.router-stage.projects-hidden .overview-hud,
 .router-stage.projects-hidden .cards-hud,
 .router-stage.projects-hidden .router-panel > header {
   padding-right: var(--owl-projects-toggle-room);
@@ -867,7 +867,7 @@ html.pane-resizing * {
   overflow: hidden;
   view-transition-name: router-stage;
 }
-/* The rail holds still; zoomBetweenViews animates the two views itself. */
+/* The rail holds still; fadeBetweenViews animates the two views itself. */
 ::view-transition-old(root) {
   display: none;
 }
@@ -934,7 +934,7 @@ html.pane-resizing * {
   font-size: var(--owl-text-xs);
 }
 
-.map-view kbd {
+.overview kbd {
   color: var(--color-muted-foreground);
   font-family: inherit;
   font-size: var(--owl-text-2xs);
@@ -1635,9 +1635,6 @@ html[data-theme="dark"] .router-automation-run a {
 .owlto-app .router-editor .router-draft-input:focus-visible {
   outline: none;
 }
-.router-editor .router-target {
-  margin: 0 0 4px;
-}
 .router-editor .router-mentions {
   position: static;
   margin-top: 6px;
@@ -1660,32 +1657,14 @@ html[data-theme="dark"] .router-automation-run a {
   font-size: var(--owl-text-2xs);
 }
 
-/* The map's input */
+/* The Overview's and the board's input */
 .router-composer {
   position: relative;
   width: 100%;
   max-width: var(--owlto-composer-max-width);
   margin: 0 auto;
 }
-.router-target {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  max-width: 100%;
-  height: 26px;
-  margin: 6px 0 0 12px;
-  padding: 0 2px 0 8px;
-  border-radius: var(--owl-radius-md);
-  background: var(--color-sidebar-hover);
-  font-size: var(--owl-text-xs);
-}
-.router-target > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* One line on the map: the target, the input, and the send button side by side. */
+/* One line: the input and the send button side by side. */
 .router-composer .owlto-composer {
   display: flex;
   align-items: flex-end;
@@ -1704,13 +1683,6 @@ html[data-theme="dark"] .router-automation-run a {
 .router-composer .owlto-composer-toolbar {
   flex-shrink: 0;
   padding: 0;
-}
-.router-composer .router-target {
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: 45%;
-  height: 30px;
-  margin: 2px 0;
 }
 .router-mentions {
   position: absolute;

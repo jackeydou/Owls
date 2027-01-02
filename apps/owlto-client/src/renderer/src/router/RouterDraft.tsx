@@ -189,8 +189,8 @@ export type DraftQuotes = {
 
 /**
  * A message being written. Text goes to the thread's Router, creating the thread
- * on the first send, unless a worker is addressed: by `target` when the map or a
- * worker panel has one, or when the draft names exactly one worker with `@` and no
+ * on the first send, unless a worker is addressed: by `target` in a worker
+ * panel, or when the draft names exactly one worker with `@` and no
  * agent. `@` names workers, coding agents (the Router must start this message's
  * workers on one of them), notes, and projects, as chips where they were typed; a
  * new thread runs its workers in the first project its first message names, or in
@@ -201,6 +201,7 @@ export function useRouterDraft({
   router,
   target,
   disabled = false,
+  focusOnOpen = true,
   onThread,
   linkedCards,
   onSent,
@@ -214,6 +215,8 @@ export function useRouterDraft({
   router: Router | undefined
   target?: RouterWorker | null
   disabled?: boolean
+  /** Whether the input takes the keyboard when it appears. */
+  focusOnOpen?: boolean
   /** Told which thread took the first message of a new one. */
   onThread?: (threadId: string) => void
   /** Cards that follow a selection elsewhere, such as a board's; they replace the attached ones. */
@@ -304,7 +307,7 @@ export function useRouterDraft({
   const editor = useEditor({
     extensions: [PlainText, MentionNode, DraftMarkdown],
     content: saved?.doc ?? undefined,
-    autofocus: 'end',
+    autofocus: focusOnOpen ? 'end' : false,
     editorProps: {
       attributes: { class: 'router-draft-input', role: 'textbox', 'aria-multiline': 'true' },
       handleKeyDown: (_view, event) => keyDown.current(event),
@@ -575,22 +578,6 @@ export function MentionMenu({
           </div>
         ))}
       </div>
-    </div>
-  )
-}
-
-export function DraftTarget({ worker, onClear }: { worker: RouterWorker; onClear: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <div className="router-target">
-      <WorkerDot worker={worker} />
-      <span>{workerTitle(worker)}</span>
-      <IconButton
-        size="sm"
-        label={t('router.clearTarget', { title: workerTitle(worker) })}
-        icon={<XIcon size={14} />}
-        onClick={onClear}
-      />
     </div>
   )
 }

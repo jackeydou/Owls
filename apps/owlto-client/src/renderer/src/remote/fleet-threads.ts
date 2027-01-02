@@ -4,7 +4,7 @@ import type { PeerAskSummary } from '@owlto/sdk/shared/peers'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
 
 /**
- * Every device's threads at once, for the merged thread list and the map: this Mac's and
+ * Every device's threads at once, for the merged thread list and the Overview: this Mac's and
  * those of each paired device it drives. It keeps threads and workers, loaded from each
  * device's snapshot and kept current by its events, whichever device the window shows.
  * Projects come from the snapshot, and from the app store while the window shows the device.

@@ -7,10 +7,10 @@ import {
   type SessionItem
 } from '@owlto/sdk/shared/app'
 import type { RouterWorker } from '@owlto/sdk/shared/router'
-import { isInPlay, workerState, workerTone } from '@owlto/sdk/shared/worker-map'
+import { isInPlay, workerState, workerTone } from '@owlto/sdk/shared/worker-state'
 import { useTranslation } from 'react-i18next'
 
-export type { WorkerState, WorkerTone } from '@owlto/sdk/shared/worker-map'
+export type { WorkerState, WorkerTone } from '@owlto/sdk/shared/worker-state'
 export { workerState, workerTone }
 export const workerTitle = (worker: RouterWorker): string =>
   worker.title ?? worker.goal.split('\n')[0]
@@ -27,20 +27,22 @@ export const byAge = (a: RouterWorker, b: RouterWorker): number =>
 export const byRelevance = (a: RouterWorker, b: RouterWorker): number =>
   Number(isInPlay(b)) - Number(isInPlay(a)) || byAge(b, a)
 
-export type LiveLine = { text: string; mono: boolean }
+/** What a worker's latest line is about; `request` is something it asks the user. */
+export type LiveLine = { text: string; kind: 'command' | 'files' | 'text' | 'request' }
 const firstLine = (text: string) => text.trim().split('\n')[0]
 function itemLine(item: SessionItem): LiveLine | null {
-  if (item.kind === 'command') return item.text ? { text: firstLine(item.text), mono: true } : null
-  if (item.kind === 'files') return item.text ? { text: firstLine(item.text), mono: true } : null
+  if (!item.text) return null
+  const text = firstLine(item.text)
+  if (item.kind === 'command' || item.kind === 'files') return { text, kind: item.kind }
   if (item.kind === 'assistant' || item.kind === 'plan' || item.kind === 'reasoning')
-    return item.text ? { text: firstLine(item.text), mono: false } : null
+    return { text, kind: 'text' }
   return null
 }
 /** What a worker is doing right now, in one line: its open request or its latest activity. */
 export function liveLine(session?: SessionEntry): LiveLine | null {
   const [request] = openRequests(session)
-  if (request?.title) return { text: firstLine(request.title), mono: request.kind === 'command' }
-  // Runs for every node on each streamed delta, so it walks back without copying the list.
+  if (request?.title) return { text: firstLine(request.title), kind: 'request' }
+  // Runs for every task on each streamed delta, so it walks back without copying the list.
   const items = session && isFullSession(session) ? session.items : []
   for (let i = items.length - 1; i >= 0; i--) {
     const line = itemLine(items[i])
@@ -70,12 +72,12 @@ export function plainLine(text: string): string {
   )
 }
 const MINUTE = 60_000
-/** Whole units only: a map full of ticking seconds would read as noise. */
-export function elapsed(from: string, now: number): { unit: 'm' | 'h'; value: number } {
+/** Whole units only: a page full of ticking seconds would read as noise. */
+export function elapsed(from: string, now: number): { unit: 'm' | 'h' | 'd'; value: number } {
   const minutes = Math.max(1, Math.round((now - Date.parse(from)) / MINUTE))
-  return minutes < 60
-    ? { unit: 'm', value: minutes }
-    : { unit: 'h', value: Math.round(minutes / 60) }
+  if (minutes < 60) return { unit: 'm', value: minutes }
+  const hours = Math.round(minutes / 60)
+  return hours < 48 ? { unit: 'h', value: hours } : { unit: 'd', value: Math.round(hours / 24) }
 }
 const HUES = 4
 /**

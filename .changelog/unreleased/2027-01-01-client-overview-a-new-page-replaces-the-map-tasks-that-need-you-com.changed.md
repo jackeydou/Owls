@@ -1,0 +1,1 @@
+- Overview: A new page replaces the map. Tasks that need you come first and can be answered in place, work in progress shows live with its project and Mac, and finished tasks build up along the bottom, where you can search them and filter by month, project, or device.

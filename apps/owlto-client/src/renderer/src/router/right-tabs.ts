@@ -164,7 +164,7 @@ function restore(rightTabs: RightTabs) {
 export function watchRightTabs(): () => void {
   restore(useAppStore.getState().settings.layout.rightTabs)
   const offs: (() => void)[] = []
-  // A worker opened anywhere (its line in a thread, the Projects list, the map) gets a tab.
+  // A worker opened anywhere (its line in a thread, the Projects list, the Overview) gets a tab.
   offs.push(
     useRouterStore.subscribe((state, prev) => {
       const panel = state.panel

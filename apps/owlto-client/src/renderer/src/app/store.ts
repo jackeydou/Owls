@@ -50,7 +50,7 @@ import { create } from 'zustand'
 import { backend, backendFor } from '../remote/backend'
 import { useViewingStore, viewingDevice } from '../remote/viewing'
 import { byRecent } from '../router/activity'
-import { zoomBetweenViews } from '../router/motion'
+import { fadeBetweenViews } from '../router/motion'
 import { useRouterStore } from '../router/store'
 import { UIError, uiFailure } from './failures'
 import {
@@ -132,12 +132,12 @@ type State = {
   loaded: boolean
   error: Failure | null
   /**
-   * `chat` and `map` are the same space at two distances; `cards` is the user's
+   * `chat` is the conversation and `overview` all work at once; `cards` is the user's
    * knowledge library and boards; `projects` lists the Workspace and the projects;
    * `settings` replaces the whole window.
    */
   view: State['lastView'] | 'settings'
-  guideReturn: 'chat' | 'map' | 'cards' | 'projects'
+  guideReturn: 'chat' | 'overview' | 'cards' | 'projects'
   showGuide(): void
   leaveGuide(done?: boolean): Promise<void>
   updateGuide(
@@ -165,7 +165,7 @@ type State = {
   drafting: boolean
   /** Counts requests to put the caret in General's message box. */
   composerFocus: number
-  /** The project in focus: a new thread's default, and what the map composer sends to. */
+  /** The project in focus: a new thread's default. */
   routerProjectId: string | null
   /** Active sessions and the ones opened last whole, the others without their conversation. */
   sessions: SessionEntry[]
@@ -213,7 +213,7 @@ type State = {
   newThread(projectId?: string): void
   /** Opens General, this device's one conversation. */
   showGeneral(): void
-  showMap(): void
+  showOverview(): void
   showCards(): void
   /** Lists the Workspace and every project as cards. */
   showProjects(): void
@@ -260,7 +260,7 @@ type State = {
   saveRightTabs(rightTabs: RightTabs): void
   /** Lays out the Notes page as tiles or as rows, and remembers it. */
   setNotesView(view: NotesView): void
-  /** Persists the devices the merged thread list and the map show: null for all. */
+  /** Persists the devices the merged thread list and the Overview show: null for all. */
   setThreadDevices(deviceIds: string[] | null): void
   /** Folds or opens one device's group in the channel list. */
   setChannelGroupFolded(deviceId: string, folded: boolean): void
@@ -575,7 +575,7 @@ export const useAppStore = create<State>((set, get) => {
       useViewingStore.setState({ deviceId })
       useRouterStore.getState().clearDevice()
       set((state) => ({
-        view: state.view === 'map' ? 'map' : 'chat',
+        view: state.view === 'overview' ? 'overview' : 'chat',
         threadId: null,
         drafting: false,
         error: null,
@@ -781,7 +781,7 @@ export const useAppStore = create<State>((set, get) => {
           routerProjectId: target,
           error: null
         }))
-      if (view === 'map') zoomBetweenViews('chat', target, show)
+      if (view === 'overview') fadeBetweenViews('chat', show)
       else show()
     },
     showThread: (threadId) => {
@@ -813,10 +813,9 @@ export const useAppStore = create<State>((set, get) => {
         composerFocus: state.composerFocus + 1,
         error: null
       })),
-    showMap: () => {
-      const { view, routerProjectId } = get()
-      const show = () => set({ view: 'map', error: null })
-      if (view === 'chat') zoomBetweenViews('map', routerProjectId, show)
+    showOverview: () => {
+      const show = () => set({ view: 'overview', error: null })
+      if (get().view === 'chat') fadeBetweenViews('overview', show)
       else show()
     },
     showCards: () => {

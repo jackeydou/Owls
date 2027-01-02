@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url'
 const TITLE_BARS = [
   '.card-editor > header',
   '.cards-hud',
-  '.map-hud',
   '.onb-bar',
+  '.overview-hud',
   '.owlto-settings-drag',
   '.owlto-topbar',
   '.router-panel > header',
@@ -21,7 +21,7 @@ const TITLE_BARS = [
   '.router-sidebar-head'
 ]
 // Flex fillers inside a bar whose other children opt out with `no-drag`.
-const BAR_FILLERS = ['.card-editor-space', '.cards-hud-space', '.map-hud-space']
+const BAR_FILLERS = ['.card-editor-space', '.cards-hud-space', '.overview-hud-space']
 
 const here = dirname(fileURLToPath(import.meta.url))
 const rendererRoot = join(here, '../../src/renderer')
